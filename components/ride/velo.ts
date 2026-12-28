@@ -6,6 +6,8 @@
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
+import type { Dressed } from '@/components/mothership/cowboy';
+import { sitOn, TALL } from './bike-kit';
 import { buildCyclist, type CyclistView } from './cyclist';
 import { type P, v3, Weld } from './parts';
 
@@ -54,7 +56,8 @@ export const REST: VeloPose = {
 
 export interface VeloView {
   group: THREE.Group;
-  him: CyclistView;
+  /** The cyclist; null when your robot rides. */
+  him: CyclistView | null;
   update(p: VeloPose): void;
   dispose(): void;
 }
@@ -129,7 +132,8 @@ function saddle(): THREE.BufferGeometry {
 
 const mix = (a: THREE.Vector3, b: THREE.Vector3, k: number) => a.clone().lerp(b, k);
 
-export function buildVelo(env: THREE.Texture | null): VeloView {
+/** `robot` rides it in the cyclist's place (docs/specs/drive-free-roam.md). */
+export function buildVelo(env: THREE.Texture | null, robot?: Dressed): VeloView {
   const group = new THREE.Group();
   const metal = (color: string, roughness: number, power: number) =>
     new THREE.MeshStandardMaterial({
@@ -347,8 +351,12 @@ export function buildVelo(env: THREE.Texture | null): VeloView {
     return f;
   });
 
-  const him = buildCyclist(env);
-  group.add(him.group);
+  const him = robot ? null : buildCyclist(env);
+  if (him) group.add(him.group);
+  if (robot) {
+    robot.root.scale.multiplyScalar(TALL);
+    group.add(robot.root);
+  }
 
   return {
     group,
@@ -383,7 +391,18 @@ export function buildVelo(env: THREE.Texture | null): VeloView {
         v3(-0.5 - 0.1 * Math.sin(p.t * 9), 1.95, 0.1),
         p.wave,
       );
-      him.pose({
+      if (robot)
+        sitOn(robot, group, {
+          seat: v3(shake * 0.03, SEAT + 0.1 + bob, -0.3),
+          hands: [left, right],
+          feet,
+          t: p.t,
+          low: 0.18 + 0.2 * p.work - 0.2 * p.whee,
+          out: p.bank * 0.4 - sway - shake * 0.2,
+          look: p.look[0],
+          roll: 0,
+        });
+      him?.pose({
         seat: v3(shake * 0.03, SEAT + bob, -0.26),
         hands: [left, right],
         feet,

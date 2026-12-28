@@ -12,6 +12,7 @@ import {
   CANYON_STEP,
   CAVE,
   canyonAt,
+  canyonBar,
   canyonEdge,
   canyonFeet,
   canyonFloor,
@@ -19,6 +20,7 @@ import {
   canyonHold,
   canyonLine,
   canyonProfile,
+  canyonRoof,
   canyonSolids,
   canyonWater,
   caveRoof,
@@ -28,12 +30,15 @@ import {
   GRAVES,
   HALL,
   hallAt,
+  inCanyon,
   inCave,
   MOUTH,
+  MOUTH_S,
   onCanyon,
   outOfCanyon,
   POSTS,
   ROUNDS,
+  roughAt,
   SHACK,
   SPLITS,
   STREAM,
@@ -279,5 +284,40 @@ describe('flying there', () => {
 
   it('has walls as high as they say', () => {
     for (const s of every(700)) expect(wallHigh(s, 1)).toBeGreaterThan(40);
+  });
+});
+
+describe('the canyon for whoever rides freely', () => {
+  it('is entered from the passage up an even ramp', () => {
+    let last = 0;
+    for (let d = 2; d < 190; d += 4) {
+      const y = canyonFloor(MOUTH.x - d, MOUTH.z) as number;
+      expect(Math.abs(y - last)).toBeLessThan(1.8);
+      last = y;
+    }
+    expect(last).toBeGreaterThan(15);
+    expect(roughAt(MOUTH_S, 150 * Math.sign(onCanyon(MOUTH.x, MOUTH.z).off))).toBe(0);
+    expect(roughAt(MOUTH_S + 2000, 150)).toBe(1);
+  });
+
+  it('holds you between its walls or outside them, and lets you in by the passage', () => {
+    const [x, z] = besideCanyon(600, canyonEdge(600) + 6);
+    const [ix, iz] = canyonBar(x, z, 2);
+    expect(Math.abs(onCanyon(ix, iz).off)).toBeLessThanOrEqual(canyonEdge(600) - 1);
+    expect(inCanyon(ix, iz)).toBe(true);
+    const [ox, oz] = besideCanyon(600, canyonEdge(600) + 30);
+    const out = onCanyon(...canyonBar(ox, oz, 2));
+    expect(Math.abs(out.off)).toBeGreaterThan(canyonEdge(600) + 30);
+    expect(canyonBar(MOUTH.x - 80, MOUTH.z, 2)).toEqual([MOUTH.x - 80, MOUTH.z]);
+    expect(canyonBar(0, 0, 2)).toEqual([0, 0]);
+    expect(inCanyon(0, 0)).toBe(false);
+  });
+
+  it('has rock overhead only in the cave', () => {
+    const deep = besideCanyon(3800, 0);
+    expect(canyonRoof(...deep)).toBeGreaterThan((canyonFloor(...deep) as number) + 20);
+    expect(canyonRoof(...deep)).toBeLessThan(100);
+    expect(canyonRoof(...besideCanyon(600, 0))).toBe(Number.POSITIVE_INFINITY);
+    expect(canyonRoof(0, 0)).toBe(Number.POSITIVE_INFINITY);
   });
 });

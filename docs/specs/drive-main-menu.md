@@ -28,10 +28,10 @@ of their own, and most of them led back only to the Space game.
 
 ## Free roam
 
-- Nine pictures, one tap each: the lizard, the hover bikes, Petit Vélo, the megalodon, Space, Rebel town, Pirate town, the
-  hidden outpost, the mothership. Three to a row on a wide screen, five on a phone
-  held sideways, two on an upright phone, where the last one fills its row.
-- Above them: Your robot (the builder), Fights, Main menu.
+- First your ride, then where on Mars you start: `drive-free-roam.md`.
+- On the first of the two: Your robot (the builder), Other places, Fights, Main menu.
+- **Other places** has the pictures of the places with their own page: the rides on their own, Space, the
+  towns, the hidden outpost, the mothership.
 - A place loads when you point at its picture or choose it, not before: each is a whole 3D game. While you
   wait there is the red neon atom (`drive-waiting.md`).
 - **Every place leads back here** with "All places", where it had "Space" before. The Space game has it in

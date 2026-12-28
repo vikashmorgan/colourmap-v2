@@ -249,6 +249,7 @@ const yard = (s: number, off: number) =>
 /** Where the passage from the desert comes in. */
 export const MOUTH = { x: MARS_CLIFF.x - MARS_CLIFF.deep, z: CLIFF_GAP.z };
 export const MOUTH_S = onCanyon(MOUTH.x, MOUTH.z).s;
+const MOUTH_SIDE = Math.sign(onCanyon(MOUTH.x, MOUTH.z).off);
 
 /** The cave: where along the loop the canyon runs under the rock. Its end looks into the low sun. */
 export const CAVE = { from: 3235, to: 4440, rise: 47 };
@@ -411,7 +412,7 @@ const highs = (side: Side) =>
     const h = mix(cut, 58, low);
     // The side you come in by is open to the passage.
     const open = Math.abs(apart(s, MOUTH_S));
-    return onCanyon(MOUTH.x, MOUTH.z).off * side > 0 ? h * smooth(95, 210, open) : h;
+    return side === MOUTH_SIDE ? h * smooth(95, 210, open) : h;
   });
 const HIGH = { 1: highs(1), [-1]: highs(-1) } as Record<Side, number[]>;
 /** How high the wall stands on a side. */
@@ -549,9 +550,29 @@ export function wallFoot(at: number, side: Side): [number, number] {
   return [w + SCREE * room + more, w + (SCREE + CLIFF) * room + more];
 }
 
+/** Metres the ramp takes from the passage's end up to the canyon's floor, and how high it goes. */
+const RAMP = { long: 135, high: 32 };
+/** How far a place is off the ramp's sides (0 is on it), or null away from the passage. */
+function besideRamp(s: number, off: number, z: number): number | null {
+  if (Math.abs(apart(s, MOUTH_S)) > 160 || Math.sign(off) !== MOUTH_SIDE) return null;
+  return Math.max(0, Math.abs(z - MOUTH.z) - CLIFF_GAP.half) / 45;
+}
+/** The most a place may rise where you ride in from the passage; endless anywhere else. */
+function wayIn(s: number, off: number, [x, z]: [number, number]): number {
+  const beside = besideRamp(s, off, z);
+  if (beside === null) return Number.POSITIVE_INFINITY;
+  return (RAMP.high * (MOUTH.x - x)) / RAMP.long + 60 * beside ** 2;
+}
+/** How rough the open ground beside the way may be drawn: not at all on the ramp. */
+export const roughAt = (s: number, off: number): number =>
+  Math.min(1, besideRamp(s, off, besideCanyon(s, off)[1]) ?? 1);
+
 /** The land's height `off` metres to the side of the loop at `s`: dirt, scree, a wall with one
  * ledge along it, and the top. */
-export function canyonProfile(s: number, off: number): number {
+export const canyonProfile = (s: number, off: number): number =>
+  Math.min(rise(s, off), wayIn(s, off, besideCanyon(s, off)));
+
+function rise(s: number, off: number): number {
   const side: Side = off < 0 ? -1 : 1;
   const d = Math.abs(off);
   const w = canyonHalf(s);
@@ -663,7 +684,7 @@ export function canyonFloor(x: number, z: number): number | null {
   if (!inLand(x, z)) return null;
   const { s, off } = onCanyon(x, z);
   if (Math.abs(off) > canyonReach(s, off < 0 ? -1 : 1) + 12) return null;
-  return Math.max(0, canyonProfile(s, off));
+  return Math.max(0, Math.min(rise(s, off), wayIn(s, off, [x, z])));
 }
 
 /** A racer may ride this far up the scree. */
@@ -714,6 +735,42 @@ export function canyonHold(
   const [px, pz] = besideCanyon(s, side * most);
   const { yaw } = canyonAt(s);
   return { x: px, z: pz, nx: -side * Math.cos(yaw), nz: side * Math.sin(yaw) };
+}
+
+/**
+ * The canyon's walls for whoever roams Mars (docs/specs/drive-free-roam.md): closed to any height,
+ * from inside and from outside, so the one way in is the passage under the capsule wall, where they
+ * run out to nothing. Where somebody `r` wide ends up.
+ */
+export function canyonBar(x: number, z: number, r: number): [number, number] {
+  if (!inLand(x, z)) return [x, z];
+  const { s, off } = onCanyon(x, z);
+  const side: Side = off < 0 ? -1 : 1;
+  const d = Math.abs(off);
+  if (d > canyonReach(s, side)) return [x, z];
+  const crest = Math.min(canyonReach(s, side), wallFoot(s, side)[1]);
+  const mid = (canyonEdge(s) + crest) / 2;
+  const k = smooth(8, 40, wallHigh(s, side));
+  const inside = d < mid;
+  const to = mix(mid, inside ? canyonEdge(s) - r : crest + r, k);
+  if (inside ? d > to : d < to) return besideCanyon(s, side * to);
+  const pillar = inside && d < canyonEdge(s) - r ? canyonHold(x, z, r) : null;
+  return pillar ? [pillar.x, pillar.z] : [x, z];
+}
+
+/** Whether a place is down between the canyon's walls. */
+export const inCanyon = (x: number, z: number): boolean => {
+  if (!inLand(x, z)) return false;
+  const { s, off } = onCanyon(x, z);
+  return Math.abs(off) <= canyonEdge(s);
+};
+
+/** The rock over your head in the cave, from the desert floor up; endless under the open sky. */
+export function canyonRoof(x: number, z: number): number {
+  if (!inLand(x, z)) return Number.POSITIVE_INFINITY;
+  const { s, off } = onCanyon(x, z);
+  if (inCave(s) <= 0 || Math.abs(off) > caveHalf(s)) return Number.POSITIVE_INFINITY;
+  return caveRoof(s, off);
 }
 
 /**

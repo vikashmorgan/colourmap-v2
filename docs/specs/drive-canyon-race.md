@@ -15,7 +15,8 @@ to the center". "Like Abandoned Mines vibes."
 ## Getting there
 
 - **The button.** Choose your ride (your ship or a hover bike), then through the tunnel to the grid.
-- **The passage.** In the fight over Mars, fly low (under 190 m) into the passage of the capsule wall.
+- **The passage** is clear of sand from wall to wall, and at its end a ramp goes up to the canyon's
+  floor, so that in free roam any ride goes in there too (`drive-free-roam.md`). In the fight over Mars, fly low (under 190 m) into the passage of the capsule wall.
 - **Leaving** sets you down over the canyon's rim, with sky all round, back in the fight.
 
 ## The lap (6 km, two laps, ten gates)

@@ -5,13 +5,14 @@
 
 import * as THREE from 'three';
 import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
+import { yourBody } from '@/components/mothership/your-robot';
 import { dropPictures, letGo } from '@/components/space/let-go';
 import { inAir } from '@/components/space/mars-air';
 import { lightMars } from '@/components/space/mars-night';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
 import { Dust } from '@/components/space/rally-fx';
-import { START } from '@/lib/art/lizard-land';
+import { type Begin, START } from '@/lib/art/lizard-land';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import type { CrabKind } from '@/lib/art/space-crabs';
 import {
@@ -107,7 +108,13 @@ export class VeloScene {
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { autoplay?: boolean; rand?: () => number; world?: RideWorld } = {},
+    opts: {
+      autoplay?: boolean;
+      rand?: () => number;
+      begin?: Begin;
+      world?: RideWorld;
+      robot?: boolean;
+    } = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const r = new THREE.WebGLRenderer({
@@ -139,9 +146,11 @@ export class VeloScene {
     this.sun.shadow.normalBias = 0.02;
 
     this.world = opts.world ?? rideWorld();
-    this.velo = newVelo(this.world.land, START.at, START.yaw, opts.rand);
-    this.world.ground.around(...START.at, true);
-    this.bike = buildVelo(this.env);
+    const { at, yaw } = opts.begin ?? START;
+    this.velo = newVelo(this.world.land, at, yaw, opts.rand);
+    this.world.ground.around(...at, true);
+    const you = opts.robot ? yourBody(this.env, !this.phone) : undefined;
+    this.bike = buildVelo(this.env, you);
     warm(this.bike.group);
     this.dust = new Dust(this.phone ? 140 : 280);
     this.scene.add(

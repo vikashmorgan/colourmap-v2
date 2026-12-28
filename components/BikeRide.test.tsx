@@ -19,7 +19,7 @@ class FakeScene {
   dispose = vi.fn();
   constructor(
     _canvas: HTMLCanvasElement,
-    readonly opts: { bike: BikeId },
+    readonly opts: { bike: BikeId; world?: unknown; begin?: unknown },
   ) {
     if (FakeScene.broken) throw new Error('no WebGL');
     FakeScene.made.push(this);
@@ -27,7 +27,9 @@ class FakeScene {
 }
 vi.mock('@/components/ride/bike-scene', () => ({ BikeScene: FakeScene }));
 vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
-vi.mock('@/components/ride/world', () => ({ rideWorld: () => ({}) }));
+vi.mock('@/components/ride/land-of', () => ({
+  landOf: async (roam: boolean) => () => (roam ? 'mars' : 'dunes'),
+}));
 vi.mock('@/lib/my-robot', () => ({ meetRobot: async () => null }));
 
 // The garage has a test of its own: here it only hands over a bike.
@@ -170,5 +172,18 @@ describe('BikeRide', () => {
     render(<BikeRide />);
     press('Ride');
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/WebGL/));
+  });
+});
+
+describe('BikeRide, roaming freely', () => {
+  const roam = { begin: { at: [5, 6] as [number, number], yaw: 1 } };
+  it('begins at your spot with all of Mars, and leads back to the rides', async () => {
+    render(<BikeRide roam={roam} />);
+    press('Ride');
+    await waitFor(() => expect(FakeScene.made.length).toBe(1));
+    expect(FakeScene.made[0].opts).toMatchObject({ world: 'mars', begin: roam.begin });
+    const back = screen.getAllByRole('link', { name: 'Change ride' })[0];
+    expect(back.getAttribute('href')).toBe('/space-robots/roam');
+    expect(screen.queryByRole('navigation', { name: 'Your ride' })).toBeNull();
   });
 });

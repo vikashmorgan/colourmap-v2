@@ -52,12 +52,31 @@ describe('the main menu', () => {
 });
 
 describe('free roam', () => {
-  it('opens every place, and leads to your robot, the fights and back', () => {
+  const press = (name: RegExp | string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('asks for your ride first, then where you start', () => {
     render(<Roam />);
+    expect(screen.getByRole('heading').textContent).toBe('Choose your ride');
+    expect(hrefs()).toEqual(['/robot-builder', '/fights', '/space-robots']);
+    press(/^Seahorse/);
+    expect(screen.getByRole('heading').textContent).toBe('Choose where you start');
+    expect(screen.getByText('Seahorse')).toBeTruthy();
+    expect(hrefs()).toHaveLength(8);
+    expect(hrefs()).toContain('/space-robots/ride?on=seahorse&from=oasis');
+  });
+
+  it('lets you change your ride before you go', () => {
+    render(<Roam />);
+    press(/^Lizard/);
+    press('Change ride');
+    press(/^Your ship/);
+    expect(hrefs()[0]).toBe('/space-robots/ride?on=ship&from=dunes');
+  });
+
+  it('keeps the places with a page of their own', () => {
+    render(<Roam />);
+    press('Other places');
     expect(hrefs()).toEqual([
-      '/robot-builder',
-      '/fights',
-      '/space-robots',
       '/geometry-field/ride',
       '/hover-bike',
       '/petit-velo',
@@ -68,12 +87,14 @@ describe('free roam', () => {
       '/pirate-outpost',
       '/geometry-field/mothership',
     ]);
+    press('Back');
+    expect(screen.getByRole('heading').textContent).toBe('Choose your ride');
   });
 
   it('goes along the pictures with the arrow keys, not the links above them', () => {
     render(<Roam />);
     fireEvent.keyDown(screen.getByRole('main'), { key: 'ArrowRight' });
     fireEvent.keyDown(screen.getByRole('main'), { key: 'ArrowRight' });
-    expect(document.activeElement?.getAttribute('href')).toBe('/hover-bike');
+    expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Petit Vélo/);
   });
 });

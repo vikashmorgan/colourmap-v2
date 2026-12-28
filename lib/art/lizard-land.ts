@@ -12,8 +12,13 @@ import { DUNE_TILE, sandHeight } from './mars-sand';
 
 /** The dunes you may ride in: a circle, soft at its edge. */
 export const DUNES = { x: -300, z: 3300, r: 1300 };
+/** Where a ride starts, and the way it faces (0 is +z). */
+export interface Begin {
+  at: Vec2;
+  yaw: number;
+}
 /** Where you start, facing the fallen ring with the moon behind it. */
-export const START: { at: Vec2; yaw: number } = (() => {
+export const START: Begin = (() => {
   const at: Vec2 = [-640, 2590];
   return { at, yaw: Math.atan2(FALLEN_RING.x + 120 - at[0], FALLEN_RING.z - at[1]) };
 })();
@@ -59,8 +64,8 @@ export function posts(): Post[] {
   return out;
 }
 
-/** Out of every post, and back inside the dunes. */
-export function holdIn(all: Post[], p: Vec2, r: number, y = Number.NEGATIVE_INFINITY): Vec2 {
+/** Out of every post. */
+export function clearOf(all: Post[], p: Vec2, r: number, y = Number.NEGATIVE_INFINITY): Vec2 {
   let [x, z] = p;
   for (const s of all) {
     if (s.top !== undefined && y > s.top - 0.4) continue;
@@ -74,6 +79,12 @@ export function holdIn(all: Post[], p: Vec2, r: number, y = Number.NEGATIVE_INFI
     x = k ? s.x + dx * k : s.x + min;
     z = s.z + dz * k;
   }
+  return [x, z];
+}
+
+/** Out of every post, and back inside the dunes. */
+export function holdIn(all: Post[], p: Vec2, r: number, y?: number): Vec2 {
+  let [x, z] = clearOf(all, p, r, y);
   const dx = x - DUNES.x;
   const dz = z - DUNES.z;
   const d = Math.hypot(dx, dz);

@@ -9,6 +9,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { labelFace, lit } from '@/components/drive/lettering';
 import WaitLink from '@/components/WaitLink';
 import { FIGHTS_HREF } from '@/lib/art/fights';
+import { ROAM_RIDES, ROAM_SPOTS, type RoamRide, roamHref } from '@/lib/art/free-roam';
 import {
   doorFrom,
   GAME,
@@ -55,15 +56,22 @@ const CSS = `
   .sr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px }
   .sr-top h1 { margin: 0 auto 0 0 }
   .sr-pill { padding: 12px 16px; border: 1px solid rgba(255,226,180,.4); border-radius: 999px; font-size: 14px; background: rgba(20,8,6,.6) }
+  .sr button.sr-pill, .sr button.sr-place { font-family: inherit; color: inherit; cursor: pointer; touch-action: manipulation }
+  .sr button.sr-place { width: 100%; border: 0; background: none; text-align: left }
+  .sr button:focus-visible { outline: 2px solid #ffe2b4; outline-offset: 4px }
+  .sr-line { font-size: 14px }
+  @media (max-width: 640px), (max-height: 480px) { .sr-line { display: none } }
+  .sr-chosen { display: flex; align-items: center; gap: 8px; font-size: 14px }
+  .sr-chosen img { width: 56px; height: 40px; object-fit: cover; border-radius: 8px }
   .sr-pill:hover { border-color: #ffe2b4 }
-  .sr-places { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(116px, 1fr) }
+  .sr-places { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(116px, 1fr) }
   .sr-place { position: relative; display: grid; align-content: end; gap: 4px; height: 100%; padding: 12px 16px; border-radius: 16px; overflow: hidden }
   .sr .sr-place:focus-visible { outline-offset: -4px }
   .sr-place img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 600ms ease-out }
   .sr-place::after { content: ''; position: absolute; inset: 30% 0 0; background: linear-gradient(rgba(11,5,4,0), rgba(11,5,4,.9)) }
   .sr-place span { position: relative; z-index: 1 }
   .sr-place:hover img, .sr-place:focus-visible img { transform: scale(1.04) }
-  @media (orientation: landscape) and (max-height: 440px) { .sr-places { grid-template-columns: repeat(5, minmax(0, 1fr)) } }
+  @media (orientation: landscape) and (max-height: 440px) { .sr-places { grid-auto-rows: minmax(104px, 1fr) } }
   @media (orientation: portrait) { .sr-places { grid-template-columns: repeat(2, minmax(0, 1fr)) } .sr-places li:last-child:nth-child(odd) { grid-column: 1 / -1 } .sr-top h1 { flex-basis: 100% } }
   @media (prefers-reduced-motion: reduce) { .sr-place img { transition: none } }
 `;
@@ -129,10 +137,21 @@ export default function SpaceRobots() {
   );
 }
 
-/** Every place you can roam, a picture each; one tap and you are there. */
+type Step = 'ride' | 'spot' | 'places';
+const TITLES: Record<Step, string> = {
+  ride: 'Choose your ride',
+  spot: 'Choose where you start',
+  places: 'Other places',
+};
+
+/** Free roam: what you ride, then where on Mars you start (docs/specs/drive-free-roam.md). */
 export function Roam() {
   const page = useRef<HTMLElement>(null);
-  useEffect(() => page.current?.focus(), []);
+  const [step, setStep] = useState<Step>('ride');
+  const [on, setOn] = useState<RoamRide>('bike');
+  const ride = ROAM_RIDES.find((r) => r.id === on) as (typeof ROAM_RIDES)[number];
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each step starts at its top, ready for the arrow keys
+  useEffect(() => page.current?.focus(), [step]);
   return (
     <main
       ref={page}
@@ -145,26 +164,79 @@ export function Roam() {
       <style>{CSS}</style>
       <div className="sr-roam">
         <header className="sr-top">
-          <h1 style={lit(32)}>Free roam</h1>
-          <WaitLink href="/robot-builder" line="Your robot" className="sr-pill">
-            Your robot
-          </WaitLink>
-          <WaitLink href={FIGHTS_HREF} line="Fights" className="sr-pill">
-            Fights
-          </WaitLink>
-          <WaitLink href={MENU_HREF} line="Main menu" className="sr-pill">
-            Main menu
-          </WaitLink>
+          <h1 style={lit(32)}>{TITLES[step]}</h1>
+          {step === 'ride' ? (
+            <>
+              <WaitLink href="/robot-builder" line="Your robot" className="sr-pill">
+                Your robot
+              </WaitLink>
+              <button type="button" className="sr-pill" onClick={() => setStep('places')}>
+                Other places
+              </button>
+              <WaitLink href={FIGHTS_HREF} line="Fights" className="sr-pill">
+                Fights
+              </WaitLink>
+              <WaitLink href={MENU_HREF} line="Main menu" className="sr-pill">
+                Main menu
+              </WaitLink>
+            </>
+          ) : (
+            <>
+              {step === 'spot' && (
+                <span className="sr-chosen">
+                  <img src={ride.picture} alt="" />
+                  {ride.name}
+                </span>
+              )}
+              <button type="button" className="sr-pill" onClick={() => setStep('ride')}>
+                {step === 'spot' ? 'Change ride' : 'Back'}
+              </button>
+            </>
+          )}
         </header>
-        <ul className="sr-places">
-          {PLACES.map((p) => (
-            <li key={p.href}>
-              <Door place={p} />
-            </li>
-          ))}
+        <ul className="sr-places" key={step}>
+          {step === 'ride' &&
+            ROAM_RIDES.map((r) => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  data-door
+                  className="sr-place"
+                  aria-label={`${r.name}: ${r.line}`}
+                  onClick={() => {
+                    setOn(r.id);
+                    setStep('spot');
+                  }}
+                >
+                  <Face {...r} />
+                </button>
+              </li>
+            ))}
+          {step === 'spot' &&
+            ROAM_SPOTS.map((s) => (
+              <li key={s.id}>
+                <Door place={{ ...s, href: roamHref(on, s.id) }} />
+              </li>
+            ))}
+          {step === 'places' &&
+            PLACES.map((p) => (
+              <li key={p.href}>
+                <Door place={p} />
+              </li>
+            ))}
         </ul>
       </div>
     </main>
+  );
+}
+
+function Face({ picture, name, line }: Pick<Place, 'picture' | 'name' | 'line'>) {
+  return (
+    <>
+      <img src={picture} alt="" />
+      <span style={lit('clamp(20px, 1.8vw, 32px)', true)}>{name}</span>
+      <span className="sr-line">{line}</span>
+    </>
   );
 }
 
@@ -178,9 +250,7 @@ function Door({ place }: { place: Place }) {
       className="sr-place"
       aria-label={`${place.name}: ${place.line}`}
     >
-      <img src={place.picture} alt="" />
-      <span style={lit('clamp(20px, 1.8vw, 32px)', true)}>{place.name}</span>
-      <span style={{ fontSize: 14 }}>{place.line}</span>
+      <Face {...place} />
     </WaitLink>
   );
 }

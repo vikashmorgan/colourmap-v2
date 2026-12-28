@@ -177,7 +177,7 @@ export function cliffCity(): THREE.Group {
     const ore = i === 0 ? ('z1' as const) : ('z0' as const);
     later(() => {
       const m = new THREE.Mesh(
-        cliffSlab({ ...slab, ore }, sun, shades, spills, i === 0 ? 70 : 26),
+        cliffSlab({ ...slab, ore, way: ore }, sun, shades, spills, i === 0 ? 70 : 26),
         rock,
       );
       m.userData.rock = true;

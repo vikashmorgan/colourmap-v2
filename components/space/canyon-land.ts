@@ -31,6 +31,7 @@ import {
   hallAt,
   inCave,
   PORTALS,
+  roughAt,
   roundCanyon,
   SCREE,
   SHACK,
@@ -475,7 +476,8 @@ function corner(s: number, off: number): { p: [number, number, number]; rock: nu
   const back = wall * carve(x, y, z) * smoothstep(wallHigh(s, side), 10, 60);
   const [px, pz] = besideCanyon(s, off + side * back);
   const lumps = d > w * 0.9 && d < a ? 2.6 * (drift(x * 0.16, z * 0.16) - 0.45) : 0;
-  const mesa = d > b ? 9 * (drift(x * 0.03, z * 0.03) - 0.5) * smoothstep(d, b, b + 30) : 0;
+  const mesa =
+    d > b ? 9 * (drift(x * 0.03, z * 0.03) - 0.5) * smoothstep(d, b, b + 30) * roughAt(s, off) : 0;
   // Marked under 0 where still water may lie.
   const wet = s > MIRROR.from && s < HALL.to + 30 && d < w ? 1 : 0;
   return { p: [px, y + lumps + mesa, pz], rock: smoothstep(d, w + 4, a + 2) - wet };

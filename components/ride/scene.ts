@@ -36,7 +36,7 @@ import {
   stepStroll,
 } from '@/lib/art/dali-stroll';
 import { type Gait, idleAt, PLAN } from '@/lib/art/lizard';
-import { holdIn, START } from '@/lib/art/lizard-land';
+import { type Begin, clearOf, START } from '@/lib/art/lizard-land';
 import {
   type Action,
   act,
@@ -63,6 +63,7 @@ import {
   RUN,
   STILL,
   standUp,
+  startOn,
   stepRide,
   swapGun,
   takeEvents,
@@ -191,7 +192,7 @@ export class RideScene {
     floor: (x, z) => this.world.land.floor(x, z),
     hold: (p, r, y) => {
       const { floor, hold } = this.world.land;
-      return holdIn(
+      return clearOf(
         this.alone
           ? []
           : [
@@ -300,6 +301,9 @@ export class RideScene {
       cape?: MainCape;
       /** The dunes, when they were made before (first-picture.ts). */
       world?: RideWorld;
+      /** Free roam: where you start on Mars, and on what. */
+      begin?: Begin;
+      on?: 'lizard' | 'snail' | 'foot';
     } = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
@@ -335,15 +339,16 @@ export class RideScene {
     this.world = opts.world ?? rideWorld({ hours: !opts.alone });
     this.scene.add(this.world.group);
     // The story's desert and the game with the waves have no road.
-    if (!opts.game && !opts.alone) {
+    if (!opts.game && !opts.alone && !opts.begin) {
       this.trail = new RideTrail(this.world.ground, this.env, this.phone ? 0 : SHADE);
       this.scene.add(this.trail.group);
       if (opts.trail) this.begin = TRAIL_HEAD;
     }
-    const { at, yaw } = opts.alone ?? this.begin;
+    const { at, yaw } = opts.alone ?? opts.begin ?? this.begin;
     this.ride = newRide(this.world.land, at, yaw, opts.rand, opts.game ?? !!opts.alone);
     this.alone = !!opts.alone;
     if (this.alone) this.goAlone();
+    if (opts.on) startOn(this.ride, opts.on, at, yaw, this.world.land);
     this.world.ground.around(...at, true);
 
     this.lizard = buildLizard(this.env);
