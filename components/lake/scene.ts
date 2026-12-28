@@ -9,7 +9,7 @@ import { crocodileJack, idle, JACK_POSES } from '@/components/croc/jack';
 import { groundBlob } from '@/components/drive/vehicles';
 import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { onFoot } from '@/components/mothership/tumble';
-import { letGo } from '@/components/space/let-go';
+import { dropPictures, letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
 import { later, Slices } from '@/components/space/slices';
 import { Walker as Feet } from '@/components/space/walker';
@@ -473,6 +473,7 @@ export class LakeScene {
 
   dispose() {
     this.gone = true;
+    dropPictures(this.renderer, this.scene);
     cancelAnimationFrame(this.raf);
     this.building = null;
     this.you.dispose();

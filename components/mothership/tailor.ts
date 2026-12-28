@@ -386,9 +386,18 @@ export function strap(
 export function plate(
   outline: Point[],
   on: (x: number, y: number, off: number) => THREE.Vector3,
-  { off = 0.004, thick = 0.008, bevel = 0.003, fine = 0.03, cuts = 5 } = {},
+  {
+    off = 0.004,
+    thick = 0.008,
+    bevel = 0.003,
+    fine = 0.03,
+    cuts = 5,
+    holes = [] as Point[][],
+  } = {},
 ): THREE.BufferGeometry {
-  const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
+  const path = (line: Point[]) => line.map(([x, y]) => new THREE.Vector2(x, y));
+  const shape = new THREE.Shape(path(outline));
+  shape.holes = holes.map((hole) => new THREE.Path(path(hole)));
   const cut = new THREE.ExtrudeGeometry(shape, {
     depth: thick,
     bevelThickness: bevel,

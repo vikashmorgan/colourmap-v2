@@ -1,0 +1,95 @@
+/**
+ * A hover bike in the Mars Rally (docs/specs/drive-bike.md, "In the Mars Rally"): the same bike with
+ * your robot on it, where your ship would be. The race's own rules drive it.
+ */
+
+import * as THREE from 'three';
+import { yourBody, yourCape } from '@/components/mothership/your-robot';
+import { type BikeBeam, bikeBeam } from '@/components/ride/bike-beam';
+import type { BikeView } from '@/components/ride/bike-kit';
+import { buildHoverBike } from '@/components/ride/hover-bike';
+import { hangs, type Lean, needs, stepLean, upright } from '@/lib/art/bike-lean';
+import { type BikeCoat, type BikeId, loadCoat } from '@/lib/art/bikes';
+import { RACERS, type Racer } from '@/lib/art/space-rally';
+import { inAir } from './mars-air';
+
+/** How far its underside is over the sand, against the ship's own height there (m). */
+const OVER = 0.6;
+/** How much more of the sky its paint throws back than on the dunes. */
+const BACKLIT = 2.4;
+/** Metres a second at which its rider lies lowest. */
+const FAST = 130;
+/** How hard a curve the wheel right over asks for (radians a second). */
+const STEERS = 0.3;
+
+export class RallyBike {
+  readonly group = new THREE.Group();
+  private view: BikeView;
+  private beam: BikeBeam;
+  private cape: ReturnType<typeof yourCape>;
+  private burn = 0;
+  private boost = 0;
+  private lean: Lean = upright();
+
+  constructor(
+    readonly id: BikeId,
+    env: THREE.Texture | null,
+    fine: boolean,
+    readonly coat: BikeCoat = loadCoat(id),
+  ) {
+    this.view = buildHoverBike(env, fine, id, coat);
+    this.beam = bikeBeam(this.view);
+    const body = yourBody(env, fine);
+    this.view.seat(body);
+    this.view.update({ t: 0, burn: 0, boost: 0, steer: 0, lean: 0.3, roll: 0, bank: 0, look: 0 });
+    this.cape = yourCape(body, env, fine);
+    this.group.add(this.view.group);
+    this.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const m = o.material as THREE.Material;
+      if (!(m instanceof THREE.MeshStandardMaterial) || m.transparent || m.userData.air) return;
+      inAir(m, { ownSand: true });
+      // You mostly look at its back, against the low sun.
+      m.envMapIntensity *= BACKLIT;
+    });
+    this.group.visible = false;
+  }
+
+  /** Whether this is still that bike, in the paint and parts you gave it. */
+  is(id: BikeId) {
+    return this.id === id && JSON.stringify(this.coat) === JSON.stringify(loadCoat(id));
+  }
+
+  /** `c` null puts it away. `turn` is the wheel, + to the right; `inside` when you look from its seat. */
+  update(c: Racer | null, t: number, dt: number, turn: number, inside: boolean) {
+    this.group.visible = !!c && !inside;
+    if (!c || inside) return;
+    const soft = 1 - Math.exp(-7 * dt);
+    const pace = Math.min(1.2, c.speed / FAST);
+    this.burn += (0.15 + 0.7 * Math.min(1, pace) - this.burn) * soft;
+    this.boost += ((c.flame ? 1 : 0) - this.boost) * soft;
+    // Your robot goes over with the wheel; the bike with the race's own lean, which comes after.
+    stepLean(this.lean, needs(c.speed, -turn * STEERS), -c.roll, dt);
+    this.lean.bike = -c.roll;
+    this.group.position.set(...c.pos);
+    // Leaning, its lower jet stays off the sand.
+    this.group.position.y += OVER - RACERS.you.ride + Math.abs(Math.sin(c.roll)) * 0.62;
+    this.group.rotation.set(-c.pitch, c.yaw, c.roll, 'YXZ');
+    this.view.update({
+      t,
+      burn: this.burn,
+      boost: this.boost,
+      steer: -turn,
+      lean: 0.24 + 0.16 * pace + 0.12 * this.boost,
+      roll: -c.roll,
+      bank: hangs(this.lean),
+      look: -turn * 0.3,
+    });
+    this.beam.update(this.burn + 0.5 * this.boost);
+    this.cape?.(dt, (_x, z) => (z < -0.7 ? 1.18 : 0.52));
+  }
+
+  dispose() {
+    this.view.dispose();
+  }
+}

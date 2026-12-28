@@ -7,6 +7,7 @@ const FakeScene = vi.hoisted(() => {
   return class FakeScene {
     static made: FakeScene[] = [];
     static broken = false;
+    start = vi.fn();
     pad = { turn: 0, climb: 0, fire: false, boost: false };
     battle = { crafts: [{ player: true, pos: [10, 20, 30] }] };
     aim: { name: string; pos: number[] } | null = null;
@@ -30,6 +31,7 @@ const FakeScene = vi.hoisted(() => {
 });
 type FakeScene = InstanceType<typeof FakeScene>;
 vi.mock('@/components/space/scene', () => ({ SpaceScene: FakeScene, VIEWS: [] }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 vi.mock('@/components/space/mars-below', () => ({ MARS_BELOW: { dir: { x: 0, y: 0, z: 1 } } }));
 
 import StoryFight, { OFF_FOR, POINT_AWAY, TIMES } from './StoryFight';

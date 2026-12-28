@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { hullMaterial } from '@/components/drive/vehicles';
 import { SHIP_COLOURS, type ShipWear } from '@/lib/art/space-paint';
+import { dropPictures, letGo } from './let-go';
 import { spaceEnv } from './props';
 import { shipHull, weather } from './ship-paint';
 
@@ -47,15 +48,15 @@ export function drawBalls(wear: ShipWear): string {
   cam.position.z = 5;
   r.render(scene, cam);
   const url = r.domElement.toDataURL('image/webp', 0.9);
+  dropPictures(r, scene);
   scene.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     o.geometry.dispose();
     o.material.dispose();
   });
   env.dispose();
-  r.dispose();
-  // Phones allow only a few live contexts: give this one back at once.
-  r.forceContextLoss();
+  // Phones allow only a few live contexts: this one is given back.
+  letGo(r);
   return url;
 }
 

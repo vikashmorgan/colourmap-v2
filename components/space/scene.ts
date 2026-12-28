@@ -110,6 +110,7 @@ import {
   newRally,
   RACERS,
   type Rally,
+  type RallyRide,
   type RallyStatus,
   rallyStatus,
   shipFollows,
@@ -150,10 +151,11 @@ import { GoldShot } from './gold-shot';
 import { GroundLight } from './ground-light';
 import type { JungleView } from './jungle';
 import { type GateView, launchGate } from './launch-gate';
-import { letGo } from './let-go';
-import { AIR } from './mars-air';
+import { dropPictures, letGo } from './let-go';
+import { AIR, setHour } from './mars-air';
 import { MARS_BELOW, marsBelow } from './mars-below';
 import { marsArchGate } from './mars-gates';
+import { lightMars } from './mars-night';
 import {
   MARS_FOG,
   MARS_SKY,
@@ -191,6 +193,7 @@ import {
   turnPortal,
 } from './props';
 import { RallyView } from './rally';
+import { RallyBike } from './rally-bike';
 import { Rays } from './rays';
 import { cutPortal, cutStation, hoop, PORTAL_CUTS, STATION_CUTS, type StationCut } from './rings';
 import { type RockField, rockField } from './rocks';
@@ -353,6 +356,11 @@ export const CHASE = { back: 11, up: 3.6, ahead: 40 };
 /** The old, farther chase camera (the Far view), and where the cockpit eye sits on your ship. */
 export const FAR = { back: 15, up: 4.6, ahead: 40 };
 export const COCKPIT = { up: 0.9, ahead: 1.2 };
+/** Behind the hover bike, which is smaller than a ship: closer. */
+const BIKE_CHASE = {
+  chase: { back: 6, up: 2, ahead: 34 },
+  far: { back: 8.4, up: 3, ahead: 38 },
+};
 /** The camera on boost falls back and widens; in a turn it swings out; a hit shakes it. */
 export const SPRING = {
   boostBack: 3,
@@ -414,9 +422,9 @@ export class SpaceScene {
   onStatus: (s: SpaceStatus) => void = () => {};
   onMark: (m: LockMark) => void = () => {};
 
-  private renderer: THREE.WebGLRenderer;
-  private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(60, 1, 0.5, 12000);
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(60, 1, 0.5, 12000);
   /** What shiny things mirror in each place, and the one for here. */
   private mirrors: Mirrors;
   private env: THREE.Texture | null = null;
@@ -491,6 +499,9 @@ export class SpaceScene {
   private rallyView: RallyView | null = null;
   rally: Rally | null = null;
   private rallyNext = false;
+  /** What you race on, and the hover bike once you chose one. */
+  private rallyRide: RallyRide = 'ship';
+  private rallyBike: RallyBike | null = null;
   private rallyRest = 0;
   /** Leaving your mothership: seconds since the launch tunnel showed (-1 when not), pictures still to
    * draw before it starts, who waits for that, and the gate on your carrier's prow. */
@@ -1270,9 +1281,13 @@ export class SpaceScene {
       this.camera.rotateY(-MENU_GAP * this.camera.aspect);
   }
 
-  /** Down to the sand for the Mars Rally: through the tunnel first when the fight is in space. */
-  startRally() {
+  /**
+   * Down to the sand for the Mars Rally: through the tunnel first when the fight is in space. `ride`
+   * is what you race on; left out, the one you had.
+   */
+  startRally(ride: RallyRide = this.rallyRide) {
     if (this.tunnelAt >= 0 || (this.rally && this.rally.phase !== 'done')) return;
+    this.rallyRide = ride;
     this.showing = null;
     if (this.place !== 'mars') {
       this.rallyNext = true;
@@ -1285,6 +1300,12 @@ export class SpaceScene {
     b.lock = null;
     b.chasers = 0;
     b.repairing = false;
+    if (this.rallyRide !== 'ship' && !this.rallyBike?.is(this.rallyRide)) {
+      if (this.rallyBike) this.scene.remove(this.rallyBike.group);
+      this.rallyBike?.dispose();
+      this.rallyBike = new RallyBike(this.rallyRide, this.env, !this.phone);
+      this.scene.add(this.rallyBike.group);
+    }
     this.rally = newRally();
     shipFollows(playerOf(b), yourRacer(this.rally));
     this.trails.clear();
@@ -1318,7 +1339,8 @@ export class SpaceScene {
     const b = this.battle;
     const you = playerOf(b);
     // A faster ship is a little faster on the sand too, never so much that it decides the race.
-    stepRally(rally, this.pad, dt, 1 + (traitsOf(you.kind).speed - 1) * 0.3);
+    const quick = this.rallyRide !== 'ship' ? 1 : 1 + (traitsOf(you.kind).speed - 1) * 0.3;
+    stepRally(rally, this.pad, dt, quick);
     const was = you.pos;
     shipFollows(you, yourRacer(rally));
     // Lifted back to the track: the view goes with you.
@@ -1741,9 +1763,15 @@ export class SpaceScene {
    * over Mars the ships' haze, which takes the sky's colour wherever you look. */
   private lightSky() {
     if (this.battle.place === 'mars') {
+      lightMars(this.scene, this.sun, this.fill);
+      this.shineShips(1 - 0.72 * AIR.uNight.value);
       this.mars?.haze(this.camera, (this.scene.fog as THREE.FogExp2).color);
       return;
     }
+    // Night is the desert's own: nowhere else reads its hour.
+    setHour(0);
+    this.shineShips(1);
+    this.scene.environmentIntensity = 1;
     if (this.battle.place === 'jungle') {
       const way = this.camera.getWorldDirection(new THREE.Vector3());
       this.jungle?.haze(way, (this.scene.fog as THREE.FogExp2).color);
@@ -1767,6 +1795,21 @@ export class SpaceScene {
     this.sun.position.copy(dir).multiplyScalar(100);
     this.sun.intensity = SPACE_SUN * (1 - 0.72 * gone);
     this.clocks.space?.sunlight(dir, 1 - 0.72 * gone);
+  }
+
+  /** Ships mirror the place by day (place-light.ts): at night less of it is left on their chrome. */
+  private shineShips(k: number) {
+    const now = Math.round(k * 32) / 32;
+    for (const { group } of this.views.values()) {
+      if ((group.userData.shine ?? 1) === now) continue;
+      group.userData.shine = now;
+      group.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (!(m instanceof THREE.MeshStandardMaterial)) return;
+        m.userData.shine ??= m.envMapIntensity;
+        m.envMapIntensity = m.userData.shine * now;
+      });
+    }
   }
 
   private placeCraft(c: Craft, v: FighterView, dt: number) {
@@ -1809,8 +1852,16 @@ export class SpaceScene {
 
   private draw(dt: number) {
     const b = this.battle;
-    // While you race, the fight waits out of sight.
-    const flying = this.rally ? [playerOf(b)] : b.crafts;
+    // While you race, the fight waits out of sight, and your ship too when you ride the bike.
+    const biking = this.onBike();
+    const flying = biking ? [] : this.rally ? [playerOf(b)] : b.crafts;
+    this.rallyBike?.update(
+      biking && this.rally ? yourRacer(this.rally) : null,
+      this.t,
+      dt,
+      this.pad.turn,
+      this.view === 'cockpit',
+    );
     for (const c of b.crafts) {
       const v = this.views.get(c.id);
       if (!v) continue;
@@ -2020,6 +2071,11 @@ export class SpaceScene {
     this.blasts.burst(at, size, life);
   }
 
+  /** You race, and on the hover bike. */
+  private onBike(): boolean {
+    return !!this.rally && this.rallyRide !== 'ship';
+  }
+
   private target(): { pos: THREE.Vector3; look: THREE.Vector3 } {
     const you = playerOf(this.battle);
     const f = new THREE.Vector3(...forwardOf(you.yaw, you.pitch));
@@ -2029,7 +2085,7 @@ export class SpaceScene {
       const eye = p.clone().addScaledVector(f, COCKPIT.ahead).addScaledVector(up, COCKPIT.up);
       return { pos: eye, look: eye.clone().addScaledVector(f, 60) };
     }
-    const c = this.view === 'far' ? FAR : CHASE;
+    const c = this.onBike() ? BIKE_CHASE[this.view] : this.view === 'far' ? FAR : CHASE;
     const right = new THREE.Vector3(-Math.cos(you.yaw), 0, Math.sin(you.yaw));
     return {
       pos: p
@@ -2241,6 +2297,7 @@ export class SpaceScene {
   }
 
   dispose() {
+    dropPictures(this.renderer, this.scene);
     cancelAnimationFrame(this.raf);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.refill);
     this.sound.dispose();
@@ -2256,6 +2313,7 @@ export class SpaceScene {
     };
     this.scene.traverse(drop);
     this.dive.scene.traverse(drop);
+    this.rallyBike?.dispose();
     this.mirrors.dispose();
     this.glow.dispose();
     letGo(this.renderer);

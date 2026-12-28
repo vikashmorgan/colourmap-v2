@@ -272,4 +272,5 @@ important". So a town is composed as you walk in it, not only in its pictures.
   rest, on the sand itself, and turn their heads to you. The nearest three are drawn, two on a phone. The
   sun is behind them, so the one you come near has a little lamplight on them. Nobody of the crowd stands
   in their spot.
+- The way in from the dunes is the trail to the Rebel town (`drive-trails.md`).
 - Next, once the look is settled: a light outline of each town on Mars with a way in.

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { letGo, onlyOnCard } from './let-go';
+import { dropPictures, letGo, onlyOnCard } from './let-go';
 
 const fake = () => {
   const domElement = document.createElement('canvas');
@@ -59,5 +59,30 @@ describe('shapes only the graphics card keeps', () => {
     onlyOnCard(box);
     position.onUploadCallback();
     expect(position.array.length).toBe(72);
+  });
+});
+
+describe('pictures that outlive a place', () => {
+  it('lets every renderer go of them, so that none is kept with its page', () => {
+    const [shared, noise, own] = [new THREE.Texture(), new THREE.Texture(), new THREE.Texture()];
+    const [shiny, plain] = [new THREE.MeshStandardMaterial(), new THREE.MeshBasicMaterial()];
+    const uniforms = {
+      dfgLUT: { value: shared },
+      uNoise: { value: [noise, null] },
+      uT: { value: 3 },
+    };
+    const known = new Map<THREE.Material, object>([[shiny, { uniforms }]]);
+    const renderer = { properties: { get: (m: THREE.Material) => known.get(m) ?? {} } };
+    const scene = new THREE.Scene().add(
+      new THREE.Mesh(new THREE.BufferGeometry(), [shiny, plain]),
+      new THREE.Object3D(),
+    );
+    const dropped: THREE.Texture[] = [];
+    for (const t of [shared, noise, own])
+      t.addEventListener('dispose', () => {
+        dropped.push(t);
+      });
+    dropPictures(renderer as unknown as THREE.WebGLRenderer, scene);
+    expect(dropped).toEqual([shared, noise]);
   });
 });

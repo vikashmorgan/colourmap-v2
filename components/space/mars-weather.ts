@@ -60,6 +60,7 @@ export function stormWall(): THREE.InstancedMesh {
           vec3 dark = mix(vec3(0.30, 0.13, 0.075), vec3(0.80, 0.44, 0.22), clamp(round * 0.8 + 0.35 * u, 0.0, 1.0));
           vec3 c = mix(dark, lit, front);
           c += vec3(1.0, 0.62, 0.26) * pow(toSun, 6.0) * (0.12 + 0.3 * u);
+          c = marsLit(c);
           c = mix(c, marsSky(normalize(vec3(d.x, max(d.y, 0.02), d.z))), 0.45 * marsHaze(vW));
           gl_FragColor = vec4(c, a);
         }`,
@@ -135,7 +136,7 @@ export function spindrift(n = 340): THREE.Mesh {
           if (a < 0.004) discard;
           float toSun = max(dot(normalize(vW - cameraPosition), uSun), 0.0);
           vec3 c = mix(vec3(0.93, 0.66, 0.41), vec3(1.0, 0.84, 0.56), pow(toSun, 3.0));
-          gl_FragColor = vec4(marsAir(c, vW), a);
+          gl_FragColor = vec4(marsAir(marsLit(c), vW), a);
         }`,
       transparent: true,
       depthWrite: false,

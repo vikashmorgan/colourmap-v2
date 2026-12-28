@@ -20,6 +20,8 @@ import {
 } from 'react';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useHintLine, useKeyName } from '@/components/keys/use-keys';
+import BikeGarage from '@/components/ride/BikeGarage';
+import RideChoice from '@/components/ride/RideChoice';
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
 import LaunchRush, { endRush, rushing } from '@/components/space/LaunchRush';
@@ -28,6 +30,7 @@ import { ShipPaint, type ShipPart } from '@/components/space/ShipPaint';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
 import { loadMusic, loadMuted, type MusicChoice, nextMusic } from '@/components/space/sound';
 import { WeaponRings } from '@/components/space/WeaponRings';
+import { loadBike } from '@/lib/art/bikes';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import {
@@ -54,8 +57,9 @@ import {
 } from '@/lib/art/space-design';
 import { CREW } from '@/lib/art/space-mission';
 import { type ShipLook, shipLook } from '@/lib/art/space-paint';
-import type { RallyStatus } from '@/lib/art/space-rally';
+import { RALLY_RIDES, type RallyRide, type RallyStatus } from '@/lib/art/space-rally';
 import { ROAM_HREF } from '@/lib/art/space-robots';
+import { standStill } from '@/lib/art/stand-still';
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
@@ -571,11 +575,25 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     closeMenu();
     sceneRef.current?.depart();
   };
-  /** Down to Mars and onto the grid, from the launch menu or in the middle of a fight. */
-  const race = () => {
+  /** The race begins with a choice: your ship or a hover bike. */
+  const [ride, setRide] = useState<RallyRide>('ship');
+  const [riding, setRiding] = useState<'choice' | 'garage' | null>(null);
+  // The battle stands still while you are in the garage.
+  useEffect(() => {
+    if (riding !== 'garage') return;
+    standStill(true);
+    return () => standStill(false);
+  }, [riding]);
+  const chooseRide = () => {
     setMenu(false);
+    setRiding('choice');
+  };
+  /** Down to Mars and onto the grid, from the launch menu or in the middle of a fight. */
+  const race = (on: RallyRide = ride) => {
+    setRiding(null);
+    setRide(on);
     if (launchingRef.current) closeMenu();
-    sceneRef.current?.startRally();
+    sceneRef.current?.startRally(on);
   };
   const leaveRace = () => {
     setMenu(false);
@@ -933,7 +951,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
             )}
             <button
               type="button"
-              onClick={rally ? leaveRace : race}
+              onClick={rally ? leaveRace : chooseRide}
               style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
             >
               {rally ? 'Leave the race' : 'Mars Rally'}
@@ -1209,7 +1227,30 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         )}
       </div>
 
-      {rally?.phase === 'done' && <RallyCard race={rally} onAgain={race} onLeave={leaveRace} />}
+      {riding === 'choice' && (
+        <RideChoice
+          title="Choose your ride"
+          rides={RALLY_RIDES}
+          on={ride === 'ship' ? 'ship' : 'bike'}
+          onPick={(id) => (id === 'ship' ? race('ship') : setRiding('garage'))}
+          onBack={() => setRiding(null)}
+        />
+      )}
+      {riding === 'garage' && (
+        <BikeGarage
+          bike={loadBike()}
+          go="Race"
+          onGo={race}
+          leave={
+            <button type="button" className="rb-pill" onClick={() => setRiding('choice')}>
+              Back
+            </button>
+          }
+        />
+      )}
+      {rally?.phase === 'done' && (
+        <RallyCard race={rally} onAgain={() => race()} onLeave={leaveRace} />
+      )}
       {message && !designing && (
         <div
           style={{
@@ -1254,7 +1295,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           onSpin={(dx, dy, dt) => sceneRef.current?.spinShip(dx, dy, dt)}
           onLetGo={() => sceneRef.current?.letGoShip()}
           onLaunch={launch}
-          onRace={race}
+          onRace={chooseRide}
         />
       )}
 

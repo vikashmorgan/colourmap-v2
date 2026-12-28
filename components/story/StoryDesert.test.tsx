@@ -47,6 +47,11 @@ class FakeScene {
   }
 }
 vi.mock('./story-scene', () => ({ StoryScene: FakeScene }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
+const rideWorld = vi.fn((_o?: { hours?: boolean }) => ({}));
+vi.mock('@/components/ride/world', () => ({
+  rideWorld: (o?: { hours?: boolean }) => rideWorld(o),
+}));
 
 import StoryDesert, { follow } from './StoryDesert';
 
@@ -94,6 +99,11 @@ describe('the desert', () => {
     expect(
       screen.getByRole('button', { name: `Change weapon, now ${weaponName('machine')}` }),
     ).toBeTruthy();
+  });
+
+  it('keeps its own evening, whatever the hour is on Mars', async () => {
+    await mount();
+    expect(rideWorld).toHaveBeenLastCalledWith({ hours: false });
   });
 
   it('says to walk any way you like while there is nowhere you have to go', async () => {

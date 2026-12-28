@@ -29,6 +29,7 @@ class FakeScene {
   }
 }
 vi.mock('./outpost-scene', () => ({ OutpostScene: FakeScene }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 
 import StoryOutpost from './StoryOutpost';
 

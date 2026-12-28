@@ -26,6 +26,12 @@ export const PLACES: Place[] = [
     picture: picture('lizard'),
   },
   {
+    href: '/hover-bike',
+    name: 'Hover bikes',
+    line: 'Nine bikes, no wheels',
+    picture: '/space-robots/bikes/cruiser.webp',
+  },
+  {
     href: '/petit-velo',
     name: 'Petit Vélo',
     line: 'Pedal the dunes',

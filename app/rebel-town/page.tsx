@@ -9,6 +9,11 @@ export const metadata: Metadata = {
     'Walk down the street of the Rebel town on Mars, to the market under the crashed ship.',
 };
 
-export default function RebelTownPage() {
-  return <TownWalk side="rebel" />;
+export default async function RebelTownPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string }>;
+}) {
+  // From the trail the town opens out of blown sand (docs/specs/drive-trails.md).
+  return <TownWalk side="rebel" fromTrail={(await searchParams).from === 'trail'} />;
 }

@@ -39,7 +39,7 @@ import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/spac
 import { onFoot } from '@/components/mothership/tumble';
 import { buildPirate, type PirateView } from '@/components/pirates/crew';
 import { buildFighter, type FighterView } from '@/components/space/fighters';
-import { letGo } from '@/components/space/let-go';
+import { dropPictures, letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
 import { Walker } from '@/components/space/walker';
 import { DOOR } from '@/lib/art/dali-stroll';
@@ -750,6 +750,7 @@ export class MothershipScene {
   }
 
   dispose() {
+    dropPictures(this.renderer, this.scene);
     cancelAnimationFrame(this.raf);
     for (const r of this.rebels) r.v.dispose();
     for (const v of this.pirates) v.dispose();

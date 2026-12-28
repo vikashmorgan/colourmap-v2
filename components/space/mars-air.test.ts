@@ -33,6 +33,18 @@ describe('the one Mars air', () => {
     expect([AIR.uDusk.value, AIR.uGloom.value]).toEqual([0, 0]);
   });
 
+  it('keeps a town’s own sky apart from the hour out in the desert', () => {
+    setMood('rebel');
+    stepAir(0, 1);
+    expect(AIR.uDusk.value).toBe(1);
+    expect(AIR.uNight.value).toBe(1);
+    // A town gives no hour of its own, so the desert's night does not follow you in.
+    stepAir(0);
+    expect(AIR.uDusk.value).toBe(1);
+    expect([AIR.uNight.value, AIR.uSunset.value, AIR.uGreen.value]).toEqual([0, 0, 0]);
+    setMood(null);
+  });
+
   it('gives ships gold haze toward the sun and dark haze away from it', () => {
     stepAir(0);
     const sun = new THREE.Vector3(...MARS_SUN);

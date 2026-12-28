@@ -20,13 +20,13 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-
 import {
   buildVehicle,
   fireMaterial,
   glowSprite,
   type VehicleView,
 } from '@/components/drive/vehicles';
+import { dropPictures, letGo } from '@/components/space/let-go';
 import { type Design, fireById, hullOf, shipParts } from '@/lib/art/drive-design';
 import {
   dragTurn,
@@ -594,6 +594,7 @@ export class GarageScene {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    dropPictures(this.renderer, this.scene);
     this.view?.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Points) {
@@ -604,6 +605,6 @@ export class GarageScene {
     });
     this.env.dispose();
     this.composer.dispose();
-    this.renderer.dispose();
+    letGo(this.renderer);
   }
 }

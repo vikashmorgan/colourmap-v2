@@ -49,7 +49,7 @@ import {
   stackDome,
   windowFloor,
 } from './flat-domes';
-import { AIR, AIR_GLSL, inAir } from './mars-air';
+import { AIR, AIR_GLSL, curtains, inAir } from './mars-air';
 import { chance } from './mars-land';
 import { splitDome } from './outposts';
 import { later } from './slices';
@@ -155,7 +155,7 @@ function water(map: THREE.Texture): THREE.Mesh {
     vertexShader: `varying vec3 vW;
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `varying vec3 vW; uniform sampler2D uMap; uniform vec4 uBalls[${balls.length}];
-      ${AIR_GLSL}
+      ${AIR_GLSL}${curtains(7)}
       ${READ}
       float swell(vec2 p){
         return airNoise(p * 0.10 + uAirT * vec2(0.22, 0.13)) * 1.0
@@ -214,9 +214,11 @@ function water(map: THREE.Texture): THREE.Mesh {
         c += vec3(0.13, 0.12, 0.07) * pow(1.0 - smoothstep(0.0, 0.2, net), 2.0) * clear * smoothstep(320.0, 60.0, far);
         // The domes' and palms' shade lies on it.
         c *= 1.0 - 0.34 * m.b;
+        c = marsLit(c);
         // What it mirrors: the sky, and the golden domes round it.
         vec3 up = reflect(v, n); up.y = abs(up.y);
         vec3 seen = marsSky(up);
+        if (uGreen * uNight > 0.01) seen += 1.5 * curtains(up, 0.5) * uGreen * uNight;
         vec3 from = vec3(p.x, 0.0, p.y);
         float best = 1e6;
         for (int i = 0; i < ${balls.length}; i++) {
@@ -228,18 +230,18 @@ function water(map: THREE.Texture): THREE.Mesh {
           best = t;
           vec3 bn = (o + up * t) / uBalls[i].w;
           float lit = max(dot(bn, uSun), 0.0);
-          seen = mix(vec3(0.34, 0.19, 0.07), vec3(1.0, 0.76, 0.36), 0.18 + 0.82 * lit);
+          seen = marsLit(mix(vec3(0.34, 0.19, 0.07), vec3(1.0, 0.76, 0.36), 0.18 + 0.82 * lit));
         }
         float glance = 1.0 - max(dot(-v, n), 0.0);
         // A mirrored sky takes on some of the water's own blue, and stays warm in the desert's light.
-        seen = mix(seen, c * 0.7 + vec3(0.09, 0.10, 0.09), best > 1e5 ? 0.3 : 0.1);
+        seen = mix(seen, c * 0.7 + marsLit(vec3(0.09, 0.10, 0.09)), best > 1e5 ? 0.3 : 0.1);
         c = mix(c, seen, (0.03 + 0.62 * pow(glance, 4.0)) * smoothstep(0.0, 6.0, s));
         float spark = pow(max(dot(up, uSun), 0.0), 340.0);
-        c += vec3(1.0, 0.86, 0.58) * min(spark * 2.2, 1.0) * (1.0 - 0.7 * stormHere());
+        c += mix(vec3(1.0, 0.86, 0.58), vec3(0.62, 0.68, 0.78), uMoon) * min(spark * 2.2, 1.0) * (1.0 - 0.7 * stormHere());
         // Thin foam where it meets the sand, coming and going.
         float wash = 1.6 + 1.4 * sin(uAirT * 0.7 + airNoise(p * 0.03) * 12.0);
         float foam = smoothstep(wash + 1.6, wash, abs(s - 1.5)) * smoothstep(0.35, 0.65, airNoise(p * 0.5 + uAirT * 0.12));
-        c = mix(c, vec3(0.98, 0.95, 0.87), 0.75 * foam);
+        c = mix(c, marsLit(vec3(0.98, 0.95, 0.87)), 0.75 * foam);
         // The dust lies over it nearly as over the land, so far off it belongs to the desert.
         gl_FragColor = vec4(mix(marsAir(c, vW), c, 0.15), 1.0);
       }`,
@@ -408,7 +410,7 @@ function leafSkin(wind: number): THREE.MeshLambertMaterial {
     light: `
       // Sun through the leaves.
       float behind = pow(max(dot(normalize(vAirP - cameraPosition), uSun), 0.0), 3.0);
-      reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.8, 0.4) * (0.08 + 0.9 * behind);`,
+      reflectedLight.directDiffuse += diffuseColor.rgb * marsLit(vec3(1.0, 0.8, 0.4)) * (0.08 + 0.9 * behind);`,
   });
 }
 

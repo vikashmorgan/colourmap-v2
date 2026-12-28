@@ -7,11 +7,13 @@
 
 import Link from 'next/link';
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import type { LakeScene, LakeStatus } from '@/components/lake/scene';
 import { padOf } from '@/components/Mothership';
 import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
+import { painted } from '@/components/space/first-picture';
 import { Answers, Bars, Goal, pill, round, Said, Stage, ThumbStick } from '@/components/story/hud';
 import { Score } from '@/components/story/score';
 import type { MainCharacter } from '@/lib/art/main-character';
@@ -80,7 +82,8 @@ export default function JackLake({ who, told, score, onLeave, onDone }: LakeMoun
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser; the robot you built may be newer in your account.
     Promise.all([import('@/components/lake/scene'), meetRobot()])
-      .then(([{ LakeScene }]) => {
+      .then(async ([{ LakeScene }]) => {
+        await painted();
         if (gone) return;
         const scene = new LakeScene(canvas, {
           who: who ?? loadMainCharacter(),
@@ -144,14 +147,15 @@ export default function JackLake({ who, told, score, onLeave, onDone }: LakeMoun
         style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
       />
       <KeyMap game="storyTown" />
-      {!status && (
+      {failed && !status && (
         <p
-          role={failed ? 'alert' : 'status'}
+          role="alert"
           style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center' }}
         >
-          {failed ? 'This needs WebGL, which this browser has turned off.' : 'Out to the lake'}
+          This needs WebGL, which this browser has turned off.
         </p>
       )}
+      {!failed && <AtomWait line="Out to the lake" done={status !== null} />}
       {talks && (
         <>
           <div

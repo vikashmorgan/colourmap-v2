@@ -14,8 +14,8 @@ backpack."
 
 ## What it is
 
-A second ride over the dunes of Mars, chosen with two small buttons, Lizard and Bicycle, at the top
-of `/geometry-field/ride` and `/petit-velo`. It comes with a rider of its own: your main character,
+A second ride over the dunes of Mars, chosen with small buttons at the top of
+`/geometry-field/ride` and `/petit-velo`: Lizard, Bicycle, Hover bikes and Spaceship. It comes with a rider of its own: your main character,
 the yellow robot, stays as he is and rides the lizard.
 
 - **The rider** is a person: a round head of ginger curls, a big nose and a gap-toothed grin; pink

@@ -134,6 +134,14 @@ export const GAME_KEYS = {
       { id: 'rockets', label: 'Rockets', hint: 'rockets', key: 'ShiftLeft' },
     ],
   },
+  bike: {
+    move: 'ride',
+    actions: [
+      ...riding,
+      { id: 'leap', label: 'Leap', hint: 'leap', key: 'Space' },
+      { id: 'boost', label: 'Boost', hint: 'boost', key: 'ShiftLeft' },
+    ],
+  },
   ship: {
     move: 'walk',
     actions: [

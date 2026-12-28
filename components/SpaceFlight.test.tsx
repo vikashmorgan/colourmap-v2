@@ -661,6 +661,7 @@ describe('the launch menu, parts and the supernova', () => {
   it('flies out of the gate from the menu too, but goes straight to a race', () => {
     render(<SpaceFlight />);
     fireEvent.click(screen.getByRole('button', { name: 'MARS RALLY' }));
+    fireEvent.click(screen.getByRole('button', { name: /Your spaceship/ }));
     expect(made.at(-1)?.startRally).toHaveBeenCalled();
     expect(made.at(-1)?.depart).not.toHaveBeenCalled();
     cleanup();
@@ -813,14 +814,25 @@ describe('the Mars Rally screen', () => {
   });
   const button = (name: string) => screen.queryByRole('button', { name });
 
-  it('starts from the launch menu and from the Menu', () => {
+  it('starts from the launch menu and from the Menu, once you chose your ride', () => {
     render(<SpaceFlight />);
     fireEvent.click(screen.getByRole('button', { name: 'MARS RALLY' }));
+    // Changing your mind leaves you where you were.
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('launch-menu')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'MARS RALLY' }));
+    expect(made[0].startRally).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Your spaceship/ }));
     expect(screen.queryByTestId('launch-menu')).toBeNull();
-    expect(made[0].startRally).toHaveBeenCalledOnce();
+    expect(made[0].startRally).toHaveBeenLastCalledWith('ship');
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mars Rally' }));
+    fireEvent.click(screen.getByRole('button', { name: /A hover bike/ }));
+    fireEvent.click(screen.getByRole('button', { name: /The Vintage/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Race' }));
+    expect(screen.queryByRole('button', { name: 'Race' })).toBeNull();
     expect(made[0].startRally).toHaveBeenCalledTimes(2);
+    expect(made[0].startRally).toHaveBeenLastCalledWith('vintage');
   });
 
   it('lets go of the flame when you cross the line with a thumb still on it', () => {

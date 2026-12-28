@@ -10,6 +10,7 @@ import { glowSprite } from '@/components/drive/vehicles';
 import { Gunman } from '@/components/mothership/detective-gunman';
 import { YellowPuppet } from '@/components/mothership/yellow-puppet';
 import { freeAll } from '@/components/space/arena-kit';
+import { dropPictures, letGo as letGoOf } from '@/components/space/let-go';
 import { AIR, skyToward } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT, marsWorld } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
@@ -133,7 +134,13 @@ interface Tracer {
   time: number;
 }
 
+/** What takes longest to make: all of Mars, and the town in the crashed ship. */
+export const coverLand = () => ({ world: marsWorld(), town: rebelTown(() => MARS_GROUND) });
+type CoverLand = ReturnType<typeof coverLand>;
+
 export interface CoverOpts {
+  /** Made before (first-picture.ts). */
+  land?: CoverLand;
   stage?: number;
   light?: boolean;
   autoplay?: boolean;
@@ -154,13 +161,13 @@ export class CoverScene {
   /** Everything of the fight is in here, in its metres, from the mountain's middle. */
   private field = new THREE.Group();
   /** The town in the crashed ship: seen only from the top. */
-  private town = rebelTown(() => MARS_GROUND);
+  private town: CoverLand['town'];
   /** Where you look from the end of the gangway: a turn, and up. */
   private gaze: [number, number] = [0, 0];
   private dish = [DISH.way, DISH_WON].map((w) =>
     new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V(...w).normalize()),
   );
-  private world = marsWorld();
+  private world: CoverLand['world'];
   private tower = radioTower();
   private you: Gunman;
   private views: RobotView[] = [];
@@ -202,6 +209,9 @@ export class CoverScene {
   private grade: ReturnType<typeof paper>;
 
   constructor(canvas: HTMLCanvasElement, opts: CoverOpts = {}) {
+    const land = opts.land ?? coverLand();
+    this.town = land.town;
+    this.world = land.world;
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -871,11 +881,12 @@ export class CoverScene {
     this.gone = true;
     cancelAnimationFrame(this.raf);
     AIR.uDusk.value = 0;
+    dropPictures(this.renderer, this.scene);
     for (const v of this.views) v.dispose();
     this.you.dispose();
     this.grade.dispose();
     freeAll(this.scene);
-    this.renderer.dispose();
+    letGoOf(this.renderer);
   }
 
   /** How many stages there are, for whoever opens it at one. */

@@ -13,9 +13,12 @@ import { NOISE } from '@/components/space/hull-skin';
 import { inAir, marsSkyDome, skyToward, stepAir } from '@/components/space/mars-air';
 import { SAND, SAND_GLSL } from '@/components/space/mars-dunes';
 import { desert, mesas } from '@/components/space/mars-land';
+import { lightMars } from '@/components/space/mars-night';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
+import { later } from '@/components/space/slices';
 import type { Vec2 } from '@/lib/art/blade-duel';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import { greenAt, nightAt } from '@/lib/art/mars-night';
 import {
   CAVE_IN,
   deep,
@@ -28,6 +31,7 @@ import {
   TUNNELS,
 } from '@/lib/art/mound-hunt';
 import { inside, outside, SHAFTS, type Vec3 } from '@/lib/art/mound-shape';
+import { worldTime } from '@/lib/art/super-clock';
 import { type AlienKind, buildAlien } from './alien';
 import { DEEP, innerEarth, innerMound, outerEarth, outerMound, YOU } from './earth';
 import { moundField } from './field';
@@ -274,7 +278,15 @@ export function moundPlace(light: boolean): Place {
   // Outside: the mound itself, others behind it, the desert.
   const outer = new THREE.Group();
   stage.add(outer);
-  outer.add(new THREE.Mesh(outerMound(sun, light ? 1.4 : 1.1), outerEarth()));
+  // The slow shapes each wait their turn (slices.ts).
+  const shaped = (into: THREE.Group, skin: THREE.Material, shape: () => THREE.BufferGeometry) => {
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), skin);
+    into.add(mesh);
+    later(() => {
+      mesh.geometry = shape();
+    });
+  };
+  shaped(outer, outerEarth(), () => outerMound(sun, light ? 1.4 : 1.1));
   const state = floorState();
   const ground = new THREE.Mesh(
     groundShape(),
@@ -287,11 +299,12 @@ export function moundPlace(light: boolean): Place {
   );
   ground.receiveShadow = true;
   outer.add(ground);
-  open.add(marsSkyDome(), desert(), mesas(), moundField(false));
+  open.add(marsSkyDome());
+  for (const far of [desert, mesas, () => moundField(false)]) later(() => open.add(far()));
 
   // Inside.
   const earth = innerEarth();
-  hollow.add(new THREE.Mesh(innerMound(lampsInside(), light ? 0.78 : 0.6), earth));
+  shaped(hollow, earth, () => innerMound(lampsInside(), light ? 0.78 : 0.6));
   const life = growth();
   hollow.add(life.group);
   for (const s of SHAFTS)
@@ -345,8 +358,8 @@ export function moundPlace(light: boolean): Place {
   const lamp = new THREE.PointLight('#ffa55c', 0, 34, 1.1);
   group.add(day, day.target, sky);
   stage.add(lamp);
-  const [skyOut, skyIn] = [new THREE.Color(L.sky), new THREE.Color('#a8623a')];
-  const [sandOut, sandIn] = [new THREE.Color(L.sand), new THREE.Color('#4a2110')];
+  const skyIn = new THREE.Color('#a8623a');
+  const sandIn = new THREE.Color('#4a2110');
 
   const fog = new THREE.FogExp2(MARS_SKY, MARS_FOG);
   const look = new THREE.Vector3();
@@ -422,15 +435,17 @@ export function moundPlace(light: boolean): Place {
       return pos.lerpVectors(from, eye.copy(pos), clear);
     },
     step(t, dt, hits, camera) {
-      stepAir(t);
+      const now = worldTime();
+      stepAir(t, nightAt(now), greenAt(now));
       PULSE.value = t;
       life.time.value = t;
       into += (deep(you) - into) * Math.min(1, dt * 3);
       DEEP.value = into;
-      day.intensity = L.power * (1 - into);
-      sky.color.lerpColors(skyOut, skyIn, into);
-      sky.groundColor.lerpColors(sandOut, sandIn, into);
-      sky.intensity = L.fill + (0.24 - L.fill) * into;
+      lightMars(null, day, sky);
+      day.intensity *= 1 - into;
+      sky.color.lerp(skyIn, into);
+      sky.groundColor.lerp(sandIn, into);
+      sky.intensity += (0.24 - sky.intensity) * into;
       const room = ROOMS[Math.max(1, roomAt(you))];
       lamp.position.lerp(
         look.set(room.at[0], Math.min(6.5, room.high * 0.6), room.at[1]),

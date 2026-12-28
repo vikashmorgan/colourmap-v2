@@ -20,6 +20,7 @@ the text, and you can also program your own buttons on the menu to change some b
 | Lizard | fire | superboost | C leap, X kickflip, Q fireball, G weapon, R stand up (on foot: roll), E on and off, F door |
 | Megalodon | laser eyes | lunge | |
 | Petit vélo | bell | rockets | E hop |
+| Hover bikes | leap | boost | |
 | Mothership | fire | run | E talk and open, G gun, R roll, Q and F the ship |
 | Towns | | run | R roll |
 | Story: the fight | fire | boost | R roll |

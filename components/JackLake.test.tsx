@@ -29,6 +29,7 @@ class FakeScene {
   }
 }
 const own = vi.hoisted(() => ({ start: vi.fn(), play: vi.fn(), dispose: vi.fn() }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 vi.mock('@/components/lake/scene', () => ({ LakeScene: FakeScene }));
 vi.mock('@/components/story/score', () => ({
   Score: class {

@@ -122,6 +122,12 @@ export const HUBS: Hub[] = [
         plain: true,
       },
       {
+        href: '/linear-algebra',
+        label: 'Linear Algebra',
+        line: 'The maths inside every model',
+        plain: true,
+      },
+      {
         href: '/dreams-in-action',
         label: 'Dreams in Action',
         line: 'My ideas on going beyond this way of learning',
@@ -222,6 +228,11 @@ export const HUBS: Hub[] = [
         href: '/geometry-field/ride',
         label: 'Lizard Ride',
         line: 'Ride a copper robot lizard over the dunes of Mars',
+      },
+      {
+        href: '/hover-bike',
+        label: 'Hover Bike',
+        line: 'Ride a yellow bike with three jets over the dunes of Mars',
       },
       {
         href: '/petit-velo',
