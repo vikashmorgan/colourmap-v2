@@ -52,12 +52,23 @@ describe('a menu made like the robot builder', () => {
         open={async () => () => scene}
         actions={<button type="button">Leave</button>}
       >
-        <button type="button">Ride it</button>
+        <button type="button" data-over="foot">
+          Ride it
+        </button>
       </Workshop>,
     );
     expect(screen.getByRole('status').textContent).toBe('Rolling it out…');
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
     expect(scene.resize).toHaveBeenCalled();
+    // What stands along the foot covers the stage: the scene keeps above it.
+    const foot = screen.getByRole('button', { name: 'Ride it' });
+    Object.defineProperty(foot, 'offsetTop', { value: -120 });
+    fireEvent(window, new Event('resize'));
+    expect(scene.resize).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ bottom: 120 }),
+    );
     for (const name of ['Leave', 'Ride it'])
       expect(screen.getByRole('button', { name })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Jet' }));

@@ -33,6 +33,8 @@ export interface BikeFeel {
 export interface BikeKind {
   id: BikeId;
   name: string;
+  /** What it is best at, in a word or three. */
+  best: string;
   /** What it is, and what it does best. */
   line: string;
   picture: string;
@@ -41,9 +43,17 @@ export interface BikeKind {
   feel: BikeFeel;
 }
 
-const kind = (id: BikeId, name: string, line: string, own: string, feel: BikeFeel): BikeKind => ({
+const kind = (
+  id: BikeId,
+  name: string,
+  best: string,
+  line: string,
+  own: string,
+  feel: BikeFeel,
+): BikeKind => ({
   id,
   name,
+  best,
   line,
   picture: `/space-robots/bikes/${id}.webp`,
   own,
@@ -51,7 +61,7 @@ const kind = (id: BikeId, name: string, line: string, own: string, feel: BikeFee
 });
 
 export const BIKES: BikeKind[] = [
-  kind('racer', 'The Racer', 'In your robot’s own paint. The fastest.', '#ab7426', {
+  kind('racer', 'The Racer', 'Fastest', 'In your robot’s own paint. The fastest.', '#ab7426', {
     cruise: 48,
     pickUp: 22,
     boost: { speed: 90, time: 3.2, rest: 4 },
@@ -60,18 +70,26 @@ export const BIKES: BikeKind[] = [
     grip: 3.4,
     voice: 1,
   }),
-  kind('cruiser', 'The Cruiser', 'Old sandy chrome, high bars. Slow, wide slides.', '#b9a98a', {
-    cruise: 38,
-    pickUp: 15,
-    boost: { speed: 70, time: 4, rest: 4.5 },
-    leap: 9,
-    turn: 0.95,
-    grip: 2.2,
-    voice: 0.7,
-  }),
+  kind(
+    'cruiser',
+    'The Cruiser',
+    'Widest slides',
+    'Old sandy chrome, high bars. Slow, wide slides.',
+    '#b9a98a',
+    {
+      cruise: 38,
+      pickUp: 15,
+      boost: { speed: 70, time: 4, rest: 4.5 },
+      leap: 9,
+      turn: 0.95,
+      grip: 2.2,
+      voice: 0.7,
+    },
+  ),
   kind(
     'chopper',
     'The Chopper',
+    'Fast in a line',
     'Forks as long as the rest of it. Fast in a line, slow to turn.',
     '#1c1815',
     {
@@ -87,6 +105,7 @@ export const BIKES: BikeKind[] = [
   kind(
     'bobber',
     'The Bobber',
+    'Quick start',
     'Short, low, nothing it does not need. Quick off the line.',
     '#b3a17c',
     {
@@ -102,6 +121,7 @@ export const BIKES: BikeKind[] = [
   kind(
     'bagger',
     'The Bagger',
+    'Heavy and steady',
     'The leader’s ride: a winged shield and two hard cases.',
     '#5a1411',
     {
@@ -117,6 +137,7 @@ export const BIKES: BikeKind[] = [
   kind(
     'vintage',
     'The Vintage',
+    'Strongest start',
     'One bare engine: you ride it standing. Pulls away hardest.',
     '#3a3f36',
     {
@@ -129,18 +150,26 @@ export const BIKES: BikeKind[] = [
       voice: 0.84,
     },
   ),
-  kind('nomad', 'The Nomad', 'Scrap and blankets. Turns tightest, leaps highest.', '#8d8674', {
-    cruise: 36,
-    pickUp: 24,
-    boost: { speed: 64, time: 3, rest: 3.4 },
-    leap: 15,
-    turn: 1.3,
-    grip: 4.4,
-    voice: 1.25,
-  }),
+  kind(
+    'nomad',
+    'The Nomad',
+    'Tightest turns',
+    'Scrap and blankets. Turns tightest, leaps highest.',
+    '#8d8674',
+    {
+      cruise: 36,
+      pickUp: 24,
+      boost: { speed: 64, time: 3, rest: 3.4 },
+      leap: 15,
+      turn: 1.3,
+      grip: 4.4,
+      voice: 1.25,
+    },
+  ),
   kind(
     'wanderer',
     'The Wanderer',
+    'Longest boost',
     'A sharp nose, a blade of light. Its boost burns longest.',
     '#621b18',
     {
@@ -156,6 +185,7 @@ export const BIKES: BikeKind[] = [
   kind(
     'speeder',
     'The Speeder',
+    'Steady at speed',
     'Half bike, half ship: two big engines. Steady at speed.',
     '#cd6a1c',
     {
