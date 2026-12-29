@@ -31,6 +31,7 @@ const SOUNDS = [
   'chime-1',
   'creak-1',
   'creak-2',
+  'crowd',
   'drip-1',
   'drip-2',
   'echo-1',
@@ -66,6 +67,8 @@ const SOUNDS = [
   'spread-1',
   'spread-2',
   'spread-3',
+  'start',
+  'start-short',
   'thrust',
   'warp-1',
 ].map((name) => `/sounds/space/${name}.mp3`);

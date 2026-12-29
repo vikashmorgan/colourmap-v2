@@ -95,6 +95,105 @@ export function FlameTank({ tank, flow = 0 }: { tank: number; flow?: number }) {
   );
 }
 
+/** Over the drone's views before the count: a picture as wide as a cinema's, the race's name, who
+ * rides, and the way out of it. A tap anywhere goes on to the count. */
+export function RallyFilm({
+  race,
+  says,
+  touch,
+  onSkip,
+}: {
+  race: RallyStatus;
+  says: 'race' | 'riders' | null;
+  touch: boolean;
+  onSkip: () => void;
+}) {
+  const bar: CSSProperties = {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 'clamp(32px, 9vh, 96px)',
+    background: '#0b0907',
+  };
+  return (
+    <button
+      type="button"
+      data-testid="rally-film"
+      aria-label="Skip to the start"
+      onClick={onSkip}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        zIndex: 3,
+        padding: 0,
+        border: 0,
+        background: 'none',
+        color: '#F5ECDC',
+        fontFamily: 'inherit',
+        cursor: 'pointer',
+      }}
+    >
+      <style>{`@keyframes rally-says {
+          0% { opacity: 0; letter-spacing: 0.34em; }
+          22%, 78% { opacity: 1; }
+          100% { opacity: 0; letter-spacing: 0.16em; }
+        }
+        .rally-says { animation: rally-says 4.6s linear both; }
+        @media (prefers-reduced-motion: reduce) { .rally-says { animation: none; } }`}</style>
+      <span aria-hidden style={{ ...bar, top: 0 }} />
+      <span aria-hidden style={{ ...bar, bottom: 0 }} />
+      {says === 'race' && (
+        <span
+          className="rally-says"
+          data-testid="rally-title"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            top: '38%',
+            fontSize: 'clamp(32px, 8vw, 96px)',
+            lineHeight: 1.2,
+            letterSpacing: '0.2em',
+            // Letter-spacing also follows the last letter: back to the middle.
+            textIndent: '0.2em',
+            textTransform: 'uppercase',
+            textShadow: '0 2px 24px rgba(11,9,7,0.7), 0 1px 3px rgba(11,9,7,0.8)',
+          }}
+        >
+          {race.name}
+        </span>
+      )}
+      {says === 'riders' && (
+        <span
+          data-testid="rally-riders"
+          style={{
+            position: 'absolute',
+            left: 24,
+            right: 24,
+            bottom: 'calc(clamp(32px, 9vh, 96px) + 24px)',
+            fontSize: 'clamp(16px, 2.6vw, 24px)',
+            lineHeight: 1.5,
+            textShadow: SHADE,
+          }}
+        >
+          {[...race.order.filter((n) => n !== 'You'), 'You'].join('  ·  ')}
+        </span>
+      )}
+      <span
+        style={{
+          position: 'absolute',
+          right: 24,
+          bottom: 'calc(8px + env(safe-area-inset-bottom))',
+          fontSize: 14,
+          color: `${ink}0.85)`,
+        }}
+      >
+        {touch ? 'Tap to start' : 'Enter to start'}
+      </span>
+    </button>
+  );
+}
+
 /** The race is over for you: your place, your time, the order, and what next. */
 export function RallyCard({
   race,

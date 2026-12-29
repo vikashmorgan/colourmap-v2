@@ -28,7 +28,7 @@ import RideChoice from '@/components/ride/RideChoice';
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
 import LaunchRush, { endRush, rushing } from '@/components/space/LaunchRush';
-import { FlameTank, RallyBar, RallyCard, SHADE } from '@/components/space/RallyHud';
+import { FlameTank, RallyBar, RallyCard, RallyFilm, SHADE } from '@/components/space/RallyHud';
 import { ShipPaint, type ShipPart } from '@/components/space/ShipPaint';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
 import { loadMusic, loadMuted, type MusicChoice, nextMusic } from '@/components/space/sound';
@@ -121,6 +121,7 @@ const START: SpaceStatus = {
   wingCool: 0,
   speed: 0,
   race: null,
+  film: null,
   falling: false,
   leaving: false,
   landing: false,
@@ -464,6 +465,11 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       }
       const s = sceneRef.current;
       if (!s || landingRef.current) return;
+      if (filmRef.current && (e.code === 'Enter' || e.code === 'Space')) {
+        e.preventDefault();
+        s.endFilm();
+        return;
+      }
       if (racingRef.current) {
         // In the race only the wheel, the flame, the brake, the view and the sound answer.
         if (e.code === 'Escape') {
@@ -727,6 +733,8 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   landingRef.current = status.landing;
   const racingRef = useRef<RallyStatus['phase'] | null>(null);
   racingRef.current = rally?.phase ?? null;
+  const filmRef = useRef(false);
+  filmRef.current = !!status.film;
   const message = verdict(status, Math.max(0, downs - 1));
   // You are going down (or down): the screen is the fall, no buttons.
   const downed = status.hp <= 0 || status.phase === 'down';
@@ -780,7 +788,9 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         data-testid="hud"
         style={{
           display:
-            downed || launching || rush || status.leaving || status.landing ? 'none' : 'contents',
+            downed || launching || rush || status.leaving || status.landing || status.film
+              ? 'none'
+              : 'contents',
         }}
       >
         {/* First, so the panel, the buttons and the menu all lie over its frame. */}
@@ -1327,6 +1337,14 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
               Back
             </button>
           }
+        />
+      )}
+      {rally && status.film && !status.landing && (
+        <RallyFilm
+          race={rally}
+          says={status.film.says}
+          touch={touch}
+          onSkip={() => sceneRef.current?.endFilm()}
         />
       )}
       {rally?.phase === 'done' && (
