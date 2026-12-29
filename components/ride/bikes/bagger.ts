@@ -19,7 +19,9 @@ import {
   V,
 } from '../bike-kit';
 import { Hull } from '../plating';
-import { boards, cover, dart, exhaust, rear, saddle, tank, twin } from './custom-parts';
+import { boards, cover, dart, exhaust, saddle, tank, twin } from './custom-parts';
+import { exhausts } from './pipes';
+import { reactor } from './reactors';
 
 function shield(m: Stuff) {
   const { s, g } = m;
@@ -54,9 +56,9 @@ function cases(m: Stuff) {
       [
         [-0.66, 0.6, 0.03, 0.05],
         [-0.84, 0.61, 0.095, 0.145],
-        [-1.3, 0.59, 0.105, 0.15],
-        [-1.75, 0.52, 0.07, 0.08],
-        [-1.98, 0.49, 0.02, 0.025],
+        [-1.22, 0.59, 0.108, 0.15],
+        [-1.5, 0.54, 0.085, 0.11],
+        [-1.64, 0.51, 0.045, 0.055],
       ],
       3,
       x * 0.31,
@@ -138,7 +140,11 @@ export function bagger(env: THREE.Texture | null, fine: boolean, coat?: BikeCoat
   shield(m);
   cases(m);
   twin(m, engine, 0.24);
-  const pipes = [1, -1].map((x) => exhaust(m, engine, x, true, V(x * 0.3, 0.27, -1.8), 0.036));
+  const pipes = exhausts(
+    m,
+    { from: V(0.15, 0.7, -0.08), end: V(0.34, 0.25, -1.6), foot: V(0.5, 0.5, -0.86), size: 1.1 },
+    (to) => [1, -1].map((x) => exhaust(m, engine, x, true, to(V(x * 0.3, 0.27, -1.62)), 0.036)),
+  );
   const hull = tank(m, [
     [0.56, 1.07, 0.06, 0.06],
     [0.42, 1.07, 0.17, 0.135],
@@ -169,11 +175,11 @@ export function bagger(env: THREE.Texture | null, fine: boolean, coat?: BikeCoat
     5,
   );
   cover(m, [
-    [-0.55, 0.64, 0.09, 0.1],
-    [-0.8, 0.76, 0.18, 0.15],
-    [-1.25, 0.76, 0.2, 0.17],
-    [-1.75, 0.64, 0.14, 0.11],
-    [-2.05, 0.54, 0.05, 0.035],
+    [-0.55, 0.66, 0.1, 0.1],
+    [-0.8, 0.78, 0.18, 0.15],
+    [-1.1, 0.79, 0.205, 0.16],
+    [-1.37, 0.71, 0.2, 0.15],
+    [-1.53, 0.57, 0.17, 0.12],
   ]);
   boards(m, V(0.35, 0.34, 0.42), 0.13);
   const eyes = [lamp(m, g, V(0, 1.18, 1.24), 0.1, m.steel)];
@@ -185,6 +191,7 @@ export function bagger(env: THREE.Texture | null, fine: boolean, coat?: BikeCoat
     V(0.41, 1.36, 0.3),
     V(0.45, 1.3, 0.14),
   ]);
+  const rear = reactor(m, { at: V(0, 0.4, -1.52), r: 0.2, long: 0.8 });
   return finish(m, {
     fit: {
       seat: V(0, 1.07, -0.38),
@@ -197,9 +204,13 @@ export function bagger(env: THREE.Texture | null, fine: boolean, coat?: BikeCoat
     glass: [
       pane(m, { wide: 0.36, low: 1.46, high: 0.2, front: 0.92, back: 0.34, tint: '#6a4a2c' }),
     ],
-    jets: [rear(m, V(0, 0.46, -1.6), 0.13), front.jet, ...low.map((d) => d.jet), ...pipes],
+    jets: [...rear, front.jet, ...low.map((d) => d.jet), ...pipes],
     lamps: eyes,
-    tails: [{ at: V(0, 0.55, -2.08), wide: 0.08 }],
+    tails: [
+      m.tail === 'none'
+        ? { at: V(0, 0.74, -1.1), wide: 0.1 }
+        : { at: V(0, 0.59, -1.66), wide: 0.12 },
+    ],
     pads: [
       { at: V(0, 0.15, 1.05), r: 0.09 },
       { at: V(0, 0.15, -0.12), r: 0.11 },

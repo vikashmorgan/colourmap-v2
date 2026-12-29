@@ -1,6 +1,6 @@
 /**
  * The Speeder (docs/specs/drive-bike.md): half bike, half ship. You sit low in an open tub between
- * two big engines, a short nose before you and a third jet behind your head.
+ * two big engines, a long nose before you (`prows.ts`) and a third jet behind your head.
  */
 
 import * as THREE from 'three';
@@ -20,6 +20,9 @@ import {
   V,
 } from '../bike-kit';
 import { Hull } from '../plating';
+import { exhausts } from './pipes';
+import { prow } from './prows';
+import { reactor } from './reactors';
 
 const { PI } = Math;
 const X = 0.86;
@@ -40,7 +43,7 @@ function engine(m: Stuff, side: number): THREE.Group {
     side * X,
     s.p.fine,
   );
-  mesh(hull.body(0.02, 1, 44, 44, -0.016), m.dark, g);
+  mesh(hull.body(0.02, 1, 30, 34, -0.016), m.dark, g);
   mesh(hull.cap(1), m.dark, g);
   const arcs = [
     [0.02, 1.2],
@@ -50,8 +53,8 @@ function engine(m: Stuff, side: number): THREE.Group {
   for (const x of [1, -1])
     for (const [i, [a, b]] of arcs.entries()) {
       const arc: [number, number] = [x * a, x * b];
-      mesh(hull.plate([0.1, 0.42], arc, 0.02, 22), m.paint, g);
-      mesh(hull.plate([0.43, 0.7], arc, 0.02, 18), i === 2 ? m.second : m.paint, g);
+      mesh(hull.plate([0.1, 0.42], arc, 0.02, 16), m.paint, g);
+      mesh(hull.plate([0.43, 0.7], arc, 0.02, 13), i === 2 ? m.second : m.paint, g);
       mesh(hull.plate([0.71, 0.84], arc, 0.014, 12), m.steel, g);
       mesh(hull.plate([0.85, 0.99], arc, 0.012, 12), m.second, g);
     }
@@ -70,7 +73,8 @@ function engine(m: Stuff, side: number): THREE.Group {
   mesh(hull.plate([0.47, 0.64], [side * 1.32, side * 2.0], 0.03, 10, 10), m.second, g);
   for (const u of [0.425, 0.705, 0.845]) {
     const c = hull.at(u, 0).lerp(hull.at(u, PI), 0.5);
-    const line = Array.from({ length: 48 }, (_, i) => hull.at(u, (i / 48) * PI * 2, 0.02));
+    const n = s.p.fine ? 48 : 24;
+    const line = Array.from({ length: n }, (_, i) => hull.at(u, (i / n) * PI * 2, 0.02));
     pipe(s, g, line, 0.01, m.trim, true);
     c.set(0, 0, 0);
   }
@@ -149,24 +153,7 @@ function engine(m: Stuff, side: number): THREE.Group {
 
 function tub(m: Stuff) {
   const { s, g } = m;
-  const nose = new Hull(
-    [
-      [1.62, 0.46, 0.12, 0.08],
-      [1.45, 0.5, 0.22, 0.15],
-      [1.1, 0.55, 0.3, 0.22],
-      [0.68, 0.6, 0.345, 0.26],
-    ],
-    3,
-    0,
-    s.p.fine,
-  );
-  mesh(nose.body(0.02, 1, 30, 44, -0.016), m.dark, g);
-  mesh(nose.cap(0, -0.03), m.dark, g);
-  mesh(nose.cap(1), m.dark, g);
   for (const x of [1, -1]) {
-    mesh(nose.plate([0.09, 0.62], [x * 0.16, x * 1.4], 0.02), m.paint, g);
-    mesh(nose.plate([0.63, 0.99], [x * 0.16, x * 1.4], 0.02), m.paint, g);
-    mesh(nose.plate([0.09, 0.99], [x * 1.43, x * 2.6], 0.016), m.second, g);
     // The tub's side: high at the dash, low where you climb in.
     const wall = new Hull(
       [
@@ -190,14 +177,6 @@ function tub(m: Stuff) {
       m.pad,
     );
   }
-  mesh(nose.plate([0.09, 0.99], [-0.14, 0.14], 0.028, 24, 6), m.mark, g);
-  // Slats in its short mouth.
-  for (let i = 0; i < 4; i++)
-    mesh(
-      nose.plate([0.02 + i * 0.016, 0.03 + i * 0.016], [1.9, PI * 2 - 1.9], 0.02, 3, 20),
-      m.steel,
-      g,
-    );
   block(g, [0.66, 0.06, 1.55], V(0, 0.34, -0.06), m.dark, 0.02);
   block(g, [0.62, 0.1, 0.12], V(0, 0.82, 0.66), m.pad, 0.045);
   for (const [i, x] of [-0.17, 0, 0.17].entries()) {
@@ -225,7 +204,7 @@ function tub(m: Stuff) {
     0,
     s.p.fine,
   );
-  mesh(chair.body(0, 1, 50, 36), m.pad, g);
+  mesh(chair.body(0, 1, 38, 28), m.pad, g);
   for (const u of [0, 1]) mesh(chair.cap(u, u ? 0.02 : -0.03), m.pad, g);
   for (let i = 1; i < 14; i++)
     mesh(chair.plate([i / 14 - 0.004, i / 14 + 0.004], [-1.25, 1.25], 0.003, 3, 18), m.dark, g);
@@ -245,7 +224,7 @@ function tail(m: Stuff) {
     0,
     s.p.fine,
   );
-  mesh(hull.body(0, 1, 40, 44, -0.014), m.dark, g);
+  mesh(hull.body(0, 1, 28, 34, -0.014), m.dark, g);
   mesh(hull.cap(0), m.dark, g);
   mesh(hull.cap(1), m.dark, g);
   for (const x of [1, -1]) {
@@ -285,8 +264,7 @@ function tail(m: Stuff) {
     mesh(geo, m.paint, g).position.set(x * 0.2, 1.1, -1.4);
   }
   mesh(hull.plate([0.02, 0.86], [-0.09, 0.09], 0.026, 30, 6), m.mark, g);
-  const back = hang(g, V(0, 0.76, -2.42));
-  nozzle(m, back, 0.16);
+  if (m.rear === 'own') nozzle(m, hang(g, V(0, 0.76, -2.42)), 0.16);
   bolts(s, hang(g, V(0, 0.76, -2.12), V(0, 0, -1)), 10, 0.14, 0.02, 0.01, m.steel);
   // The hoop behind your head.
   pipe(
@@ -322,6 +300,7 @@ export function speeder(env: THREE.Texture | null, fine: boolean, coat?: BikeCoa
   );
   const fans = [1, -1].map((side) => engine(m, side));
   tub(m);
+  const lamps = prow(m);
   tail(m);
   const wheel = handlebar(m, V(0, 0.92, 0.46), [
     V(0, 0.92, 0.46),
@@ -331,6 +310,15 @@ export function speeder(env: THREE.Texture | null, fine: boolean, coat?: BikeCoa
     V(0.23, 1.02, 0.12),
   ]);
   pipe(m.s, m.g, [V(0, 0.72, 0.66), V(0, 0.92, 0.46)], 0.03, m.dark);
+  const pipes = exhausts(m, {
+    from: V(0.98, 0.9, 0.1),
+    end: V(1.06, 1.02, -1.15),
+    foot: V(0.96, 0.8, -0.55),
+    size: 1.2,
+  });
+  const rear = reactor(m, { at: V(0, 0.76, -2.46), r: 0.17, long: 0.5 }, () => [
+    { at: V(0, 0.76, -2.42), r: 0.13, long: 1.2, core: 0.14 },
+  ]);
   return finish(m, {
     fit: {
       seat: V(0, 0.58, -0.42),
@@ -344,10 +332,11 @@ export function speeder(env: THREE.Texture | null, fine: boolean, coat?: BikeCoa
       pane(m, { wide: 0.36, low: 0.86, high: 0.36, front: 0.94, back: 0.44, tint: '#d2a066' }),
     ],
     jets: [
-      ...[1, -1].map((x) => ({ at: V(x * X, Y, -1.14), r: 0.17, long: 1.7 })),
-      { at: V(0, 0.76, -2.42), r: 0.13, long: 1.2 },
+      ...[1, -1].map((x) => ({ at: V(x * X, Y, -1.14), r: 0.17, long: 1.7, core: 0.176 })),
+      ...rear,
+      ...pipes,
     ],
-    lamps: [1, -1].map((x) => ({ at: V(x * 0.19, 0.66, 1.36), r: 0.045 })),
+    lamps: lamps.map((at) => ({ at, r: 0.045 })),
     tails: [1, -1].map((x) => ({ at: V(x * 0.12, 0.97, -2.0), wide: 0.1 })),
     pads: [1, -1].flatMap((x) => [0.95, -0.1].map((z) => ({ at: V(x * X, 0.05, z), r: 0.15 }))),
   });

@@ -50,13 +50,43 @@ way you go. Each is best at something, and its line says so.
 
 Cruiser, Chopper, Bobber and Bagger are the ones the robot gangs ride. They share their parts
 (`custom-parts.ts`): the twin engine over a small reactor whose light shows on both sides, swept pipes that
-burn, tufted saddles, tanks, and slim jets.
+burn, tufted saddles, tanks, and slim jets. Their rear fenders are short and round, as over a wheel ("shorter back
+dirt protectors more like real bike", 2026-12-29); so is the Wanderer's tail shorter.
 
 ### Parts you can swap
 
-On the Cruiser, Chopper, Bobber and Bagger: the tank (as it came, slim, big and round, or an old oil drum). On
-those and the Nomad: the front rocket (as it came, a missile with two crosses of fins, a modern rocket with
-grid fins, or a riveted vintage one with a brass needle). They change the look only, not how it goes.
+Asked 2026-12-29: "add more parts for the bike customization. Especially … exhaust cool ones", "front rockets as
+well", "not slim". They change the look only, not how it goes. All nine bikes take every exhaust
+and every rear reactor; all but the Speeder take every front rocket.
+
+- **Rear reactor** (`reactors.ts`): "the most important part … because we will see them from behind", so each is judged
+  from behind, at the game's own camera. As it came, on the road bikes bigger than it was ("a little bit bigger and
+  have more options"); Giant (one huge one in petals); Winged (a wing on each side); Triple (three in a triangle); Twin
+  (two side by side, a fin between them); Four in a row under a wide wing. Exhausts end sooner and further out beside
+  the wide ones. A drum of seven fires and a ring of claws were shown and taken out ("these 2 below r not needed").
+- **Reactor light** (`cores.ts`): what glows in all its rear mouths ("do options without inner metal wheel", "with 3
+  neons as we had or other ideas like warm"). It comes with three neons, the rings of the spaceship's reactor in the
+  electronics shop, one behind the other, breathing in turn; or open fire, glowing coals, a small sun,
+  or the metal wheel. The neons take the colour of the bike's lights. The flame before a lit mouth is slim, so that
+  you see in.
+- **Tail**, on the Cruiser, Chopper, Bobber and Bagger: the short fender, or none ("an option to take the tail off. So
+  you just have the reactor below that tail"): two bare bars carry the tail light.
+- **Nose**, on the Speeder, in place of a front rocket ("there's no need for the rocket in front. What I want is the
+  nose that's pretty short right now. Have more options that are longer and better. But in that kind of style").
+  `prows.ts`, all in its orange plates and cream stripe: long, as it comes now; Needle (drawn out to a steel point); Big
+  mouth (barred like the engines); Blade (low, flat and wide); Winged (a wing across the tip); Two prongs; and the
+  short one it first had.
+- **Exhausts** (`pipes.ts`), the same on both sides, a flame in each mouth: as it came; Dragster (four short pipes a
+  side, bent up and out); Double barrels (two fat ones under a slotted shield); Fishtails (one long pipe that opens
+  into a tall forked tail); Tall stacks (upright behind the rider, like a truck's); Trumpets (three brass horns, fanned);
+  Afterburner (a fat turbine can with petals); Dragon heads (a horned head that spits the fire).
+- **Front rocket** (`rockets.ts`): as it came; a missile with two crosses of fins; a modern rocket with grid fins; a
+  riveted vintage one with a brass needle; and the fat ones: Shark (a grin full of teeth), Drill (it turns while
+  the jets run), Big drill (half as big again), Six pack (six small rockets round a seventh in a painted drum), Spearhead (hammered flat, blades out).
+  On the Cruiser it takes the place of the whole front engine. The Racer, Vintage and Wanderer come without
+  one, and carry it under the nose or one on each side.
+- **Front bars**, on the Chopper ("less long front metal lines on chopper as option"): long, as it came, or short.
+- **Tank**, on the Cruiser, Chopper, Bobber and Bagger: as it came, slim, big and round, or an old oil drum.
 
 ### The lights
 
@@ -105,7 +135,9 @@ view"; before it: "improve the menu on the bikes … So that it's clear and easy
   the four areas below side by side; "Done" puts it away again.
 - **Paint**: a main and a second paint, each as it came, from the robot's twelve pots, or mixed by hand;
   and the finish: as it came, old and chipped, fresh paint, or old chrome.
-- **Parts**: the front rocket and the tank. A bike that has none says so, and shows the bikes that do.
+- **Parts**: the rear reactor first, its light, the exhausts, the front rocket (on the Speeder its nose), the Chopper's front bars
+  and, on the road bikes, the tank and the tail. Each has its picture,
+  and the bike turns to show you the end you work on.
 - **Lights**: their colour and shape.
 - **Place**: the four places of the robot builder.
 - Drag to turn it: they lean into the turn. Over the paint, parts and lights, "Surprise me" picks them all by chance and "Reset bike"
@@ -129,7 +161,7 @@ bike. "Race again" keeps your ride.
 
 ## Later (his words, not built)
 
-More parts to swap, on every bike: "some modifications for each kind of bike to pimp it, and add them to the drive, to the races. We can do
+The rest of "some modifications for each kind of bike to pimp it, and add them to the drive, to the races. We can do
 motorbike races as well."
 
 ## Not checked

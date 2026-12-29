@@ -26,9 +26,11 @@ vi.mock('three', async (importOriginal) => {
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 import * as THREE from 'three';
+import type { Helper } from '@/components/small-robots/helper';
 import { AIR } from '@/components/space/mars-air';
 import { NEON_START } from '@/lib/art/neon-people';
 import { NEON_STREET } from '@/lib/art/neon-street';
+import { DEFAULT_SMALL } from '@/lib/art/small-robots';
 import { soulAt } from '@/lib/art/town-people';
 import { NeonScene, type StreetStatus } from './scene';
 
@@ -62,6 +64,7 @@ beforeAll(() => {
   scene = new NeonScene(document.createElement('canvas'), {
     who: 'yellow',
     cape: 'none',
+    helper: DEFAULT_SMALL,
     autoplay: false,
   });
   scene.onStatus = (s) => told.push(s);
@@ -127,6 +130,21 @@ describe('the neon street', () => {
     expect(scene.walker.pos[1]).toBeGreaterThan(from + 5);
     run(5);
     expect(scene.camera.position.z).toBeLessThan(scene.walker.pos[1] + NEON_STREET.z);
+  });
+
+  it('has your small robot come with you, on ground where somebody can stand', () => {
+    const { helper, map } = scene as unknown as {
+      helper: Helper;
+      map: NonNullable<typeof scene.map>;
+    };
+    scene.pad = { x: 0, y: 1, run: false };
+    run(4);
+    scene.pad = { x: 0, y: 0, run: false };
+    run(3);
+    const { x, z } = helper.group.position;
+    const at = [x - NEON_STREET.x, z - NEON_STREET.z] as const;
+    expect(map.free(at[0], at[1], 0.35)).toBe(true);
+    expect(Math.hypot(at[0] - scene.walker.pos[0], at[1] - scene.walker.pos[1])).toBeLessThan(8);
   });
 
   it('turns your head and rolls', () => {

@@ -66,6 +66,7 @@ vi.mock('@/components/tower/music', () => ({
   },
 }));
 
+import { helperNow } from '@/lib/art/small-robots';
 import BladeDuel, { ALONE, keyOf } from './BladeDuel';
 
 const status = (o: Partial<DuelStatus> = {}): DuelStatus => ({
@@ -313,6 +314,27 @@ describe('the blade fight on screen', () => {
     act(() => s.onStatus(status({ over: 'down' })));
     act(() => vi.advanceTimersByTime(1500));
     expect(screen.getByRole('button', { name: 'Get up' })).toBeDefined();
+  });
+
+  it('clears the mine when you win there, and a small robot comes with you', async () => {
+    window.localStorage.removeItem('drive.smallRobot');
+    window.history.replaceState(null, '', '/?place=mine');
+    const s = await mount();
+    vi.useFakeTimers();
+    act(() => s.onStatus(status({ over: 'down' })));
+    expect(helperNow()).toBeNull();
+    act(() => s.onStatus(status({ over: 'won' })));
+    act(() => vi.advanceTimersByTime(3100));
+    expect(helperNow()).not.toBeNull();
+    expect(screen.getByTestId('over').textContent).toContain('A small robot comes with you now.');
+    expect(screen.getByRole('link', { name: 'Meet your small robot' }).getAttribute('href')).toBe(
+      '/small-robots',
+    );
+    act(() => s.onStatus(status()));
+    act(() => s.onStatus(status({ over: 'won' })));
+    act(() => vi.advanceTimersByTime(3100));
+    expect(screen.getByRole('link', { name: 'Your small robot' })).toBeDefined();
+    expect(screen.getByTestId('over').textContent).not.toContain('comes with you now');
   });
 
   it('starts at the stage the address names, within reason', async () => {

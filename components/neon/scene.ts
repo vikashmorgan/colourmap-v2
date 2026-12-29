@@ -9,6 +9,7 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { groundBlob } from '@/components/drive/vehicles';
 import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { onFoot } from '@/components/mothership/tumble';
+import { Helper } from '@/components/small-robots/helper';
 import { dropPictures, letGo, onlyOnCard } from '@/components/space/let-go';
 import { AIR, inAir, marsSkyDome, setMood, stepAir } from '@/components/space/mars-air';
 import { marsCity } from '@/components/space/mars-city';
@@ -33,6 +34,7 @@ import {
 } from '@/lib/art/neon-people';
 import { NEON_STREET } from '@/lib/art/neon-street';
 import { startRoll } from '@/lib/art/roll';
+import type { SmallBuild } from '@/lib/art/small-robots';
 import { MARS_GROUND } from '@/lib/art/space';
 import {
   budgetFrame,
@@ -44,7 +46,7 @@ import {
 } from '@/lib/art/space-quality';
 import { standing } from '@/lib/art/stand-still';
 import type { Soul } from '@/lib/art/town-people';
-import { type Pad, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
+import { type Pad, type Spot, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
 
 export interface StreetStatus {
   /** Whether the street is built and you can walk. */
@@ -100,6 +102,7 @@ export class NeonScene {
   /** Everything that stands in the street's own plan. */
   private plan = new THREE.Group();
   private you: RebelView;
+  private helper: Helper | null = null;
   private feet: Feet;
   private folk: FolkOut | null = null;
   private blobs: THREE.InstancedMesh | null = null;
@@ -123,6 +126,8 @@ export class NeonScene {
     private as: {
       who: MainCharacter;
       cape: MainCape;
+      /** The small robot that comes with you (docs/specs/drive-small-robots.md). */
+      helper?: SmallBuild | null;
       /** You come up the stairs of the jazz cellar. */
       fromCellar?: boolean;
       autoplay?: boolean;
@@ -161,6 +166,7 @@ export class NeonScene {
     );
     this.you = this.makeYou();
     this.feet = this.onFeet();
+    if (as.helper) this.bringHelper(as.helper);
     this.building = new Slices(() => this.build());
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
@@ -257,7 +263,7 @@ export class NeonScene {
   }
 
   /** Somebody in the light of the signs, at the size of the doors. */
-  private dressed(v: RebelView, scale: number): RebelView {
+  private dressed<T extends { group: THREE.Group }>(v: T, scale: number): T {
     v.group.scale.setScalar(scale);
     v.group.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -275,6 +281,31 @@ export class NeonScene {
     const you = this.dressed(buildYou(who, this.env, !this.phone, cape), YOUR_SCALE);
     this.scene.add(you.group);
     return you;
+  }
+
+  /** Your small robot. It goes only where somebody can stand. */
+  private bringHelper(build: SmallBuild) {
+    const { x: mx, z: mz } = NEON_STREET;
+    this.helper = new Helper(build, this.env, {
+      fine: !this.phone,
+      scale: YOUR_SCALE,
+      floor: () => this.plan.position.y,
+      hold: (to, from) => {
+        const { map } = this;
+        if (!map) return to;
+        const free = ([x, z]: Spot) => map.free(x - mx, z - mz, 0.35);
+        // Along a wall it goes on in the one way that is left.
+        const near = ([to, [to[0], from[1]], [from[0], to[1]], from] as Spot[]).find(free);
+        if (near) return near;
+        const out = map.nearest(to[0] - mx, to[1] - mz);
+        return out ? [out[0] + mx, out[1] + mz] : to;
+      },
+    });
+    const { group } = this.dressed(this.helper, YOUR_SCALE);
+    const blob = groundBlob('#000000', 0.9, 0.9, false, 0.55);
+    blob.position.y = 0.04;
+    group.add(blob);
+    this.scene.add(group);
   }
 
   /** Your own feet. They know the world, not the plan. */
@@ -380,6 +411,8 @@ export class NeonScene {
     this.you.group.visible = this.boom > 2.4;
     onFoot(this.you, this.feet, this.walker.roll, t, dt);
     this.you.flow(dt);
+    const { x, z } = this.you.group.position;
+    this.helper?.step({ pos: [x, z], yaw, speed: this.walker.speed }, dt);
     if (!folk || !blobs) return;
     const flat = new THREE.Matrix4();
     folk
@@ -482,6 +515,7 @@ export class NeonScene {
     setMood(null);
     this.building = null;
     this.you.dispose();
+    this.helper?.dispose();
     this.folk?.dispose();
     this.blobs?.dispose();
     this.scene.traverse((o) => {

@@ -21,6 +21,7 @@ import { TOWNS, type TownSide } from '@/lib/art/faction-towns';
 import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { NEON_PLACE } from '@/lib/art/neon-people';
+import { helperNow } from '@/lib/art/small-robots';
 import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
@@ -112,11 +113,22 @@ export default function TownWalk({
       if (side === 'neon') {
         const { NeonScene } = await import('@/components/neon/scene');
         return () =>
-          new NeonScene(canvas, { who: loadMainCharacter(), cape: loadMainCape(), fromCellar });
+          new NeonScene(canvas, {
+            who: loadMainCharacter(),
+            cape: loadMainCape(),
+            helper: helperNow(),
+            fromCellar,
+          });
       }
       const { TownScene } = await import('@/components/town/scene');
       return () =>
-        new TownScene(canvas, { side, who: loadMainCharacter(), cape: loadMainCape(), fromTrail });
+        new TownScene(canvas, {
+          side,
+          who: loadMainCharacter(),
+          cape: loadMainCape(),
+          helper: helperNow(),
+          fromTrail,
+        });
     };
     Promise.all([open(), meetRobot()])
       .then(async ([make]) => {

@@ -28,7 +28,8 @@ just after rain. The real city stands over it: the Twist tower closes the view a
 
 ## Walking there
 
-- You are the robot you built, as in the towns: same stick, keys, roll, choice of robot and capes. The first
+- You are the robot you built, as in the towns: same stick, keys, roll, choice of robot and capes, and
+  your small robot comes with you (`drive-small-robots.md`). The first
   look is from low and far behind you, then the camera comes to your shoulder.
 - You walk the whole street and the court. Chains hang across both ends. No house can be entered yet.
 - The header names the part you stand in after what hangs there: the pipe bridge, the oil can, the

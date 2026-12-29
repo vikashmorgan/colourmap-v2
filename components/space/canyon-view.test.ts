@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { CANYON_TRACK } from '@/lib/art/race-track';
 import { IDLE_PAD, MARS_GROUND } from '@/lib/art/space';
 import { BLACK } from '@/lib/art/space-canyon-dark';
-import { besideCanyon, canyonProfile, HALL } from '@/lib/art/space-canyon-land';
+import { besideCanyon, canyonProfile, HALL, onCanyon } from '@/lib/art/space-canyon-land';
+import { CANYON_PLAY } from '@/lib/art/space-canyon-sights';
 import { newRally, stepRally, yourRacer } from '@/lib/art/space-rally';
 import { CanyonView, downIn } from './canyon-view';
 import { AIR } from './mars-air';
@@ -41,6 +42,34 @@ describe('the canyon in the scene', () => {
     expect(bad).toEqual([]);
   });
 
+  it('has little robots at play on the way, who are gone when you come', () => {
+    const [spot] = CANYON_PLAY;
+    look(at(spot.s - 180, 5));
+    const kids = () =>
+      (v.band?.group.children ?? [])
+        .slice(0, 2)
+        .map((o) => Math.abs(onCanyon(o.position.x, o.position.z).off));
+    expect(v.band?.group.visible).toBe(true);
+    for (const off of kids()) expect(off).toBeLessThan(32);
+    // At 260 km/h.
+    for (let s = spot.s - 180; s < spot.s - 10; s += 2.2) look(at(s, 5));
+    for (const off of kids()) expect(off).toBeGreaterThan(38);
+  });
+
+  it('puts the canyon air on the metal of the little robots once, though they share it', () => {
+    const metals = new Set<THREE.MeshStandardMaterial>();
+    v.band?.group.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial)
+        metals.add(o.material);
+    });
+    expect(metals.size).toBeGreaterThan(3);
+    for (const m of metals) {
+      const shader = { uniforms: {}, vertexShader: '#include <common>', fragmentShader: '' };
+      m.onBeforeCompile(shader as never, null as never);
+      expect(shader.vertexShader.match(/varying vec3 vAirP/g)).toHaveLength(1);
+    }
+  });
+
   it('comes without its racers and robots when asked, and brings them later', () => {
     const count = (g: THREE.Object3D) => {
       let n = 0;
@@ -59,6 +88,22 @@ describe('the canyon in the scene', () => {
     expect(downIn(at(600, 5)).canyon).toBe(1);
     expect(downIn(at(600, 900)).canyon).toBe(0);
     expect(downIn(new THREE.Vector3(0, 0, 0)).canyon).toBe(0);
+  });
+
+  it('keeps the dust steady as you cross the last straight, open to the desert on one side', () => {
+    const across = (s: number, off: number) => {
+      const [x, z] = besideCanyon(s, off);
+      return downIn(new THREE.Vector3(x, MARS_GROUND + canyonProfile(s, off) + 6, z)).canyon;
+    };
+    for (let s = 6300; s < 6660; s += 10) {
+      let last = across(s, -30);
+      for (let off = -28; off <= 30; off += 2) {
+        const now = across(s, off);
+        expect(Math.abs(now - last)).toBeLessThan(0.2);
+        last = now;
+      }
+      expect(across(s, 0)).toBe(1);
+    }
   });
 
   it('brings its dusty air and the dark of the mine only where they are', () => {
