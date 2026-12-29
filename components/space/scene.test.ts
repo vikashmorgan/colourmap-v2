@@ -1415,7 +1415,7 @@ describe('the Mars Rally in the scene', () => {
     expect(scene.rally).toBeNull();
     expect(inside.station).toBeDefined();
     scene.dispose();
-  }, 120_000);
+  });
 
   it('races in the canyon too, and leaves you over its rim', () => {
     const scene = overMars();
