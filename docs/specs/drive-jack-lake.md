@@ -30,7 +30,7 @@ Vikash, 2026-12-27:
 ## What happens
 
 1. `in`: you stand at the foot of the jetty. The goal reads "The house on the lake". Three thoughts of yours on the way.
-2. `jack`: within 6.4 m of him he speaks. You go on with a tap or Enter, or it goes on by itself; at his question you pick one of three answers. What you told the chief of the lizard men changes his first line. In the story one of the answers asks for the page with your name, and at the end he always asks for a tape of the saxophonist who was his star (`drive-story.md`).
+2. `jack`: within 6.4 m of him he speaks. You go on with a tap or Enter, or it goes on by itself; at his question you pick one of three answers. His words and yours are painted iron plates (`drive-talk.md`). What you told the chief of the lizard men changes his first line. In the story one of the answers asks for the page with your name, and at the end he always asks for a tape of the saxophonist who was his star (`drive-story.md`).
 3. `free`: you look round as long as you like.
 
 You walk, run and roll as everywhere else on foot (`drive-mothership.md`, "Your roll"), except while he speaks.

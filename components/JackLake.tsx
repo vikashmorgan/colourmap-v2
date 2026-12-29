@@ -6,7 +6,14 @@
  */
 
 import Link from 'next/link';
-import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import type { LakeScene, LakeStatus } from '@/components/lake/scene';
@@ -14,10 +21,12 @@ import { padOf } from '@/components/Mothership';
 import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { painted } from '@/components/space/first-picture';
-import { Answers, Bars, Goal, pill, round, Said, Stage, ThumbStick } from '@/components/story/hud';
+import { Bars, Goal, pill, round, Said, Stage, ThumbStick } from '@/components/story/hud';
 import { Score } from '@/components/story/score';
+import Talk from '@/components/talk/Talk';
 import type { MainCharacter } from '@/lib/art/main-character';
 import type { Answer } from '@/lib/art/story';
+import { COATS } from '@/lib/art/talk';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
 
@@ -117,6 +126,10 @@ export default function JackLake({ who, told, score, onLeave, onDone }: LakeMoun
     };
   }, []);
 
+  const mouth = useCallback(() => sceneRef.current?.mouth() ?? null, []);
+  const goOn = useCallback(() => sceneRef.current?.goOn(), []);
+  const answer = useCallback((id: string) => sceneRef.current?.answer(id), []);
+
   // Any finger that is not on the stick, or the mouse, turns your head.
   const look = useRef<{ id: number; x: number; y: number } | null>(null);
   const lookMove = (e: PointerEvent<HTMLCanvasElement>) => {
@@ -130,7 +143,6 @@ export default function JackLake({ who, told, score, onLeave, onDone }: LakeMoun
   };
 
   const talks = status?.stage === 'jack';
-  const asks = status !== null && status.choices.length > 0;
   return (
     <Stage>
       <canvas
@@ -163,18 +175,24 @@ export default function JackLake({ who, told, score, onLeave, onDone }: LakeMoun
             style={{
               position: 'absolute',
               inset: 'auto 0 0',
-              height: asks ? '64%' : '48%',
-              background: 'linear-gradient(rgba(20,12,8,0), rgba(20,12,8,0.82) 62%)',
+              height: '48%',
+              background: 'linear-gradient(rgba(20,12,8,0), rgba(20,12,8,0.6) 80%)',
               pointerEvents: 'none',
             }}
           />
           <Bars />
         </>
       )}
-      {status?.line && (
-        <div style={asks ? { position: 'absolute', inset: '0 0 128px' } : undefined}>
-          <Said {...status.line} film={talks} />
-        </div>
+      {status?.line && !talks && <Said {...status.line} film={false} />}
+      {status && talks && (
+        <Talk
+          line={status.line}
+          coat={COATS.jack}
+          choices={status.choices}
+          mouth={mouth}
+          onNext={goOn}
+          onPick={answer}
+        />
       )}
       {status && !talks && (
         <>
@@ -230,12 +248,6 @@ export default function JackLake({ who, told, score, onLeave, onDone }: LakeMoun
             </button>
           )}
         </>
-      )}
-      {asks && <Answers choices={status.choices} onPick={(id) => sceneRef.current?.answer(id)} />}
-      {talks && !asks && (
-        <button type="button" {...tap(() => sceneRef.current?.goOn())} style={go}>
-          Go on
-        </button>
       )}
     </Stage>
   );

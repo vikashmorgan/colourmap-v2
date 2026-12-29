@@ -94,7 +94,7 @@ One line of story runs through these steps. Every step but the crash can be play
    - **The red light.** A film: the two of you outside, seen from behind, the mountain between you with the
      red light on it. He stays; you go.
    - Whoever goes straight to the lamp skips the keeper. A talk goes on by itself, slowly enough to
-     read; **Go on** is quicker. Nobody attacks, and there is no life bar and no gun.
+     read; **Go on** is quicker. Their words and yours are painted iron plates (`drive-talk.md`). Nobody attacks, and there is no life bar and no gun.
 9. **The first mission: the radio tower.** Asked 2026-12-27 for "game link and first mission and story
    mode. Make sure it plays with character I made. Save checkpoints." The way up the mountain from cover
    (`drive-tower-cover.md`), as your robot: four stretches of the Robot Mafia, then up the tower and

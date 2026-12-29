@@ -14,6 +14,7 @@ import { spaceEnv } from '@/components/space/props';
 import { later, Slices } from '@/components/space/slices';
 import { Walker as Feet } from '@/components/space/walker';
 import type { Aim } from '@/components/story/hud';
+import { type Head, mouthOf } from '@/components/talk/framing';
 import type { TowerRobot } from '@/components/tower/robots';
 import {
   answer,
@@ -52,6 +53,7 @@ import {
 } from '@/lib/art/space-quality';
 import { standing } from '@/lib/art/stand-still';
 import type { Answer } from '@/lib/art/story';
+import type { Mouth } from '@/lib/art/talk';
 import { type Pad, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
 import { Shoal } from './fish';
 import { Boats, Guest, type Reveller } from './guests';
@@ -82,6 +84,9 @@ const CAMERA = { back: 7.2, up: 1.4, head: 3, side: 1.7 };
 const OPENING = { back: 16, hold: 1.6, glide: 3 };
 /** They turn to you from this near (m). */
 const SEES = 7;
+
+/** The middle of Jack's head as he stands there. */
+const JACK_HEAD: Head = { at: new THREE.Vector3(JACK.x, DECK.y + 4.85, JACK.z), size: 2.7 };
 
 export class LakeScene {
   readonly renderer: THREE.WebGLRenderer;
@@ -312,6 +317,12 @@ export class LakeScene {
   /** Rolls the way the stick points; not while Jack speaks. */
   roll(): boolean {
     return this.drawn && this.tale.stage !== 'jack' && startRoll(this.walker, this.pad);
+  }
+
+  /** Where Jack's face is on the screen. */
+  mouth(): Mouth | null {
+    const { clientWidth: w, clientHeight: h } = this.renderer.domElement;
+    return mouthOf(this.camera, JACK_HEAD, w, h);
   }
 
   goOn() {

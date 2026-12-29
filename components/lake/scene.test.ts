@@ -120,6 +120,20 @@ describe('the scene at the lake', () => {
     expect(told.at(-1)?.line?.who).toBe('Crocodile Jack');
   });
 
+  it('knows where his face is on the screen', () => {
+    const c = s.renderer.domElement;
+    Object.defineProperty(c, 'clientWidth', { value: 390, configurable: true });
+    Object.defineProperty(c, 'clientHeight', { value: 844, configurable: true });
+    s.frame(1 / 30);
+    s.camera.updateMatrixWorld();
+    const m = s.mouth();
+    // In the upper half, with room for a plate over it.
+    expect(m?.x).toBeGreaterThan(60);
+    expect(m?.x).toBeLessThan(330);
+    expect(m?.y).toBeGreaterThan(200);
+    expect(m?.y).toBeLessThan(420);
+  });
+
   it('lets you look round after his talk', () => {
     s.goOn();
     s.goOn();
