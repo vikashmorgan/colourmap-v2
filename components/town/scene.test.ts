@@ -39,6 +39,7 @@ import {
   SHIP_HALL,
   type TownSide,
 } from '@/lib/art/faction-towns';
+import { CHAIR, TELLER } from '@/lib/art/fortune';
 import { inPlace, MONKS, PRAYER_PLACES } from '@/lib/art/monks';
 import { HEARTH } from '@/lib/art/outpost';
 import { TownScene, type TownStatus } from './scene';
@@ -256,6 +257,27 @@ describe('the Rebel town as a place of its own', () => {
     // Whoever leans on a mast stands closer to it than you can walk.
     for (const { x, z } of REBEL_DEEDS)
       expect(scene.map?.nearest(x, z, 0.6), `${x} ${z}`).not.toBeNull();
+  });
+
+  it('has a fortune teller, who reads your future once you stand before her', () => {
+    scene.walker.pos = [...CHAIR];
+    run(0.5);
+    expect(scene.status()).toMatchObject({
+      part: 'The fortune teller',
+      teller: { reads: false, says: '' },
+    });
+    expect(scene.sit()).toBe(true);
+    run(5);
+    expect(scene.status().teller?.says).not.toBe('');
+    // The camera sits across the table from her, through a long lens.
+    const at = scene.camera.position.clone();
+    const [x, z] = inTown(REBEL_TOWN, TELLER.x, TELLER.z);
+    expect(Math.hypot(at.x - x, at.z - z)).toBeLessThan(3);
+    expect(scene.camera.fov).toBeLessThan(35);
+    // Walking off, you get up.
+    scene.pad = { x: 0, y: -1, run: false };
+    run(0.2);
+    expect(scene.status().teller?.reads ?? false).toBe(false);
   });
 
   it('has monks at prayer by their candles, whom you can walk up to but not through', () => {

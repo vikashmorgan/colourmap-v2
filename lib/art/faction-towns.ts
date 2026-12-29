@@ -7,6 +7,7 @@
  * (docs/specs/drive-towns.md): these are the spots on Mars they belong to. In each plan x runs along the street, from the gate toward its landmark, and z across it.
  */
 
+import { TELLER } from './fortune';
 import { MARS_SUN } from './mars-light';
 import { ARENA, RING, ringOf } from './rebel-plan';
 
@@ -179,6 +180,7 @@ export function partOf(side: TownSide, x: number, z: number): string {
   if (side === 'rebel') {
     if (near(SHIP_HALL.x, SHIP_HALL.z, 32)) return 'The ship';
     if (near(MARKET.x, MARKET.z, 32)) return 'The market';
+    if (near(TELLER.x, TELLER.z, 9)) return 'The fortune teller';
     const { r, deg } = ringOf(x, z);
     const off = ((deg - ARENA) * Math.PI) / 180;
     if (r * Math.cos(off) > 50 && r * Math.cos(off) < 132 && Math.abs(r * Math.sin(off)) < 34)

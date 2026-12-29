@@ -13,6 +13,7 @@ class FakeScene {
   disposed = false;
   resize = vi.fn();
   roll = vi.fn();
+  sit = vi.fn();
   constructor(_c: HTMLCanvasElement, opts: { side: string; who: string }) {
     if (FakeScene.broken) throw new Error('no WebGL');
     this.side = opts.side;
@@ -63,6 +64,25 @@ describe('walking through a town', () => {
     fireEvent.keyDown(window, { key: 'r' });
     fireEvent.keyDown(window, { key: 'r', repeat: true });
     expect(scene.roll).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers a reading before the fortune teller, shows what she says, and lets you get up', async () => {
+    const { scene } = await mount();
+    act(() => scene.onStatus({ ready: true, part: 'The street' }));
+    expect(screen.queryByRole('button', { name: 'Read my future' })).toBeNull();
+    const part = 'The fortune teller';
+    act(() => scene.onStatus({ ready: true, part, teller: { reads: false, says: '' } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read my future' }));
+    expect(scene.sit).toHaveBeenCalledTimes(1);
+    const says = 'I see a man with a horn.';
+    act(() => scene.onStatus({ ready: true, part, teller: { reads: true, says } }));
+    expect(screen.getByTestId('fortune').textContent).toBe(says);
+    // Sitting, there is nothing to roll.
+    expect(screen.queryByRole('button', { name: 'Roll' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Get up' }));
+    fireEvent.keyDown(window, { key: 'e' });
+    fireEvent.keyDown(window, { key: 'e', repeat: true });
+    expect(scene.sit).toHaveBeenCalledTimes(3);
   });
 
   it('leads to the other town and to Space', async () => {

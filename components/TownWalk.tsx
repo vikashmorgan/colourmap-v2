@@ -85,6 +85,7 @@ export default function TownWalk({
     };
     const down = (e: KeyboardEvent) => {
       if (!e.repeat && e.key.toLowerCase() === 'r') sceneRef.current?.roll();
+      if (!e.repeat && e.key.toLowerCase() === 'e') sceneRef.current?.sit();
       keys.add(e.key.toLowerCase());
       walk();
     };
@@ -170,6 +171,7 @@ export default function TownWalk({
     if (lookRef.current?.id === e.pointerId) lookRef.current = null;
   };
 
+  const teller = status.teller;
   const knob = stick ?? { dx: 0, dy: 0 };
   return (
     <div
@@ -286,7 +288,49 @@ export default function TownWalk({
           <KeysButton style={pill} />
         </div>
       </header>
-      {status.ready && (
+      {teller?.reads && (
+        // Under her hands, so that her words never cover the glass.
+        <p
+          aria-live="polite"
+          data-testid="fortune"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            margin: 0,
+            padding: '48px 24px calc(32px + env(safe-area-inset-bottom))',
+            minHeight: 144,
+            boxSizing: 'border-box',
+            background: 'linear-gradient(rgba(28,18,12,0), rgba(28,18,12,0.85) 45%)',
+            textAlign: 'center',
+            textWrap: 'balance',
+            fontSize: 20,
+            lineHeight: 1.4,
+            pointerEvents: 'none',
+          }}
+        >
+          {teller.says}
+        </p>
+      )}
+      {teller && (
+        <button
+          type="button"
+          {...tap(() => sceneRef.current?.sit())}
+          style={{
+            ...pill,
+            position: 'absolute',
+            bottom: 'calc(152px + env(safe-area-inset-bottom))',
+            ...(teller.reads ? { right: 24 } : { left: '50%', transform: 'translateX(-50%)' }),
+            zIndex: 1,
+            fontSize: 16,
+            padding: '12px 20px',
+          }}
+        >
+          {teller.reads ? 'Get up' : 'Read my future'}
+        </button>
+      )}
+      {status.ready && !teller?.reads && (
         <button
           type="button"
           {...tap(() => sceneRef.current?.roll())}
@@ -304,7 +348,7 @@ export default function TownWalk({
           Roll
         </button>
       )}
-      <KeyLine game="town" />
+      {!teller?.reads && <KeyLine game="town" />}
       <div
         data-testid="walk-stick"
         onPointerDown={stickDown}
@@ -325,6 +369,8 @@ export default function TownWalk({
           borderRadius: '50%',
           border: `1px solid ${ink}${stick ? 0.3 : 0.18})`,
           pointerEvents: 'none',
+          // Sitting, it only shows while you push it to get up.
+          opacity: teller?.reads && !stick ? 0 : 1,
         }}
       >
         <div

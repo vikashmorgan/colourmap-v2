@@ -19,6 +19,7 @@ import {
   STEW,
   TOWNS,
 } from './faction-towns';
+import { TELLER } from './fortune';
 import { MARS_SUN } from './mars-light';
 import { SULFUR, sulfurAt } from './mars-sulfur';
 import { ARENA, ringAt } from './rebel-plan';
@@ -70,6 +71,7 @@ describe('the parts of a town', () => {
     expect(part(-40, 40)).toBe('Behind the street');
     expect(part(...ringAt(30, 270))).toBe('The square');
     expect(part(...ringAt(95, ARENA))).toBe('The arena');
+    expect(part(TELLER.x, TELLER.z)).toBe('The fortune teller');
     expect(part(-60, 190)).toBe('The open sand');
   });
 
