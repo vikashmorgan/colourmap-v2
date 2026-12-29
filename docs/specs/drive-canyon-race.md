@@ -23,7 +23,7 @@ to the center". "Like Abandoned Mines vibes."
 
 ## The lap (6.7 km, two laps, ten gates)
 
-1. **The friendly start.** The mine's shack with its lit orange sign, DRY LUCK MINE, a cluster of little shops and the old racers' saloon (see "The start"). Whoever watches here carries no rifle.
+1. **The friendly start.** The mine's shack with ШАХТА in big lit letters above its roof, a cluster of little shops and the old racers' saloon (see "The start"). Whoever watches here carries no rifle.
 2. **The canyon.** Tall banded sandstone, old pipelines, bridges of rope, scrap and stone which are the
    gates. "Different options you can take, and pillars in the middle that you have to avoid … and
    jumps": shelves of sand make a high road along a wall, crests throw you, and in two places a long
@@ -196,6 +196,8 @@ fogginess or elements like this in a subtle way." (`canyon-dust.ts`, `sun-shafts
   right behind every bike, yours too, more in a slide and on a landing. It thins out before it reaches your
   eyes and is gone within about a second and a half, so the way ahead stays clear. None in the air or on
   water; in the ship and the pipes it lies on their floor. (`TRAIL` in `race-pack.ts`)
+  Asked again the same day, "Add a bit of dust behind the racers": the trail is thicker, higher and longer now,
+  gone within about two seconds, a cloud goes up as they pull away, and while they wait on the grid a little sand is blown out from under every bike.
 - Thin haze creeps low in the passage, the ship and the graveyard, and opens where you ride.
 - Now and then the wind takes a sheet of sand off the edge of a wall.
 - All of it stays faint on the first lap.
@@ -214,8 +216,8 @@ From ten pictures of 2026-12-28 ("More ideas"); mood and shapes only (`space-can
 
 - **Three tall red pillars** at the feet of the walls, two on the right and one on the left, carry crooked wooden scaffolds, steep bridges
   over the way from one to the next, lit huts, and a windmill that turns faster in the storm.
-- **An old rocket** stands at the end of the town's first yard. Somebody lives in it; the shops BOLTS and
-  WIRE are at its foot.
+- **An old rocket** stands at the end of the town's first yard. Somebody lives in it; the shops БОЛТЫ
+  (bolts) and ПРОВОДА (wires) are at its foot.
 - **A camp in a wreck** in the graveyard: half a hull, open to the way, three-cornered cloth for the rest
   of its roof, a flag, fires in bowls and people round them.
 - **A cracked double dome** and **a mine's headframe**, half in a dune, with bent rails and a cart, stand on
@@ -232,10 +234,15 @@ then walk on (`canyon-walkers.ts`). They are the pilgrim, the drover and the por
 Asked 2026-12-28: "Small shop orange light and cluster at start of race improve. Old racers Saloon."
 
 - **Shops** (`space-canyon-start.ts`, `canyon-start.ts`): eight small ones on both sides, open in front,
-  orange light on their shelves, an awning and a lit name: PARTS, FUEL, SOUP, TINS, RADIOS, LAMPS,
-  TEA, REPAIRS. SOUP is an old van, LAMPS an old truck and TEA has one on its deck ("Old trucks and vans
+  orange light on their shelves, an awning and a lit name: ДЕТАЛИ (parts), БЕНЗИН (fuel), СУП (soup),
+  БАНКИ (tins), РАДИО, ЛАМПЫ (lamps), ЧАЙ (tea), РЕМОНТ (repairs). СУП is an old van, ЛАМПЫ an old truck and ЧАЙ has one on its deck ("Old trucks and vans
   as the shacks or tea shacks … vintage feel"; `canyon-vans.ts`). More of them stand in the town's market.
   Lamps on wires from house to house, never over the way.
+- **The signs** are all Russian (asked 2026-12-29: "write Russian letters above the pipes, above the roof of the
+  mine. For the bar on the left, and for the different bars, we need Russian letters there"). The mine says
+  ШАХТА ("mine"), eleven metres high on legs above the pipes of its roof; the saloon САЛУН and under it СТАРЫЕ
+  ГОНЩИКИ ("old racers"). One alphabet for all of them and for the gate (`cyrillic.ts`), cut like the letters of
+  Soviet posters of the 1920s: thick posts, thin bars, cut corners and wedges.
 - **The old racers' saloon** stands before the shack, after his pictures of the same day ("More vibes
   develop saloon like image I gave u last"): a bar cut into the side of a great lying tank, a hut of
   wavy iron on a deck over it, a rusty tower with a walk round its head behind, a second tank end on, a

@@ -75,6 +75,14 @@ describe('the racers and what they throw up', () => {
       return { racers: r.racers, born };
     };
 
+    it('blows a little out from under those who wait on the grid', () => {
+      const few = ride((c) => {
+        c.speed = 0;
+      });
+      expect(few.born.length).toBeGreaterThan(few.racers.length);
+      expect(ride(() => {}).born.length).toBeGreaterThan(few.born.length * 2);
+    });
+
     it('lies low behind you and behind each of the others', () => {
       const { racers, born } = ride(() => {});
       for (const c of racers) {

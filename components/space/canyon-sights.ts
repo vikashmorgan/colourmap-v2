@@ -415,8 +415,8 @@ function rocket(f: CampForge) {
     f.round(12, () => f.bar(V(r + 3.2, h * u, 0), V(r + 3.2, h * u + 2.4, 0), 0.13, 'iron'));
   }
   // The end of the street under it: two shops with long sloping awnings, and cables away to the roofs.
-  f.at(-13, 0, -13, 0.15, () => shop(f, 10, 'BOLTS', 'madder', 27));
-  f.at(-14, 0, 12, -0.1, () => shop(f, 9, 'WIRE', 'linen', 28));
+  f.at(-13, 0, -13, 0.15, () => shop(f, 10, 'БОЛТЫ', 'madder', 27));
+  f.at(-14, 0, 12, -0.1, () => shop(f, 9, 'ПРОВОДА', 'linen', 28));
   f.cable([0, h * 0.47, 0], [-6, 20, -46], 7, 0.16);
   f.cable([0, h * 0.28, -4], [-8, 15, -40], 5, 0.12);
 }

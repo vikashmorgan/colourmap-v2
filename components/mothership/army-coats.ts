@@ -2597,7 +2597,11 @@ export function armyCoat(
   const t = table(cut, fine);
   sewBody(t);
   sew(t);
-  if (cut.medals) pinMedals(t.high, t.front);
+  if (cut.medals) {
+    const pins = new Cloth(fine);
+    pinMedals(pins, t.front);
+    pins.into(top, mine, 'army medals');
+  }
   t.high.into(top, mine, 'army');
   t.belt.into(top, mats, 'army belt');
   t.hard.into(top, armour, 'army plates');

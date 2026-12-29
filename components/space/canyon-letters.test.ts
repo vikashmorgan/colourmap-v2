@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MARS_GROUND } from '@/lib/art/space';
 import { besideCanyon, CANYON_START, canyonProfile, onCanyon } from '@/lib/art/space-canyon-land';
-import { CYRILLIC, HUNG, lettersView, START_WORD } from './canyon-letters';
+import { HUNG, lettersView, START_WORD } from './canyon-letters';
+import { CYRILLIC } from './cyrillic';
 
 /** Every corner of what is lit: along from the line, to the left, and over the way. */
 function lit(): { along: number; off: number; up: number }[] {

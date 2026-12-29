@@ -112,7 +112,8 @@ describe('the soldiers at the start of the canyon race', () => {
     later(v, null, 0.1);
     expect(shown()).toContain('officer near');
     expect(shown()).toContain('officer near shadow');
-    expect(shown()).toHaveLength(8);
+    expect(shown()).toContain('general near');
+    expect(shown()).toHaveLength(12);
     lookFrom(300);
     later(v, null, 0.1);
     expect(shown().every((n) => n.includes('far'))).toBe(true);
