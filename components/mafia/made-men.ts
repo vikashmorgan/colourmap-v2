@@ -194,7 +194,7 @@ export function hand(m: Smith, s: number, k: number, hold: Hold) {
 }
 
 /** The gun in his right hand. `g` is how big it is beside him. */
-function armed(m: Smith, k: number, g: number, trim: Coat) {
+export function armed(m: Smith, k: number, g: number, trim: Coat) {
   m.at(gunAt(k, g), [0, 0, 0], () => tommyGun(m, trim), V(g, g, g));
 }
 const gunAt = (k: number, g: number) => V(0, 0, REACH * k).addScaledVector(GRIP, -g);
@@ -819,7 +819,7 @@ export const GUNMAN: Frame = {
   heel: 0,
 };
 export const GUNMAN_HAND = 1.18;
-const GUNMAN_GUN = 1.12;
+export const GUNMAN_GUN = 1.12;
 
 export const LEAN = body([
   [egg([0, 0.29, 0.015], [0.235, 0.24, 0.165]), 0],
