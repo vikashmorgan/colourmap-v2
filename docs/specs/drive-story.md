@@ -39,6 +39,12 @@ One line of story runs through these steps. Every step but the crash can be play
    your wing off, and the ship spins. (Pirates shoot red and green. Who shoots gold is the first clue.)
 3. **The crash.** A film, not played: over the dunes toward the fallen ring and the moon, burning; from
    behind the ship as the sand comes up; from the ground as it hits; along its side as it slides; still.
+   - **The radio.** You get up in the quiet, with only a little wind. In the sand before you lies the ship's
+     radio, broken. Its dial comes on by itself, and for nine seconds somebody plays a saxophone: slowly,
+     alone. Near the end he goes up for a note, misses it, and goes on. Then static, and the dial is dark.
+     The music of the walk begins only after it. This is the first trace of the lost saxophonist (asked
+     2026-12-29: "the whole story should be about a genius who's a musician … you try to find track of him
+     in order to understand what humanity really means"; "He still plays").
 4. **The walk.** You stand by the steaming wreck, in a hollow of the dunes. Asked 2026-12-27: "that
    cinematic feeling is important when I move out of the ship … you walk, the music is great, and you get
    this really deep cinematic like perspectives. That's the most important of it all." So for a good while
@@ -92,12 +98,17 @@ One line of story runs through these steps. Every step but the crash can be play
 9. **The first mission: the radio tower.** Asked 2026-12-27 for "game link and first mission and story
    mode. Make sure it plays with character I made. Save checkpoints." The way up the mountain from cover
    (`drive-tower-cover.md`), as your robot: four stretches of the Robot Mafia, then up the tower and
-   out to the view.
+   out to the view. When you go on from the view, the great dish has caught something: a minute of the same
+   saxophone, without the broken radio in the way. He breathes, so it is no tape. Where the note was that he
+   missed, he leaves a hole. Then somebody switches him off. **Go on** is there all the time.
 10. **The second mission: the house on the lake.** Chosen by Vikash 2026-12-27: Crocodile Jack's lake comes
    right after the radio tower, and you talk to Jack first. A page of words: the tower's book of names is
-   there, but your page was torn out and sold to him. Then his lake (`drive-jack-lake.md`), as your robot. He
-   has heard what you told the chief, you may ask for the page, and he wants something for it. After that you
-   look round as long as you like. **Go on** there ends what is made so far. No fight there yet.
+   there, but your page was torn out and sold to him; the saxophone has a line in the book too, and it names
+   the same house. Then his lake (`drive-jack-lake.md`), as your robot. He
+   has heard what you told the chief, and you may ask for the page. Whatever you ask, he tells you what he
+   wants for it: the saxophonist was his star once, broke down, and broke everything he had. He still plays.
+   The Scavengers have tapes of him. One tape, and Jack looks for your page. That is the coming third mission.
+   After that you look round as long as you like. **Go on** there ends what is made so far. No fight there yet.
 
 - **How they hold themselves.** Each lizard man has a stance of his own. The bare one is folded low over
   his front leg, blade back. The one with the scarf has his weight on one hip and his cleaver over his
@@ -142,6 +153,10 @@ Five parts made for it, all on Mars's breath (one bar is 6.25 s): the waking onc
 view once; the danger, a loop laid over the walk that fades in when something attacks and out after;
 the first lights once. A new part always begins on a bar line, and the old one fades under it. The
 space battle keeps its own music and effects.
+
+**The saxophonist has one tune**, everywhere he plays: in D minor, A C D C A, G A flat A G F D. The nine
+seconds are its first half and the missed note, through a broken radio. The minute at the tower is all of it,
+played alone under a wide sky, over one low string.
 
 ## Keys
 

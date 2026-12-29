@@ -19,9 +19,11 @@ import {
 import type { ShipParts } from '@/lib/art/drive-design';
 import { alongAt, shortAt, TUNNEL_SWAP, TUNNEL_TIME } from '@/lib/art/gate-tunnel';
 import { JUNGLE_LIGHT, JUNGLE_SUN } from '@/lib/art/jungle-land';
+import { ARRIVAL_BACK, ARRIVAL_SHOT, ARRIVAL_UP, arrivalWide } from '@/lib/art/mars-arrival';
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { RALLY_TRACK, type RaceTrack, TRACKS } from '@/lib/art/race-track';
+import type { RacerId } from '@/lib/art/racers';
 import { tumbled } from '@/lib/art/ride-flow';
 import { CAMERA_LEAN } from '@/lib/art/ship-feel';
 import { dragStand, faceStand, newStand, releaseStand, stepStand } from '@/lib/art/ship-stand';
@@ -545,6 +547,7 @@ export class SpaceScene {
   private track: RaceTrack = RALLY_TRACK;
   /** What you race on, and the hover bike once you chose one. */
   private rallyRide: RallyRide = 'ship';
+  private rallyAs: RacerId = 'you';
   private rallyBike: RallyBike | null = null;
   private rallyRest = 0;
   /** Leaving your mothership: seconds since the launch tunnel showed (-1 when not), pictures still to
@@ -619,6 +622,8 @@ export class SpaceScene {
   readonly beams = new Rays();
   /** How far the Shockwave has pushed the camera back (0..1). */
   private waveEase = 0;
+  /** Seconds since you came out over Mars (-1: long ago). */
+  private cameOut = -1;
   private repairGlow: THREE.Sprite;
   private raf = 0;
   /** A phone or tablet: drawn lighter. */
@@ -1228,9 +1233,11 @@ export class SpaceScene {
     const lockOn = this.battle.lockOn;
     this.newRound(place);
     arriveAtGate(this.battle, from);
+    this.cameOut = place === 'mars' && from !== 'jungle' && !quiet ? 0 : -1;
     setLockOn(this.battle, lockOn);
     this.buildProps();
     this.buildFighters();
+    if (this.cameOut === 0) this.mars?.arrive(this.t);
     this.trails.clear();
     this.smoke.clear();
     this.debris.clear();
@@ -1376,11 +1383,16 @@ export class SpaceScene {
 
   /**
    * Down to the sand for a race, straight there when the fight is somewhere else. `ride` is what you
-   * race on and `which` the race; left out, the ones you had.
+   * race on, `which` the race and `as` who you are on a bike; left out, the ones you had.
    */
-  startRally(ride: RallyRide = this.rallyRide, which: RaceTrack['id'] = this.track.id) {
+  startRally(
+    ride: RallyRide = this.rallyRide,
+    which: RaceTrack['id'] = this.track.id,
+    as: RacerId = this.rallyAs,
+  ) {
     if (this.tunnelAt >= 0 || this.landing || (this.rally && this.rally.phase !== 'done')) return;
     this.rallyRide = ride;
+    this.rallyAs = as;
     this.track = TRACKS[which];
     this.showing = null;
     if (this.place !== 'mars' || (which === 'canyon' && !this.folk?.here)) {
@@ -1425,19 +1437,20 @@ export class SpaceScene {
   }
 
   private toGrid() {
+    this.cameOut = -1;
     if (this.battle.phase !== 'fight' || !playerOf(this.battle).alive) this.reset();
     const b = this.battle;
     b.bolts = [];
     b.lock = null;
     b.chasers = 0;
     b.repairing = false;
-    if (this.rallyRide !== 'ship' && !this.rallyBike?.is(this.rallyRide)) {
+    if (this.rallyRide !== 'ship' && !this.rallyBike?.is(this.rallyRide, this.rallyAs)) {
       if (this.rallyBike) this.scene.remove(this.rallyBike.group);
       this.rallyBike?.dispose();
-      this.rallyBike = new RallyBike(this.rallyRide, this.env, !this.phone);
+      this.rallyBike = new RallyBike(this.rallyRide, this.env, !this.phone, this.rallyAs);
       this.scene.add(this.rallyBike.group);
     }
-    this.rally = newRally(this.track);
+    this.rally = newRally(this.track, this.rallyRide === 'ship' ? '' : this.rallyAs);
     shipFollows(playerOf(b), yourRacer(this.rally));
     this.trails.clear();
     this.smoke.clear();
@@ -1447,7 +1460,9 @@ export class SpaceScene {
     this.snapCamera();
     const { id } = this.track;
     this.film = { shots: shotsFor(id, this.filmed.has(id)), t: 0 };
-    this.sound.score(this.filmed.has(id) ? 'start-short' : 'start');
+    this.sound.score(
+      this.filmed.has(id) ? 'start-short' : id === 'canyon' ? 'start-canyon' : 'start',
+    );
     this.filmed.add(id);
     this.sendStatus(true);
   }
@@ -2100,6 +2115,9 @@ export class SpaceScene {
       dt,
       camera: this.camera,
     });
+    const army = this.canyonView?.army;
+    army?.update({ rally: on('canyon'), film: this.film, dt, camera: this.camera });
+    if (army && army.stamp > 0) this.sound.boots(army.stamp);
     this.rallyView?.fans?.update({
       rally: on('rally'),
       film: film.on,
@@ -2346,6 +2364,7 @@ export class SpaceScene {
     }
     const c = this.onBike() ? BIKE_CHASE[this.view] : this.view === 'far' ? FAR : CHASE;
     const right = new THREE.Vector3(-Math.cos(you.yaw), 0, Math.sin(you.yaw));
+    const wide = arrivalWide(this.cameOut);
     return {
       pos: p
         .clone()
@@ -2355,10 +2374,11 @@ export class SpaceScene {
             c.back +
             SPRING.boostBack * this.boostEase +
             SPRING.driveBack * this.driveEase +
-            SPRING.waveBack * this.waveEase
+            SPRING.waveBack * this.waveEase +
+            ARRIVAL_BACK * wide
           ),
         )
-        .addScaledVector(up, c.up + SPRING.waveUp * this.waveEase)
+        .addScaledVector(up, c.up + SPRING.waveUp * this.waveEase + ARRIVAL_UP * wide)
         .addScaledVector(right, this.swing),
       look: p.clone().addScaledVector(f, c.ahead),
     };
@@ -2391,6 +2411,10 @@ export class SpaceScene {
       (this.view === 'cockpit' ? 0 : SPRING.boostFov * this.boostEase) +
       SPRING.driveFov * this.driveEase;
     this.camera.updateProjectionMatrix();
+    if (this.cameOut >= 0 && this.tunnelAt < 0) {
+      this.cameOut += dt;
+      if (this.cameOut > ARRIVAL_SHOT) this.cameOut = -1;
+    }
     const { pos, look } = this.target();
     const k = this.view === 'cockpit' ? 1 : 1 - Math.exp(-dt * 6);
     // The camera rides with your ship, then springs toward its spot: no lag at travel speed.

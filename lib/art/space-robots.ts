@@ -1,6 +1,7 @@
 /** The main menu of the whole game (docs/specs/drive-main-menu.md): its name, and where it leads. */
 
 import { TOWNS } from './faction-towns';
+import { NEON_PLACE } from './neon-people';
 
 export const GAME = 'Space Robots';
 export const MENU_HREF = '/space-robots';
@@ -97,6 +98,12 @@ export const PLACES: Place[] = [
     name: 'Outpost',
     line: 'Hidden in the rocks',
     picture: picture('outpost'),
+  },
+  {
+    href: NEON_PLACE.href,
+    name: NEON_PLACE.name,
+    line: 'Night in the main city',
+    picture: picture('neon-street'),
   },
   {
     href: '/geometry-field/mothership',

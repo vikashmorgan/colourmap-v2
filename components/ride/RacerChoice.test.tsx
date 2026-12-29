@@ -1,0 +1,78 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+const made: { setRobot: ReturnType<typeof vi.fn>; first: unknown }[] = [];
+vi.mock('./garage-scene', () => ({
+  GarageScene: class {
+    setRobot = vi.fn();
+    resize = vi.fn();
+    dispose = vi.fn();
+    constructor(
+      _canvas: HTMLCanvasElement,
+      readonly first: unknown,
+    ) {
+      made.push(this);
+    }
+  },
+}));
+vi.mock('@/lib/my-robot', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/my-robot')>()),
+  meetRobot: async () => null,
+}));
+
+import { loadRacer, RACER_IDS } from '@/lib/art/racers';
+import RacerChoice from './RacerChoice';
+
+const [onRace, onBike] = [vi.fn(), vi.fn()];
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const open = async (racer: (typeof RACER_IDS)[number] = 'you') => {
+  render(
+    <RacerChoice racer={racer} onRace={onRace} onBike={onBike} leave={<a href="/x">Back</a>} />,
+  );
+  await waitFor(() => expect(made).toHaveLength(1));
+  return made[0];
+};
+beforeEach(() => {
+  made.length = 0;
+  vi.clearAllMocks();
+  window.localStorage.clear();
+});
+afterEach(cleanup);
+
+it('shows one racer at a time on their own bike, round and round', async () => {
+  const s = await open();
+  expect(s.first).toMatchObject({ rider: 'you', bike: 'racer' });
+  press('Next racer');
+  expect(screen.getByRole('heading', { name: 'Skink' })).toBeDefined();
+  expect(screen.queryByRole('heading', { name: 'Your robot' })).toBeNull();
+  expect(s.setRobot).toHaveBeenLastCalledWith(
+    expect.objectContaining({ rider: 'skink', bike: 'bobber' }),
+  );
+  press('Previous racer');
+  press('Previous racer');
+  expect(s.setRobot).toHaveBeenLastCalledWith(expect.objectContaining({ rider: RACER_IDS.at(-1) }));
+  expect(screen.getByRole('link', { name: 'Back' })).toBeDefined();
+});
+
+it('goes to the race or to the garage with the one you see, and remembers them', async () => {
+  await open('ram');
+  press('Change bike');
+  expect(onBike).toHaveBeenCalledWith('ram');
+  press('Next racer');
+  expect(loadRacer()).toBe('ram');
+  press('Race');
+  expect(onRace).toHaveBeenCalledWith('hound');
+  expect(loadRacer()).toBe('hound');
+});
+
+it('is walked with the arrow keys, which do not reach the game behind it', async () => {
+  const behind = vi.fn();
+  window.addEventListener('keydown', behind);
+  await open();
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+  expect(screen.getByRole('heading', { name: 'Skink' })).toBeDefined();
+  fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+  expect(screen.getByRole('heading', { name: 'Your robot' })).toBeDefined();
+  expect(behind).not.toHaveBeenCalled();
+  window.removeEventListener('keydown', behind);
+});

@@ -72,6 +72,8 @@ const LONG = new Set<MoveId>([
   'moonfall',
   'cyclone',
   'quiet',
+  'petal',
+  'butterfly',
 ]);
 
 /** Up the five-note scale, one step for each blow turned back in a row. */

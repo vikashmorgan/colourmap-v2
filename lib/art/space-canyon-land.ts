@@ -664,7 +664,9 @@ function bed(at: number, side: number): number {
 export const TOWN: { side: Side; from: number; to: number }[] = [
   { side: 1, from: 1125, to: 1285 },
   { side: -1, from: 1125, to: 1285 },
-  { side: 1, from: 1398, to: 1640 },
+  // Homes, then the communists' factories and launch stand (space-canyon-commune.ts).
+  { side: 1, from: 1398, to: 1752 },
+  { side: -1, from: 1690, to: 1880 },
 ];
 /** The yard of the furnaces, where the old mine throws you out (space-canyon-pipes.ts). */
 export const FURNACES: { side: Side; from: number; to: number } = { side: 1, from: 5110, to: 5242 };
@@ -1047,7 +1049,6 @@ export const STANDS: Stand[] = (
     { s: 454, side: -1, y: 12, half: 7 },
     { s: 818, side: 1, y: 15, half: 8 },
     { s: 1424, side: -1, y: 18, half: 9 },
-    { s: 1666, side: 1, y: 12, half: 10 },
     { s: 2091, side: -1, y: 15, half: 7 },
     { s: 2966, side: 1, y: 18, half: 8 },
     { s: 5087, side: -1, y: 15, half: 9 },
@@ -1156,6 +1157,18 @@ export const POSTS: Post[] = [
   ).map(([who, d, side, phone]) => {
     const s = CAVE.from + 22 + d;
     return beSide(who, s, side * (canyonHalf(s) - 3), phone);
+  }),
+  // The steam robots: further in, each on a beat of his own (lib/art/stoker-beat.ts), where the
+  // floor is even for their thin legs.
+  ...(
+    [
+      [245, -1, true],
+      [485, -1, false],
+      [1065, -1, false],
+    ] as const
+  ).map(([d, side, phone]) => {
+    const s = CAVE.from + d;
+    return beSide('stoker', s, side * (canyonHalf(s) - 9), phone);
   }),
 ];
 

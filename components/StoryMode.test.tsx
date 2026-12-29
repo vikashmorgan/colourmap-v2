@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Answer, Step } from '@/lib/art/story';
+import { type Answer, DISH_LINES, type Step } from '@/lib/art/story';
 import type { CoverMount } from './CoverFight';
 import type { LakeMount } from './JackLake';
 
@@ -107,6 +107,7 @@ describe('story mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go up the mountain' }));
     expect(screen.getByText('climb 0')).toBeTruthy();
     expect(parts.climb?.who).toBe('yellow');
+    expect(parts.climb?.heard).toBe(DISH_LINES);
     act(() => parts.climb?.onStage?.(1));
     expect(loadStory()?.step).toBe('bend');
     act(() => parts.climb?.onStage?.(4));
@@ -148,7 +149,7 @@ describe('story mode', () => {
     saved({ step: 'guest', run: 1 });
     render(<StoryMode />);
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: /^Continue ?Crocodile Jack/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?A tape for Crocodile Jack/ }));
     expect(screen.getByRole('heading', { name: 'To be continued' })).toBeTruthy();
   });
 

@@ -33,25 +33,24 @@ export const SEEN = { far: 620, near: 46, desk: 14, phone: 5 } as const;
 /** Steps a second of whoever walks, and how far forward a leg goes (radians). */
 const STEP = { pace: 5.2, swing: 0.5 };
 
-let skin: THREE.MeshBasicMaterial | null = null;
-/** One skin for all of them. `aPaint` and `aHow` (shine, how it moves) are each point's own; `aLit` is
- * the canyon's light where they stand, `aWho` their own beat and how lively, `aDye` their cloth's. */
-export function crowdSkin(): THREE.MeshBasicMaterial {
-  if (skin) return skin;
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-  const pass =
-    'varying vec3 vOut; varying vec3 vLit; varying vec3 vPaint; varying float vShine; varying vec3 vOwn;';
-  mat.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>\nattribute vec3 aPaint; attribute vec2 aHow; attribute vec3 aLit; attribute vec2 aWho; attribute vec3 aDye; uniform float uAirT; ${pass}`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
+/** How a crowd moves in its drawing: from `position` and `normal` to `transformed` and `turned`. */
+export interface Way {
+  key: string;
+  pars: string;
+  move: string;
+  uniforms?: Record<string, THREE.IUniform>;
+  /** How much of its strong colours the dust has taken, 0 to 1. */
+  dust: number;
+  /** How bright their paint and cloth are, of what the file says. */
+  bright: number;
+}
+const CROWD: Way = {
+  key: 'canyon-crowd',
+  pars: '',
+  dust: 0.5,
+  bright: 1,
+  move: `
         float beat = uAirT * (4.2 + 1.6 * aWho.x) + aWho.x * 40.0;
-        vec3 turned = normal;
         if (abs(aHow.y - 1.0) < 0.5) {
           float up = clamp((position.y - 2.0) * 0.9, 0.0, 1.0);
           transformed.y += up * 0.16 * sin(beat);
@@ -74,16 +73,38 @@ export function crowdSkin(): THREE.MeshBasicMaterial {
           transformed.yz = r * (transformed.yz - vec2(hip, 0.0)) + vec2(hip, 0.0); turned.yz = r * turned.yz;
         }
         // Those who cheer or walk bounce on their feet.
-        transformed.y += abs(aWho.y) * 0.07 * abs(sin(beat * 0.5)) * step(0.2, position.y);
+        transformed.y += abs(aWho.y) * 0.07 * abs(sin(beat * 0.5)) * step(0.2, position.y);`,
+};
+
+const skins = new Map<string, THREE.MeshBasicMaterial>();
+/** One skin for all of them. `aPaint` and `aHow` (shine, how it moves) are each point's own; `aLit` is
+ * the canyon's light where they stand, `aWho` their own beat and how lively, `aDye` their cloth's. */
+export function crowdSkin(way: Way = CROWD): THREE.MeshBasicMaterial {
+  const had = skins.get(way.key);
+  if (had) return had;
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  const pass =
+    'varying vec3 vOut; varying vec3 vLit; varying vec3 vPaint; varying float vShine; varying vec3 vOwn;';
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>\nattribute vec3 aPaint; attribute vec2 aHow; attribute vec3 aLit; attribute vec2 aWho; attribute vec3 aDye; uniform float uAirT; ${pass} ${way.pars}`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec3 turned = normal;
+        ${way.move}
         vOut = normalize(mat3(instanceMatrix) * turned); vLit = aLit; vShine = aHow.x; vOwn = position;
         // Only cloth and leather are dyed; paint and metal are the robot's own.
-        vPaint = aPaint * mix(aDye, vec3(1.0), step(0.12, aHow.x));`,
+        vPaint = aPaint * ${way.bright.toFixed(2)} * mix(aDye, vec3(1.0), step(0.12, aHow.x));`,
       );
   };
-  mat.customProgramCacheKey = () => 'canyon-crowd';
-  skin = inAir(mat, {
-    key: 'canyon-crowd',
-    uniforms: { uCanyonSun: { value: CANYON_SUN } },
+  mat.customProgramCacheKey = () => way.key;
+  const skin = inAir(mat, {
+    key: way.key,
+    uniforms: { uCanyonSun: { value: CANYON_SUN }, ...way.uniforms },
     pars: `${pass} uniform vec3 uCanyonSun;`,
     colour: `
       vec3 n = normalize(vOut) * (gl_FrontFacing ? 1.0 : -1.0);
@@ -93,8 +114,8 @@ export function crowdSkin(): THREE.MeshBasicMaterial {
       float metal = min(vShine, 1.0);
       // The dust takes the strong colours out of everything that has stood here for years.
       float grey = dot(vPaint, vec3(0.3, 0.55, 0.15));
-      vec3 c = mix(vPaint, grey * vec3(1.25, 0.95, 0.68), 0.5) * (0.8 + 0.4 * worn);
-      c = mix(c, vec3(0.40, 0.235, 0.135), 0.3 * dusty * dusty);
+      vec3 c = mix(vPaint, grey * vec3(1.25, 0.95, 0.68), ${way.dust.toFixed(2)}) * (0.8 + 0.4 * worn);
+      c = mix(c, vec3(0.40, 0.235, 0.135), ${(0.6 * way.dust).toFixed(2)} * dusty * dusty);
       float face = max(dot(n, uCanyonSun), 0.0);
       vec3 sky = mix(vec3(0.36, 0.215, 0.145), vec3(0.80, 0.575, 0.42), 0.5 + 0.5 * n.y);
       c *= marsLit(vec3(2.65, 1.98, 1.30) * face * vLit.x + sky * vLit.y * 1.25) + vec3(3.1, 1.45, 0.52) * vLit.z;
@@ -103,6 +124,7 @@ export function crowdSkin(): THREE.MeshBasicMaterial {
       if (vShine > 1.5) c = vec3(1.25, 0.36, 0.05);
       diffuseColor.rgb = c;`,
   });
+  skins.set(way.key, skin);
   return skin;
 }
 

@@ -4,6 +4,7 @@ import { CANYON_CAST } from '@/components/canyon/cast';
 import { RECRUITS } from '@/components/pirates/recruits';
 import { MARS_GROUND } from '@/lib/art/space';
 import { POSTS } from '@/lib/art/space-canyon-land';
+import { BEAT } from '@/lib/art/stoker-beat';
 import { CanyonCast, SEEN } from './canyon-cast';
 
 const at = (who: string, up = 3) => {
@@ -19,7 +20,7 @@ describe('the people of the Canyon Race', () => {
   it('knows everybody who has a place', () => {
     for (const p of POSTS)
       if (p.part === 'guard') expect(RECRUITS).toContain(p.who);
-      else expect(Object.keys(CANYON_CAST)).toContain(p.who);
+      else if (p.who !== 'stoker') expect(Object.keys(CANYON_CAST)).toContain(p.who);
   });
 
   it('keeps few of them on a phone, and draws only the nearest one', () => {
@@ -37,6 +38,17 @@ describe('the people of the Canyon Race', () => {
     cast.update(2, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 0));
     expect(seen()).toEqual([]);
     expect(cast.group.children.some((o) => o.visible)).toBe(false);
+  });
+
+  it('lets the steam robot walk his beat, and draws him where he is', () => {
+    const own = cast.group.children.find((o) => o.name === 'stoker') as THREE.Object3D;
+    const home = own.position.clone();
+    const you = at('stoker');
+    cast.update(BEAT.stands + BEAT.turns + 4, you, you);
+    expect(seen()).toEqual(['stoker']);
+    expect(own.position.distanceTo(home)).toBeGreaterThan(2);
+    cast.update(1, you, you);
+    expect(own.position.distanceTo(home)).toBeLessThan(0.01);
   });
 
   it('stands them where they belong, as tall as the crowd', () => {

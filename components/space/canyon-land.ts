@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { MARS_GROUND } from '@/lib/art/space';
+import { onCommune } from '@/lib/art/space-canyon-commune';
 import { blackAt } from '@/lib/art/space-canyon-dark';
 import {
   besideCanyon,
@@ -979,8 +980,9 @@ export function fallen(n = 900, small = false): THREE.Group {
     const side = r() < 0.5 ? -1 : 1;
     const w = canyonHalf(s);
     const on = r() < (small ? 0.4 : 0.12);
-    // Only small ones lie where the shack is looked at, and none big in the yellow hall.
-    const open = (side === SHACK.side && Math.abs(s - SHACK.s) < 75) || hallAt(s) > 0;
+    // Only small ones lie where the shack and the headquarters are looked at, and none big in the yellow hall.
+    const open =
+      (side === SHACK.side && Math.abs(s - SHACK.s) < 75) || hallAt(s) > 0 || onCommune(s, side);
     const size = small
       ? 0.3 + 1.5 * r() ** 2.6
       : on || open

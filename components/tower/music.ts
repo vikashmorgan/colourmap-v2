@@ -2,7 +2,7 @@
  * The radio tower's music (docs/specs/drive-radio-tower.md): five parts of one piece, all on the same
  * slow bar. The climb runs from the first step; the robots' part lies over it, silent until there is a
  * fight; the signal comes when the last of them falls; the top opens as you walk out over the drop;
- * then one quiet loop for as long as you stay.
+ * then one quiet loop for as long as you stay. In the story the dish catches one thing more (`listen`).
  */
 
 import { loadMuted, shareAudio } from '@/components/space/sound';
@@ -11,6 +11,10 @@ import type { TowerMood } from '@/lib/art/tower-fight';
 export const TOWER_MUSIC_AT = '/sounds/tower/';
 export const PARTS = ['climb', 'robots', 'signal', 'top', 'stay'] as const;
 export type Part = (typeof PARTS)[number];
+/** What the dish catches in the story (docs/specs/drive-story.md). */
+export const DISH = 'dish';
+/** How the music makes room for it (s). */
+const ROOM = 3;
 /** One bar (s): one breath of Mars. */
 export const BAR = 6.25;
 /** Every part starts this far into its file, past what the mp3 adds before it (s). */
@@ -44,12 +48,19 @@ interface Voice {
 export class TowerMusic {
   private ctx: AudioContext | null = null;
   private out: GainNode | null = null;
-  private parts = new Map<Part, AudioBuffer>();
+  private parts = new Map<Part | typeof DISH, AudioBuffer>();
   private playing = new Map<Part, Voice>();
   private mood: TowerMood = { fighting: false, won: false, out: false };
+  /** The dish is to be heard now; and what it plays, from when it does. */
+  private listens = false;
+  private caught: AudioBufferSourceNode | null = null;
   readonly muted = loadMuted();
 
-  constructor(private make: () => AudioContext | null = makeContext) {}
+  constructor(
+    private make: () => AudioContext | null = makeContext,
+    /** A story comes to hear the dish: it is fetched with the rest. */
+    private dish = false,
+  ) {}
 
   /** Browsers only let sound start on a tap or a key; safe to call on each. */
   start() {
@@ -61,18 +72,20 @@ export class TowerMusic {
       this.out.gain.value = LEVEL;
       this.out.connect(this.ctx.destination);
       for (const p of PARTS) this.load(this.ctx, p);
+      if (this.dish) this.load(this.ctx, DISH);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
   }
 
-  private async load(ctx: AudioContext, part: Part) {
+  private async load(ctx: AudioContext, part: Part | typeof DISH) {
     try {
       const res = await fetch(`${TOWER_MUSIC_AT}${part}.mp3`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const b = await ctx.decodeAudioData(await res.arrayBuffer());
       if (this.ctx !== ctx) return;
       this.parts.set(part, b);
-      this.follow(this.mood);
+      if (this.listens) this.listen();
+      else this.follow(this.mood);
     } catch (err) {
       console.warn(`The tower's music "${part}" did not load`, err);
     }
@@ -106,11 +119,25 @@ export class TowerMusic {
     this.playing.delete(part);
   }
 
+  /** The great music goes, and what the dish caught is heard, once. */
+  listen() {
+    this.listens = true;
+    const { ctx, out } = this;
+    const buffer = this.parts.get(DISH);
+    if (!ctx || !out) return;
+    for (const p of PARTS) this.stop(p, ctx.currentTime, ROOM);
+    if (!buffer || this.caught) return;
+    this.caught = ctx.createBufferSource();
+    this.caught.buffer = buffer;
+    this.caught.connect(out);
+    this.caught.start();
+  }
+
   /** Every so often: how things stand on the mountain. */
   follow(mood: TowerMood) {
     this.mood = mood;
     const { ctx } = this;
-    if (!ctx) return;
+    if (!ctx || this.listens) return;
     const now = ctx.currentTime;
     if (!mood.won) {
       // From the start again, after it was won.
@@ -142,6 +169,7 @@ export class TowerMusic {
 
   dispose() {
     for (const v of this.playing.values()) v.source.stop();
+    this.caught?.stop();
     this.playing.clear();
     this.parts.clear();
     this.ctx?.close().catch(() => {});

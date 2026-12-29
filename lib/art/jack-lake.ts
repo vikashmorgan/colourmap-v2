@@ -237,9 +237,14 @@ const HEARD: Record<Answer, string> = {
 const PAGE: Choice = {
   id: 'page',
   text: 'A page from the tower. With my name on it.',
-  reply:
-    'I buy pages, I don’t read them. Yours is here somewhere. Bring me something I don’t have, and I will look.',
+  reply: 'I buy pages, I don’t read them. Yours is here somewhere.',
 };
+/** What he wants for it: the next thing you have to do. */
+const TAPE = [
+  'I had a saxophone on this terrace once. The best there was. Then he broke down, and broke everything he had.',
+  'He still plays. The Scavengers have tapes of him. I have everything else.',
+  'Bring me one tape, and I will look for the page with your name.',
+];
 
 /** What he says; `told` is only known in the story. */
 export function jackTalk(told?: Answer): Talk {
@@ -272,7 +277,9 @@ export function jackTalk(told?: Answer): Talk {
             },
           ]),
     ],
-    after: ['Look round. Touch nothing gold. I count it before I sleep, and I sleep badly.'],
+    after: told
+      ? TAPE
+      : ['Look round. Touch nothing gold. I count it before I sleep, and I sleep badly.'],
   };
 }
 

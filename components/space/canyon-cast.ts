@@ -1,17 +1,19 @@
 /**
  * The people with a place of their own at the Canyon Race (docs/specs/drive-canyon-race.md): the
- * starter with the flags, the two who carry air, the miners down in the old mine, and three heavy
- * pirates with ray rifles on the bridges. Each is a whole robot of 100,000 triangles or so, so only
- * the few nearest to you are ever drawn; the crowd around them is canyon-crowd.ts. Where they stand
- * is `POSTS` in lib/art/space-canyon-land.ts.
+ * starter with the flags, the two who carry air, the miners and the steam robots down in the old
+ * mine, and three heavy pirates with ray rifles on the bridges. Each is a whole robot of 100,000 to
+ * 220,000 triangles, so only the few nearest to you are ever drawn; the crowd around them is
+ * canyon-crowd.ts. Where they stand is `POSTS` in lib/art/space-canyon-land.ts.
  */
 
 import * as THREE from 'three';
 import { CANYON_CAST, type CanyonName } from '@/components/canyon/cast';
+import { buildStoker, PACE } from '@/components/canyon/stoker';
 import { buildRebel } from '@/components/mothership/rebels';
 import { buildRecruit, type RecruitId } from '@/components/pirates/recruits';
 import { MARS_GROUND } from '@/lib/art/space';
 import { inCave, onCanyon, POSTS, type Post } from '@/lib/art/space-canyon-land';
+import { beatAt, onBeat } from '@/lib/art/stoker-beat';
 import { TALL } from './canyon-crowd';
 import { inAir } from './mars-air';
 import { LongShadow } from './rally-fx';
@@ -43,6 +45,19 @@ function body(
   if (post.part === 'guard') {
     const v = buildRecruit(post.who as RecruitId, env, fine, true);
     return { group: v.group, update: (t, look) => v.update(t, 0, look) };
+  }
+  if (post.who === 'stoker') {
+    const v = buildStoker(env, fine);
+    return {
+      group: v.group,
+      update: (t, look) => {
+        const now = beatAt(t, PACE * BIG);
+        const { at, yaw } = onBeat(post, now);
+        v.group.position.set(...at);
+        v.group.rotation.y = yaw;
+        v.update(t, now.walk, look * (1 - Math.abs(now.turned)));
+      },
+    };
   }
   const c = CANYON_CAST[post.who as CanyonName];
   const v = buildRebel(c.kind, env, c.choice, fine);

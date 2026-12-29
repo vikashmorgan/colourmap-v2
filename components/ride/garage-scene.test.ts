@@ -66,6 +66,23 @@ describe('the garage', () => {
     expect(bike().position.y).toBeLessThan(0.5);
   });
 
+  it('seats who you race as, on their own bike in its own paint', () => {
+    const bones = () => {
+      let n = 0;
+      bike().traverse((o) => {
+        if (o instanceof THREE.SkinnedMesh) n++;
+      });
+      return n;
+    };
+    const was = bones();
+    s.setRobot({ ...NOMAD, bike: 'bobber', rider: 'skink' });
+    run(3);
+    expect(bones()).toBeGreaterThan(was);
+    s.setRobot(NOMAD);
+    run(3);
+    expect(bones()).toBe(was);
+  });
+
   it('turns to the end you work on, and keeps a long bike in the middle', () => {
     s.face(2.05);
     run(3);

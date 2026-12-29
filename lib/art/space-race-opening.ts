@@ -21,7 +21,7 @@ export interface DroneKey {
 }
 
 export interface DroneShot {
-  id: 'flight' | 'above' | 'crowd' | 'riders' | 'down';
+  id: 'flight' | 'above' | 'crowd' | 'army' | 'riders' | 'down';
   secs: number;
   /** Evenly spread over the shot. */
   keys: DroneKey[];
@@ -36,7 +36,7 @@ export const SHOTS: Record<RaceTrack['id'], DroneShot[]> = {
   canyon: [
     {
       id: 'flight',
-      secs: 5,
+      secs: 4.4,
       says: 'race',
       keys: [
         key([-640, -14, 74], [-420, 0, 36], 62),
@@ -56,21 +56,33 @@ export const SHOTS: Record<RaceTrack['id'], DroneShot[]> = {
     },
     {
       id: 'crowd',
-      secs: 3.4,
+      secs: 2.9,
       keys: [
         key([-92, 27, 7.5], [-52, 41, 4], 46),
         key([-62, 29, 5.6], [-26, 40, 5], 46),
         key([-34, 27, 6.4], [4, 36, 6], 46),
       ],
     },
+    // The soldiers march up to the drone, halt and salute (space-race-drill.ts); then you see whom.
+    {
+      id: 'army',
+      secs: 4.6,
+      keys: [
+        key([-18.5, 9, 2.5], [0, 0.5, 3.3], 32),
+        key([-18, 5, 2.4], [-3, 0, 3.2], 32),
+        key([-17.5, 1.5, 2.4], [-5, 0, 3], 33),
+        key([-17.5, -4, 2.5], [-6, 0.3, 2.9], 33),
+      ],
+    },
     {
       id: 'riders',
-      secs: 3.2,
+      secs: 3,
       says: 'riders',
       keys: [
         key([-13, 14, 2.5], [-27, 19, 2.4], 44),
-        key([-19, -4, 2.6], [-39, -5, 2.4], 44),
-        key([-34, -18, 2.8], [-58, -18, 2.4], 46),
+        // Between the two on the right: Skink in the first row, another in the second.
+        key([-22, -1.5, 2.6], [-39, -5, 2.4], 44),
+        key([-37.5, -15.5, 2.8], [-58, -18, 2.4], 46),
         key([-51, -15, 2.7], [-65, -21.5, 2.2], 46),
       ],
     },

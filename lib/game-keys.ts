@@ -169,7 +169,12 @@ export const GAME_KEYS = {
   },
   town: {
     move: 'walk',
-    actions: [...walking, { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' }, ROLL_KEY],
+    actions: [
+      ...walking,
+      { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' },
+      ROLL_KEY,
+      { id: 'sit', label: 'Sit down with the fortune teller, get up', key: 'KeyE' },
+    ],
     note: 'Drag the picture with the mouse to look around.',
   },
   storyFight: {

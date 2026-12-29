@@ -17,9 +17,12 @@ import { flesh, type Lump } from '@/lib/art/flesh';
 import { LINKS, linkLong, Tail } from './lizard-man';
 import { dressed, Loin } from './scale-cloth';
 import { geometryOf, HORN, livingHead } from './scale-head';
-import { type ScaleKind, scaleSkin } from './scale-skin';
+import { type LancerKind, type ScaleKind, scaleSkin } from './scale-skin';
 
-export type { ScaleKind } from './scale-skin';
+export type { LancerKind, ScaleKind } from './scale-skin';
+
+/** Whether it wears what the desert's warriors wear. */
+const fights = (k: ScaleKind): k is LancerKind => k !== 'racer';
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const arr = (p: THREE.Vector3): V3 => [p.x, p.y, p.z];
@@ -89,9 +92,18 @@ function framed({ top, mid, end, pole }: Bent): THREE.Matrix4[] {
 const BUILD: Record<ScaleKind, { k: number; broad: number; belly: number }> = {
   hunter: { k: 1.1, broad: 1.08, belly: 1.1 },
   stalker: { k: 0.88, broad: 0.88, belly: 0.82 },
+  racer: { k: 0.96, broad: 0.98, belly: 0.86 },
 };
 
-const tailR = (i: number, k: number) => (0.1 * (1 - i / LINKS) ** 0.85 + 0.01) * k;
+/** The racer's tail is a crocodile's: short, thick at its root, then a tall flat oar. */
+const TAIL_LONG: Record<ScaleKind, number> = { hunter: 1, stalker: 1, racer: 0.8 };
+const linkOf = (kind: ScaleKind, i: number) => linkLong(i) * TAIL_LONG[kind];
+const tailR = (i: number, k: number, kind: ScaleKind) =>
+  kind === 'racer'
+    ? (0.112 * (1 - i / LINKS) ** 1.25 + 0.013) * k
+    : (0.1 * (1 - i / LINKS) ** 0.85 + 0.01) * k;
+/** How far the oar goes over and under its middle, past what is round (m). */
+const oar = (i: number) => 0.05 * Math.sin(Math.PI * Math.min(1, (i / LINKS) ** 0.8)) ** 0.8;
 
 /** Its muscles, bone by bone, at rest. */
 export function musclesOf(kind: ScaleKind): { trunk: Lump[]; all: Lump[] } {
@@ -209,8 +221,18 @@ export function musclesOf(kind: ScaleKind): { trunk: Lump[]; all: Lump[] } {
   const tail: Lump[] = [];
   const at = v(0, -0.02, -0.08);
   for (let i = 0; i < LINKS; i++) {
-    const next = at.clone().add(v(0, 0, -linkLong(i)));
-    tail.push(rod(BONE.tail + i, at.clone(), next, tailR(i, k), tailR(i + 1, k), 0.05));
+    const next = at.clone().add(v(0, 0, -linkOf(kind, i)));
+    const link = (up: number, thin: number) =>
+      rod(
+        BONE.tail + i,
+        at.clone().add(v(0, up * oar(i), 0)),
+        next.clone().add(v(0, up * oar(i + 1), 0)),
+        tailR(i, k, kind) * thin,
+        tailR(i + 1, k, kind) * thin,
+        0.05,
+      );
+    tail.push(link(0, 1));
+    if (kind === 'racer') tail.push(link(1, 0.62), link(-0.7, 0.7));
     at.copy(next);
   }
   return { trunk, all: [...trunk, ...tail, ...limbs] };
@@ -224,7 +246,7 @@ const TOES: [number, number][] = [
 ];
 
 /** Where every bone is at rest. */
-function resting(): THREE.Matrix4[] {
+function resting(kind: ScaleKind): THREE.Matrix4[] {
   const move = (y: number, z = 0) => new THREE.Matrix4().makeTranslation(0, y, z);
   const out = Array.from({ length: BONES }, () => new THREE.Matrix4());
   out[BONE.neck] = move(NECK);
@@ -242,7 +264,7 @@ function resting(): THREE.Matrix4[] {
   let z = -0.08;
   for (let i = 0; i < LINKS; i++) {
     out[BONE.tail + i] = move(-0.02, z);
-    z -= linkLong(i);
+    z -= linkOf(kind, i);
   }
   return out;
 }
@@ -260,6 +282,8 @@ function thorns(kind: ScaleKind): { geo: THREE.BufferGeometry; bone: number }[] 
         v(Math.sin(yaw) * (long + t), y, Math.cos(yaw) * (long + t)).add(l.end);
       add(limbBone(true, i, 3), [at(-0.012, -0.04), at(0.03, -0.034), at(0.062, -0.064)], 0.0175);
     }
+    // The racer is smooth: no spurs, and nothing up the neck.
+    if (kind === 'racer') continue;
     const a = REST.arm(i);
     const back = v().setFromMatrixColumn(framed(a)[1], 2);
     const up = a.top.clone().sub(a.mid).normalize();
@@ -267,7 +291,7 @@ function thorns(kind: ScaleKind): { geo: THREE.BufferGeometry; bone: number }[] 
       a.mid.clone().addScaledVector(back, o).addScaledVector(up, h);
     add(limbBone(false, i, 1), [spur(0.03, 0), spur(0.07, 0.012), spur(0.1, 0.045)], 0.02);
   }
-  const high = kind === 'stalker' ? 1.35 : 0.9;
+  const high = { hunter: 0.9, stalker: 1.35, racer: 0.6 }[kind];
   const fin = (bone: number, y: number, z: number, h: number, lean: number) =>
     add(
       bone,
@@ -288,6 +312,8 @@ function thorns(kind: ScaleKind): { geo: THREE.BufferGeometry; bone: number }[] 
     [BONE.waist, 0.07, -0.09, 0.05],
   ];
   for (const [bone, y, z, h] of spine) {
+    // Under its leather nothing stands up.
+    if (kind === 'racer') continue;
     const l = h * high;
     add(
       bone,
@@ -298,20 +324,75 @@ function thorns(kind: ScaleKind): { geo: THREE.BufferGeometry; bone: number }[] 
     );
   }
   let z = -0.08;
-  for (let i = 0; i < LINKS - 1; i++) {
-    const l = linkLong(i);
+  // The racer's are plates of its own hide (`scutes`).
+  for (let i = 0; i < LINKS - 1 && kind !== 'racer'; i++) {
+    const l = linkOf(kind, i);
     if (i > 0)
       for (const t of [0.25, 0.75])
         fin(
           BONE.tail + i,
-          -0.02 + tailR(i + t, k) * 0.85,
+          -0.02 + tailR(i + t, k, kind) * 0.85,
           z - l * t,
-          (0.028 + tailR(i, k) * 0.5) * high,
+          (0.028 + tailR(i, k, kind) * 0.5) * high,
           0.75,
         );
     z -= l;
   }
   return out;
+}
+
+/** The crocodile's saw: broad plates in two rows from the hips, which meet in one tall row to the end. */
+function scutes(): { geo: THREE.BufferGeometry; bone: number }[] {
+  const { k } = BUILD.racer;
+  const out: { geo: THREE.BufferGeometry; bone: number }[] = [];
+  let z = -0.08;
+  for (let i = 0; i < LINKS; i++) {
+    const l = linkOf('racer', i);
+    for (const t of [0.2, 0.7]) {
+      const at = i + t;
+      const one = at > 4.5;
+      const h = one ? 0.066 * (1 - (Math.max(0, at - 5) / (LINKS - 3)) ** 1.6) : 0.034 + 0.008 * at;
+      const apart = one ? 0 : 0.052 * (1 - at / 5.2);
+      const top = -0.02 + oar(at) + tailR(at, k, 'racer') * (one ? 0.6 : 0.82);
+      for (const s of one ? [0] : [1, -1]) {
+        const x = s * apart;
+        const zed = z - l * t;
+        const plate = horn(
+          [
+            [x, top - 0.02, zed + 0.012],
+            [x * 1.08, top + h * 0.5, zed - h * 0.2],
+            [x * 1.12, top + h, zed - h * 0.75],
+          ],
+          h * 0.62,
+          0.004,
+          0.26,
+        );
+        out.push({ geo: plate, bone: BONE.tail + i });
+      }
+    }
+    z -= l;
+  }
+  return out;
+}
+/** Those plates on the skin itself, in its own colours. */
+function withScutes(skin: THREE.BufferGeometry): THREE.BufferGeometry {
+  const plates = scutes().map(({ geo, bone }) => {
+    const n = geo.attributes.position.count;
+    const own = new Float32Array(n * 3);
+    const index = new Uint16Array(n * 4);
+    const weight = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      own[i * 3 + 1] = 0.75;
+      index[i * 4] = bone;
+      weight[i * 4] = 1;
+    }
+    geo.deleteAttribute('uv');
+    geo.setAttribute('aSkin', new THREE.BufferAttribute(own, 3));
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4));
+    geo.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
+    return geo;
+  });
+  return mergeGeometries([skin, ...plates]);
 }
 
 /** The skin's own numbers at a point: belly, back plates, mouth. */
@@ -358,14 +439,18 @@ function shapes(kind: ScaleKind, fine: boolean) {
       return geo;
     }),
   );
-  made.set(key, { skin, horn: horns });
-  return { skin: skin.clone(), horn: horns.clone() };
+  const whole = kind === 'racer' ? withScutes(skin) : skin;
+  made.set(key, { skin: whole, horn: horns });
+  return { skin: whole.clone(), horn: horns.clone() };
 }
 
 class LivingTail extends Tail {
-  constructor(bones: THREE.Bone[], hips: THREE.Object3D) {
+  constructor(bones: THREE.Bone[], hips: THREE.Object3D, long: number) {
     super();
-    for (const b of bones) this.hang(b, hips);
+    bones.forEach((b, i) => {
+      this.hang(b, hips);
+      if (i) b.position.z *= long;
+    });
   }
 }
 
@@ -381,6 +466,8 @@ export function livingMats(kind: ScaleKind, env: THREE.Texture | null) {
 }
 
 const one = new THREE.Vector3(1, 1, 1);
+/** From its hips to the end of its tail, stretched out (m). */
+const REACH = 2.4;
 
 /** The body, for `DuelBody` to move: it finds the joints, this puts flesh on them. */
 export class ScaleMan {
@@ -390,7 +477,10 @@ export class ScaleMan {
   readonly jaw: ReturnType<typeof livingHead>;
   readonly tail: Tail;
   private bones = Array.from({ length: BONES }, () => new THREE.Bone());
-  private loin: Loin;
+  private loin: Loin | null = null;
+  private skeleton: THREE.Skeleton;
+  /** Its skin, for whoever covers part of it. */
+  readonly skin: THREE.SkinnedMesh;
   private knees = [v(), v()];
 
   constructor(
@@ -401,37 +491,46 @@ export class ScaleMan {
     env: THREE.Texture | null,
     fine = true,
   ) {
-    const rest = resting();
+    const rest = resting(kind);
     hips.add(this.bones[BONE.hips]);
     chest.add(this.bones[BONE.chest]);
-    this.tail = new LivingTail(this.bones.slice(BONE.tail), hips);
+    this.tail = new LivingTail(this.bones.slice(BONE.tail), hips, TAIL_LONG[kind]);
     for (const b of this.bones.slice(1, BONE.tail)) {
       if (b.parent) continue;
       b.matrixAutoUpdate = false;
       this.root.add(b);
     }
-    const skeleton = new THREE.Skeleton(
+    this.skeleton = new THREE.Skeleton(
       this.bones,
       rest.map((m) => m.clone().invert()),
     );
-    const hang = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
-      const m = new THREE.SkinnedMesh(geo, mat);
-      m.bind(skeleton, new THREE.Matrix4());
-      m.castShadow = true;
-      m.frustumCulled = false;
-      this.root.add(m);
-    };
     const { skin, horn: horns } = shapes(kind, fine);
-    hang(skin, mats.suit);
-    hang(horns, mats.glass);
-    const { trunk, all } = musclesOf(kind);
-    for (const { geo, mat } of dressed(kind, trunk, all, env)) hang(geo, mat);
-    this.loin = new Loin(kind, env);
-    hips.add(this.loin.group);
+    this.skin = this.wear(skin, mats.suit);
+    this.wear(horns, mats.glass);
+    if (fights(kind)) {
+      const { trunk, all } = musclesOf(kind);
+      for (const { geo, mat } of dressed(kind, trunk, all, env)) this.wear(geo, mat);
+      this.loin = new Loin(kind, env);
+      hips.add(this.loin.group);
+    }
     this.jaw = livingHead(kind, mats.suit, mats.glass, env, fine);
     this.jaw.group.scale.setScalar(1.17);
     this.jaw.group.position.y = -0.035;
     this.head.add(this.jaw.group);
+  }
+
+  /** Lays something on its bones: a shape at rest, held by `skinIndex` and `skinWeight`. */
+  wear(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.SkinnedMesh {
+    const m = new THREE.SkinnedMesh(geo, mat);
+    m.bind(this.skeleton, new THREE.Matrix4());
+    m.castShadow = true;
+    m.frustumCulled = false;
+    // As far as it can reach, however it is bent. Not measured: by the time three.js asks, the page may
+    // have given back its copy of the shape (components/space/spare.ts).
+    m.boundingSphere = new THREE.Sphere(v(), REACH);
+    m.boundingBox = new THREE.Box3(v(-REACH, -REACH, -REACH), v(REACH, REACH, REACH));
+    this.root.add(m);
+    return m;
   }
 
   private set(i: number, m: THREE.Matrix4) {
@@ -473,7 +572,7 @@ export class ScaleMan {
   /** What it wears round its hips swings, and makes room for the knees. */
   after(dt: number) {
     const back = this.hips.matrix.clone().invert();
-    this.loin.step(
+    this.loin?.step(
       dt,
       this.knees.map((k) => k.clone().applyMatrix4(back)),
     );

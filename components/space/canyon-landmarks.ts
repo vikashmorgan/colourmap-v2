@@ -28,7 +28,7 @@ function wheel(f: CampForge, r: number, turn: number) {
 }
 
 /** Links hanging down `long` metres. */
-function chain(f: CampForge, x: number, y: number, z: number, long: number) {
+export function chain(f: CampForge, x: number, y: number, z: number, long: number) {
   for (let i = 0; i < long / 0.62; i++)
     f.box(i % 2 ? [0.32, 0.72, 0.1] : [0.1, 0.72, 0.32], [x, y - 0.72 - i * 0.62, z], 'iron');
 }

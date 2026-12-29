@@ -11,6 +11,7 @@ import { MENU_HREF } from '@/lib/art/space-robots';
 import {
   type Answer,
   CLIMB,
+  DISH_LINES,
   JACK_MET,
   ROAD,
   SOUTH,
@@ -243,6 +244,7 @@ export default function StoryMode({
       <CoverFight
         who="yellow"
         stage={Math.max(0, stretchOf(from))}
+        heard={DISH_LINES}
         onStage={(n) => reached(CLIMB[n])}
         onLeave={leave}
         onDone={() => {

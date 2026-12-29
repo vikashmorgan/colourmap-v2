@@ -41,7 +41,7 @@ export const STEP_NAMES: Record<Step, string> = {
   boss: 'The Boss',
   top: 'Up the tower',
   lake: 'The house on the lake',
-  guest: 'Crocodile Jack’s guest',
+  guest: 'A tape for Crocodile Jack',
 };
 /** The first mission, by the stretches of the way up (lib/art/cover-fight.ts): a save for each. */
 export const CLIMB = ['tower', 'bend', 'ledge', 'boss', 'top'] as const satisfies Step[];
@@ -59,6 +59,11 @@ export const FIGHT = { kills: 3, near: 260 };
 
 /** Where the ship comes to rest, and the way it slid. */
 export const WRECK: { at: Vec2; yaw: number } = { at: [-675, 2500], yaw: -0.6 };
+/** A place `ahead` of the ship's middle and `left` of it. */
+function byShip(ahead: number, left: number): Vec2 {
+  const [s, c] = [Math.sin(WRECK.yaw), Math.cos(WRECK.yaw)];
+  return [WRECK.at[0] + s * ahead + c * left, WRECK.at[1] + c * ahead - s * left];
+}
 /** Where a story taken up again begins: the crest with a wide view, and the hollow of the lizard men.
  * And the way into the rocks. */
 export const CREST: Vec2 = [-742, 2632];
@@ -67,6 +72,8 @@ export const GAP: Vec2 = [-655, 2872];
 /** Their fire, by the great rock; and the mountain they show you from there, under the low sun. */
 export const CAMP: Vec2 = [-648, 2762];
 export const PEAK: Vec2 = [1450, 2650];
+/** The ship's radio, thrown out before its nose. */
+export const RADIO = byShip(13.6, 1.6);
 /** The way into the camp, and where you stand at its fire: by the angle from the fire. */
 const COMES_IN = 2.65;
 const beside = (off: number): Vec2 => [
@@ -106,6 +113,7 @@ const BREATH = 2.5;
 export type Film =
   | 'crash'
   | 'wake'
+  | 'radio'
   | 'vista'
   | 'rise'
   | 'chief'
@@ -118,6 +126,7 @@ export type Film =
 export const FILM_TIME: Record<Film, number> = {
   crash: 16.5,
   wake: 11,
+  radio: 17,
   vista: 12,
   rise: 4.2,
   chief: 4.6,
@@ -146,6 +155,7 @@ export interface Desert {
 export type DesertEvent =
   | { type: 'step'; step: Step }
   | { type: 'film'; film: Film }
+  | { type: 'over'; film: Film }
   | { type: 'rush'; foes: Danger[]; n: number }
   | { type: 'lost' };
 
@@ -198,9 +208,7 @@ export function startOf(step: Step): { at: Vec2; yaw: number } {
     }
     default: {
       // By the wreck's nose, a little to its side.
-      const { at, yaw } = WRECK;
-      const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-      return { at: [at[0] + s * 13 + c * 5, at[1] + c * 13 - s * 5], yaw: toward(at, CREST) };
+      return { at: byShip(13, 5), yaw: toward(WRECK.at, CREST) };
     }
   }
 }
@@ -254,6 +262,8 @@ function play(d: Desert, film: Film, out: DesertEvent[]) {
 /** What follows a film once it is over. */
 function filmOver(d: Desert, film: Film, out: DesertEvent[]) {
   d.film = null;
+  out.push({ type: 'over', film });
+  if (film === 'wake') play(d, 'radio', out);
   if (film === 'crash') enter(d, 'walk', out);
   if (film === 'vista') enter(d, 'sand', out);
   if (film === 'talk') enter(d, 'camp', out);
@@ -354,9 +364,20 @@ export const ROAD = [
 export const SOUTH = [
   'The machines were quiet. The tower had kept its book of names for forty years, and my page was torn out.',
   'Sold, it said there. To Crocodile Jack, at the house on the lake.',
+  'The saxophone had a line in it too, and no name either. It said the same house.',
 ];
 export const JACK_MET =
-  'He had my page, and he had never read it. I stood there with his music behind me and looked at the water.';
+  'One tape of a man who broke everything he had and went on playing. The Scavengers have it. I looked at the water and could not think of anybody I wanted to hear more.';
+
+/** While the great dish plays what it caught, in time with /sounds/tower/dish.mp3. */
+export const DISH_LINES: Line[] = [
+  { at: 0.6, text: 'The dish had stopped at an empty piece of sky. It wasn’t empty.' },
+  { at: 6.4, text: 'The saxophone again.' },
+  { at: 13.4, text: 'It was no tape. I heard him breathe.' },
+  // Between these two is the hole where the high note was.
+  { at: 36, text: 'He came to the note he had missed, and left it where it was.' },
+  { at: 60.2, text: 'Then somebody switched him off.' },
+];
 
 /** What the chief is called over his words. */
 export const CHIEF_NAME = 'The chief';
@@ -380,6 +401,11 @@ export const FILM_LINES: Record<Film, Line[]> = {
   wake: [
     { at: 1.2, text: 'Then it was quiet, and there was smoke.' },
     { at: 6, text: 'I got up. Nobody clapped.' },
+  ],
+  // The nine seconds between are his.
+  radio: [
+    { at: 0.2, text: 'The radio was broken. It played a saxophone.' },
+    { at: 11, text: 'He went up for a note, missed it, and went on. Where he went was better.' },
   ],
   // The wide view is the music's.
   vista: [{ at: 9.6, text: 'My shoulder was still burning. I put it out.' }],

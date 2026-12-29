@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { HERDS, WALKER, WALKERS } from '@/lib/art/dust-walkers';
+import { HAUNTS, HERDS, LONER, WALKER, WALKERS } from '@/lib/art/dust-walkers';
 import { MARS_GROUND } from '@/lib/art/space';
 import { dustWalkers, legThick, openness, SHADE_LONG, walkerBody } from './dust-walkers';
 import { mesas } from './mars-land';
 
 describe('the dust walkers in the desert', () => {
   const group = dustWalkers();
-  const herd = group.children as THREE.InstancedMesh[];
+  const herd = group.children.filter(
+    (c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh,
+  );
   const tick = group.userData.tick as (t: number) => void;
 
   it('are one body, drawn as a shadow on the sand, a depth and a colour', () => {
@@ -16,7 +18,7 @@ describe('the dust walkers in the desert', () => {
       expect(m.count).toBe(WALKERS);
       expect(m.geometry).toBe(herd[0].geometry);
     }
-    // Light enough for a phone, all twelve together.
+    // Light enough for a phone, all of them together.
     const tris = (herd[0].geometry.index as THREE.BufferAttribute).count / 3;
     expect(tris * WALKERS).toBeLessThan(160_000);
   });
@@ -25,7 +27,13 @@ describe('the dust walkers in the desert', () => {
     const g = walkerBody();
     g.computeBoundingBox();
     const box = g.boundingBox as THREE.Box3;
-    expect(box.max.y - WALKER.hip).toBeLessThan(WALKER.hip / 2);
+    // Without the lighthouse, which only the lone one shows.
+    const kind = g.getAttribute('aBone');
+    let back = 0;
+    for (let i = 0; i < kind.count; i++)
+      if (kind.getZ(i) < 1.5) back = Math.max(back, g.attributes.position.getY(i));
+    expect(back - WALKER.hip).toBeLessThan(WALKER.hip / 2);
+    expect(box.max.y).toBeGreaterThan(back + 4);
     for (let s = 0.05; s < 0.7; s += 0.05) expect(legThick(s)).toBeLessThan(WALKER.hip / 50);
   });
 
@@ -66,6 +74,22 @@ describe('the dust walkers in the desert', () => {
     expect(b.step).toBeGreaterThan(a.step);
   });
 
+  it('turn a beam from the lighthouse, and put it out when the lone one is gone', () => {
+    let beam: THREE.Object3D | undefined;
+    group.traverse((o) => {
+      if (o.userData.beam) beam = o;
+    });
+    const lamp = beam?.parent as THREE.Object3D;
+    tick(60);
+    expect(lamp.visible).toBe(true);
+    expect(lamp.position.y).toBeGreaterThan(MARS_GROUND + LONER.size * WALKER.hip);
+    const was = (beam as THREE.Object3D).rotation.y;
+    tick(62);
+    expect((beam as THREE.Object3D).rotation.y).not.toBeCloseTo(was);
+    tick(LONER.round - 5);
+    expect(lamp.visible).toBe(false);
+  });
+
   it('never walk through a mesa', () => {
     const rock = mesas();
     rock.updateMatrixWorld();
@@ -75,6 +99,14 @@ describe('the dust walkers in the desert', () => {
         const x = h.from[0] + (h.to[0] - h.from[0]) * u;
         const z = h.from[1] + (h.to[1] - h.from[1]) * u;
         down.set(new THREE.Vector3(x, 3000, z), new THREE.Vector3(0, -1, 0));
+        for (const hit of down.intersectObject(rock))
+          expect(hit.point.y).toBeLessThan(MARS_GROUND + 5);
+      }
+    for (const h of HAUNTS)
+      for (let u = 0; u <= 1; u += 0.05) {
+        const a = h.from + (h.to - h.from) * u;
+        const at = new THREE.Vector3(h.x + Math.cos(a) * h.r, 3000, h.z + Math.sin(a) * h.r);
+        down.set(at, new THREE.Vector3(0, -1, 0));
         for (const hit of down.intersectObject(rock))
           expect(hit.point.y).toBeLessThan(MARS_GROUND + 5);
       }

@@ -366,7 +366,7 @@ export const FACTORY_YARDS = [
 export const FACTORY_OFF = 172;
 
 /** The dark mines (components/space/rally-mines.ts): what each is, and the yard it stands in. */
-export type MineKind = 'dome' | 'digger' | 'hulk' | 'headframe' | 'rigs' | 'village';
+export type MineKind = 'dome' | 'digger' | 'hulk' | 'headframe' | 'rigs' | 'village' | 'foundry';
 export interface Mine extends Yard {
   kind: MineKind;
   /** Turned so its front (+x) faces the loop. */
@@ -390,6 +390,17 @@ export const MINES: Mine[] = [
   mine('headframe', 4120, -278, 104, 1.3, 10),
   mine('rigs', 6700, 178, 62, 1.25, 6),
   mine('village', 7260, 214, 104, 1.4, 36),
+  // The communists' factories, round the whole loop (components/space/canyon-commune.ts). Asked
+  // 2026-12-29: "I meant a factory area around … mars race".
+  mine('foundry', 1500, 240, 84, 1.7, 22),
+  mine('foundry', 1695, 200, 84, 1.9, 22),
+  mine('foundry', 2390, 210, 84, 1.6, 14),
+  mine('foundry', 2440, -210, 84, 1.7, 14),
+  mine('foundry', 2540, 220, 84, 1.9, 22),
+  mine('foundry', 4010, 210, 84, 1.8, 0),
+  mine('foundry', 6330, 200, 84, 1.7, 18),
+  mine('foundry', 7060, -200, 84, 1.9, 8),
+  mine('foundry', 7670, -200, 84, 1.6, 14),
 ];
 
 /** The rock that stands clear of the mines. */
@@ -605,6 +616,11 @@ const MINE_PARTS: Record<MineKind, [number, number, number, number][]> = {
     [0, 0, 40, 32],
     [14, 0, 66, 18],
     [-46, -10, 24, 60],
+  ],
+  foundry: [
+    [-6, 0, 24, 22],
+    [-16, 16, 6, 54],
+    [-16, -16, 6, 54],
   ],
 };
 

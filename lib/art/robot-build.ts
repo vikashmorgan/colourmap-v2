@@ -163,13 +163,40 @@ export const COATS = options([
   { id: 'biker-studded', name: 'Studded gilet' },
   { id: 'biker-denim', name: 'Denim jacket' },
   { id: 'biker-cutoff', name: 'Denim cut-off' },
+  { id: 'army-greatcoat', name: 'Greatcoat' },
+  { id: 'army-field', name: 'Field shirt' },
+  { id: 'army-padded', name: 'Padded jacket' },
+  { id: 'army-parade', name: 'Officer jacket' },
+  { id: 'army-polar', name: 'Heated coat' },
+  { id: 'army-orbit', name: 'Pressure suit' },
+  { id: 'army-iron', name: 'Plated armour' },
+  { id: 'army-redline', name: 'Red line coat' },
+  { id: 'army-sheepskin', name: 'Sheepskin coat' },
+  { id: 'army-bear', name: 'Bear coat' },
+  { id: 'army-wolf', name: 'Wolf coat' },
+  { id: 'army-icebear', name: 'Ice bear jacket' },
+  { id: 'army-cosmonaut', name: 'Cosmonaut suit' },
+  { id: 'army-labcoat', name: 'Lab coat' },
+  { id: 'army-chemist', name: 'Chemist apron' },
+  { id: 'groovy-daisy', name: 'Daisy shirt' },
+  { id: 'groovy-swirl', name: 'Tie-dye shirt' },
+  { id: 'groovy-waves', name: 'Wave shirt' },
+  { id: 'groovy-vine', name: 'Stitched shirt' },
+  { id: 'groovy-suede', name: 'Fringed suede' },
+  { id: 'groovy-sheepskin', name: 'Sheepskin gilet' },
 ]);
 /** The Dust Riders' sign, on the back of a biker's jacket. */
 export const SIGNS = options([
   { id: 'none', name: 'No sign' },
   { id: 'riders', name: 'Dust Riders' },
 ]);
-/** The sleeves of a biker's jacket. */
+/** A big red star in old paint: on the robot itself, or on the back of what it wears. */
+export const STARS = options([
+  { id: 'none', name: 'No star' },
+  { id: 'chest', name: 'On the chest' },
+  { id: 'back', name: 'On the back' },
+]);
+/** The sleeves of a biker's jacket or a field shirt. */
 export const CUFFS = options([
   { id: 'long', name: 'Down to the hands' },
   { id: 'rolled', name: 'Rolled up' },
@@ -186,6 +213,9 @@ export const TROUSER_CUTS = options([
   { id: 'straight', name: 'Loose' },
   { id: 'boots', name: 'In boots, knee pads' },
   { id: 'biker', name: 'Tall black boots' },
+  { id: 'army', name: "Soldier's boots" },
+  { id: 'space', name: 'Space boots' },
+  { id: 'flared', name: 'Bell bottoms' },
   { id: 'thin', name: 'Thin metal legs' },
 ]);
 export const PADS = options([
@@ -201,6 +231,13 @@ export const TROUSER_CLOTHS = options([
   { id: 'leader', name: 'Burgundy' },
   { id: 'leather', name: 'Black leather' },
   { id: 'jeans', name: 'Jeans' },
+  { id: 'khaki', name: 'Khaki' },
+  { id: 'officer', name: 'Dark, red stripe' },
+  { id: 'canvas', name: 'Pale canvas' },
+  { id: 'fieldgrey', name: 'Grey-green' },
+  { id: 'signal', name: 'Faded orange' },
+  { id: 'tobacco', name: 'Tobacco corduroy' },
+  { id: 'plum', name: 'Plum corduroy' },
 ]);
 /** The cut of each: CAPES in components/robots/cape.ts. */
 export const CAPE_KINDS = options([
@@ -226,6 +263,11 @@ const GEAR = options([
   { id: 'rocket', name: 'Rocket' },
   { id: 'wings', name: 'Wing pack' },
   { id: 'bundle', name: "Traveller's bundle" },
+  { id: 'rucksack', name: 'Leather rucksack' },
+  { id: 'radio', name: 'Field radio' },
+  { id: 'miners', name: "Miner's frame" },
+  { id: 'mapcase', name: 'Map case' },
+  { id: 'air', name: 'Old air bottles' },
 ]);
 export const BACKS = options([...GEAR, ...CAPE_KINDS]);
 /** The two places to choose from; a cape and a pack never go together. */
@@ -238,6 +280,11 @@ const HATS = options([
   { id: 'teeth', name: 'Crocodile hat' },
   { id: 'jungle', name: 'Jungle hat' },
   { id: 'steel', name: 'Army helmet' },
+  { id: 'miner', name: 'Miner helmet' },
+  { id: 'peaked', name: 'Officer cap' },
+  { id: 'side', name: 'Soldier cap' },
+  { id: 'budenovka', name: 'Star cap' },
+  { id: 'ushanka', name: 'Fur hat' },
 ]);
 /** What he wears over his head: one thing at a time, so nothing ever goes through a hat. */
 export const BUBBLES = options([
@@ -248,6 +295,14 @@ export const BUBBLES = options([
   { id: 'rider', name: 'Rider helmet' },
   { id: 'space', name: 'Space helmet' },
   { id: 'glass', name: 'Glass bubble' },
+]);
+/** How a hat is worn (components/robots/hats.ts has how far); left and right as you see it from in front. */
+export const HAT_TILTS = options([
+  { id: 'loose', name: 'Loose' },
+  { id: 'left', name: 'To the left' },
+  { id: 'right', name: 'To the right' },
+  { id: 'back', name: 'Pushed back' },
+  { id: 'straight', name: 'Straight' },
 ]);
 export const FINISHES = options([
   { id: 'old', name: 'Old paint' },
@@ -308,6 +363,7 @@ const LISTS = {
   coat: COATS,
   dye: DYES,
   sign: SIGNS,
+  star: STARS,
   cuffs: CUFFS,
   cut: TROUSER_CUTS,
   cloth: TROUSER_CLOTHS,
@@ -315,6 +371,7 @@ const LISTS = {
   back: BACKS,
   capeDye: DYES,
   bubble: BUBBLES,
+  tilt: HAT_TILTS,
   finish: FINISHES,
   trim: TRIMS,
   light: LIGHTS,
@@ -342,6 +399,7 @@ export const DEFAULT_BUILD: RobotBuild = {
   coat: 'none',
   dye: 'burgundy',
   sign: 'none',
+  star: 'none',
   cuffs: 'long',
   cut: 'thin',
   cloth: 'dark',
@@ -349,6 +407,7 @@ export const DEFAULT_BUILD: RobotBuild = {
   back: 'none',
   capeDye: 'burgundy',
   bubble: 'none',
+  tilt: 'loose',
   finish: 'old',
   trim: 'copper',
   light: 'orange',
@@ -563,6 +622,20 @@ export const STARTS: { id: string; name: string; build: Omit<RobotBuild, 'place'
       trim: 'steel',
     },
   },
+  // A guest of the jazz bars (asked 2026-12-29).
+  {
+    id: 'groovy',
+    name: 'Groovy',
+    build: {
+      ...PLAIN,
+      build: 'classic',
+      arms: 'shield',
+      coat: 'groovy-suede',
+      cut: 'flared',
+      cloth: 'jeans',
+      bubble: 'drover',
+    },
+  },
 ];
 
 /** What is on top is a glass dome, in place of the top of the head. */
@@ -591,9 +664,19 @@ export const takesMouth = (b: Pick<RobotBuild, 'head' | 'size'>) =>
 type BikerCoat = Extract<RobotBuild['coat'], `biker-${string}`>;
 /** Leather or denim of its own colour, that takes no dye. */
 export const isBiker = (coat: RobotBuild['coat']): coat is BikerCoat => coat.startsWith('biker-');
+type ArmyCoat = Extract<RobotBuild['coat'], `army-${string}`>;
+/** Russian army clothes, of their own colour too. */
+export const isArmy = (coat: RobotBuild['coat']): coat is ArmyCoat => coat.startsWith('army-');
+type GroovyCoat = Extract<RobotBuild['coat'], `groovy-${string}`>;
+/** What the guests of the jazz bars wear, in colours of its own too. */
+export const isGroovy = (coat: RobotBuild['coat']): coat is GroovyCoat =>
+  coat.startsWith('groovy-');
 /** Whether it has sleeves to roll up. */
-export const hasSleeves = (coat: BikerCoat) =>
-  coat === 'biker-road' || coat === 'biker-racer' || coat === 'biker-denim';
+export const hasSleeves = (coat: RobotBuild['coat']) =>
+  coat === 'army-field' ||
+  coat === 'biker-road' ||
+  coat === 'biker-racer' ||
+  coat === 'biker-denim';
 /** The packs that are cloth. */
 export const isCape = (back: RobotBuild['back']): back is (typeof CAPE_KINDS)[number]['id'] =>
   CAPE_KINDS.some((c) => c.id === back);
