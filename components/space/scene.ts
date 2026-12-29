@@ -111,6 +111,7 @@ import {
   RATIO_STEPS,
   startStep,
 } from '@/lib/art/space-quality';
+import { revAt } from '@/lib/art/space-race-launch';
 import {
   type DroneShot,
   droneAt,
@@ -2126,15 +2127,24 @@ export class SpaceScene {
       dt,
       camera: this.camera,
     });
-    this.canyonView?.update(on('canyon'), this.t, dt, tall, this.camera);
+    const plume = this.onBike() ? (this.rallyBike?.plume ?? null) : null;
+    const own = { plume, film: film.on };
+    this.canyonView?.update(on('canyon'), this.t, dt, tall, this.camera, own);
     // After it: the wind is one, and blows where you race.
-    this.rallyView?.update(on('rally'), this.t, dt, tall, this.camera);
+    this.rallyView?.update(on('rally'), this.t, dt, tall, this.camera, own);
+    // The fire of the start: a thump on each number, and at the go the view is thrown back.
+    const off = this.canyonView?.launched ?? this.rallyView?.launched;
+    if (!off) return;
+    this.onEvent({ type: 'rally', what: off === 'go' ? 'wall' : 'blast', text: null });
+    this.shake = Math.max(this.shake, off === 'go' ? 1 : 0.3);
+    if (off === 'go') this.warpKick = Math.max(this.warpKick, 0.7);
   }
 
   private draw(dt: number) {
     const b = this.battle;
     // While you race, the fight waits out of sight, and your ship too when you ride the bike.
     const biking = this.onBike();
+    if (this.rallyBike) this.rallyBike.rev = this.rally ? revAt(this.rally, !!this.film) : 0;
     const flying = biking ? [] : this.rally ? [playerOf(b)] : b.crafts;
     this.rallyBike?.update(
       biking && this.rally ? yourRacer(this.rally) : null,

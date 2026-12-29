@@ -9,7 +9,9 @@ import { fireMaterial, glowSprite } from '@/components/drive/vehicles';
 import { FIRES } from '@/lib/art/drive-design';
 import type { RaceTrack, RivalId } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
+import { revAt } from '@/lib/art/space-race-launch';
 import { newRally, RACERS, type Racer, type RacerId, type Rally } from '@/lib/art/space-rally';
+import { type LaunchView, launchView, type Plume } from './race-launch';
 import { buildCar, type CarId } from './rally-cars';
 import { Dust, LongShadow, Tracks } from './rally-fx';
 
@@ -44,6 +46,8 @@ export interface Ridden {
   shadow: LongShadow;
   /** How much dust it throws, how wide, and from how far behind its middle (m). */
   dust: { heavy: number; wide: number; back: number };
+  /** Where its fire leaves it. */
+  plume: Plume;
 }
 
 interface Burn {
@@ -98,8 +102,17 @@ export function inCar(id: CarId): Ridden {
     b.set(0, 0);
     return b;
   });
+  const mid = car.pipes.reduce((s, p) => s.add(p), new THREE.Vector3());
+  mid.divideScalar(car.pipes.length);
   return {
     group: car.group,
+    // The truck's tail blows from under it, not out of its stacks.
+    plume: {
+      group: car.group,
+      at: big ? new THREE.Vector3(0, 1.1, -4.2) : mid,
+      spread: big ? 0.9 : Math.max(...car.pipes.map((p) => Math.abs(p.x - mid.x))),
+      size: big ? 1.7 : 1.25,
+    },
     update(c, t, dt, heat) {
       car.group.position.set(...c.pos);
       car.group.rotation.set(-c.pitch, c.yaw, 0, 'YXZ');
@@ -113,6 +126,14 @@ export function inCar(id: CarId): Ridden {
     dust: { heavy: big ? 1.5 : 1, wide: 1.5, back: big ? 4 : 2.4 },
   };
 }
+
+/** What the scene knows of you: where the fire leaves your bike (your ship has its own), and whether
+ * the drone still films. */
+export interface Own {
+  plume: Plume | null;
+  film: boolean;
+}
+const ALONE: Own = { plume: null, film: false };
 
 interface Pack {
   id: RacerId;
@@ -136,6 +157,8 @@ export class RacePack {
   private dust: Dust;
   private trail: Dust;
   private racing = false;
+  /** The fire behind the engines and at the go. */
+  readonly launch: LaunchView;
 
   constructor(
     readonly track: RaceTrack,
@@ -144,7 +167,8 @@ export class RacePack {
   ) {
     this.dust = new Dust(puffs);
     this.trail = new Dust(Math.round(puffs * TRAIL.share), 'trail');
-    this.group.add(this.dust.points, this.trail.points);
+    this.launch = launchView(track, puffs < DUST.desk);
+    this.group.add(this.dust.points, this.trail.points, this.launch.group);
     const pack = (id: RacerId, on: Ridden | null): Pack => {
       const tracks = on?.tracks ?? new Tracks(2.1, 0);
       const shadow = on?.shadow ?? new LongShadow(3.8, 6, 2);
@@ -191,25 +215,38 @@ export class RacePack {
   }
 
   /** `tall` is the picture's height in pixels, for the size of the puffs. */
-  update(rally: Rally | null, t: number, dt: number, tall: number) {
+  update(rally: Rally | null, t: number, dt: number, tall: number, own: Own = ALONE) {
     if (!rally) {
+      this.launch.update(null, t, []);
       if (this.racing) this.park();
       return;
     }
     if (!this.racing) {
       this.racing = true;
     }
+    const rev = revAt(rally, own.film);
     for (const p of this.packs) {
       const c = rally.racers.find((r) => r.id === p.id);
       // Whoever you race as is not there twice.
       if (p.on) p.on.group.visible = !!c;
       p.tracks.mesh.visible = p.shadow.mesh.visible = !!c;
       if (!c) continue;
-      p.heat += ((c.flame ? 1 : 0) - p.heat) * Math.min(1, dt * 9);
+      p.heat += (Math.max(c.flame ? 1 : 0, rev) - p.heat) * Math.min(1, dt * 9);
       this.place(p, c, t, dt);
       p.tracks.update(c.pos[0], c.pos[2], c.yaw, !c.air && !c.wet && c.speed > 4, dt);
       this.kick(p, c, dt);
     }
+    this.launch.update(
+      rally,
+      t,
+      rally.racers.map((c) => {
+        const p = this.packs.find((q) => q.id === c.id);
+        // Some fire at any speed, more with the flame lit.
+        const pace = Math.min(1, c.speed / (130 * (this.track.pace ?? 1)));
+        const plume = c.id === 'you' ? own.plume : (p?.on?.plume ?? null);
+        return { plume, heat: Math.max(0.42 * pace, p?.heat ?? 0) };
+      }),
+    );
     this.dust.update(dt, tall);
     this.trail.update(dt, tall);
   }
