@@ -42,7 +42,7 @@ import {
   type Vec2,
   wrap,
 } from '@/lib/art/blade-duel';
-import { DRIVE, isFinish, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
+import { DRIVE, isFinish, isKick, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
 import type { RobotBuild } from '@/lib/art/robot-build';
 import type { Crab, CrabKind } from '@/lib/art/space-crabs';
 import { standing } from '@/lib/art/stand-still';
@@ -67,6 +67,8 @@ export interface DuelStatus {
   /** Handfuls of sand; null where there is none. */
   sand: number | null;
   prompt: Prompt;
+  /** The special button is up. */
+  special: boolean;
   /** How a lock is going, -1..1. */
   lock: number;
   hung: number;
@@ -227,6 +229,8 @@ export class DuelScene {
   private below = new Streaks(24);
   private sparkle = new Streaks(620);
   private sparks = new Sparks(560);
+  /** White gold behind your foot while a kick runs. */
+  private streak = new Trail(LIGHT.mine);
   private cuts = new Cuts();
   private red = new RedFloor();
   private sand: Sand;
@@ -313,6 +317,8 @@ export class DuelScene {
     }
     this.flash.renderOrder = 7;
     this.sand.points.renderOrder = 4;
+    this.streak.mesh.renderOrder = 5;
+    this.field.add(this.streak.mesh);
     this.field.add(this.rings.group, this.flash, this.red.mesh, this.sand.points);
     this.fine = opts.fine ?? true;
     const you = opts.you ? yourFencer(opts.you, this.env, this.fine) : null;
@@ -558,6 +564,11 @@ export class DuelScene {
       body.edges.forEach((e, i) => {
         fist.trails[i]?.push(e.base, e.tip, w, body.lit[i] > 0.5);
       });
+      if (f.id === 0) {
+        const leg = body.leg();
+        if (leg) this.streak.push(leg.base, leg.tip, w, f.act === 'strike' && isKick(f.move));
+        else this.streak.push(body.group.position, body.group.position, w, false);
+      }
       if (f.act === 'strike') fist.sweep.add(body.edges[0].base, body.edges[0].tip);
       const tip = body.edges[0].tip;
       const s = this.speeds.get(f.id);
@@ -659,8 +670,12 @@ export class DuelScene {
     const d = this.duel;
     switch (e.type) {
       case 'swing': {
-        this.fists.get(e.id)?.sweep.start();
-        if (e.id === 0 && (e.move === 'dash' || e.move === 'comet' || isFinish(e.move)))
+        // A kick has a streak of its own, behind the foot.
+        if (!isKick(e.move)) this.fists.get(e.id)?.sweep.start();
+        if (
+          e.id === 0 &&
+          (e.move === 'dash' || e.move === 'comet' || isFinish(e.move) || isKick(e.move))
+        )
           this.kick = 1;
         break;
       }
@@ -674,6 +689,13 @@ export class DuelScene {
         this.pop(at, e.heavy ? 3.4 : 2, 0.9);
         this.shake = Math.max(this.shake, e.heavy ? 0.5 : e.id === 0 ? 0.4 : 0.16);
         if (e.heavy) this.hits.push({ at: e.pos, power: 0.6 });
+        if (isKick(e.move)) {
+          // The air goes out from under the sole, and dust off the floor.
+          if (way) this.rings.open(at, LIGHT.mine, 0.2, 2.4, 0.4, way, 0.9);
+          this.rings.open(vec(e.pos, 0.03), LIGHT.guard, 0.5, 3.4, 0.6, null, 0.6);
+          this.shake = Math.max(this.shake, 0.6);
+          break;
+        }
         if (f && a && way) this.mark(f, a, e.move, way, e.heavy);
         // The last blow of a great move is the one that lets the world stand still.
         if (e.by === 0 && a?.struck && GREAT.has(e.move) && this.great > 0) {
@@ -1427,6 +1449,7 @@ export class DuelScene {
       rival: rival ? rival.life / BODIES[rival.kind].life : null,
       boss: rival ? (rival.kind as FoeKind) : null,
       prompt: promptOf(d),
+      special: d.special !== null && d.you.act !== 'down',
       lock: d.lock?.push ?? 0,
       hung: d.hung.filter((h) => h.mine && !h.dir).length,
       over: d.over,
