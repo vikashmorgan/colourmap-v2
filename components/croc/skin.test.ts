@@ -17,6 +17,7 @@ describe("Crocodile Jack's skin", () => {
     expect(shader.uniforms.uHeart).toBe(heart);
     for (const word of [
       'jBloom(',
+      'jPrint(',
       'roughnessFactor = jRough',
       'metalnessFactor = jMetal',
       'jHigh != 0.0',

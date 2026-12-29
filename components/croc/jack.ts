@@ -33,7 +33,7 @@ import {
   type TowerPose,
   TowerRobot,
 } from '@/components/tower/robots';
-import { PI, type Smith, V } from '@/components/tower/smith';
+import { type Coat, PI, type Smith, V } from '@/components/tower/smith';
 import { hide, jackHead, leaves, scute } from './head';
 import { JACK, jackSkin } from './skin';
 
@@ -108,9 +108,9 @@ const SHIRT: Solid = (x, y, z) =>
     0.01,
   );
 
-function shirt(m: Smith, h: number) {
+export function shirt(m: Smith, h: number, cloth: Coat = JACK.shirt) {
   const box3: [P3, P3] = [
-    [-0.62, -0.34, -0.36],
+    [-0.62, -0.34, -0.44],
     [0.62, 0.7, 0.72],
   ];
   hide(
@@ -122,7 +122,7 @@ function shirt(m: Smith, h: number) {
     (_, y) => GREEN.clone().lerp(PALE, 0.75 - 0.3 * smooth(0.45, 0.65, y)),
     () => 0.5,
   );
-  m.add(skinOf(SHIRT, ...box3, h * 1.3), JACK.shirt);
+  m.add(skinOf(SHIRT, ...box3, h * 1.3), cloth);
   const on = (x: number, y: number, out: number) =>
     leaves(TORSO, V(x, y, 0), V(0, 0, 1), 0.8).add(V(0, 0, out));
   // The strip it buttons on, and small gold buttons.
@@ -150,12 +150,12 @@ function shirt(m: Smith, h: number) {
       }
     g.setIndex(index);
     g.computeVertexNormals();
-    m.add(g, JACK.shirt);
+    m.add(g, cloth);
   });
 }
 
 /** Thick gold on his chest: one plain chain, and one with a coin. */
-function gold(m: Smith) {
+export function gold(m: Smith) {
   const chain = (wide: number, low: number, link: number, out: number) => {
     const pts = Array.from({ length: 23 }, (_, i) => {
       const t = (i / 22) * 2 - 1;

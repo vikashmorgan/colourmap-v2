@@ -71,6 +71,7 @@ export const AREAS_2: Record<Branch, Area2[]> = {
         '/mound-hunt',
         '/radio-tower',
         '/jacks-lake',
+        '/jacks-lake/yoga',
         '/lizard-rider',
         '/space-robots',
         '/story',

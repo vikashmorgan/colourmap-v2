@@ -39,6 +39,8 @@ export interface Reach {
   pole: THREE.Vector3;
   /** The way whatever it holds points. */
   grip?: THREE.Vector3;
+  /** Where the thumb's side of the hand looks; without it, back along the arm. */
+  up?: THREE.Vector3;
 }
 
 export interface TowerPose {
@@ -1845,7 +1847,8 @@ export class TowerRobot {
       const y = end.clone().sub(knee).normalize();
       if (r.grip) {
         // What it holds keeps its line exactly; the wrist gives.
-        const up = y.negate().addScaledVector(z, -y.dot(z)).normalize();
+        const y0 = r.up ? r.up.clone() : y.negate();
+        const up = y0.addScaledVector(z, -y0.dot(z)).normalize();
         b[k + 2].quaternion.setFromRotationMatrix(
           new THREE.Matrix4().makeBasis(up.clone().cross(z), up, z),
         );

@@ -95,6 +95,7 @@ describe('free roam', () => {
       '/space-robots/commune/pit',
       '/space-robots/biker-bar',
       '/space-robots/mafia-restaurant',
+      '/jacks-lake/yoga',
     ]);
     press('Back');
     expect(screen.getByRole('heading').textContent).toBe('Choose your ride');

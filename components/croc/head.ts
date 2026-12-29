@@ -29,7 +29,8 @@ const gap = (z: number) => 0.003 + 0.0085 * smooth(0.06, 0.4, z);
 
 const both = (f: (s: 1 | -1) => [Solid, number][]): [Solid, number][] => [...f(1), ...f(-1)];
 
-const SHUT = body([
+/** His head without the mouth cut in. */
+export const SHUT = body([
   [egg([0, 0.2, 0.0], [0.205, 0.165, 0.23]), 0],
   [rod([0, -0.2, -0.07], [0, 0.12, -0.02], 0.215, 0.19), 0.09],
   // The jowls he has eaten himself.
@@ -188,8 +189,56 @@ function sunglasses(m: Smith, h: number) {
   });
 }
 
-/** `h` is how big a cell of his skin is. */
-export function jackHead(m: Smith, h: number) {
+/** Without his glasses: gold eyes half shut under heavy lids, sure of himself. */
+function eyes(m: Smith, h: number) {
+  m.both((s) => {
+    const at = V(s * 0.124, 0.336, 0.112);
+    const look = V(s * 0.62, -0.04, 0.78).normalize();
+    m.ball(0.05, JACK.iris, at);
+    // The slit, and a wet light in it.
+    const slit = new THREE.SphereGeometry(0.0512, 20, 14).scale(0.2, 0.72, 1);
+    const turn = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), look);
+    m.add(slit.applyQuaternion(turn).translate(at.x, at.y, at.z), JACK.shade);
+    const lid = (up: 1 | -1, cut: number) => {
+      const f: Solid = (x, y, z) => {
+        const [a, b, c] = [x - at.x, y - at.y, z - at.z];
+        const ahead = a * look.x + c * look.z;
+        const r = Math.hypot(a, b, c);
+        return Math.max(Math.abs(r - 0.054) - 0.0075, up * (cut + ahead * 0.12 - b));
+      };
+      const w = 0.07;
+      hide(
+        m,
+        f,
+        [at.x - w, at.y - w, at.z - w],
+        [at.x + w, at.y + w, at.z + w],
+        Math.min(0.009, h * 0.6),
+        () => (up > 0 ? BACK.clone().lerp(GREEN, 0.6) : GREEN),
+        () => 0.05,
+      );
+    };
+    lid(1, 0.004);
+    lid(-1, -0.026);
+  });
+}
+
+/** Hanging out over his front teeth, for the effort. */
+function tongue(m: Smith, h: number) {
+  const f = body([
+    [egg([0, 0.092, 0.6], [0.05, 0.013, 0.1]), 0],
+    [egg([0, 0.072, 0.7], [0.047, 0.015, 0.045]), 0.05],
+    [egg([0.004, 0.022, 0.728], [0.043, 0.055, 0.016]), 0.05],
+  ]);
+  // A line down the middle, no more.
+  const groove: Solid = (x, y, z) => f(x, y, z) + 0.004 * Math.exp(-((x / 0.008) ** 2));
+  m.add(
+    skinOf(groove, [-0.08, -0.06, 0.45], [0.08, 0.13, 0.78], Math.min(0.009, h * 0.7)),
+    JACK.tongue,
+  );
+}
+
+/** `h` is how big a cell of his skin is; `bare`: no glasses, and his tongue out. */
+export function jackHead(m: Smith, h: number, bare = false) {
   hide(
     m,
     HEAD_SKIN,
@@ -207,7 +256,10 @@ export function jackHead(m: Smith, h: number) {
     (_, y, z) => 0.1 + 0.55 * smooth(0.1, -0.2, z) + 0.2 * smooth(0.05, -0.1, y),
   );
   teeth(m);
-  sunglasses(m, h);
+  if (bare) {
+    eyes(m, h);
+    tongue(m, h);
+  } else sunglasses(m, h);
   // Heavy lids over the glasses, and the crest that runs down his neck.
   m.both((s) => {
     for (let i = 0; i < 4; i++) {

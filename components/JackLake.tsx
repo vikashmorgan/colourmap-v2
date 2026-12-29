@@ -17,12 +17,12 @@ import {
 import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import type { LakeScene, LakeStatus } from '@/components/lake/scene';
+import { LakeSong, songAt } from '@/components/lake/song';
 import { padOf } from '@/components/Mothership';
 import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { painted } from '@/components/space/first-picture';
 import { Bars, Goal, pill, round, Said, Stage, ThumbStick } from '@/components/story/hud';
-import { Score } from '@/components/story/score';
 import Talk from '@/components/talk/Talk';
 import type { MainCharacter } from '@/lib/art/main-character';
 import type { Answer } from '@/lib/art/story';
@@ -36,8 +36,6 @@ export interface LakeMount {
   who?: MainCharacter;
   /** What you told the chief of the lizard men you are. */
   told?: Answer;
-  /** The story's own music, to go on playing. */
-  score?: Score;
   /** Leave, in place of the way back to space. */
   onLeave?: () => void;
   /** Jack has said his piece, and you go on. */
@@ -52,24 +50,24 @@ const go: CSSProperties = {
   bottom: 'calc(24px + env(safe-area-inset-bottom))',
 };
 
-export default function JackLake({ who, told, score, onLeave, onDone }: LakeMount) {
+export default function JackLake({ who, told, onLeave, onDone }: LakeMount) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<LakeScene | null>(null);
   const [status, setStatus] = useState<LakeStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [touch, setTouch] = useState(true);
   /** As it was mounted: a word more from the story does not begin it again. */
-  const first = useRef({ who, told, score });
+  const first = useRef({ who, told });
 
   useEffect(() => {
     setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const { who, told, score } = first.current;
-    const music = score ?? new Score();
+    const { who, told } = first.current;
+    const song = new LakeSong();
     let gone = false;
     const keys = new Set<string>();
-    const wake = () => music.start();
+    const wake = () => song.start();
     const walk = () => {
       if (sceneRef.current) sceneRef.current.pad = padOf(keys);
     };
@@ -100,9 +98,12 @@ export default function JackLake({ who, told, score, onLeave, onDone }: LakeMoun
           told,
         });
         sceneRef.current = scene;
-        scene.onStatus = setStatus;
-        // The music of the first lights, for the lamps on the water.
-        music.play('lights');
+        scene.onStatus = (s) => {
+          setStatus(s);
+          song.hear(songAt(s.stage, s.goal?.far ?? 0));
+        };
+        // In the story you have tapped already; alone it waits for your first tap.
+        song.start();
       })
       .catch(() => {
         if (!gone) setFailed(true);
@@ -122,7 +123,7 @@ export default function JackLake({ who, told, score, onLeave, onDone }: LakeMoun
       for (const w of wakes) window.removeEventListener(w, wake);
       sceneRef.current?.dispose();
       sceneRef.current = null;
-      if (!score) music.dispose();
+      song.dispose();
     };
   }, []);
 

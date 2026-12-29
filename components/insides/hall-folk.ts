@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { ball } from '@/components/jazz/furniture';
 import { type Kit, place, tube, V } from '@/components/lake/kit';
+import { Bodyguard, type Guard } from '@/components/mafia/bodyguards';
 import { NOISE } from '@/components/space/hull-skin';
 import { later } from '@/components/space/slices';
 import { HALL } from '@/lib/art/communist-insides';
@@ -309,6 +310,12 @@ export function hallMen(): Man[] {
   return out;
 }
 
+/** Two of the secret service: one beside the general, one where the carpet begins. */
+export const SERVICE: { who: Guard; at: P3; yaw: number; from: number }[] = [
+  { who: 'leather', at: [2.75, dais.y, dais.z + 0.35], yaw: -0.2, from: 7 },
+  { who: 'ushanka', at: [-3.5, 0, 12.2], yaw: 0.55, from: 1 },
+];
+
 export function hallFolk(env: THREE.Texture | null, fine = true, many: Many = 'all') {
   const crew = new Crew(crowd(hallMen(), many), env, fine);
   const clock = { value: 0 };
@@ -322,11 +329,23 @@ export function hallFolk(env: THREE.Texture | null, fine = true, many: Many = 'a
     crew.group.add(b);
   };
   for (const side of [-1, 1]) later(() => bear(side));
+  const service: Bodyguard[] = [];
+  for (const w of SERVICE.slice(0, many === 'few' ? 1 : undefined))
+    later(() => {
+      const g = new Bodyguard(w.who, env, { all: 1, most: 0.4, few: 0.3 }[many], w.from);
+      g.group.scale.setScalar(1.06);
+      g.group.position.set(...w.at);
+      g.group.rotation.y = w.yaw;
+      crew.group.add(g.group);
+      crew.each.push(g.group);
+      service.push(g);
+    });
   return {
     group: crew.group,
     each: crew.each,
     update(t: number) {
       crew.update(t);
+      for (const g of service) g.update(t);
       clock.value = t;
     },
   };

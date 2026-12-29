@@ -81,11 +81,12 @@ export function closedAt(gx: number, gz: number): boolean {
   return x > HALL.half - 0.95 && z > HALL.to - 1.05;
 }
 
-/** People who stand about: where, in the room's own metres. */
+/** People who stand about: where, in the room's own metres. The last watches who comes in. */
 export const STANDING: Spot[] = [
   [2.35, -3.75],
   [2.62, HALL.from + 0.55],
   [-2.72, HALL.from + 0.62],
+  [3.0, 4.75],
 ];
 
 /** Everything round that stops you: middle x and z, and how wide. */

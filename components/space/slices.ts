@@ -31,6 +31,11 @@ export class Slices<T> {
     return this.parts.length === 0;
   }
 
+  /** The thing itself once it is begun, while parts of it may still be missing. */
+  get begun(): T | null {
+    return this.made?.it ?? null;
+  }
+
   /** Does the next part. What that part puts off comes before everything already waiting. */
   next() {
     const part = this.parts.shift();
