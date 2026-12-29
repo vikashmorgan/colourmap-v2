@@ -53,12 +53,12 @@ export const WOMEN: Stretching[] = [
 ];
 /** His men: on the earpiece, with the suitcase, with the Tommy gun. They look outward, left and right. */
 export interface Watchman extends Post {
-  who: 'crocodile' | 'agent';
+  who: 'crocodile' | 'suitcase' | 'tommy';
 }
 export const WATCH: Watchman[] = [
-  { ...facing(-9.4, 1.6, [-8, 14]), who: 'agent' },
+  { ...facing(-9.4, 1.6, [-8, 14]), who: 'suitcase' },
   { ...facing(-3.8, 1.9, [-5, 12]), who: 'crocodile' },
-  { ...facing(4.4, 1.9, [7, 13]), who: 'agent' },
+  { ...facing(4.4, 1.9, [7, 13]), who: 'tommy' },
 ];
 export const JUICE_CART: Post = { x: -3.6, z: -3.2, yaw: 0.3 };
 export const FLOAT_CASH: Post = { x: 3.5, z: -3, yaw: -0.2 };

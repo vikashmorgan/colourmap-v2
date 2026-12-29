@@ -43,6 +43,7 @@ When you come near one at the lake he turns his head to you.
 
 - The mafia's restaurant: `broad` where you come in, `agent` by the arch.
 - Jack's lake: `crocodile` and `agent` behind Jack.
+- Jack's yoga on the water: `crocodile`, `suitcase` and `tommy` round him.
 - The generals' hall: `leather` beside the general, `ushanka` where the rows begin.
 - On a phone only the first of each pair.
 
@@ -54,5 +55,5 @@ When you come near one at the lake he turns his head to you.
 
 ## Not yet
 
-- `hat` and `pale` stand nowhere in the game; `suitcase` and `tommy` are for Jack's yoga scene.
+- `hat` and `pale` stand nowhere in the game.
 - They do not fight, walk or speak.

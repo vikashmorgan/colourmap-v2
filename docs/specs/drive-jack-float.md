@@ -19,7 +19,7 @@ Vikash, 2026-12-29:
 
 - Jack in the comic picture's pose, on one leg, breathing and swaying.
 - Five grown women, each on a mat and a platform of her own: three people in sports tops and leggings, two robots from his party. They hold three poses (hands high on one leg, a wide lunge, a bend to the side), all to one slow breath. Sporty, nothing more.
-- Three of his men (`drive-bodyguards.md`), looking left and right, one on his earpiece. They never do the same thing at once.
+- Three of his men (`drive-bodyguards.md`), looking left and right: the crocodile on his earpiece, one with a suitcase, one with a Tommy gun. They never do the same thing at once.
 
 ## What happens
 
@@ -30,7 +30,3 @@ Vikash, 2026-12-29:
 ## Where
 
 `/jacks-lake/platform`: in Free roam under "Other places", and on the grid after Jack's Morning Yoga.
-
-## Not yet
-
-- The suitcase and the Tommy gun: the guards' thread is making them. Until then these two stand with their hands folded or listen.

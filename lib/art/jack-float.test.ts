@@ -51,7 +51,7 @@ describe("Jack's yoga on the water", () => {
   });
 
   it('has three men on watch, who look away from him and leave the way to him free', () => {
-    expect(WATCH).toHaveLength(3);
+    expect(WATCH.map((w) => w.who)).toEqual(['suitcase', 'crocodile', 'tommy']);
     for (const w of WATCH) {
       expect(Math.cos(w.yaw)).toBeGreaterThan(0.5);
       expect(Math.abs(w.x - PIER.x)).toBeGreaterThan(PIER.wide / 2 + 0.8);
