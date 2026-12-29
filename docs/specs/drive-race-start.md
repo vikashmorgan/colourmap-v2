@@ -60,7 +60,9 @@ Asked 2026-12-29: "Russian letters above … in neon above the start of the race
 race. Not on the side, centered. Big, warm orange to give a vibe." The word is his pick of four: **КОСМОС**,
 "Cosmos". Twelve metres high, it hangs on rods under the truss of the gate, low enough to be read from the
 grid during the count, over nineteen metres over whoever rides under it. Only in the Canyon Race.
-Code: `components/space/canyon-letters.ts`.
+Asked later that day: "the Cosmos letters need to be much more Russian style. Right now they look like very
+normal ones." They are the heavy letters of Soviet posters now, on dark tin, with a red star in the first O.
+Code: `components/space/cyrillic.ts` (the alphabet of all signs there), `components/space/canyon-letters.ts`.
 
 ## The sound
 

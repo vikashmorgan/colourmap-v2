@@ -12,14 +12,21 @@ they are, how their bones take a pose), `army-bake.ts` and `army-pack.ts` (their
 
 Twenty-four robots in dark green parade jackets and peaked caps, and an officer in the long grey coat
 before them. On a phone twelve and the officer. Same clothes for all of the block, three heads. A red star
-is the only sign. They carry nothing: no flags, no guns.
+is the only sign.
+
+**Four generals** stand in the second rank, two on each side of the middle (asked 2026-12-29: "a few generals on
+the next rows, you know, so it adds power"): pale blue jackets, medals, and a head taller than their men, so
+that they are seen over the first rank. On a phone too.
+
+ They carry nothing: no flags, no guns.
 
 ## What they do
 
 1. **March** toward the riders in the parade step: a straight leg up near the belt, held, and down flat;
    one arm bent across the chest, the other straight back. Two steps a second.
 2. **Halt**: the knee comes up and the boot down hard beside the other.
-3. **Salute** the riders, the officer a moment before the others. The film cuts to whom they salute.
+3. **Salute** the riders, the officer a moment before the others: a flat right hand, the palm down, the
+   thumb at the back, the fingertips at the edge of the cap. The film cuts to whom they salute.
 4. **Turn** sharply, half to the left and half to the right, with a stamp.
 5. **Quick march** off to both sides. By the go everybody is more than 28 m from the middle.
 6. **About turn**, and salute whoever rides by.
@@ -35,6 +42,6 @@ is the only sign. They carry nothing: no flags, no guns.
 ## How they are drawn
 
 Built once from the robot pack into `public/models/canyon-army.bin`; each point knows its two joints. All of
-the block share one pose, so they are four drawings, and four more for their shadows, with every leg in
-them. In full within 60 m (26 m on a phone), lighter beyond. After a change to their looks run
+the block share one pose, so they are six drawings, and six more for their shadows, with every leg in
+them. Medals are drawn finer than the coats, and only from near. In full within 60 m (26 m on a phone), lighter beyond. After a change to their looks run
 `bun scripts/bake-canyon-army.ts`.

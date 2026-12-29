@@ -33,6 +33,13 @@ describe('the robot soldiers', () => {
     const [hand, head] = [at(b.arms[1].tip), at(b.head)];
     expect(hand.y).toBeGreaterThan(head.y - 0.05);
     expect(hand.distanceTo(head)).toBeLessThan(0.45);
+    // The palm looks down (along the hand's x), the thumb is at the back (its z).
+    const way = (x: number, z: number) =>
+      new THREE.Vector3(x, 0, z).applyQuaternion(
+        b.arms[1].tip.getWorldQuaternion(new THREE.Quaternion()),
+      );
+    expect(way(1, 0).y).toBeLessThan(-0.5);
+    expect(way(0, 1).z).toBeLessThan(-0.3);
     // The other stays down.
     expect(at(b.arms[0].tip).y).toBeLessThan(at(b.chest).y);
     pose(b, marching('parade', 0));

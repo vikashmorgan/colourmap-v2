@@ -17,8 +17,8 @@ const outOf = (kind: string) => SHOPS.find((s) => s.kind === kind)?.out ?? 0;
 describe('the crooked landmarks at the start', () => {
   it.each([
     ['the lookout', lookout, LOOKOUT.out, 30],
-    ['the round house', (f: CampForge) => roundHouse(f, 'PARTS'), outOf('round'), 16],
-    ['the water tank', (f: CampForge) => waterTank(f, 'TEA'), outOf('tank'), 22],
+    ['the round house', (f: CampForge) => roundHouse(f, 'ДЕТАЛИ'), outOf('round'), 16],
+    ['the water tank', (f: CampForge) => waterTank(f, 'ЧАЙ'), outOf('tank'), 22],
   ] as const)('%s stands high, foot in the sand, short of the way, with its lamps lit', (_, build, out, high) => {
     const { lamps, box } = made(build);
     expect(box.max.y).toBeGreaterThan(high);

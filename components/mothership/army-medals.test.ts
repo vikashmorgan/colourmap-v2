@@ -29,16 +29,17 @@ describe('the medals', () => {
     expect([...MEDAL_KINDS].sort()).toEqual(['gear', 'picks', 'planet', 'rocket', 'star']);
   });
 
-  it('cover both sides of the chest, on the cloth and not in it', () => {
+  // Asked 2026-12-29: "they don't need all those medals on the left … when I look".
+  it('hang on one side only, the right as you look at him, on the cloth and not in it', () => {
     const [bare, full] = [jacket(false), jacket(true)];
     const places = Array.from({ length: 24 }, (_, i) => [
       (i % 2 ? 1 : -1) * (0.14 + (i % 4 > 1 ? 0.05 : 0)),
       0.2 + Math.floor(i / 4) * 0.045,
     ]);
-    for (const side of [-1, 1]) {
-      const on = places.filter(([x, y]) => x * side > 0 && full.front(x, y) > bare.front(x, y));
-      expect(on.length, `side ${side}`).toBeGreaterThanOrEqual(5);
-    }
+    const on = (side: number) =>
+      places.filter(([x, y]) => x * side > 0 && full.front(x, y) > bare.front(x, y)).length;
+    expect(on(1)).toBeGreaterThanOrEqual(5);
+    expect(on(-1)).toBe(0);
     for (const [x, y] of places) expect(full.front(x, y) - bare.front(x, y)).toBeLessThan(0.05);
   });
 

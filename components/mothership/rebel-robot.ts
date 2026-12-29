@@ -655,6 +655,8 @@ export interface RobotChoice extends HeadChoice {
   /** Open jointed hands and shelled forearms, bare to the elbow: bronze, in the robot's own
    * paint, or in both its paints. */
   hands?: boolean | 'paint' | 'two paints';
+  /** His right hand is held flat, its fingers straight and together, for a salute. */
+  flat?: boolean;
   /** Thin metal legs of their own in place of trousers. */
   legs?: 'thin';
   /** Trousers and waist taken in. */
@@ -832,7 +834,7 @@ export function rebelRobot(
       close = () =>
         void frameHand(b.arms[i], side, skinned, arms.metal, 0, true).removeFromParent();
     fist = hands
-      ? frameHand(b.arms[i], side, skinned, arms.metal)
+      ? frameHand(b.arms[i], side, skinned, arms.metal, choice.flat && side === -1 ? 0 : undefined)
       : gloves(b.arms[i], side, mats, tone ? '#3a2a1e' : look.second, bronze.metal);
   });
   b.head.position.set(0, 0.8, 0.018);

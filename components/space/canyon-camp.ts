@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { settle, V, words } from './canyon-mine';
 import type { Dye } from './cloth';
 import { type Forge, GLOW, type Glow, type Tone } from './copper';
+import { wordWide } from './cyrillic';
 import { fires } from './mars-fire';
 import { chance } from './mars-land';
 import { clothOf, TownForge } from './town-kit';
@@ -309,7 +310,7 @@ export function shop(f: CampForge, w: number, sign: string, dye: Dye, seed: numb
   );
   for (const k of [-1, 1])
     f.bar(V(out, -2, k * (w / 2 + 0.2)), V(out, y - 1.4, k * (w / 2 + 0.2)), 0.16, 'iron');
-  const long = sign.length * 1.42 * 1.4;
+  const long = wordWide(sign) * 1.4;
   f.box([0.4, 3, Math.max(w * 0.8, long + 1.6)], [-back - 0.3, h + 1.3, 0], 'iron', { plate: 3 });
   words(f, sign, 2.1, -back - 0.6, h + 1.75, 'neon');
   for (let i = 0; i < 4; i++) {

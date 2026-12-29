@@ -445,6 +445,9 @@ function lean(f: CampForge) {
     f.at(2.8 + i * 2.8, 0.9 + 0.4 * (i % 2), z0 - 0.15, -HALF, () => poster(f, 2.2, 3.4, 31 + i));
 }
 
+/** "Saloon", and under it "old racers". */
+export const SALOON_NAME = 'САЛУН';
+export const SALOON_LINE = 'СТАРЫЕ ГОНЩИКИ';
 /** The colour of gas in old tubes. */
 const GAS = '#e4f07a';
 /** Its name: tall letters of old gas tubes along the edge of the roof, each on its own legs, one of
@@ -452,10 +455,10 @@ const GAS = '#e4f07a';
 function sign(f: CampForge, mid: number) {
   const [x, y, h] = [1.4, 11.1, 3.6];
   const middle = mid + 3.9;
-  const name = 'SALOON';
-  const step = (1.55 * h) / 1.5;
+  const name = SALOON_NAME;
+  const step = (1.42 * h) / 1.5;
   const from = middle - ((name.length - 1) * step) / 2;
-  const [z0, z1] = [from - step * 0.6, from + step * 5.6];
+  const [z0, z1] = [from - step * 0.6, from + step * (name.length - 0.4)];
   // Two rails the letters are clamped to, and legs down to the roof behind.
   for (const u of [-0.3, h * 0.5])
     f.bar(V(x + 0.7, y + u, z0), V(x + 0.7, y + u, z1), 0.18, 'iron');
@@ -467,19 +470,20 @@ function sign(f: CampForge, mid: number) {
   [...name].forEach((c, i) => {
     const hung = new THREE.Quaternion().setFromAxisAngle(
       V(1, 0, 0),
-      [0.02, -0.03, 0, 0.03, 0.15, -0.02][i],
+      [0.02, -0.03, 0, 0.03, 0.15][i],
     );
     f.at(x, y - (i === 4 ? 0.35 : 0), from + i * step, hung, () => {
       // The dark tin the tubes sit in, then the tubes, doubled.
-      f.at(0.5, 0, 0, 0, () => f.dyed('#3c3426', () => words(f, c, h, 0, 0, 'copper', 0.085)));
-      f.glowing(i === 3 ? '#77803c' : GAS, () => words(f, c, h, 0, 0, 'neon', 0.045));
-      if (i !== 3) f.glowing('#fbffd8', () => words(f, c, h, -0.12, 0, 'neon', 0.022));
+      f.at(0.5, 0, 0, 0, () =>
+        f.dyed('#3c3426', () => words(f, c, h, 0, 0, 'copper', { grow: 0.07 })),
+      );
+      f.glowing(i === 3 ? '#77803c' : GAS, () => words(f, c, h, 0, 0, 'neon', { deep: 0.03 }));
+      if (i !== 3)
+        f.glowing('#fbffd8', () => words(f, c, h, -0.13, 0, 'neon', { grow: -0.07, deep: 0.02 }));
       f.cable([0.5, 0, 0], [0.8, -0.4, step * 0.5], 0.4, 0.06);
     });
   });
-  f.at(x + 0.2, 9.4, middle, 0, () =>
-    f.glowing(GAS, () => words(f, 'OLD RACERS', 1.05, 0, 0, 'neon', 0.06)),
-  );
+  f.at(x + 0.2, 9.4, middle, 0, () => f.glowing(GAS, () => words(f, SALOON_LINE, 1.1, 0, 0)));
   f.bar(V(x + 0.5, 9.3, z0), V(x + 0.5, 9.3, z1), 0.16, 'iron');
   // Its light on the roof and the wall under it.
   f.glowing(GAS, () => {

@@ -43,6 +43,9 @@ const LEAVE = 6;
 const HEARD = 220;
 
 const LOOKS: ArmyName[] = ['first', 'second', 'third'];
+const GENERALS: ArmyName[] = ['general', 'marshal'];
+/** A general stands this much taller than his men. */
+const TALL = 1.17;
 const JOINTS = 17;
 
 /** Their places in the pose they were drawn in, undone. */
@@ -151,7 +154,10 @@ export function armyView(track: RaceTrack, phone = false): ArmyView {
     const [x, z] = [c.x + Math.cos(c.yaw) * left, c.z - Math.sin(c.yaw) * left];
     return { x, y: track.floor(x, z), z, yaw: c.yaw };
   };
-  const nameOf = (m: Soldier): ArmyName => (m.officer ? 'officer' : LOOKS[m.look]);
+  const nameOf = (m: Soldier): ArmyName => {
+    if (m.officer) return 'officer';
+    return m.general ? GENERALS[m.side > 0 ? 0 : 1] : LOOKS[m.look];
+  };
 
   const lots: Lot[] = [];
   const at = men.map(() => new THREE.Vector3());
@@ -188,7 +194,7 @@ export function armyView(track: RaceTrack, phone = false): ArmyView {
       return stamp;
     },
     dress(shapes) {
-      for (const name of ['officer', ...LOOKS] as ArmyName[]) {
+      for (const name of ['officer', ...LOOKS, ...GENERALS] as ArmyName[]) {
         const who = men.flatMap((m, i) => (nameOf(m) === name ? [i] : []));
         if (!who.length) continue;
         const make = (level: Level): Lot['meshes'][Level] => {
@@ -265,6 +271,7 @@ export function armyView(track: RaceTrack, phone = false): ArmyView {
         at[i].set(spot.x, spot.y + MARS_GROUND, spot.z);
         o.position.set(spot.x, spot.y, spot.z);
         o.rotation.set(0, spot.yaw + Math.PI - (m.side * now.turn * Math.PI) / 2, 0);
+        o.scale.setScalar(m.general ? TALL : 1);
         o.updateMatrix();
         // How the sand rises where his shadow falls, for each metre of him.
         const reach = 1.5 / MARS_LIGHT[1];

@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import type { ArmyName } from './army';
+import { type ArmyName, BODY_OF } from './army';
 import { type FolkShape, type Level, wholeShape } from './folk-pack';
 
 export const ARMY_FILE = '/models/canyon-army.bin';
@@ -21,9 +21,10 @@ export function soldierShape(
   level: Level,
   size = 1,
 ): THREE.BufferGeometry {
-  // The block wears one and the same.
-  const wears = name === 'officer' ? name : 'first';
-  const parts = [`${wears} body ${level}`, `${name} head ${level}`].map((key) => {
+  const wears = BODY_OF[name];
+  const medals = `${wears} medals ${level}`;
+  const keys = [`${wears} body ${level}`, `${name} head ${level}`];
+  const parts = [...keys, ...(shapes.has(medals) ? [medals] : [])].map((key) => {
     const s = shapes.get(key);
     if (!s) throw new Error(`${ARMY_FILE} has no ${key}`);
     return s;

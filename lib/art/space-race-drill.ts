@@ -156,6 +156,8 @@ export const TAKES = { halt: 0.42, salute: 0.26, turn: 0.46, about: 0.62 };
  * Metres from the start line and from the middle of the way. */
 export const BLOCK = { files: 3, wide: 2.1, first: 1.05, front: -4.6, deep: 2.6 };
 export const RANKS = { desk: 4, phone: 2 };
+/** The generals: the rank behind the first, these files on both sides of the middle. */
+export const GENERALS = { rank: 1, files: 2 };
 /** The officer, before the middle of the first rank (m). */
 const OFFICER = { before: 3.4, side: 0.05 };
 /** How far from the middle the nearest file stands once the way is free (m): past every rider. */
@@ -169,6 +171,8 @@ export interface Soldier {
   officer: boolean;
   /** Which of the heads he has. */
   look: number;
+  /** One of the generals, who stand among them behind the first rank. */
+  general: boolean;
 }
 
 export function soldiers(phone = false): Soldier[] {
@@ -178,6 +182,7 @@ export function soldiers(phone = false): Soldier[] {
       side: -1,
       officer: true,
       look: 0,
+      general: false,
     },
   ];
   const ranks = phone ? RANKS.phone : RANKS.desk;
@@ -189,6 +194,7 @@ export function soldiers(phone = false): Soldier[] {
           side,
           officer: false,
           look: (rank * 2 + file + (side > 0 ? 0 : 1)) % 3,
+          general: rank === GENERALS.rank && file < GENERALS.files,
         });
   return out;
 }

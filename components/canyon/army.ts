@@ -30,10 +30,18 @@ const wears = (army: ArmyWear, head: Recipe): RobotChoice => ({
   torso: 'drum',
   head: { neck: 'bellows', ...head },
   hands: 'paint',
+  // For the salute.
+  flat: true,
   cut: 'army',
   cloth: 'officer',
 });
 
+/** Asked 2026-12-29: "we can have a few generals on the next rows, you know, so it adds power". */
+const GENERAL: ArmyWear = {
+  kind: 'parade',
+  medals: true,
+  dye: { base: '#566c7b', worn: '#a3b3ba', deep: '#25313a' },
+};
 /** The same dark green for all of the block; only heads and paint are their own. */
 const PARADE: ArmyWear = { kind: 'parade' };
 export const ARMY_CAST = {
@@ -68,7 +76,31 @@ export const ARMY_CAST = {
     hat: 'peaked',
     tone: paint('#cfc4ac', '#5e332a'),
   }),
+  /** Two generals in one uniform: a tall cap, and a hat of fur. */
+  general: wears(GENERAL, {
+    skull: 'block',
+    face: 'glass',
+    ears: 'cushion',
+    hat: 'peaked',
+    tone: paint('#d8c8a4', '#9c3a24'),
+  }),
+  marshal: wears(GENERAL, {
+    skull: 'anvil',
+    face: 'straight',
+    ears: 'pebble',
+    hat: 'ushanka',
+    tone: paint('#6d8c78', '#94663f'),
+  }),
 } satisfies Record<string, RobotChoice>;
+/** Whose body each of them has: all of the block wears one and the same, and so do the generals. */
+export const BODY_OF = {
+  officer: 'officer',
+  first: 'first',
+  second: 'first',
+  third: 'first',
+  general: 'general',
+  marshal: 'general',
+} as const;
 export type ArmyName = keyof typeof ARMY_CAST;
 export const ARMY_NAMES = Object.keys(ARMY_CAST) as ArmyName[];
 
@@ -106,7 +138,20 @@ export const jointsOf = (b: Bones): THREE.Object3D[] => [
 ];
 
 /** Where the right wrist is at the cap, from the waist, and which way the elbow goes. */
-const CAP = { wrist: V(-0.3, 0.83, 0.15), elbow: V(-1, 0.05, 0.12) };
+const CAP = { wrist: V(-0.305, 0.785, 0.16), elbow: V(-1, 0.05, 0.12) };
+/** The flat right hand of a salute: in one line with the forearm, the palm down, the thumb at the back. */
+function palmDown({ root, arms }: Bones) {
+  const { low, tip } = arms[1];
+  root.updateMatrixWorld(true);
+  const turn = root.getWorldQuaternion(new THREE.Quaternion()).invert();
+  turn.multiply(low.getWorldQuaternion(new THREE.Quaternion()));
+  // The hand hangs down its own y, its palm looks along its x.
+  const up = V(0, 1, 0).applyQuaternion(turn);
+  const palm = V(0, -1, 0.12);
+  palm.addScaledVector(up, -palm.dot(up)).normalize();
+  const hand = new THREE.Matrix4().makeBasis(palm, up, V(0, 0, 0).crossVectors(palm, up));
+  tip.quaternion.copy(turn.invert()).multiply(new THREE.Quaternion().setFromRotationMatrix(hand));
+}
 const LONG = LEG[0] + LEG[1];
 /** How high the hips are over the ground on straight legs. */
 const HIPS = SOLE + LONG - HIP_JOINT[1];
@@ -139,8 +184,7 @@ export function pose(b: Bones, p: Pose) {
       quat[i].copy(o.quaternion);
     });
     reach(arm, ARM, CAP.wrist, CAP.elbow, V(0, 0.3, 1));
-    // A flat hand in one line with the arm, its fingers at the peak of the cap.
-    arm.tip.rotation.set(0.1, 0, -0.45);
+    palmDown(b);
     parts.forEach((o, i) => {
       o.quaternion.slerpQuaternions(quat[i], o.quaternion.clone(), p.salute);
     });

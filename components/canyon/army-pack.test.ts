@@ -16,7 +16,7 @@ describe('the soldiers’ file', () => {
 
   it('gives a whole soldier, each point on joints there are', () => {
     const many = jointsOf(soldierBones()).length;
-    for (const name of ['officer', 'third'] as const) {
+    for (const name of ['officer', 'third', 'marshal'] as const) {
       const g = soldierShape(file, name, 'far', 2);
       g.computeBoundingBox();
       const tall = (g.boundingBox?.max.y ?? 0) - (g.boundingBox?.min.y ?? 0);
@@ -32,6 +32,19 @@ describe('the soldiers’ file', () => {
       // Head, both hands, both boots and both halves of the coat.
       for (const j of [2, 5, 8, 11, 14, 15, 16]) expect(used.has(j), `joint ${j}`).toBe(true);
     }
+  });
+
+  it('pins medals on the generals only, and only from near', () => {
+    expect([...file.keys()].filter((k) => k.includes('medals'))).toEqual(['general medals near']);
+    const count = (level: 'near' | 'far') =>
+      soldierShape(file, 'marshal', level).attributes.position.count;
+    const parts = (level: string) =>
+      [`general body ${level}`, `marshal head ${level}`].reduce(
+        (n, k) => n + (file.get(k)?.move.length ?? 0),
+        0,
+      );
+    expect(count('near')).toBeGreaterThan(parts('near'));
+    expect(count('far')).toBe(parts('far'));
   });
 
   it('says so when somebody is missing', () => {
