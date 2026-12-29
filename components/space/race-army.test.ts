@@ -35,7 +35,7 @@ const film = (v: ArmyView, rally: Rally, from: number, to: number) => {
   }
   return stamps;
 };
-const after = (v: ArmyView, rally: Rally | null, secs: number) => {
+const later = (v: ArmyView, rally: Rally | null, secs: number) => {
   for (let t = 0; t < secs; t += 1 / 30) v.update({ rally, film: null, dt: 1 / 30, camera });
 };
 const offs = (v: ArmyView) => v.at.map((p) => Math.abs(track.on(p.x, p.z).off));
@@ -58,7 +58,7 @@ describe('the soldiers at the start of the canyon race', () => {
       const v = armyView(track);
       const rally = newRally(track);
       film(v, rally, 0, seen);
-      after(v, rally, 3);
+      later(v, rally, 3);
       expect(Math.min(...offs(v)), `${seen}`).toBeGreaterThan(28);
     }
   });
@@ -68,12 +68,12 @@ describe('the soldiers at the start of the canyon race', () => {
     const rally = newRally(track);
     lookFrom(0);
     film(v, rally, 0, lengthOf(shots));
-    after(v, rally, 3);
+    later(v, rally, 3);
     rally.phase = 'race';
     rally.time = 12;
     yourRacer(rally).way = 900;
     for (const r of rally.racers) r.pos = [r.pos[0] + 5000, r.pos[1], r.pos[2]];
-    after(v, rally, 30);
+    later(v, rally, 30);
     expect(Math.min(...offs(v))).toBeGreaterThan(GROUNDS.canyon.back - 10);
     film(v, newRally(track), 11, 12);
     expect(Math.max(...offs(v))).toBeLessThan(8);
@@ -84,23 +84,23 @@ describe('the soldiers at the start of the canyon race', () => {
     const rally = newRally(track);
     lookFrom(0);
     film(v, rally, 0, lengthOf(shots));
-    after(v, rally, 3);
+    later(v, rally, 3);
     const was = offs(v)[1];
     rally.phase = 'race';
     rally.time = 1;
     rally.racers[0].pos = v.at[1].toArray();
-    after(v, rally, 0.4);
+    later(v, rally, 0.4);
     expect(offs(v)[1]).toBeGreaterThan(was + 3);
   });
 
   it('stand by the way when nobody races, and are gone from far away', () => {
     const v = armyView(track, true);
     lookFrom(0);
-    after(v, null, 0.1);
+    later(v, null, 0.1);
     expect(Math.min(...offs(v))).toBeGreaterThan(28);
     expect(v.stamp).toBe(0);
     lookFrom(SEEN.far + 100);
-    after(v, null, 0.1);
+    later(v, null, 0.1);
     expect(v.group.visible).toBe(false);
   });
 
@@ -109,12 +109,12 @@ describe('the soldiers at the start of the canyon race', () => {
     v.dress(looks);
     const shown = () => v.group.children.filter((o) => o.visible).map((o) => o.name);
     lookFrom(0);
-    after(v, null, 0.1);
+    later(v, null, 0.1);
     expect(shown()).toContain('officer near');
     expect(shown()).toContain('officer near shadow');
     expect(shown()).toHaveLength(8);
     lookFrom(300);
-    after(v, null, 0.1);
+    later(v, null, 0.1);
     expect(shown().every((n) => n.includes('far'))).toBe(true);
   });
 });

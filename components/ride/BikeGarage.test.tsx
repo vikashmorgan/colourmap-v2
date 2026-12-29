@@ -2,10 +2,15 @@ import { existsSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const made: { setRobot: ReturnType<typeof vi.fn>; first: unknown }[] = [];
+const made: {
+  setRobot: ReturnType<typeof vi.fn>;
+  face: ReturnType<typeof vi.fn>;
+  first: unknown;
+}[] = [];
 vi.mock('./garage-scene', () => ({
   GarageScene: class {
     setRobot = vi.fn();
+    face = vi.fn();
     resize = vi.fn();
     dispose = vi.fn();
     constructor(
@@ -22,8 +27,14 @@ vi.mock('@/lib/my-robot', async (importOriginal) => ({
 }));
 
 import {
+  BIKE_CORES,
+  BIKE_FORKS,
   BIKE_LAMPS,
   BIKE_NOSES,
+  BIKE_PIPES,
+  BIKE_PROWS,
+  BIKE_REARS,
+  BIKE_TAILS,
   BIKE_TANKS,
   BIKES,
   loadBike,
@@ -121,10 +132,16 @@ describe('the bike garage', () => {
     expect(loadCoat('cruiser').main).toBeNull();
   });
 
-  it('has a picture on the shelf for each bike, rocket, tank and lamp', () => {
+  it('has a picture on the shelf for each bike and each part', () => {
     const names = [
       ...BIKES.map((b) => b.id),
       ...BIKE_NOSES.map((n) => `rocket-${n.id}`),
+      ...BIKE_PIPES.map((p) => `pipes-${p.id}`),
+      ...BIKE_FORKS.map((f) => `fork-${f.id}`),
+      ...BIKE_PROWS.map((p) => `nose-${p.id}`),
+      ...BIKE_REARS.map((r) => `rear-${r.id}`),
+      ...BIKE_CORES.map((c) => `core-${c.id}`),
+      ...BIKE_TAILS.map((t) => `tail-${t.id}`),
       ...BIKE_TANKS.map((t) => `tank-${t.id}`),
       ...BIKE_LAMPS.map((l) => `lamp-${l.id}`),
     ];
@@ -132,25 +149,87 @@ describe('the bike garage', () => {
       expect(existsSync(`public/space-robots/bikes/shelf/${n}.webp`), n).toBe(true);
   });
 
-  it('swaps the front rocket and the tank of a road bike, and shows which have them when it has none', async () => {
+  it('swaps the exhausts, the front rocket and the tank, and leaves the tank out where there is none', async () => {
     const s = await garage();
     press('Paint and parts');
     tab('Parts');
-    press('Missile');
+    tab('Exhausts');
+    press('Dragon heads');
+    const behind = s.face.mock.lastCall?.[0];
+    tab('Front rocket');
+    // It turns to show you the end you work on.
+    expect(Math.cos(behind)).toBeLessThan(0);
+    expect(Math.cos(s.face.mock.lastCall?.[0])).toBeGreaterThan(0);
+    press('Shark');
     tab('Tank');
     press('Old drum');
-    expect(loadCoat('cruiser')).toMatchObject({ nose: 'missile', tank: 'drum' });
+    const mine = { nose: 'shark', tank: 'drum', pipes: 'dragon' } as const;
+    expect(loadCoat('cruiser')).toMatchObject(mine);
     expect(s.setRobot).toHaveBeenLastCalledWith(
-      expect.objectContaining({ coat: { ...OWN_COAT, nose: 'missile', tank: 'drum' } }),
+      expect.objectContaining({ coat: { ...OWN_COAT, ...mine } }),
     );
     press('Done');
     press('Previous bike');
     press('Paint and parts');
     tab('Parts');
-    expect(screen.queryByRole('button', { name: 'Missile' })).toBeNull();
-    expect(screen.getByText('The Racer has no parts to swap yet. These bikes do:')).toBeDefined();
-    press('Chopper');
-    expect(screen.getByRole('button', { name: 'Old drum' })).toBeDefined();
+    expect(screen.queryByRole('tab', { name: 'Tank' })).toBeNull();
+    tab('Exhausts');
+    press('Tall stacks');
+    expect(loadCoat('racer').pipes).toBe('stacks');
+  });
+
+  it('opens the parts on the rear reactor, seen from behind, and takes the tail off a road bike', async () => {
+    const s = await garage();
+    press('Paint and parts');
+    tab('Parts');
+    expect(Math.cos(s.face.mock.lastCall?.[0])).toBeLessThan(-0.8);
+    press('Triple');
+    tab('Reactor light');
+    press('Small sun');
+    tab('Tail');
+    press('No tail');
+    const mine = { rear: 'triple', core: 'sun', tail: 'none' } as const;
+    expect(loadCoat('cruiser')).toMatchObject(mine);
+    expect(s.setRobot).toHaveBeenLastCalledWith(
+      expect.objectContaining({ coat: { ...OWN_COAT, ...mine } }),
+    );
+    press('Done');
+    // It looks your way again for the next one.
+    expect(Math.cos(s.face.mock.lastCall?.[0])).toBeGreaterThan(0.5);
+    press('Previous bike');
+    press('Paint and parts');
+    tab('Parts');
+    expect(screen.queryByRole('tab', { name: 'Tail' })).toBeNull();
+    press('Twin');
+    expect(loadCoat('racer').rear).toBe('twin');
+  });
+
+  it('gives the Speeder another nose, and no front rocket', async () => {
+    await garage();
+    press('Previous bike');
+    press('Previous bike');
+    expect(screen.getByRole('heading', { name: 'The Speeder' })).toBeDefined();
+    press('Paint and parts');
+    tab('Parts');
+    expect(screen.queryByRole('tab', { name: 'Front rocket' })).toBeNull();
+    tab('Nose');
+    press('Needle');
+    expect(loadCoat('speeder').prow).toBe('needle');
+  });
+
+  it('gives the Chopper short front bars, and no other bike', async () => {
+    await garage();
+    press('Paint and parts');
+    tab('Parts');
+    expect(screen.queryByRole('tab', { name: 'Front bars' })).toBeNull();
+    press('Done');
+    press('Next bike');
+    press('Paint and parts');
+    tab('Front bars');
+    press('Short');
+    expect(loadCoat('chopper').fork).toBe('short');
+    press('Long');
+    expect(loadCoat('chopper').fork).toBe('own');
   });
 
   it('gives it another light', async () => {

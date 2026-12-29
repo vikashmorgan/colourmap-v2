@@ -212,6 +212,12 @@ export interface BikeCoat {
   light: BikeLight;
   tank: BikeTank;
   nose: BikeNose;
+  pipes: BikePipes;
+  fork: BikeFork;
+  prow: BikeProw;
+  rear: BikeRear;
+  core: BikeCore;
+  tail: BikeTail;
 }
 export const BIKE_FINISHES = [
   { id: 'own', name: 'As it came' },
@@ -235,7 +241,7 @@ export const BIKE_LIGHTS = [
   { id: 'warm', name: 'Warm white', hex: '#ffc27a' },
 ] as const;
 export type BikeLight = (typeof BIKE_LIGHTS)[number]['id'];
-/** Parts you can swap: the tank, and the rocket on the forks. */
+/** Parts you can swap: the tank, the rocket in front, and the exhausts. */
 export const BIKE_TANKS = [
   { id: 'own', name: 'As it came' },
   { id: 'slim', name: 'Slim' },
@@ -248,13 +254,73 @@ export const BIKE_NOSES = [
   { id: 'missile', name: 'Missile' },
   { id: 'modern', name: 'Modern rocket' },
   { id: 'vintage', name: 'Vintage rocket' },
+  { id: 'shark', name: 'Shark' },
+  { id: 'drill', name: 'Drill' },
+  { id: 'borer', name: 'Big drill' },
+  { id: 'six', name: 'Six pack' },
+  { id: 'spear', name: 'Spearhead' },
 ] as const;
 export type BikeNose = (typeof BIKE_NOSES)[number]['id'];
-/** What can be swapped on which: the road bikes, for now. */
-export const swaps = (id: BikeId): { tank: boolean; nose: boolean } => ({
-  tank: ['cruiser', 'chopper', 'bobber', 'bagger'].includes(id),
-  nose: ['cruiser', 'chopper', 'bobber', 'bagger', 'nomad'].includes(id),
-});
+/** What its engine breathes out of. */
+export const BIKE_PIPES = [
+  { id: 'own', name: 'As it came' },
+  { id: 'dragster', name: 'Dragster' },
+  { id: 'barrels', name: 'Double barrels' },
+  { id: 'fishtail', name: 'Fishtails' },
+  { id: 'stacks', name: 'Tall stacks' },
+  { id: 'trumpets', name: 'Trumpets' },
+  { id: 'burner', name: 'Afterburner' },
+  { id: 'dragon', name: 'Dragon heads' },
+] as const;
+export type BikePipes = (typeof BIKE_PIPES)[number]['id'];
+/** The reactor at the back, which you look at while you ride. */
+export const BIKE_REARS = [
+  { id: 'own', name: 'As it came' },
+  { id: 'giant', name: 'Giant' },
+  { id: 'wings', name: 'Winged' },
+  { id: 'triple', name: 'Triple' },
+  { id: 'twin', name: 'Twin' },
+  { id: 'row', name: 'Four in a row' },
+] as const;
+export type BikeRear = (typeof BIKE_REARS)[number]['id'];
+/** What glows inside its mouths; the neons take the colour of its lights. */
+export const BIKE_CORES = [
+  { id: 'neon', name: 'Three neons' },
+  { id: 'fire', name: 'Open fire' },
+  { id: 'embers', name: 'Glowing coals' },
+  { id: 'sun', name: 'Small sun' },
+  { id: 'wheel', name: 'Metal wheel' },
+] as const;
+export type BikeCore = (typeof BIKE_CORES)[number]['id'];
+/** The fender over it. */
+export const BIKE_TAILS = [
+  { id: 'own', name: 'Short tail' },
+  { id: 'none', name: 'No tail' },
+] as const;
+export type BikeTail = (typeof BIKE_TAILS)[number]['id'];
+/** How far the bars reach that hold the rocket out in front. */
+export const BIKE_FORKS = [
+  { id: 'own', name: 'Long' },
+  { id: 'short', name: 'Short' },
+] as const;
+export type BikeFork = (typeof BIKE_FORKS)[number]['id'];
+/** The Speeder's own nose, between its two engines. */
+export const BIKE_PROWS = [
+  { id: 'own', name: 'Long' },
+  { id: 'needle', name: 'Needle' },
+  { id: 'mouth', name: 'Big mouth' },
+  { id: 'blade', name: 'Blade' },
+  { id: 'wings', name: 'Winged' },
+  { id: 'prongs', name: 'Two prongs' },
+  { id: 'short', name: 'Short' },
+] as const;
+export type BikeProw = (typeof BIKE_PROWS)[number]['id'];
+/** The Speeder swaps its nose; every other bike has a rocket in front. */
+export const hasProw = (id: BikeId): boolean => id === 'speeder';
+export const hasForks = (id: BikeId): boolean => id === 'chopper';
+/** Every bike takes every reactor and exhaust; only the road bikes have a tank and a tail to swap. */
+export const isRoadBike = (id: BikeId): boolean =>
+  ['cruiser', 'chopper', 'bobber', 'bagger'].includes(id);
 export const OWN_COAT: BikeCoat = {
   main: null,
   second: null,
@@ -263,6 +329,12 @@ export const OWN_COAT: BikeCoat = {
   light: 'amber',
   tank: 'own',
   nose: 'own',
+  pipes: 'own',
+  fork: 'own',
+  prow: 'own',
+  rear: 'own',
+  core: 'neon',
+  tail: 'own',
 };
 
 export const bikeOf = (id: BikeId): BikeKind => BIKES.find((b) => b.id === id) ?? BIKES[0];
@@ -303,7 +375,8 @@ function coats(): Partial<Record<BikeId, Partial<BikeCoat>>> {
 
 /** The coat you last gave this bike. */
 export function loadCoat(id: BikeId): BikeCoat {
-  const { main, second, finish, lamp, light, tank, nose } = coats()[id] ?? {};
+  const { main, second, finish, lamp, light, tank, nose, pipes, fork, prow, rear, core, tail } =
+    coats()[id] ?? {};
   return {
     main: isHex(main) ? main : null,
     second: isHex(second) ? second : null,
@@ -312,6 +385,12 @@ export function loadCoat(id: BikeId): BikeCoat {
     light: BIKE_LIGHTS.find((l) => l.id === light)?.id ?? OWN_COAT.light,
     tank: BIKE_TANKS.find((t) => t.id === tank)?.id ?? 'own',
     nose: BIKE_NOSES.find((n) => n.id === nose)?.id ?? 'own',
+    pipes: BIKE_PIPES.find((p) => p.id === pipes)?.id ?? 'own',
+    fork: BIKE_FORKS.find((f) => f.id === fork)?.id ?? 'own',
+    prow: BIKE_PROWS.find((p) => p.id === prow)?.id ?? 'own',
+    rear: BIKE_REARS.find((r) => r.id === rear)?.id ?? 'own',
+    core: BIKE_CORES.find((c) => c.id === core)?.id ?? OWN_COAT.core,
+    tail: BIKE_TAILS.find((t) => t.id === tail)?.id ?? 'own',
   };
 }
 

@@ -1,10 +1,12 @@
 /**
  * Who comes to the start of a race on Mars (docs/specs/drive-race-start.md): the fans who spill onto
- * the way before the start, their flags and red smoke, and the flag bearers in front of the riders.
- * Asked 2026-12-29: "people with flags in front, agitation, crazy fans", and "fans with the red smoke
+ * the way before the start with their red smoke, and the few flag bearers in front of the riders. Asked
+ * 2026-12-29: "people with flags in front, agitation, crazy fans", and "fans with the red smoke
  * like tifosi on the soccer stadiums". They stand close while everybody waits; once you are gone they
  * go back to the edges, so on the later laps the way is as wide as ever. Pure; drawn by
  * components/space/race-fans.ts.
+ * Then, once he saw it: "no flags on the tifosi. They can have … the red fire stuff, but no flags, or else
+ * it makes too much chaos."
  */
 
 import type { RaceTrack } from './race-track';
@@ -28,7 +30,6 @@ export interface Fan {
   back: [along: number, left: number];
   /** Arms up, or one that pumps. */
   mood: 'cheer' | 'wave';
-  flag: FlagOf | null;
   /** Holds up a red smoke torch. */
   torch: boolean;
   look: number;
@@ -75,19 +76,11 @@ export function fansAt(id: RaceTrack['id'], phone = false): Fan[] {
         const left = side * (g.close - lean + row * CROWD.deep + (b - 0.5) * 1.3);
         if (g.clear.some(([s, o, r]) => Math.hypot(along - s, left - o) < r)) continue;
         const u = (along - CROWD.from) / (CROWD.to - CROWD.from);
-        const flag = row > 0 && d < 0.2;
         out.push({
           close: [along, left],
           back: [-108 + 120 * u, side * (g.back + row * 2.2 + b * 1.4)],
-          mood: flag || c < 0.55 ? 'cheer' : 'wave',
-          flag: flag
-            ? {
-                kind: FLAG_KINDS[Math.floor(c * FLAG_KINDS.length)],
-                size: row === 2 && a > 0.55 ? 6.4 : 3 + 1.4 * a,
-                paint: Math.floor(b * 4),
-              }
-            : null,
-          torch: !flag && row < 2 && d > 0.88,
+          mood: c < 0.55 ? 'cheer' : 'wave',
+          torch: row < 2 && d > 0.88,
           look: a,
           beat: e,
         });
@@ -109,19 +102,3 @@ export function paradeAt(i: number, n: number, t: number): { at: [number, number
     turn: Math.atan2(-wide * Math.sin(a), long * Math.cos(a)),
   };
 }
-
-/** Banners over the crowd: what is painted on each, how far along, and on which side. */
-export const BANNERS: Record<RaceTrack['id'], { says: string; along: number; side: 1 | -1 }[]> = {
-  canyon: [
-    { says: 'FORZA SEVEN', along: -62, side: 1 },
-    { says: 'MARROW', along: -24, side: 1 },
-    { says: 'DUST AND GLORY', along: -52, side: -1 },
-    { says: 'LATCH', along: -14, side: -1 },
-  ],
-  rally: [
-    { says: 'FORZA RUST', along: -62, side: 1 },
-    { says: 'THE OX', along: -24, side: 1 },
-    { says: 'DUST AND GLORY', along: -52, side: -1 },
-    { says: 'NEEDLE', along: -14, side: -1 },
-  ],
-};

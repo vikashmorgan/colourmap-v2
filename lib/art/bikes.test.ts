@@ -49,7 +49,18 @@ describe('the nine bikes', () => {
   });
 
   it('keeps the paint of each bike by itself', () => {
-    const red = { ...OWN_COAT, main: '#8a3a26', finish: 'chrome', nose: 'missile' } as const;
+    const red = {
+      ...OWN_COAT,
+      main: '#8a3a26',
+      finish: 'chrome',
+      nose: 'shark',
+      pipes: 'dragon',
+      fork: 'short',
+      prow: 'needle',
+      rear: 'triple',
+      core: 'embers',
+      tail: 'none',
+    } as const;
     keepCoat('bobber', red);
     keepCoat('nomad', { ...OWN_COAT, second: '#2b2522' });
     expect(loadCoat('bobber')).toEqual(red);
@@ -69,6 +80,12 @@ describe('the nine bikes', () => {
           light: 'green',
           tank: 1,
           nose: 'y',
+          pipes: 'z',
+          fork: 2,
+          prow: 'x',
+          rear: 'ten',
+          core: 'lava',
+          tail: 'long',
         },
       }),
     );

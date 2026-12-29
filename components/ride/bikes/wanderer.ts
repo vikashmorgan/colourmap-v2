@@ -20,6 +20,9 @@ import {
   V,
 } from '../bike-kit';
 import { Hull } from '../plating';
+import { extra } from './custom-parts';
+import { exhausts } from './pipes';
+import { reactor } from './reactors';
 
 const { PI } = Math;
 /** Its two small lamps, deep under the blade of light. */
@@ -130,7 +133,8 @@ function body(m: Stuff) {
     const board = hang(g, V(x * 0.27, 0.36, 0.52));
     board.rotation.x = -0.35;
     mesh(new THREE.BoxGeometry(0.17, 0.02, 0.3), m.steel, board);
-    // A jet each side of the tail, half under the bags.
+    // A jet each side of the tail, half under the bags, unless you put another reactor there.
+    if (m.rear !== 'own') continue;
     const can = hang(g, V(x * 0.2, 0.36, -1.0), V(0, 0, -1));
     turned(
       s,
@@ -173,9 +177,9 @@ function body(m: Stuff) {
     [
       [-1.04, 0.83, 0.17, 0.15],
       [-1.25, 0.9, 0.215, 0.165],
-      [-1.7, 0.99, 0.175, 0.12],
-      [-2.2, 1.09, 0.1, 0.06],
-      [-2.66, 1.17, 0.03, 0.018],
+      [-1.62, 0.98, 0.175, 0.12],
+      [-1.95, 1.06, 0.1, 0.06],
+      [-2.2, 1.12, 0.035, 0.02],
     ],
     2.6,
     0,
@@ -266,6 +270,21 @@ export function wanderer(env: THREE.Texture | null, fine: boolean, coat?: BikeCo
     V(0.3, 1.04, 0.26),
     V(0.32, 1.02, 0.14),
   ]);
+  const pipes = exhausts(m, {
+    from: V(0.22, 0.4, -0.1),
+    end: V(0.42, 0.32, -1.7),
+    foot: V(0.42, 0.45, -0.98),
+    size: 1.1,
+  });
+  const rockets = extra(
+    m,
+    [1, -1].map((x) => V(x * 0.5, 0.36, 2.35)),
+    1.3,
+    0.13,
+  );
+  const rear = reactor(m, { at: V(0, 0.42, -1.8), r: 0.16, long: 0.8 }, () =>
+    [1, -1].map((x) => ({ at: V(x * 0.2, 0.36, -1.82), r: 0.08, long: 1.8, core: 0.084 })),
+  );
   return finish(m, {
     fit: {
       seat: V(0, 0.7, -0.44),
@@ -277,9 +296,10 @@ export function wanderer(env: THREE.Texture | null, fine: boolean, coat?: BikeCo
     glass: [
       pane(m, { wide: 0.32, low: 1.13, high: 0.29, front: 1.22, back: 0.8, tint: '#7a5a38' }),
     ],
-    jets: [1, -1].map((x) => ({ at: V(x * 0.2, 0.36, -1.82), r: 0.08, long: 1.8 })),
+    fans: rockets.fans,
+    jets: [...rear, ...pipes, ...rockets.jets],
     lamps: [1, -1].map((x) => ({ at: V(x * LAMP.x, LAMP.y, LAMP.z), r: LAMP.r })),
-    tails: [{ at: V(0, 1.17, -2.67), wide: 0.05 }],
+    tails: [{ at: V(0, 1.12, -2.22), wide: 0.05 }],
     pads: [
       { at: V(0, 0.4, 1.7), r: 0.12 },
       { at: V(0, 0.19, 0.1), r: 0.1 },

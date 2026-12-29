@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { TRACKS } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
-import { fansAt, GROUNDS } from '@/lib/art/space-race-fans';
+import { fansAt, GROUNDS, PARADE } from '@/lib/art/space-race-fans';
 import { newRally, type Rally, yourRacer } from '@/lib/art/space-rally';
 import { fansView, SEEN } from './race-fans';
 
@@ -35,10 +35,12 @@ const offs = (v: View, on = track) => {
 const fans = fansAt('canyon').length;
 
 describe('the crowd at the start', () => {
-  it('has flags, red smoke, banners, and somebody under every shadow', () => {
+  it('has red smoke, somebody under every shadow, and flags only before the riders of the Rally', () => {
     const v = fansView(track);
     expect(v.group.getObjectByName('red smoke')).toBeDefined();
-    expect(v.group.getObjectByName('FORZA SEVEN')).toBeDefined();
+    const flags = (w: View) => w.group.getObjectByName('fan flags')?.userData.fanFlags ?? 0;
+    expect(flags(v)).toBe(0);
+    expect(flags(fansView(TRACKS.rally))).toBe(PARADE.many);
     lookFrom(0);
     step(v, null, 0.1);
     expect(offs(v)).toHaveLength(fans);

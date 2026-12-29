@@ -22,6 +22,10 @@ import {
   V,
 } from '../bike-kit';
 import { Hull } from '../plating';
+import { extra } from './custom-parts';
+import { exhausts } from './pipes';
+import { reactor } from './reactors';
+import { girth } from './rockets';
 
 const { PI } = Math;
 const Y = 0.52;
@@ -124,8 +128,7 @@ function engine(m: Stuff) {
     mesh(rib, m.steel, o);
   }
   for (let i = 0; i < 7; i++) ring(s, o, 0.292, 0.009, 0.285 + i * 0.014, m.steel);
-  const back = hang(o, V(0, 0, -1.36));
-  nozzle(m, back, 0.2);
+  if (m.rear === 'own') nozzle(m, hang(o, V(0, 0, -1.36)), 0.2);
 }
 
 /** What is bolted along its sides: plates, tanks, pipes, a bag of tools. */
@@ -308,6 +311,20 @@ export function vintage(env: THREE.Texture | null, fine: boolean, coat?: BikeCoa
   const { eye, wheel } = top(m);
   const blades = fan(m, 0.36);
   blades.position.set(0, Y, 1.6 + FRONT);
+  const pipes = exhausts(m, {
+    from: V(0.3, 0.38, 0.3),
+    end: V(0.45, 0.27, -1.2),
+    foot: V(0.42, 0.5, -0.98),
+  });
+  const rockets = extra(
+    m,
+    [1, -1].map((x) => V(x * (0.47 + 0.115 * girth(m.nose)), 0.42, 1.75)),
+    1.1,
+    0.115,
+  );
+  const rear = reactor(m, { at: V(0, Y, -1.46), r: 0.2, long: 0.5 }, () => [
+    { at: V(0, Y, -1.36), r: 0.175, long: 2, core: 0.176 },
+  ]);
   return finish(m, {
     fit: {
       seat: V(0, 1.31, -0.52),
@@ -317,8 +334,8 @@ export function vintage(env: THREE.Texture | null, fine: boolean, coat?: BikeCoa
       stands: true,
     },
     wheel,
-    fans: [blades],
-    jets: [{ at: V(0, Y, -1.36), r: 0.175, long: 2 }],
+    fans: [blades, ...rockets.fans],
+    jets: [...rear, ...pipes, ...rockets.jets],
     lamps: [eye],
     tails: [{ at: V(0, 1.23, -1.37), wide: 0.05 }],
     pads: [0.4, -0.2, -0.8].map((z) => ({ at: V(0, 0.19, z), r: 0.12 })),

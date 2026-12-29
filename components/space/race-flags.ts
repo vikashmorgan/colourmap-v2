@@ -1,5 +1,5 @@
 /**
- * The flags and banners at the start of a race on Mars (docs/specs/drive-race-start.md): each flag is
+ * The flags in front of the riders at the start of a race on Mars (docs/specs/drive-race-start.md): each is
  * swung over its bearer's head, the cloth trailing behind the pole. One drawing for all of them, swung
  * on the graphics card; only where the bearers are changes.
  */
@@ -7,7 +7,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FLAG_KINDS, type FlagOf } from '@/lib/art/space-race-fans';
-import { LETTERS } from './canyon-mine';
 import { inAir } from './mars-air';
 
 /** Cloth of old tents and racing suits: paint, and what is painted on it. No white, no black. */
@@ -18,7 +17,7 @@ export const PAINTS: [string, string][] = [
   ['#8f1712', '#d99a34'],
 ];
 
-/** One flag now. `wild` is how hard it is swung: 0 hangs, 1 is a fan at full strength. */
+/** One flag now. `wild` is how hard it is swung: 0 hangs, 1 is full strength. */
 export interface Flying {
   at: THREE.Vector3;
   yaw: number;
@@ -154,144 +153,4 @@ export function flagsView(flags: Flying[]): FlagsView {
       how.needsUpdate = true;
     },
   };
-}
-
-/* ── Banners ───────────────────────────────────────────────── */
-
-/** The letters the shop signs do not have. */
-const MORE: typeof LETTERS = {
-  G: [
-    [1, 1.15, 0.7, 1.5],
-    [0.7, 1.5, 0.3, 1.5],
-    [0.3, 1.5, 0, 1.1],
-    [0, 1.1, 0, 0.4],
-    [0, 0.4, 0.3, 0],
-    [0.3, 0, 0.7, 0],
-    [0.7, 0, 1, 0.35],
-    [1, 0.35, 1, 0.7],
-    [1, 0.7, 0.55, 0.7],
-  ],
-  H: [
-    [0.05, 0, 0.05, 1.5],
-    [0.95, 0, 0.95, 1.5],
-    [0.05, 0.78, 0.95, 0.78],
-  ],
-  V: [
-    [0, 1.5, 0.5, 0],
-    [0.5, 0, 1, 1.5],
-  ],
-  X: [
-    [0, 0, 1, 1.5],
-    [0, 1.5, 1, 0],
-  ],
-  Z: [
-    [0, 1.5, 1, 1.5],
-    [1, 1.5, 0, 0],
-    [0, 0, 1, 0],
-  ],
-};
-/** A letter is as wide as this for its height of 1.5, with the gap after it. */
-const STEP = 1.36;
-
-/** Whether everything in a line can be painted. */
-export const canPaint = (says: string) =>
-  [...says].every((c) => c === ' ' || !!(LETTERS[c] ?? MORE[c]));
-
-/** How long a banner is for its height. */
-export const bannerLong = (says: string) => (says.length * STEP + 1.1) / 2.5;
-
-/** A sheet with a line painted on it by hand, thick brush strokes: 1 where there is paint. */
-function painted(says: string): THREE.DataTexture {
-  const h = 96;
-  const w = Math.round(h * bannerLong(says));
-  const px = h / 2.5;
-  const out = new Uint8Array(w * h);
-  const strokes: number[][] = [...says].flatMap((c, i) =>
-    (LETTERS[c] ?? MORE[c] ?? []).map(([a, b, d, e], k) => {
-      const wob = (n: number) => 0.05 * Math.sin((i * 7 + k * 3 + n) * 2.3);
-      const x = 0.7 + i * STEP;
-      return [x + a + wob(1), 0.5 + b + wob(2), x + d + wob(3), 0.5 + e + wob(4)].map(
-        (v) => v * px,
-      );
-    }),
-  );
-  const thick = 0.17 * px;
-  for (const [x0, y0, x1, y1] of strokes) {
-    const [dx, dy] = [x1 - x0, y1 - y0];
-    const long = dx * dx + dy * dy || 1;
-    const lo = (a: number, b: number) => Math.max(0, Math.floor(Math.min(a, b) - thick - 2));
-    for (let y = lo(y0, y1); y < Math.min(h, Math.max(y0, y1) + thick + 2); y++)
-      for (let x = lo(x0, x1); x < Math.min(w, Math.max(x0, x1) + thick + 2); x++) {
-        const u = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / long));
-        const d = Math.hypot(x - x0 - u * dx, y - y0 - u * dy);
-        const v = Math.max(0, Math.min(1, (thick - d) / 1.6 + 0.5)) * 255;
-        out[y * w + x] = Math.max(out[y * w + x], v);
-      }
-  }
-  const map = new THREE.DataTexture(out, w, h, THREE.RedFormat);
-  // Rows of any width, not only of fours.
-  map.unpackAlignment = 1;
-  map.magFilter = THREE.LinearFilter;
-  map.minFilter = THREE.LinearFilter;
-  map.needsUpdate = true;
-  return map;
-}
-
-/** A banner between two poles, `high` metres of cloth, its foot at the group's own place; it is read
- * from its +z side. */
-export function banner(says: string, high: number, paint: number): THREE.Group {
-  const group = new THREE.Group();
-  group.name = says;
-  const long = bannerLong(says) * high;
-  const [one, two] = PAINTS[paint % PAINTS.length];
-  const lift = 3.4;
-  const poles = [-1, 1].map((k) =>
-    new THREE.CylinderGeometry(0.07, 0.1, lift + high + 1, 6).translate(
-      (k * long) / 2,
-      (lift + high) / 2,
-      0,
-    ),
-  );
-  group.add(
-    new THREE.Mesh(
-      mergeGeometries(poles),
-      inAir(new THREE.MeshLambertMaterial({ color: 0x3a2618 }), { key: 'race-pole' }),
-    ),
-  );
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-  mat.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vCloth; uniform float uAirT;')
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-        vCloth = uv;
-        // Held at both ends, it bellies out and shakes between.
-        float free = 4.0 * uv.x * (1.0 - uv.x);
-        transformed.z += free * (0.5 + 0.35 * sin(uAirT * 2.3 + uv.x * 9.0) + 0.16 * sin(uAirT * 6.1 - uv.x * 23.0 + uv.y * 3.0));
-        transformed.y -= 0.35 * free * (1.0 + 0.3 * sin(uAirT * 1.7));`,
-      );
-  };
-  mat.customProgramCacheKey = () => 'race-banner';
-  const cloth = new THREE.Mesh(
-    new THREE.PlaneGeometry(long, high, 40, 6).translate(0, lift + high / 2, 0),
-    inAir(mat, {
-      key: 'race-banner',
-      pars: 'varying vec2 vCloth; uniform sampler2D uSays; uniform vec3 uOne; uniform vec3 uTwo;',
-      uniforms: {
-        uSays: { value: painted(says) },
-        uOne: { value: new THREE.Color(one) },
-        uTwo: { value: new THREE.Color(two) },
-      },
-      colour: `
-        float on = texture2D(uSays, vCloth).r;
-        // Dry brush: the paint is thin in places.
-        on *= 0.80 + 0.35 * airNoise(vCloth * vec2(90.0, 14.0));
-        vec3 c = mix(uOne, uTwo, clamp(on, 0.0, 1.0));
-        ${CLOTH}`,
-    }),
-  );
-  cloth.userData.says = says;
-  group.add(cloth);
-  return group;
 }

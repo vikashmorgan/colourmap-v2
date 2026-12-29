@@ -1,6 +1,6 @@
 /**
- * The crowd at the start of a race on Mars, alive (docs/specs/drive-race-start.md): fans who jump and
- * swing flags close to the riders, red smoke, banners, and flag bearers marching round before the grid.
+ * The crowd at the start of a race on Mars, alive (docs/specs/drive-race-start.md): fans who jump
+ * and wave close to the riders, red smoke, and a few flag bearers marching round before the grid.
  * At the count the bearers run off to both sides; once the riders are gone everybody goes back to the
  * edges, and whoever a racer comes too near to jumps aside. Who stands where: lib/art/space-race-fans.ts.
  * The people are the canyon's own (canyon-crowd.ts).
@@ -12,19 +12,11 @@ import { loadFolk } from '@/components/canyon/folk-pack';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import type { RaceTrack } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
-import {
-  BANNERS,
-  type Fan,
-  FLAG_KINDS,
-  fansAt,
-  GROUNDS,
-  PARADE,
-  paradeAt,
-} from '@/lib/art/space-race-fans';
+import { type Fan, FLAG_KINDS, fansAt, GROUNDS, PARADE, paradeAt } from '@/lib/art/space-race-fans';
 import { type Rally, yourRacer } from '@/lib/art/space-rally';
 import { type CrowdView, crowdView, DYES, type Person } from './canyon-crowd';
 import { AIR, AIR_GLSL } from './mars-air';
-import { banner, type Flying, flagsView } from './race-flags';
+import { type Flying, flagsView } from './race-flags';
 import { redSmoke, type Torch } from './race-smoke';
 
 /** Nearer than this to the start line (m) they are there at all. */
@@ -137,7 +129,7 @@ export function fansView(track: RaceTrack, phone = false): FansView {
     const tall = 0.93 + 0.17 * ((look * 7.3) % 1);
     const spot = place(...at);
     const flag = fan
-      ? fan.flag
+      ? null
       : { kind: FLAG_KINDS[i % 2 ? 1 : 2 + (i % 3)], size: 5.4, paint: i % 4 };
     const flying: Flying | null = flag && {
       at: new THREE.Vector3(),
@@ -187,11 +179,6 @@ export function fansView(track: RaceTrack, phone = false): FansView {
   const flags = flagsView(all.flatMap((a) => a.flying ?? []));
   const smoke = redSmoke([...all.flatMap((a) => a.torch ?? []), ...potsAt], phone);
   const dark = shadows(all.length);
-  const signs = BANNERS[track.id].map((b, i) => {
-    const o = banner(b.says, 3.4, i);
-    group.add(o);
-    return { ...b, o };
-  });
   // Everything but the people counts from the desert floor too.
   const low = new THREE.Group();
   low.position.y = MARS_GROUND;
@@ -314,9 +301,9 @@ export function fansView(track: RaceTrack, phone = false): FansView {
         if (a.flying) {
           hold(person, a.flying.at);
           // The pole goes through the hand, its foot by the hip.
-          a.flying.at.y -= fan ? 1.5 : 0.35;
+          a.flying.at.y -= 0.35;
           a.flying.yaw = person.yaw;
-          a.flying.wild = fan ? wild : cleared < 0 ? 0.32 : 0.75;
+          a.flying.wild = cleared < 0 ? 0.32 : 0.75;
         }
         if (a.torch) hold(person, a.torch.at, 0.35);
       }
@@ -325,13 +312,6 @@ export function fansView(track: RaceTrack, phone = false): FansView {
         potsAt[i].at.set(...place(p.along, left).at);
         potsAt[i].at.y += 0.4;
       });
-      for (const s of signs) {
-        const left = s.side * (ground.close + 8.5 + (ground.back - ground.close) * gone);
-        const spot = place(s.along, left);
-        s.o.position.set(spot.at[0], spot.at[1] + MARS_GROUND - 0.6, spot.at[2]);
-        // It is read from the way.
-        s.o.rotation.y = spot.yaw - (s.side * Math.PI) / 2;
-      }
       people.update(camera);
       flags.update();
       smoke.update(burn);

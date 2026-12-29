@@ -23,15 +23,17 @@ import {
   V,
 } from '../bike-kit';
 import { Hull } from '../plating';
-import { dart, type JetAt } from './custom-parts';
+import { dart } from './custom-parts';
+import { exhausts } from './pipes';
+import { reactor } from './reactors';
 
 const { PI } = Math;
 /** The two jets its forks hold out in front, found on two different wrecks. */
-function forks(m: Stuff): JetAt[] {
+function forks(m: Stuff): ReturnType<typeof dart>[] {
   const { s, g } = m;
   const jets = [1, -1].map((x) => {
     const long = x > 0 ? 0.92 : 0.84;
-    return dart(m, V(x * 0.2, 0.3, 2.2), long, 0.095, true, x > 0 ? m.paint : m.second).jet;
+    return dart(m, V(x * 0.2, 0.3, 2.2), long, 0.095, true, x > 0 ? m.paint : m.second);
   });
   for (const x of [1, -1]) {
     const head = V(x * 0.105, 1.22, 0.46);
@@ -125,20 +127,21 @@ function frame(m: Stuff) {
   cylinder(m, g, V(0, 0.46, 0.02), V(0, 0.9, 0.42), 0.09, 0.3);
   cylinder(m, g, V(0, 0.46, -0.14), V(0, 0.9, -0.34), 0.09, 0.3);
   block(g, [0.2, 0.14, 0.3], V(0, 0.24, -0.1), m.second, 0.02);
-  // One pipe, up and out to the right.
-  pipe(
-    s,
-    g,
-    [
-      V(-0.05, 0.74, 0.14),
-      V(-0.2, 0.72, 0.18),
-      V(-0.25, 0.56, 0.02),
-      V(-0.24, 0.52, -0.4),
-      V(-0.25, 0.6, -0.72),
-    ],
-    0.028,
-    m.mark,
-  );
+  // One pipe, up and out to the right, unless you put others on.
+  if (m.pipes === 'own')
+    pipe(
+      s,
+      g,
+      [
+        V(-0.05, 0.74, 0.14),
+        V(-0.2, 0.72, 0.18),
+        V(-0.25, 0.56, 0.02),
+        V(-0.24, 0.52, -0.4),
+        V(-0.25, 0.6, -0.72),
+      ],
+      0.028,
+      m.mark,
+    );
 }
 
 function shell(m: Stuff) {
@@ -163,11 +166,12 @@ function shell(m: Stuff) {
     mesh(hull.plate([0.52, 0.97], [x * 0.12, x * 1.5], 0.018), x > 0 ? m.second : m.paint, g);
     mesh(hull.plate([0.1, 0.94], [x * 1.55, x * 2.7], 0.014), x > 0 ? m.paint : m.second, g);
   }
-  for (const [y, r] of [
-    [0.58, 0.095],
-    [0.35, 0.075],
-  ])
-    nozzle(m, hang(g, V(0, y, -1.36)), r);
+  if (m.rear === 'own')
+    for (const [y, r] of [
+      [0.58, 0.095],
+      [0.35, 0.075],
+    ])
+      nozzle(m, hang(g, V(0, y, -1.36)), r);
   // A narrow tank.
   const tank = new Hull(
     [
@@ -288,6 +292,12 @@ export function nomad(env: THREE.Texture | null, fine: boolean, coat?: BikeCoat)
   const darts = forks(m);
   frame(m);
   shell(m);
+  const pipes = exhausts(m, {
+    from: V(0.17, 0.56, -0.02),
+    end: V(0.34, 0.27, -1.3),
+    foot: V(0.4, 0.42, -0.7),
+    size: 0.92,
+  });
   const { p } = m.s;
   load(m, {
     wool: p.pad('#8a2f1b'),
@@ -309,6 +319,10 @@ export function nomad(env: THREE.Texture | null, fine: boolean, coat?: BikeCoat)
     V(0.34, 1.44, 0.33),
     V(0.43, 1.4, 0.17),
   ]);
+  const rear = reactor(m, { at: V(0, 0.46, -1.52), r: 0.155, long: 0.45 }, () => [
+    { at: V(0, 0.58, -1.36), r: 0.08, long: 1.2, core: 0.084 },
+    { at: V(0, 0.35, -1.36), r: 0.062, long: 1, core: 0.066 },
+  ]);
   return finish(m, {
     fit: {
       seat: V(0, 1.03, -0.42),
@@ -317,11 +331,8 @@ export function nomad(env: THREE.Texture | null, fine: boolean, coat?: BikeCoat)
       back: 0.02,
     },
     wheel,
-    jets: [
-      ...darts,
-      { at: V(0, 0.58, -1.36), r: 0.08, long: 1.2 },
-      { at: V(0, 0.35, -1.36), r: 0.062, long: 1 },
-    ],
+    fans: darts.flatMap((d) => d.fan ?? []),
+    jets: [...darts.map((d) => d.jet), ...pipes, ...rear],
     lamps: [eye, small],
     tails: [{ at: V(0, 0.76, -1.26), wide: 0.12 }],
     pads: [

@@ -6,12 +6,12 @@
 import * as THREE from 'three';
 import { mesh } from '@/components/pirates/paint';
 import { bar, bolts, hang, pipe, ring, turned } from '@/components/robots/kit';
-import { cylinder, fan, nozzle, type Stuff, V } from '../bike-kit';
+import { cylinder, fan, type Jet, nozzle, type Stuff, V } from '../bike-kit';
 import { Hull, type Section } from '../plating';
 import { rocket } from './rockets';
 
 const { PI } = Math;
-export type JetAt = { at: THREE.Vector3; r: number; long?: number };
+export type JetAt = Jet;
 
 /** The engine: two finned cylinders leaning apart on a small reactor, its light seen on both sides. */
 export function twin(m: Stuff, at: THREE.Vector3, r: number) {
@@ -188,9 +188,17 @@ export function tank(m: Stuff, parts: Section[], mat = m.paint): Hull {
   return hull;
 }
 
-/** The long cover over the tail, in two plates a side, a stripe along its foot. */
-export function cover(m: Stuff, parts: Section[]): Hull {
+/** The fender over the tail, short and round as if a wheel turned under it, in two plates a side, a stripe along its foot. */
+export function cover(m: Stuff, parts: Section[]) {
   const { s, g } = m;
+  if (m.tail === 'none') {
+    // Off: two bare bars carry the seat, and the reactor lies open.
+    for (const x of [1, -1]) {
+      const [z, y] = parts[1];
+      pipe(s, g, [V(x * 0.1, y + 0.16, z), V(x * 0.12, y - 0.1, z - 0.28)], 0.02, m.steel);
+    }
+    return;
+  }
   const hull = new Hull(parts, 2.3, 0, s.p.fine);
   mesh(hull.body(0, 1, 40, 40, -0.012), m.dark, g);
   mesh(hull.cap(0), m.dark, g);
@@ -208,15 +216,6 @@ export function cover(m: Stuff, parts: Section[]): Hull {
     );
   }
   mesh(hull.plate([0.05, 0.96], [-0.075, 0.075], 0.022, 40, 5), m.second, g);
-  return hull;
-}
-
-/** The jet under the tail, its mouth at `at`. */
-export function rear(m: Stuff, at: THREE.Vector3, r: number, long = 0.7): JetAt {
-  const back = hang(m.g, at);
-  nozzle(m, back, r);
-  bar(m.s, back, r * 0.85, 0.2, long, m.dark);
-  return { at, r: r * 0.85 };
 }
 
 /**
@@ -233,7 +232,7 @@ export function dart(
   swap = true,
 ): { jet: JetAt; fan: THREE.Group | null } {
   const { s, g } = m;
-  if (swap && m.nose !== 'own') return { jet: rocket(m, m.nose, tip, long, r), fan: null };
+  if (swap && m.nose !== 'own') return rocket(m, m.nose, tip, long, r);
   const z = (k: number) => tip.z - long * k;
   const rows: [number, number][] = sharp
     ? [
@@ -288,6 +287,13 @@ export function dart(
   const blades = fan(m, r * 0.64);
   blades.position.copy(tip).add(V(0, 0, -0.1));
   return { jet, fan: blades };
+}
+
+/** The rocket you chose on a bike that comes without one, hung at each of these tips; or nothing. */
+export function extra(m: Stuff, tips: THREE.Vector3[], long: number, r: number) {
+  const { nose } = m;
+  const all = nose === 'own' ? [] : tips.map((tip) => rocket(m, nose, tip, long, r));
+  return { jets: all.map((a) => a.jet), fans: all.flatMap((a) => a.fan ?? []) };
 }
 
 /** The boards your feet stand on, one each side. */
