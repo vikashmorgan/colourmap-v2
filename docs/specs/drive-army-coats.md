@@ -21,6 +21,8 @@ made the same day: "a few communist Russian caps. With star or those Siberian ha
 | `wolf` | long black leather with a grey mantle of fur, a chain across, red light along its edge | open |
 | `icebear` | a short white fur in rings with warm wires between, steel clasps | shut |
 | `cosmonaut` | a heavy canvas suit of around 1960, laced up the front, a bronze ring for the glass | shut |
+| `labcoat` | a scientist's long pale coat, pens in the pocket, a half belt behind | open |
+| `chemist` | a buttoned smock under a long brown rubber apron, two glass tubes in its pocket | shut |
 
 The four furs: "Add some robo-communists with big fur jackets as well" (2026-12-29). Their fur is grown by
 `army-furs.ts`, one line for each animal; belts and straps press it flat. None is the pirate captain's
@@ -59,6 +61,19 @@ hoses and a coil of line at the hip. With it go `space` trousers in boots with a
 the pack `air` (two steel bottles) and `dome`, the glass bubble of the robot builder. They belong in the
 abandoned space station.
 
+## The comrades
+
+"A scientist is definitely needed, scientist costumes", "a few colonels with lots of medals on their chest", and
+"the radio operator and the chess game Cosmonauts" (2026-12-29). `COMRADES` in `components/mothership/comrades.ts`:
+
+- `professor`: his brain under glass, thick glasses, the lab coat. `chemist`: goggles, apron, long rubber gloves.
+- `operator`: headphones as big as his head, a microphone, a padded jacket, a red scarf.
+- `chessWhite` and `chessBlack`: two old cosmonauts in their suits, without the glass, in warm hats.
+- `colonelGreen`, `colonelGrey`, `colonelBlue`: officer jackets with `medals`, and no strap across them.
+
+The medals (`army-medals.ts`) are made up for this world: a star, a gear, a planet, a rocket and the miners'
+picks. None is a real decoration. Chess board, clipboard and gestures belong to the rooms, not to the people.
+
 ## The painted star
 
 "A painted star on the torso or on the back of the jackets of some of the communist workers. That looks a
@@ -68,4 +83,4 @@ cloth of a shut one. It follows every fold, is bleached and chipped, and is neve
 
 ## In the robot builder
 
-All thirteen are jackets there; the trousers and the boots are under Legs and Cloth. The painted star is under Paint.
+All fifteen are jackets there; the trousers and the boots are under Legs and Cloth. The painted star is under Paint.

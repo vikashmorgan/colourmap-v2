@@ -176,6 +176,8 @@ export const COATS = options([
   { id: 'army-wolf', name: 'Wolf coat' },
   { id: 'army-icebear', name: 'Ice bear jacket' },
   { id: 'army-cosmonaut', name: 'Cosmonaut suit' },
+  { id: 'army-labcoat', name: 'Lab coat' },
+  { id: 'army-chemist', name: 'Chemist apron' },
 ]);
 /** The Dust Riders' sign, on the back of a biker's jacket. */
 export const SIGNS = options([

@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { growFur, type Patch, type Pelt } from '@/components/mothership/army-furs';
+import { pinMedals } from '@/components/mothership/army-medals';
 import {
   bikerMats,
   Cloth,
@@ -55,6 +56,8 @@ export interface ArmyCut {
   dye: Dye;
   /** Buttoned up, so nothing of the chest shows; else it hangs open like a jacket. */
   closed: boolean;
+  /** His medals are on it, and no strap across them. */
+  medals?: boolean;
   /** Drawn in at the waist by a belt. */
   belted: boolean;
   /** How far it hangs under the waist (m). */
@@ -209,6 +212,26 @@ export const ARMY = {
     rolls: false,
     future: false,
   },
+  /** The professor's: white once, chalk and coffee on it. */
+  labcoat: {
+    stuff: 'cotton',
+    dye: { base: '#b9ae94', worn: '#e2d9c0', deep: '#6b6048', folds: 0.8 },
+    closed: false,
+    belted: false,
+    long: 0.66,
+    rolls: false,
+    future: false,
+  },
+  /** The chemist's: a shut tunic under a long rubber apron. */
+  chemist: {
+    stuff: 'cotton',
+    dye: { base: '#8d8a72', worn: '#c4bfa3', deep: '#46432f', folds: 0.8 },
+    closed: true,
+    belted: true,
+    long: 0.5,
+    rolls: false,
+    future: false,
+  },
 } satisfies Record<string, ArmyCut>;
 export type ArmyKind = keyof typeof ARMY;
 export const armyCut = (kind: ArmyKind): ArmyCut => ARMY[kind];
@@ -328,6 +351,7 @@ interface Table {
   low: Record<Side, Cloth>;
   /** The same in straps' leather, and in the old paint of armour. */
   belt: Cloth;
+  beltLow: Record<Side, Cloth>;
   hard: Cloth;
   hardLow: Record<Side, Cloth>;
   wide: (y: number) => number;
@@ -394,6 +418,7 @@ function table(cut: ArmyCut, fine: boolean): Table {
     high: new Cloth(fine),
     low: both(),
     belt: new Cloth(fine),
+    beltLow: both(),
     hard: new Cloth(fine),
     hardLow: both(),
     wide,
@@ -1440,6 +1465,8 @@ const TRIM: Record<ArmyKind, { cuff: Cuff; sew: (t: Table) => void }> = {
         ),
         BRASS,
       );
+      // A chest full of medals has no room for the strap and the one star.
+      if (t.cut.medals) return;
       const way = sash(t, -1, 0.012);
       t.belt.add(
         'soft',
@@ -2283,6 +2310,161 @@ const TRIM: Record<ArmyKind, { cuff: Cuff; sew: (t: Table) => void }> = {
       pouch(t, 0.95, 0.08, 0.09);
     },
   },
+  labcoat: {
+    cuff: 'plain',
+    sew: (t) => {
+      const { dye } = t.cut;
+      const horn = '#5a4632';
+      facings(t, dye, (y) => 0.028 + 0.055 * ease(y, 0.1, 0.42));
+      foldCollar(t, { open: 0.7, tip: [0.172, 0.45], tall: 0.05, wear: dye });
+      for (const y of [0.24, 0.13, 0.03])
+        snap(t.high, t.front(t.edge(y) * t.wide(y) + 0.018, y, 0.02), 0.0095, horn);
+      for (const side of SIDES) {
+        // A big patch pocket on the hip, pulled out of shape by what is in it.
+        const p = t.low[side];
+        const bag = (u: number, v: number, off = 0) => {
+          const full = Math.sin(u * Math.PI) * Math.sin(Math.min(1, v * 1.3) * Math.PI * 0.6);
+          return t.on(
+            side * mix(0.78, 1.42, u),
+            -0.1 - 0.15 * v - 0.008 * Math.sin(u * Math.PI) * (1 - v),
+            0.007 + 0.016 * full + off,
+          );
+        };
+        p.sheet((u, v) => bag(u, v), [16, 14], { ...dye, edges: [0.05, 0.07, 0.05] });
+        p.edge((k) => bag(k, 0, 0.002), 16, 0.004, dye.worn);
+        // Old stains: ink, coffee, something that burned.
+        const [a, y] = side > 0 ? [0.6, -0.36] : [1.0, -0.42];
+        const spot = (u: number, v: number) => {
+          const k =
+            v * (0.034 + 0.012 * noise(Math.sin(u * TURN) * 2, Math.cos(u * TURN) * 2, side));
+          return t.on(
+            side * a + (Math.sin(u * TURN) * k) / 0.28,
+            y + Math.cos(u * TURN) * k,
+            0.0025,
+          );
+        };
+        p.sheet(spot, [20, 4], { base: side > 0 ? '#7d6a4c' : '#4a4a52' });
+      }
+      // On the breast the pocket with his pens in it, and the small red star.
+      const breast = (u: number, v: number, off = 0) =>
+        t.front(0.152 + 0.078 * u, mix(0.375, 0.28, v), 0.007 + off);
+      t.high.sheet((u, v) => breast(u, v), [10, 10], { ...dye, edges: [0.06, 0.08, 0.06] });
+      t.high.edge((k) => breast(k, 0, 0.002), 10, 0.0032, dye.worn);
+      ['#8f2018', '#2f4a5c', '#2b2119'].forEach((ink, i) => {
+        const [low, high] = [
+          breast(0.24 + i * 0.22, 0.2, 0.007),
+          breast(0.24 + i * 0.22, -0.32 - 0.1 * (i % 2), 0.007),
+        ];
+        t.high.add('soft', cord([low, high], 0.0042, false, 8, 2), ink);
+        const clip = low.clone().lerp(high, 0.72).add(outOf(high).multiplyScalar(0.005));
+        t.high.add(
+          'metal',
+          cord([clip, high.clone().add(outOf(high).multiplyScalar(0.004))], 0.0016, false, 5, 1),
+          STEEL,
+        );
+      });
+      const pinned = t.front(-0.19, 0.4, 0.016);
+      star(t.high, pinned, outOf(pinned), 0.018);
+      const half = (k: number) => t.back(mix(-0.11, 0.11, k), 0.03, 0.006);
+      t.high.add(
+        'soft',
+        strap(half, (k) => outOf(half(k)), 0.04, 0.007, 20, dye),
+      );
+      for (const k of [0.07, 0.93])
+        snap(t.high, half(k).multiplyScalar(1.03).setY(0.03), 0.0095, horn);
+    },
+  },
+  chemist: {
+    cuff: 'plain',
+    sew: (t) => {
+      const { dye, long } = t.cut;
+      const rubber: Wear = { base: '#4b2a1c', worn: '#8a5a3c', deep: '#1d0f09', folds: 0.5 };
+      standCollar(t, { open: 0.05, foot: 0.128, top: 0.108, tall: 0.062, wear: dye });
+      // Buttoned at the shoulder, so nothing spills into it.
+      for (const [x, y] of [
+        [0.07, 0.545],
+        [0.115, 0.545],
+        [0.16, 0.54],
+      ])
+        snap(t.high, t.front(x, y, 0.006), 0.0095, STEEL);
+      // The bib goes wider down to the waist, where the apron goes round to his sides.
+      const wide = (y: number) => mix(0.115, 0.25, ease(y, 0.36, 0.1));
+      const bib = (u: number, v: number) => {
+        const y = mix(0.43, 0, v);
+        const x = mix(-1, 1, u) * wide(y);
+        return t.front(x, y - 0.006 * (1 - v) * Math.cos((u - 0.5) * Math.PI), 0.016);
+      };
+      t.belt.sheet(bib, [26, 26], { ...rubber, edges: [0.02, 0.05, 0] });
+      for (const u of [0, 1]) t.belt.edge((k) => bib(u, k), 26, 0.0055, rubber.base);
+      t.belt.edge((k) => bib(k, 0), 26, 0.0065, rubber.base);
+      for (const side of SIDES) {
+        // Two halves under the waist, the left one over the right.
+        const skirt = (u: number, v: number) => {
+          const y = mix(0, -long - 0.06, v);
+          const inner = -0.12;
+          const outer = 0.25 / t.wide(0) + 0.2 * v;
+          return t.on(side * mix(inner, outer, u), y, 0.017 + (side > 0 ? 0.006 : 0));
+        };
+        const p = t.beltLow[side];
+        p.sheet(skirt, [24, 30], { ...rubber, edges: [0.03, 0.03, 0.04] });
+        for (const u of [0, 1]) p.edge((k) => skirt(u, k), 24, 0.005, rubber.base);
+        p.edge((k) => skirt(k, 1), 24, 0.0055, rubber.base);
+        // The straps of the bib, over the shoulders.
+        const pad = t.pad(side);
+        const over = [
+          bib(side > 0 ? 0.93 : 0.07, 0.03),
+          t.front(side * 0.125, 0.49, 0.012),
+          pad(0.3, 0.2, 0.012),
+          pad(0.26, 0.5, 0.012),
+          pad(0.3, 0.8, 0.012),
+          t.back(-side * 0.1, 0.42, 0.012),
+          t.back(side * 0.02, 0.24, 0.013),
+          t.back(side * 0.12, 0.05, 0.013),
+        ];
+        const way = new THREE.CatmullRomCurve3(over);
+        const at = (k: number) => way.getPoint(k);
+        t.belt.add(
+          'soft',
+          strap(at, (k) => away(at(k)), 0.03, 0.006, t.belt.n(60), STRAP),
+        );
+        const c = over[0].clone().add(outOf(over[0]).multiplyScalar(0.008));
+        t.belt.add(
+          'metal',
+          face(new THREE.TorusGeometry(0.017, 0.0032, 6, 22), c, outOf(c)),
+          STEEL,
+        );
+      }
+      belt(t, 0.036, STRAP);
+      // A pocket on the bib: a rubber hose, two glass tubes, a small star.
+      const pouchy = (u: number, v: number, off = 0) =>
+        t.front(
+          mix(-0.075, 0.075, u),
+          mix(0.3, 0.2, v),
+          0.022 + 0.008 * Math.sin(u * Math.PI) + off,
+        );
+      t.belt.sheet((u, v) => pouchy(u, v), [14, 10], { ...rubber, edges: [0.05, 0.06, 0.05] });
+      t.belt.edge((k) => pouchy(k, 0, 0.002), 14, 0.004, rubber.base);
+      ['#7fa05a', '#b5702c'].forEach((brew, i) => {
+        const [low, high] = [
+          pouchy(0.24 + i * 0.17, 0.3, -0.004),
+          pouchy(0.24 + i * 0.17, -0.62, -0.002),
+        ];
+        t.belt.add('glass', cord([low, low.clone().lerp(high, 0.8)], 0.0075, false, 10, 2), brew);
+        t.belt.add(
+          'glass',
+          cord([low.clone().lerp(high, 0.8), high], 0.0078, false, 10, 2),
+          '#c9c4b0',
+        );
+        t.belt.add(
+          'soft',
+          cord([high, high.clone().add(V(0, 0.012, 0))], 0.0072, false, 8, 1),
+          '#6b4a2c',
+        );
+      });
+      const pinned = t.front(0.07, 0.385, 0.022);
+      star(t.belt, pinned, outOf(pinned), 0.018);
+    },
+  },
 };
 
 /** Heavy boots for somewhere without weight: soft to the ankle, two straps, a steel toe, a sole of lead. */
@@ -2386,6 +2568,8 @@ export function armyBoot(leg: HungLimb, side: 1 | -1, mats: Mats, fine = true) {
 /** Which one, and how it is worn. */
 export interface ArmyWear {
   kind: ArmyKind;
+  /** All he was ever given, on his chest; for one that is shut. */
+  medals?: boolean;
   /** Another cloth than its own. */
   dye?: Dye;
   /** Its sleeves rolled up over the elbows, if they can be. */
@@ -2406,13 +2590,14 @@ export function armyCoat(
   wear: ArmyWear,
   fine = true,
 ): THREE.Group[] {
-  const cut = { ...armyCut(wear.kind), ...(wear.dye && { dye: wear.dye }) };
+  const cut = { ...armyCut(wear.kind), ...(wear.dye && { dye: wear.dye }), medals: wear.medals };
   const { cuff, sew } = TRIM[wear.kind];
   const mine = armyMats(mats, cut.stuff);
   const armour = { ...mats, metal: paint };
   const t = table(cut, fine);
   sewBody(t);
   sew(t);
+  if (cut.medals) pinMedals(t.high, t.front);
   t.high.into(top, mine, 'army');
   t.belt.into(top, mats, 'army belt');
   t.hard.into(top, armour, 'army plates');
@@ -2425,6 +2610,7 @@ export function armyCoat(
   return SIDES.map((side) => {
     const tail = new THREE.Group();
     t.low[side].into(tail, mine, 'army tail');
+    t.beltLow[side].into(tail, mats, 'army belt');
     t.hardLow[side].into(tail, armour, 'army plates');
     if (cut.fur) growFur(tail, t.furs[side], cut.fur.pelt, env, { fine, hem: -cut.long });
     top.add(tail);

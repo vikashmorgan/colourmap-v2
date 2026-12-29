@@ -38,10 +38,10 @@ function worn(kind: ArmyKind, { rolled = false, fine = false } = {}) {
 }
 
 describe('the army clothes', () => {
-  it('are seven old ones and six futuristic ones', () => {
+  it('are nine old ones and six futuristic ones', () => {
     const future = KINDS.filter((k) => armyCut(k).future);
     expect(future).toHaveLength(6);
-    expect(KINDS).toHaveLength(13);
+    expect(KINDS).toHaveLength(15);
   });
 
   it.each(KINDS)('%s covers the back, and the front if it is buttoned up', (kind) => {
