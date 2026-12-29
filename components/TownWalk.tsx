@@ -7,7 +7,7 @@
  */
 
 import Link from 'next/link';
-import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { useCallback, type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
@@ -74,6 +74,11 @@ export default function TownWalk({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<TownScene | NeonScene | null>(null);
+  // Only the towns have a fortune teller to sit down with, not the neon street.
+  const sitDown = useCallback(() => {
+    const scene = sceneRef.current;
+    if (scene && 'sit' in scene) scene.sit();
+  }, []);
   const [status, setStatus] = useState<TownStatus>({ ready: false, part: '' });
   const [who, setWho] = useState<MainCharacter>('yellow');
   const [cape, setCape] = useState<MainCape>('none');
@@ -94,7 +99,7 @@ export default function TownWalk({
     };
     const down = (e: KeyboardEvent) => {
       if (!e.repeat && e.key.toLowerCase() === 'r') sceneRef.current?.roll();
-      if (!e.repeat && e.key.toLowerCase() === 'e') sceneRef.current?.sit();
+      if (!e.repeat && e.key.toLowerCase() === 'e') sitDown();
       keys.add(e.key.toLowerCase());
       walk();
     };
@@ -339,7 +344,7 @@ export default function TownWalk({
       {teller && (
         <button
           type="button"
-          {...tap(() => sceneRef.current?.sit())}
+          {...tap(() => sitDown())}
           style={{
             ...pill,
             position: 'absolute',
