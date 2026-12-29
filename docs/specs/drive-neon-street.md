@@ -31,13 +31,17 @@ just after rain. The real city stands over it: the Twist tower closes the view a
 - You are the robot you built, as in the towns: same stick, keys, roll, choice of robot and capes, and
   your small robot comes with you (`drive-small-robots.md`). The first
   look is from low and far behind you, then the camera comes to your shoulder.
-- You walk the whole street and the court. Chains hang across both ends. No house can be entered yet.
+- You walk the whole street and the court. Chains hang across both ends. One house can be entered, the restaurant.
 - The header names the part you stand in after what hangs there: the pipe bridge, the oil can, the
   saxophone, the hand, the crocodile, the hotel, and the jazz court.
 - **The jazz court** lies between two houses at the foot of the Setback tower. At its end, stairs go down
   under three arches of neon to the jazz cellar, with the lift to the roof bar beside them. Both are drawn
   only; what is behind them belongs to the jazz bars. `/neon-street?from=cellar` puts you before the arch
   with your back to it, without the first look.
+- **The restaurant**: the quiet red brick house near the far end, on the tower's side, is where the Robot
+  Mafia eats (`drive-mafia-restaurant.md`). No neon and no sign: dark wood, half curtains with hats against
+  the light over them, a lamp above the door. At the door a button says **Into the restaurant**.
+  `/neon-street?from=restaurant` puts you in the road before it, with your back to it, without the first look.
 - **People**: about 25, in long coats with high collars and a few ponchos. Some stand talking in twos and
   threes before the bars and in the court, others walk along the street. They look at you when you come near.
 - It is always the same hour here. The storms stay out in the desert.

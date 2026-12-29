@@ -8,7 +8,7 @@ class FakeScene {
   side: string;
   who: string;
   pad = { x: 0, y: 0, run: false };
-  onStatus: (s: TownStatus) => void = () => {};
+  onStatus: (s: TownStatus & { door?: string }) => void = () => {};
   turned: [number, number][] = [];
   disposed = false;
   resize = vi.fn();
@@ -125,6 +125,15 @@ describe('walking through a town', () => {
     act(() => scene.onStatus({ ready: true, part: 'The saxophone' }));
     expect(screen.getByTestId('part').textContent).toBe('The saxophone');
     expect(screen.queryByRole('link', { name: 'Build a robot' })).toBeNull();
+  });
+
+  it('goes into the restaurant of the neon street, but only from its door', async () => {
+    const { scene } = await mount('neon');
+    const link = () => screen.queryByRole('link', { name: 'Into the restaurant' });
+    act(() => scene.onStatus({ ready: true, part: 'The hotel' }));
+    expect(link()).toBeNull();
+    act(() => scene.onStatus({ ready: true, part: 'The hotel', door: 'restaurant' }));
+    expect(link()?.getAttribute('href')).toBe('/space-robots/mafia-restaurant');
   });
 
   it('leads from the Rebel town, and only from there, to the robot builder', async () => {

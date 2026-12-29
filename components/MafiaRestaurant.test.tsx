@@ -109,7 +109,9 @@ describe('the restaurant of the mafia', () => {
   it('goes out at the door', async () => {
     const s = await mount();
     show(s, { door: true });
-    expect(screen.getByRole('link', { name: 'Back to the street' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Back to the street' }).getAttribute('href')).toBe(
+      '/neon-street?from=restaurant',
+    );
     expect(screen.queryByRole('button', { name: 'Sit down' })).toBeNull();
   });
 

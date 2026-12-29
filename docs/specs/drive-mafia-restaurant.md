@@ -12,6 +12,12 @@ Vikash, 2026-12-29:
 - "It will be in the streets of the main town, the big city."
 - On the pictures: "No gold chain on the main Italian guy. Call him Don Gigio. … And the guy on his left, he's like writing notes. He's the bookie. He's the bookkeeper."
 
+## The house on the street
+
+- The quiet red brick house near the far end of the neon street (`drive-neon-street.md`). It is the only one without neon and without a sign.
+- Dark wood, two windows with half a curtain on a brass rod, a low yellow light over them and hats against it. Two small cypresses, a plain awning and one lamp stand at the door.
+- Before the door a button says **Into the restaurant**.
+
 ## The room
 
 - A marble floor in black and cream, dark panels, a pressed tin ceiling, low lamps over the tables, a long counter with bottles, a fan, a coat stand, framed photographs. Late light falls through the blinds and lies in stripes over everything.
@@ -32,7 +38,7 @@ Vikash, 2026-12-29:
 3. **Sit down** (button, Enter or Space): you sit across from the Boss and see your own hand, fork and plate. You can look round a little.
 4. **Eat**: the fork goes down, winds, and comes up. The heap gets smaller. Then you look up, and see one of six slow photographs of the room, a new one each time, and are back at your plate.
 5. After five mouthfuls the plate is clean and the button says **Another plate**. **Get up** lets you walk on; the next time a full plate waits.
-6. At the door the button becomes **Back to the street**. It leads to the places you can roam, and to the neon street once its door is there.
+6. At the door the button becomes **Back to the street**. It puts you on the neon street, in the road before the door, with your back to it.
 
 ## The music
 
@@ -44,6 +50,7 @@ Vikash, 2026-12-29:
 
 - Page `/space-robots/mafia-restaurant`, and a picture under "Free roam".
 - `lib/art/mafia-restaurant.ts`: where everything stands, where you can walk, the six photographs, a mouthful. Without three.js.
+- `components/space/restaurant-front.ts`: the front on the street. `neon-street.ts` puts it under its house.
 - `components/restaurant/`: `scene.ts` puts it together; `room.ts` is the room, `skins.ts` and `tableware.ts` what it is made of, `guests.ts` who sits where, `photograph.ts` the print.
 - `components/mafia/family.ts`: the Boss and his men at table, without guns, and your own hand. Two of a kind share one shape.
 - Shadows are made once, on a phone only those of the blinds. Fewer lamps and guests there.
@@ -51,5 +58,4 @@ Vikash, 2026-12-29:
 
 ## Not yet
 
-- Its door on the neon street (`drive-neon-street.md`): the quiet red brick house near the far end is kept for it.
 - Talking to anybody.

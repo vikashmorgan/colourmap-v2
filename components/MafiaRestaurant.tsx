@@ -17,6 +17,7 @@ import { painted } from '@/components/space/first-picture';
 import { Bars, pill, round, Stage, ThumbStick } from '@/components/story/hud';
 import WaitLink from '@/components/WaitLink';
 import { WALTZ } from '@/lib/art/mafia-restaurant';
+import { streetFrom } from '@/lib/art/neon-people';
 import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
@@ -187,7 +188,7 @@ export default function MafiaRestaurant() {
           <KeyLine game="storyTown" />
           {status.door ? (
             <WaitLink
-              href={ROAM_HREF}
+              href={streetFrom('restaurant')}
               line="Back to the street"
               style={{ ...pill, position: 'absolute', right: 16, bottom: below }}
             >
