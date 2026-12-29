@@ -21,6 +21,18 @@ You can read a matrix as a column of $m$ row vectors, or as a row of $n$ column 
 Rectangular tables of coefficients solved linear systems in ancient China (*The Nine Chapters on the Mathematical Art*, c. 200 BCE). The term *matrix* (Latin for "womb", as the array that generates determinants) was coined in 1850 by James Joseph Sylvester. Arthur Cayley then developed the algebra of matrices in his 1858 memoir.
 +++
 
+!!! Example: read the entries
+$$A = \m{4 & -1 & 7 \\ 0 & 5 & 2}$$
+
+2 rows and 3 columns, so $A$ is $2 \times 3$. The first index is the row, the second the column:
+
+- $a_{12} = -1$: row 1, column 2.
+- $a_{21} = 0$: row 2, column 1.
+- $a_{23} = 2$: row 2, column 3.
+
+As columns, it is three vectors of 2 numbers. As rows, it is two vectors of 3 numbers.
+!!!
+
 ## square | Square and rectangular
 **Example 2.3.** A matrix with as many rows as columns ($m = n$) is a **square matrix**:
 
@@ -34,6 +46,14 @@ At first glance, matrices of the same size behave like vectors reshaped into a g
 **Proposition 2.4.** Given $A, B \in \M{m}{n}$ and a scalar $\lambda$, the sum and the scalar multiple are defined entry by entry:
 
 $$(A + B)_{ij} = a_{ij} + b_{ij} \qquad (\lambda A)_{ij} = \lambda a_{ij}$$
+
+!!! Example: add and scale
+$$A = \m{1 & 2 \\ 3 & 0} \qquad B = \m{4 & -1 \\ 2 & 5}$$
+
+$$A + B = \m{1 + 4 & 2 - 1 \\ 3 + 2 & 0 + 5} = \m{5 & 1 \\ 5 & 5}$$
+
+$$3A = \m{3 \times 1 & 3 \times 2 \\ 3 \times 3 & 3 \times 0} = \m{3 & 6 \\ 9 & 0}$$
+!!!
 
 ## matmul | Multiplying two matrices
 What makes matrices richer than vectors: we can multiply them together whenever their **inner dimensions match**.
@@ -52,6 +72,21 @@ $$A + B = \m{3 & 3 \\ 1 & 1}, \qquad 2A = \m{4 & -2 \\ 2 & 6}$$
 
 $$AB = \m{(2)(1) + (-1)(0) & (2)(4) + (-1)(-2) \\ (1)(1) + (3)(0) & (1)(4) + (3)(-2)} = \m{2 & 10 \\ 1 & -2}$$
 
+!!! Example: a rectangular product, entry by entry
+$$A = \m{1 & 2 & 0 \\ 3 & -1 & 2} \qquad B = \m{2 & 1 \\ 0 & 3 \\ 1 & -1}$$
+
+**Sizes first:** $(2 \times 3)(3 \times 2)$. The inner numbers match, and the answer is $2 \times 2$.
+
+Each entry is one row of $A$ against one column of $B$:
+
+- Row 1, column 1: $(1)(2) + (2)(0) + (0)(1) = 2$
+- Row 1, column 2: $(1)(1) + (2)(3) + (0)(-1) = 7$
+- Row 2, column 1: $(3)(2) + (-1)(0) + (2)(1) = 8$
+- Row 2, column 2: $(3)(1) + (-1)(3) + (2)(-1) = -2$
+
+$$AB = \m{2 & 7 \\ 8 & -2}$$
+!!!
+
 ## matvec | A matrix acts on a vector
 The most important role of a matrix in AI is to be a **linear transformation** on vectors.
 
@@ -63,6 +98,20 @@ In summation notation, the $i$-th component is
 
 $$(Av)_i = \sum_{j=1}^{n} a_{ij} v_j$$
 
+!!! Example: a matrix times a vector, two ways
+$$A = \m{2 & 0 & 1 \\ 1 & 3 & -1} \qquad v = \m{1 \\ 2 \\ 3}$$
+
+**By rows:** each row against $v$.
+
+$$Av = \m{(2)(1) + (0)(2) + (1)(3) \\ (1)(1) + (3)(2) + (-1)(3)} = \m{5 \\ 4}$$
+
+**By columns:** the entries of $v$ are the amounts of each column.
+
+$$1\m{2 \\ 1} + 2\m{0 \\ 3} + 3\m{1 \\ -1} = \m{5 \\ 4}$$
+
+The same answer. So $Av$ is a linear combination of the columns of $A$. A vector of 3 numbers went in, a vector of 2 came out.
+!!!
+
 # notes | 2.2 Special structures
 
 ## transpose | The transpose: swap rows and columns
@@ -71,6 +120,12 @@ $$(Av)_i = \sum_{j=1}^{n} a_{ij} v_j$$
 $$\m{a & b & c \\ d & e & f}^T = \m{a & d \\ b & e \\ c & f}$$
 
 In particular, transposing a column vector turns it into a row vector: $v^T = [v_1, \dots, v_n]$.
+
+!!! Example: transpose a matrix
+$$A = \m{1 & 2 & 3 \\ 4 & 5 & 6} \qquad A^T = \m{1 & 4 \\ 2 & 5 \\ 3 & 6}$$
+
+Row 1 of $A$, $[1, 2, 3]$, became column 1 of $A^T$. The entry 3 was in row 1, column 3, and is now in row 3, column 1. The size went from $2 \times 3$ to $3 \times 2$.
+!!!
 
 ## symmetric | Symmetric and diagonal matrices
 **Definition 2.9.** Let $A$ be a square matrix.
@@ -82,12 +137,28 @@ $$D = \m{d_1 & 0 & \cdots & 0 \\ 0 & d_2 & \cdots & 0 \\ \vdots & \vdots & \ddot
 
 Every diagonal matrix is automatically symmetric.
 
+!!! Example: symmetric or not?
+$$A = \m{2 & 5 \\ 5 & 1} \qquad B = \m{2 & 5 \\ 4 & 1} \qquad D = \m{2 & 0 \\ 0 & 1}$$
+
+- $A$ is symmetric: the two numbers across the diagonal are equal, $5$ and $5$.
+- $B$ is not: $5$ and $4$ differ.
+- $D$ is diagonal, so it is symmetric too: $0$ and $0$.
+!!!
+
 ## identity | The identity matrix
 **Definition 2.10.** The identity $I_n$ is the diagonal matrix with only 1s on the diagonal:
 
 $$I_n = \m{1 & 0 & \cdots & 0 \\ 0 & 1 & \cdots & 0 \\ \vdots & \vdots & \ddots & \vdots \\ 0 & 0 & \cdots & 1}$$
 
 It is the neutral element of matrix multiplication: $I_n v = v$ for every $v \in \R^n$. It is the number 1 of matrices.
+
+!!! Example: multiplying by I changes nothing
+$$\m{1 & 0 \\ 0 & 1}\m{7 \\ -3} = \m{(1)(7) + (0)(-3) \\ (0)(7) + (1)(-3)} = \m{7 \\ -3}$$
+
+The same with a matrix:
+
+$$\m{1 & 0 \\ 0 & 1}\m{1 & 2 \\ 3 & 4} = \m{1 & 2 \\ 3 & 4}$$
+!!!
 
 ## orthogonal-matrix | Orthogonal matrices
 **Definition 2.11.** A square matrix $Q$ is **orthogonal** if
@@ -97,6 +168,18 @@ $$Q^T Q = I_n$$
 For square matrices this automatically implies $Q Q^T = I_n$.
 
 > **Why "orthogonal"? (Remark 2.12)** For now, $Q^T Q = I_n$ is just a clean identity. In chapter 4 it will mean that $Q^T$ undoes the action of $Q$. Chapter 3 (section 3.1) unpacks the geometry: orthogonal matrices preserve all lengths and angles.
+
+!!! Example: check that Q is orthogonal
+$$Q = \frac15 \m{3 & -4 \\ 4 & 3} \qquad Q^T = \frac15 \m{3 & 4 \\ -4 & 3}$$
+
+Multiply. The two fifths give $\frac{1}{25}$ in front:
+
+$$Q^TQ = \frac{1}{25} \m{9 + 16 & -12 + 12 \\ -12 + 12 & 16 + 9}$$
+
+$$= \frac{1}{25} \m{25 & 0 \\ 0 & 25} = \m{1 & 0 \\ 0 & 1} = I_2$$
+
+It is the identity, so $Q$ is orthogonal.
+!!!
 
 # notes | 2.3 Algebraic properties
 
@@ -128,6 +211,20 @@ And for the transpose:
 
 The rule $(AB)^T = B^T A^T$ is nicknamed **socks and shoes**: to undo two operations done in sequence, you reverse their order.
 
+!!! Example: the transpose reverses the order
+$$A = \m{1 & 2 \\ 0 & 1} \qquad B = \m{3 & 0 \\ 1 & 2}$$
+
+$$AB = \m{5 & 4 \\ 1 & 2} \implies (AB)^T = \m{5 & 1 \\ 4 & 2}$$
+
+**Reversed order,** $B^TA^T$, gives the same matrix:
+
+$$\m{3 & 1 \\ 0 & 2}\m{1 & 0 \\ 2 & 1} = \m{5 & 1 \\ 4 & 2}$$
+
+**Same order,** $A^TB^T$, does not:
+
+$$\m{1 & 0 \\ 2 & 1}\m{3 & 1 \\ 0 & 2} = \m{3 & 1 \\ 6 & 4}$$
+!!!
+
 ## not-commutative | AB is not BA
 One familiar rule is missing: matrix multiplication is **not commutative**. In general $AB \neq BA$, and for rectangular matrices $BA$ may not even exist when $AB$ does.
 
@@ -149,6 +246,12 @@ $$\m{d_1 & 0 \\ 0 & d_2} \m{x \\ y} = \m{d_1 x \\ d_2 y}$$
 It stretches ($|d_i| > 1$) or contracts ($0 < |d_i| < 1$) along the axes, without rotating. A square becomes a rectangle.
 
 [[diagonal]]
+
+!!! Example: stretch one axis, squeeze the other
+$$\m{3 & 0 \\ 0 & 0.5}\m{2 \\ 4} = \m{3 \times 2 \\ 0.5 \times 4} = \m{6 \\ 2}$$
+
+The $x$ entry became 3 times longer, the $y$ entry half as long. Neither mixed with the other.
+!!!
 
 ## orthogonal-geo | Orthogonal matrices move without distorting
 An **orthogonal matrix** $O$ preserves lengths and angles: it moves an object rigidly, and a square stays the same square. Every orthogonal matrix has $\det(O) = \pm 1$ (chapter 4):
@@ -175,6 +278,16 @@ $$R_z(\theta) = \m{\cos\theta & -\sin\theta & 0 \\ \sin\theta & \cos\theta & 0 \
 
 Each one leaves the coordinate of its own axis unchanged (the row and column with the 1) and applies a 2D rotation to the other two. Any 3D rotation, in robotics or computer graphics, is a product of these.
 
+!!! Example: turn a vector by 90°
+For $\theta = 90°$, $\cos\theta = 0$ and $\sin\theta = 1$:
+
+$$R = \m{0 & -1 \\ 1 & 0}$$
+
+$$R\m{3 \\ 1} = \m{(0)(3) + (-1)(1) \\ (1)(3) + (0)(1)} = \m{-1 \\ 3}$$
+
+The length did not change: $\sqrt{9 + 1} = \sqrt{10}$ before, $\sqrt{1 + 9} = \sqrt{10}$ after.
+!!!
+
 ## svd | Every matrix is rotate, scale, rotate: the SVD
 Can every linear transformation be broken into these elementary actions? Yes, and it is one of the most powerful theorems in data science: the **Singular Value Decomposition (SVD)**. Any matrix $A \in \M{m}{n}$, square or not, invertible or not, factorises as
 
@@ -191,6 +304,24 @@ When $A$ is square and all singular values are strictly positive, the transforma
 +++ Historical note: the discovery of the SVD
 Found independently by Eugenio Beltrami (1873) and Camille Jordan (1874) for square matrices, and generalised to rectangular ones by Carl Eckart and Gale Young (1936). Today it is at the core of PCA (section 5.5), recommender systems, image compression, and low-rank adaptation (**LoRA**) in large language models.
 +++
+
+!!! Example: the SVD of a small matrix
+$$A = \m{2 & 1 \\ 1 & 2}$$
+
+Its three pieces (chapter 5 shows how to find them):
+
+$$U = V = \frac{1}{\sqrt2} \m{1 & 1 \\ 1 & -1} \qquad \Sigma = \m{3 & 0 \\ 0 & 1}$$
+
+Multiply back, from right to left. First $\Sigma V^T$, which stretches the rows by 3 and by 1:
+
+$$\Sigma V^T = \frac{1}{\sqrt2} \m{3 & 3 \\ 1 & -1}$$
+
+Then $U$:
+
+$$U\Sigma V^T = \frac12 \m{3 + 1 & 3 - 1 \\ 3 - 1 & 3 + 1} = \m{2 & 1 \\ 1 & 2} = A$$
+
+The singular values are 3 and 1: along one direction $A$ stretches by 3, along the other it changes nothing.
+!!!
 
 # notes | 2.6 Solved exercises
 

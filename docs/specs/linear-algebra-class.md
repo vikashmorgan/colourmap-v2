@@ -27,6 +27,12 @@ Five lessons, one per chapter: vectors and norms; matrices; dot products and cos
 
 A sixth tab, **Cheat sheet**, lists every rule and formula by topic, searchable, each with a link to its block.
 
+## Examples (2026-12-29)
+
+Asked: "put a pill where I can see examples with an actual matrix. A matrix that's not too complex, but enough to be a matrix so I understand the calculus for like normalization", and the same for what was highlighted in pink: the absolute-value norm, the maximum norm, the span, linear independence, and the notation $v^{(2)}$.
+
+An **Example** pill on a Notes card opens a worked example: a small vector or matrix of real numbers, one calculation per line, and a check at the end. It is closed at first. The cards that already are an example in the handout do not get another. The three norms and normalisation use the same matrix, one norm per row, so the results can be compared. An example goes after the passage it explains, never inside one, so existing highlights stay where they are.
+
 ## Maths
 
 - Every formula is LaTeX typeset by KaTeX (inlined in the page, with its fonts): real matrices, fractions, roots and norms, never plain-text approximations. Screen readers get MathML.

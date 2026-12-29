@@ -23,6 +23,20 @@ The third property ties the dot product directly to the Euclidean norm of chapte
 The notation $v \cdot w$ was introduced in the 1880s by Josiah Willard Gibbs and Oliver Heaviside, who distilled Hamilton's quaternion algebra into the practical vector calculus still used in physics, engineering and machine learning.
 +++
 
+!!! Example: a dot product, pair by pair
+$$v = \m{1 \\ -2 \\ 3} \qquad w = \m{4 \\ 0 \\ 2}$$
+
+As a row times a column:
+
+$$v^Tw = \m{1 & -2 & 3}\m{4 \\ 0 \\ 2}$$
+
+$$= (1)(4) + (-2)(0) + (3)(2) = 4 + 0 + 6 = 10$$
+
+Two vectors went in, **one number** came out. And a vector with itself gives its squared length:
+
+$$v \cdot v = 1 + 4 + 9 = 14 \implies \norm{v}_2 = \sqrt{14}$$
+!!!
+
 ## projection | What it measures: a projection
 The norm captures length. The dot product captures **projection and angle**. The dot product of $w$ with the unit vector $\hat v = v / \norm{v}_2$ is the signed length of the shadow of $w$ on the direction of $v$:
 
@@ -31,6 +45,22 @@ $$\text{proj}_{\hat v}(w) = \norm{w}_2 \cos\theta = w \cdot \hat v = w \cdot \fr
 [[projection]]
 
 It generalises reading ordinary coordinates: projecting $w$ on the axes gives $w_x = w \cdot e^{(1)}$ and $w_y = w \cdot e^{(2)}$. A dot product with $\hat v$ projects $w$ on a new, tilted axis.
+
+!!! Example: the length of a shadow
+Project $w$ on the direction of $v$:
+
+$$v = \m{3 \\ 4} \qquad w = \m{5 \\ 0}$$
+
+**1. Normalise $v$.** Its length is $\sqrt{9 + 16} = 5$, so $\hat v = \m{0.6 \\ 0.8}$.
+
+**2. Dot product:**
+
+$$w \cdot \hat v = (5)(0.6) + (0)(0.8) = 3$$
+
+The arrow $w$ has length 5, and its shadow on the line of $v$ has length 3. The shadow itself is the vector
+
+$$3\,\hat v = \m{1.8 \\ 2.4}$$
+!!!
 
 ## cosine | Angle and cosine similarity
 **Definition 3.4.** Given two non-zero vectors, their **cosine similarity** is
@@ -51,6 +81,20 @@ The formula separates magnitude from direction: $\cos(\theta) \in [-1, 1]$ depen
 Why is the fraction always between $-1$ and $1$, so that $\arccos$ makes sense? Because of the **Cauchy-Schwarz inequality**, $|v \cdot w| \le \norm{v}_2 \norm{w}_2$, proved for finite sums by Augustin-Louis Cauchy in 1821 and extended to integrals by Hermann Amandus Schwarz in 1885 (and earlier by Viktor Bunyakovsky in 1859).
 +++
 
+!!! Example: a cosine, step by step
+$$v = \m{1 \\ 2 \\ 2} \qquad w = \m{2 \\ 1 \\ 2}$$
+
+**1. Dot product:** $(1)(2) + (2)(1) + (2)(2) = 8$.
+
+**2. The two lengths:** $\sqrt{1 + 4 + 4} = 3$ and $\sqrt{4 + 1 + 4} = 3$.
+
+**3. Divide:**
+
+$$\cos(\theta) = \frac{8}{3 \times 3} = \frac89 \approx 0.89$$
+
+**4. The angle:** $\theta = \arccos(0.89) \approx 27°$. The two vectors point almost the same way.
+!!!
+
 ## cosine-text | Reading the cosine on texts
 **Example 3.6.** When two documents are embedding vectors, their lengths encode the size of the document and their directions its meaning. $\cos(\theta)$ compares the angle and ignores the norms:
 
@@ -62,6 +106,20 @@ Why is the fraction always between $-1$ and $1$, so that $\arccos$ makes sense? 
 
 [[cosines]]
 
+!!! Example: three short texts as a matrix
+Count three words, *goal*, *match* and *flour*, in three texts. One row per text:
+
+$$X = \m{2 & 1 & 0 \\ 4 & 2 & 0 \\ 0 & 0 & 3}$$
+
+**Text 1 and text 2**, both about football. The dot product is $8 + 2 + 0 = 10$, the lengths are $\sqrt5$ and $\sqrt{20}$:
+
+$$\cos\theta = \frac{10}{\sqrt5\,\sqrt{20}} = \frac{10}{\sqrt{100}} = 1$$
+
+Same topic, although text 2 is twice as long.
+
+**Text 1 and text 3**, football and a recipe. The dot product is $0 + 0 + 0 = 0$, so $\cos\theta = 0$: unrelated.
+!!!
+
 # notes | 3.1 Orthogonality
 
 ## orthogonal | Orthogonal vectors
@@ -70,6 +128,14 @@ Why is the fraction always between $-1$ and $1$, so that $\arccos$ makes sense? 
 $$v \cdot w = 0$$
 
 For non-zero vectors this means $\cos(\theta) = 0$, so $\theta = \frac{\pi}{2}$ ($90°$). They are perpendicular: the projection of one on the other has length zero.
+
+!!! Example: are they perpendicular?
+$$v = \m{2 \\ -1 \\ 3} \qquad w = \m{1 \\ 5 \\ 1}$$
+
+$$v \cdot w = (2)(1) + (-1)(5) + (3)(1) = 2 - 5 + 3 = 0$$
+
+The dot product is zero, so $v \perp w$.
+!!!
 
 ## why-orthogonal | Why Q is called an orthogonal matrix
 **Remark 3.8.** Write $Q$ by its columns, $Q = \left[ c^{(1)} \; c^{(2)} \cdots c^{(n)} \right]$. Then entry $(i, j)$ of $Q^T Q$ is exactly the dot product $c^{(i)} \cdot c^{(j)}$. So $Q^T Q = I_n$ says two things at once:
@@ -80,6 +146,20 @@ For non-zero vectors this means $\cos(\theta) = 0$, so $\theta = \frac{\pi}{2}$ 
 The columns of an orthogonal matrix form an **orthonormal basis** of $\R^n$. And orthogonal matrices preserve dot products, therefore all lengths and angles:
 
 $$(Qv) \cdot (Qw) = v^T Q^T Q w = v^T I_n w = v \cdot w$$
+
+!!! Example: look at the columns
+$$Q = \frac15 \m{3 & -4 \\ 4 & 3} = \m{0.6 & -0.8 \\ 0.8 & 0.6}$$
+
+**The columns are perpendicular:** $(0.6)(-0.8) + (0.8)(0.6) = 0$.
+
+**Each has length 1:** $\sqrt{0.36 + 0.64} = 1$, for both.
+
+**It keeps lengths.** Take $v = \m{1 \\ 2}$, of length $\sqrt5$:
+
+$$Qv = \frac15 \m{3 - 8 \\ 4 + 6} = \frac15 \m{-5 \\ 10} = \m{-1 \\ 2}$$
+
+The length of $Qv$ is $\sqrt{1 + 4} = \sqrt5$: the same.
+!!!
 
 # notes | 3.2 The Gram matrix
 
@@ -134,6 +214,16 @@ Dot products and cosine similarity power vector search engines, recommendations,
 $$s = Xv = \m{x^{(1)} \cdot v \\ x^{(2)} \cdot v \\ \vdots \\ x^{(n)} \cdot v} \in \R^n$$
 
 Sort $s$ from highest to lowest, and you have the ranking. If you first normalise every row of $X$ and the query to unit $L^2$ norm, then $s = \hat X \hat v$ gives the exact cosine similarity with the entire catalogue, in one vectorised operation.
+
+!!! Example: rank three films
+Each film is a row: how much action, how much romance. The query $v$ is the user's taste.
+
+$$X = \m{5 & 1 \\ 1 & 4 \\ 3 & 3} \qquad v = \m{4 \\ 1}$$
+
+$$s = Xv = \m{(5)(4) + (1)(1) \\ (1)(4) + (4)(1) \\ (3)(4) + (3)(1)} = \m{21 \\ 8 \\ 15}$$
+
+Film 1 comes first (21), then film 3 (15), then film 2 (8). One product scored the whole catalogue.
+!!!
 
 # notes | 3.5 Solved exercises
 

@@ -15,6 +15,22 @@ $$Av = \lambda v$$
 
 Geometrically, $v$ is a direction that is **invariant** under $A$: multiplying by $A$ does not turn it off its line. It only stretches, contracts or flips it, by the factor $\lambda$.
 
+!!! Example: which vectors keep their line?
+$$A = \m{3 & 1 \\ 0 & 2}$$
+
+$$A\m{1 \\ 0} = \m{3 \\ 0} = 3\m{1 \\ 0}$$
+
+Same line, 3 times longer: an eigenvector, with eigenvalue $3$.
+
+$$A\m{1 \\ -1} = \m{3 - 1 \\ 0 - 2} = \m{2 \\ -2} = 2\m{1 \\ -1}$$
+
+Another one, with eigenvalue $2$.
+
+$$A\m{0 \\ 1} = \m{1 \\ 2}$$
+
+This is not a multiple of $\m{0 \\ 1}$: the vector turned, so it is **not** an eigenvector.
+!!!
+
 ## characteristic | How to find them: the characteristic equation
 Move everything to the left of $Av = \lambda v$. We cannot write $(A - \lambda)v$, because a number cannot be subtracted from a matrix. Since $I_n v = v$, write $\lambda v = (\lambda I_n)v$:
 
@@ -28,6 +44,32 @@ The expression $p(\lambda) = \det(A - \lambda I_n)$ is a polynomial of degree $n
 
 1. **Find the eigenvalues**: solve $\det(A - \lambda I_n) = 0$ for $\lambda_1, \dots, \lambda_n$.
 2. **Find the eigenvectors**: for each $\lambda_k$, solve $(A - \lambda_k I_n)\, v^{(k)} = 0$.
+
+!!! Example: the two steps
+$$A = \m{4 & 1 \\ 2 & 3}$$
+
+**Step 1, the eigenvalues.** Subtract $\lambda$ on the diagonal, and set the determinant to zero:
+
+$$\begin{vmatrix} 4 - \lambda & 1 \\ 2 & 3 - \lambda \end{vmatrix} = (4 - \lambda)(3 - \lambda) - 2 = 0$$
+
+$$\lambda^2 - 7\lambda + 10 = (\lambda - 5)(\lambda - 2) = 0$$
+
+So $\lambda_1 = 5$ and $\lambda_2 = 2$.
+
+**Step 2, the eigenvectors.** For $\lambda_1 = 5$:
+
+$$\m{-1 & 1 \\ 2 & -2}\m{v_1 \\ v_2} = \m{0 \\ 0} \implies v_2 = v_1$$
+
+For $\lambda_2 = 2$:
+
+$$\m{2 & 1 \\ 2 & 1}\m{v_1 \\ v_2} = \m{0 \\ 0} \implies v_2 = -2v_1$$
+
+Choose the simplest of each:
+
+$$v^{(1)} = \m{1 \\ 1} \qquad v^{(2)} = \m{1 \\ -2}$$
+
+**Check:** $Av^{(1)} = \m{5 \\ 5} = 5v^{(1)}$ and $Av^{(2)} = \m{2 \\ -4} = 2v^{(2)}$.
+!!!
 
 ## eigen-2x2 | A full example in two dimensions
 **Example 5.2.** For a general $2 \times 2$ matrix:
@@ -135,6 +177,22 @@ $$A = P D P^{-1}$$
 - $P = \left[ v^{(1)} \cdots v^{(n)} \right]$ has the eigenvectors as its **columns**;
 - $D = \text{diag}(\lambda_1, \dots, \lambda_n)$ has the eigenvalues on its diagonal, in the same order.
 
+!!! Example: build P and D, multiply back
+$A = \m{4 & 1 \\ 2 & 3}$ has eigenvalues 5 and 2, with eigenvectors $\m{1 \\ 1}$ and $\m{1 \\ -2}$. Put them in the columns, in the same order:
+
+$$P = \m{1 & 1 \\ 1 & -2} \qquad D = \m{5 & 0 \\ 0 & 2}$$
+
+$\det(P) = -2 - 1 = -3$, so
+
+$$P^{-1} = \frac13 \m{2 & 1 \\ 1 & -1}$$
+
+**Multiply back:**
+
+$$PD = \m{5 & 2 \\ 5 & -4}$$
+
+$$PDP^{-1} = \frac13 \m{10 + 2 & 5 - 2 \\ 10 - 4 & 5 + 4} = \m{4 & 1 \\ 2 & 3} = A$$
+!!!
+
 ## why-diagonalise | Why it matters: three reasons
 **Remark 5.8.**
 
@@ -152,6 +210,18 @@ and $D^k = \text{diag}(\lambda_1^k, \dots, \lambda_n^k)$ needs only $n$ powers o
 
 **3. It gives uncorrelated features.** For symmetric matrices it becomes an orthogonal rotation, $A = Q\Lambda Q^T$, which powers PCA (section 5.5).
 
+!!! Example: the third power of a matrix
+With the same $A = \m{4 & 1 \\ 2 & 3}$, only the two eigenvalues are raised to the power 3:
+
+$$D^3 = \m{5^3 & 0 \\ 0 & 2^3} = \m{125 & 0 \\ 0 & 8}$$
+
+$$PD^3 = \m{125 & 8 \\ 125 & -16}$$
+
+$$A^3 = PD^3P^{-1} = \frac13 \m{258 & 117 \\ 234 & 141} = \m{86 & 39 \\ 78 & 47}$$
+
+You get the same by computing $A \cdot A \cdot A$. For $A^{100}$ this way is no longer, while the other needs 99 products.
+!!!
+
 ## distinct | When can we diagonalise?
 **Proposition 5.9.** Eigenvectors with **distinct** eigenvalues are linearly independent. So if an $n \times n$ matrix has $n$ distinct real eigenvalues, it is guaranteed to be diagonalisable.
 
@@ -164,6 +234,16 @@ Subtract: $c_1 (\lambda_1 - \lambda_2) v^{(1)} = 0$. Since $\lambda_1 \neq \lamb
 +++
 
 When an eigenvalue is **repeated**, a general matrix may not have $n$ independent eigenvectors. For symmetric matrices, the next theorem guarantees that it always works.
+
+!!! Example: a matrix that cannot be diagonalised
+$$A = \m{2 & 1 \\ 0 & 2}$$
+
+$(2 - \lambda)^2 = 0$, so $\lambda = 2$ appears twice. Its eigenvectors solve
+
+$$\m{0 & 1 \\ 0 & 0}\m{v_1 \\ v_2} = \m{0 \\ 0} \implies v_2 = 0$$
+
+Only the multiples of $\m{1 \\ 0}$ are left: one direction, and we would need two. There is no matrix $P$ for this $A$.
+!!!
 
 ## spectral | The Spectral Theorem: symmetric matrices are the best case
 **Theorem 5.10.** If $A$ is symmetric ($A^T = A$), then:
@@ -180,6 +260,20 @@ $Q$ is an orthogonal matrix ($Q^TQ = I_n$) of unit eigenvectors, and $\Lambda = 
 Cauchy first proved the theorem in 1829, while studying quadratic surfaces. *Eigenvalue* is a half-translation of the German *Eigenwert* ("proper" or "characteristic" value), coined in 1904 by David Hilbert, who also introduced *spectrum*, by analogy with the spectral lines of light emitted by atoms.
 +++
 
+!!! Example: a symmetric matrix
+$$A = \m{2 & 1 \\ 1 & 2}$$
+
+**Real eigenvalues:** $(2 - \lambda)^2 - 1 = 0$ gives $\lambda_1 = 3$ and $\lambda_2 = 1$.
+
+**Perpendicular eigenvectors:** $\m{1 \\ 1}$ and $\m{1 \\ -1}$, with dot product $1 - 1 = 0$.
+
+**Normalise them.** Both have length $\sqrt2$:
+
+$$Q = \frac{1}{\sqrt2} \m{1 & 1 \\ 1 & -1} \qquad \Lambda = \m{3 & 0 \\ 0 & 1}$$
+
+$$Q\Lambda Q^T = \frac12 \m{3 + 1 & 3 - 1 \\ 3 - 1 & 3 + 1} = \m{2 & 1 \\ 1 & 2} = A$$
+!!!
+
 ## trace-det | A quick check: trace and determinant
 **Theorem 5.11.** If $\lambda_1, \dots, \lambda_n$ are the eigenvalues of $A$, counted with multiplicity:
 
@@ -188,6 +282,15 @@ $$\det(A) = \prod_{k=1}^{n} \lambda_k \qquad\qquad \tr(A) = \sum_{k=1}^{n} \lamb
 Multiply them and you get the determinant; add them and you get the trace. Use it to check your eigenvalues in ten seconds.
 
 > **Counted with multiplicity?** A root may appear more than once. The number of times $\lambda_k$ appears is its **algebraic multiplicity**. For $I_3$, $p(\lambda) = (1 - \lambda)^3$, so $\lambda = 1$ counts three times: $1 \cdot 1 \cdot 1 = \det(I_3)$ and $1 + 1 + 1 = \tr(I_3)$.
+
+!!! Example: check two eigenvalues
+$$A = \m{4 & 1 \\ 2 & 3} \qquad \lambda_1 = 5, \; \lambda_2 = 2$$
+
+- **Trace:** $4 + 3 = 7$, and $5 + 2 = 7$.
+- **Determinant:** $12 - 2 = 10$, and $5 \times 2 = 10$.
+
+Both agree, so the eigenvalues are right.
+!!!
 
 # notes | 5.4 Solved exercises
 
@@ -292,6 +395,28 @@ Positive when both rise together, negative when one rises as the other falls, ze
 
 > **Why divide by $n - 1$ and not $n$?** We do not know the true mean, we estimate it from the same data. Dividing by $n$ then systematically underestimates the true variance. Dividing by $n - 1$ (**Bessel's correction**) makes the estimator *unbiased*: right on average over repeated samples.
 
+!!! Example: the four numbers on a small dataset
+Three students, hours studied and grade:
+
+$$X = \m{1 & 2 \\ 2 & 4 \\ 3 & 9}$$
+
+**Means:** $\mu_1 = \frac{1 + 2 + 3}{3} = 2$ and $\mu_2 = \frac{2 + 4 + 9}{3} = 5$.
+
+**Distances from the mean:** $-1, 0, 1$ for the hours, $-3, -1, 4$ for the grades.
+
+**Variances**, dividing by $n - 1 = 2$:
+
+$$s_1^2 = \frac{1 + 0 + 1}{2} = 1 \qquad s_2^2 = \frac{9 + 1 + 16}{2} = 13$$
+
+**Standard deviations:** $s_1 = 1$ and $s_2 = \sqrt{13} \approx 3.6$.
+
+**Covariance:** multiply the distances pair by pair, add, divide by 2:
+
+$$\frac{(-1)(-3) + (0)(-1) + (1)(4)}{2} = \frac72 = 3.5$$
+
+It is positive: more hours go with higher grades.
+!!!
+
 ## covariance | Centring, and the covariance matrix
 Variance measures spread around the mean, so PCA always starts by **centring** the data at the origin.
 
@@ -303,6 +428,24 @@ $$\Sigma = \frac{1}{n-1}\, \tilde X^T \tilde X$$
 - **Off the diagonal**, $\Sigma_{jl}$: the covariance between features $j$ and $l$.
 
 > **Scale before PCA (remark 5.14).** PCA looks for maximum variance, so it is sensitive to units. If one column is in kilometres (around 1) and another in euros (around 100,000), the euros dominate only because of their scale. With different units, **standardise** each column first: subtract $\mu_j$, divide by $s_j$.
+
+!!! Example: from the data to the covariance matrix
+$$X = \m{1 & 2 \\ 2 & 4 \\ 3 & 9} \qquad \mu = [2, 5]$$
+
+**1. Centre:** subtract 2 from column 1 and 5 from column 2.
+
+$$\tilde X = \m{-1 & -3 \\ 0 & -1 \\ 1 & 4}$$
+
+**2. Multiply** columns with columns:
+
+$$\tilde X^T\tilde X = \m{1 + 0 + 1 & 3 + 0 + 4 \\ 3 + 0 + 4 & 9 + 1 + 16} = \m{2 & 7 \\ 7 & 26}$$
+
+**3. Divide by $n - 1 = 2$:**
+
+$$\Sigma = \m{1 & 3.5 \\ 3.5 & 13}$$
+
+The variances, 1 and 13, are on the diagonal. The covariance, 3.5, is beside it, twice.
+!!!
 
 ## cov-gram | Covariance matrix or Gram matrix?
 **Remark 5.15.** Two products of the same dataset, two different questions:
@@ -318,6 +461,22 @@ $\Sigma$ is always symmetric, and **positive semi-definite**: $u^T \Sigma u \ge 
 $$u^T \Sigma u = \frac{1}{n-1}\, u^T \tilde X^T \tilde X u = \frac{1}{n-1}\, z^T z = \frac{1}{n-1} \norm{\tilde X u}_2^2 \ge 0$$
 
 By the Spectral Theorem, all its eigenvalues are therefore real and non-negative. We sort them, $\lambda_1 \ge \lambda_2 \ge \cdots \ge \lambda_m \ge 0$, and their unit eigenvectors $q^{(1)}, \dots, q^{(m)}$ form an orthonormal basis of $\R^m$.
+
+!!! Example: both, from the same data
+Three students (rows), two features (columns):
+
+$$X = \m{1 & 2 \\ 2 & 4 \\ 3 & 9}$$
+
+**Gram, $3 \times 3$,** student against student:
+
+$$XX^T = \m{5 & 10 & 21 \\ 10 & 20 & 42 \\ 21 & 42 & 90}$$
+
+**Covariance, $2 \times 2$,** feature against feature:
+
+$$\Sigma = \m{1 & 3.5 \\ 3.5 & 13}$$
+
+The size tells you which one you have.
+!!!
 
 ## why-variance | Why eigenvectors maximise variance
 Project every centred point on the line of a unit vector $u$ ($\norm{u}_2 = 1$). By chapter 3, the coordinate of point $i$ is the dot product $z_i = \tilde x^{(i)} u$, so all together
@@ -337,6 +496,24 @@ Since $\norm{u}_2 = 1$, this is the Rayleigh quotient of section 5.4. So we alre
 - And so on, $m$ perpendicular directions in decreasing order of variance.
 
 [[pca]]
+
+!!! Example: try three directions
+$$\Sigma = \m{5 & 3 \\ 3 & 5}$$
+
+The variance along a unit vector $u$ is $u^T\Sigma u$.
+
+**Along the first axis,** $u = \m{1 \\ 0}$: the variance is $5$.
+
+**Along the diagonal,** $u = \frac{1}{\sqrt2}\m{1 \\ 1}$:
+
+$$\Sigma \m{1 \\ 1} = \m{8 \\ 8} \implies u^T\Sigma u = \frac12(8 + 8) = 8$$
+
+**Across it,** $u = \frac{1}{\sqrt2}\m{1 \\ -1}$:
+
+$$\Sigma \m{1 \\ -1} = \m{2 \\ -2} \implies u^T\Sigma u = \frac12(2 + 2) = 2$$
+
+The diagonal wins with 8. It is the eigenvector of the largest eigenvalue, 8, so it is PC1.
+!!!
 
 ## pca-steps | The four steps of PCA
 To reduce $X \in \M{n}{m}$ to $k \le m$ dimensions:
