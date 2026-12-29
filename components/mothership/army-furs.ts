@@ -60,6 +60,15 @@ export const PELTS = {
     lift: 0.55,
     wide: 0.0042,
   },
+  /** The dearest there is: nearly black, with a frost of silver on its ends. */
+  sable: {
+    tones: [C('#050404'), C('#120d0c'), C('#5e544c')],
+    patch: C('#0a0706'),
+    hide: '#120b08',
+    curl: 0,
+    lift: 0.6,
+    wide: 0.0036,
+  },
 } satisfies Record<string, Beast>;
 export type Pelt = keyof typeof PELTS;
 

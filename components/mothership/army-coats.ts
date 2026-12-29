@@ -58,6 +58,8 @@ export interface ArmyCut {
   closed: boolean;
   /** His medals are on it, and no strap across them. */
   medals?: boolean;
+  /** How much further apart its two fronts hang than usual (m). */
+  apart?: number;
   /** Drawn in at the waist by a belt. */
   belted: boolean;
   /** How far it hangs under the waist (m). */
@@ -211,6 +213,18 @@ export const ARMY = {
     bellows: true,
     rolls: false,
     future: false,
+  },
+  /** Not the army's: what a man wears who sells to it. A whole sable, open, so his gold shows. */
+  sable: {
+    stuff: 'suede',
+    dye: { base: '#150d0a', worn: '#33231a', deep: '#080504' },
+    closed: false,
+    apart: 0.045,
+    belted: false,
+    long: 0.72,
+    rolls: false,
+    future: false,
+    fur: { pelt: 'sable', whole: 0.034 },
   },
   /** The professor's: white once, chalk and coffee on it. */
   labcoat: {
@@ -406,12 +420,19 @@ function table(cut: ArmyCut, fine: boolean): Table {
   };
   const edge = (y: number) => {
     if (cut.closed) return 0.02 + 0.3 * ease(y, -0.02, -0.75) + 0.1 * ease(y, 0, -0.1);
-    const gap = mix(0.128, 0.158, ease(y, 0.6, 0.05));
+    const gap = mix(0.128, 0.158, ease(y, 0.6, 0.05)) + (cut.apart ?? 0) * ease(y, 0.6, 0.4);
     // Its corners at the neck stay under a collar of fur.
     const under = cut.fur ? 0.5 * ease(y, 0.44, 0.56) : 0;
     return Math.asin(clamp(gap / Math.max(0.16, wide(y)))) + 0.16 * ease(y, 0, -0.7) + under;
   };
-  const pads = Object.fromEntries(SIDES.map((s) => [s, shoulder(s, true)]));
+  const pads = Object.fromEntries(
+    SIDES.map((s) => {
+      const pad = shoulder(s, true);
+      // Wide open, it ends under the collar, not at the neck.
+      const end = cut.apart ? 0.74 : 1;
+      return [s, (u: number, v: number, off?: number) => pad(u * end, v, off)];
+    }),
+  );
   const both = () => ({ 1: new Cloth(fine), [-1]: new Cloth(fine) }) as Record<Side, Cloth>;
   return {
     cut,
@@ -2085,6 +2106,26 @@ const TRIM: Record<ArmyKind, { cuff: Cuff; sew: (t: Table) => void }> = {
       t.belt.add('metal', box(0.1, 0.066, 0.016).translate(c.x, c.y, c.z), STEEL);
       star(t.belt, V(c.x, c.y, c.z + 0.011), V(0, 0, 1), 0.024);
       for (const side of SIDES) pouch(t, side * 0.72, 0.07, 0.08);
+    },
+  },
+  sable: {
+    cuff: 'plain',
+    sew: (t) => {
+      furBody(t, 0.066);
+      furCollar(t, {
+        low: 0.06,
+        half: [
+          [0.24, 0.5, 0.165],
+          [0.262, 0.58, 0.03],
+          [0.198, 0.645, -0.085],
+          [0, 0.675, -0.145],
+        ],
+        thin: 0.042,
+        thick: 0.084,
+        hairs: 21000,
+        long: 0.04,
+      });
+      furEdges(t, 0.03, 0.075, false);
     },
   },
   cosmonaut: {
