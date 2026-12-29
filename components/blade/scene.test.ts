@@ -23,7 +23,7 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import * as THREE from 'three';
-import { type DuelEvent, hurt, STAGES } from '@/lib/art/blade-duel';
+import { type DuelEvent, hurt, STAGES, strike } from '@/lib/art/blade-duel';
 import { MOUND_HUNT } from '@/lib/art/mound-hunt';
 import { DEFAULT_BUILD } from '@/lib/art/robot-build';
 import { type AlienKind, buildAlien } from '../mound/alien';
@@ -380,6 +380,84 @@ describe('the blade fight, drawn', () => {
       expect(told.at(-1)?.boss).toBe(kind === 'guard' ? null : kind);
       scene.dispose();
     }
+  });
+
+  it('shows a red blow on the floor, balance over a head, combos, and sand as you throw it', () => {
+    const { scene, told, events, run } = make(ECLIPSE);
+    const inside = scene as unknown as {
+      red: { mesh: THREE.Mesh };
+      sand: { count: number };
+      cuts: { count: number };
+    };
+    const heads: ({ x: number; y: number } | null)[] = [];
+    scene.onFoe = (at) => heads.push(at);
+    run(1.3);
+    const d = scene.duel;
+    const f = d.foes[0];
+    const near = () => {
+      f.pos = [d.you.pos[0], d.you.pos[1] - 2.4];
+      f.y = 0;
+      f.vel = [0, 0];
+      f.wait = 99;
+      f.blocked = 0;
+      d.turn = 99;
+    };
+    near();
+    run(DT * 2);
+    expect(heads.at(-1)).not.toBeNull();
+    expect(told.at(-1)).toMatchObject({ balance: 1, theirs: 1, sand: 1 });
+    d.sand = 3;
+    scene.press('pulse');
+    run(0.3);
+    expect(inside.sand.count).toBeGreaterThan(100);
+    run(1);
+    near();
+    scene.press('sand');
+    run(0.3);
+    expect(f.blind).toBeGreaterThan(0);
+    expect(told.at(-1)?.sand).toBe(1);
+    run(1);
+    f.blind = 0;
+    near();
+    strike(d, f, 'hammer', d.you);
+    run(0.1);
+    expect(inside.red.mesh.visible).toBe(true);
+    run(2);
+    expect(inside.red.mesh.visible).toBe(false);
+    for (const keys of [
+      ['strike', 'strike', 'push'],
+      ['strike', 'strike', 'jump', 'strike'],
+      ['strike', 'guard', 'strike'],
+    ] as const) {
+      d.you.life = 100;
+      f.life = 500;
+      f.act = 'free';
+      f.wary = 0;
+      d.lockWait = 99;
+      run(1.8);
+      f.act = 'free';
+      f.float = 0;
+      f.poise = 170;
+      near();
+      d.you.pushWait = 0;
+      let lit = 0;
+      for (const k of keys) {
+        if (k === 'guard') scene.pad = { ...scene.pad, guard: true };
+        else {
+          scene.pad = { ...scene.pad, guard: false };
+          scene.press(k);
+        }
+        f.wait = 99;
+        run(k === 'guard' ? 0.1 : 0.36);
+      }
+      for (let i = 0; i < 110; i++) {
+        run(DT);
+        lit = Math.max(lit, inside.cuts.count);
+      }
+      if (keys[2] !== 'push') expect(lit, keys.join()).toBeGreaterThan(0);
+    }
+    expect(events.filter((e) => e.type === 'combo')).toHaveLength(3);
+    scene.dispose();
   });
 
   it('plays the whole of Eclipse through and starts again', () => {

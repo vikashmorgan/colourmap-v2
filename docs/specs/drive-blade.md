@@ -1,10 +1,11 @@
 # Drive: the light blade fight
 
 Route: `/geometry-field/blade`. Rules: `lib/art/blade-duel.ts`. Moves: `lib/art/blade-moves.ts`.
+What makes it a fight: `lib/art/blade-craft.ts`.
 Sounds: `lib/art/blade-sound.ts`, `components/blade/sound.ts`, `public/sounds/blade`. Drawing:
-`components/blade/{scene,body,rig,fencers,portrait,hands,clear,marks,lizard-man,light,slice,place,arena-place}.ts`. Movement between moves:
+`components/blade/{scene,body,rig,fencers,portrait,hands,clear,marks,lizard-man,light,signs,sand,slice,place,arena-place}.ts`. Movement between moves:
 `lib/art/blade-flow.ts`. Walking: `lib/art/blade-gait.ts`. Places: `lib/art/blade-places.ts`.
-Panel: `components/BladeDuel.tsx`, `components/blade/PlaceMenu.tsx`.
+Panel: `components/BladeDuel.tsx`, `components/blade/FightMarks.tsx`, `components/blade/PlaceMenu.tsx`.
 
 ## Why
 
@@ -52,6 +53,13 @@ kind of attacks, stylish attacks, gestures in between the attacks when you move 
 the square-faced pirates: "they need to have a more orange-red line, neon line for eyes. And we can put them … also
 with the sword fights."
 
+Asked 2026-12-29: "what would make it a really good sword fighting game?"; of a perfect block, a balance bar, clear
+warnings and bosses with a rhythm of their own: "Yes, do that. The balance bar, all your ideas are good"; "more fun
+than realism, so I like that some enemies are not diced in 2 seconds. But at some points in the game we can do
+enemies that are weaker and we just have lots of them and we can just slash and hash"; "You have to remember some
+combinations, and then boom, you have super cool combos … visual beauty, more than anything"; "one controls the
+sand … a pulse as we had … or one that gets them like confused because they have sand in their eyes."
+
 ## Who you fight as
 
 Asked 2026-12-27: "the choose your robot menu should be like the same menu as when you design your robot … You can
@@ -85,7 +93,7 @@ the same round.
   a triple (10.2 m), however quickly you pressed. The turn takes the whole flight and opens out before the floor. Pulling back, the first
   press is a back flip. A cut out of each is its own move: drop cut, wheel cut (goes through a guard),
   comet (lands with a ring that throws everyone near), and out of a back flip, a shot back in.
-- **Guard.** Hold it. Raised at the last moment it turns the blow back and opens them.
+- **Guard.** Hold it. Raised at the last moment it turns the blow back: the perfect block ("The craft of it").
 - **Force.** A push that throws everyone in front.
 - **Hung light** (the new thing). Every cut stays hanging in the air where you made it, up to five, for
   about three seconds. One Force press throws them all at whoever you face. The rival does the same to
@@ -93,6 +101,63 @@ the same round.
 - **The place.** Blows you land fill the ring round the Force button. Full, the push also wakes the
   place you fight in, each its own way. If Eclipse is calling the place on you, your full push takes
   it back.
+
+## The craft of it
+
+Before this, somebody who only tapped Strike won nearly every fight, Eclipse included. Now the weak ones still fall
+to fast tapping, and the bosses are beaten by watching them. All numbers: `lib/art/blade-craft.ts`.
+
+- **The perfect block.** A guard raised at most 0.22 s before the blow lands turns it back: a white star where the
+  blades met, a ring over the floor, a moment held still, and you are free at once to answer. Too early it is still a
+  plain block. Raised again and again at nothing, the moment gets shorter; a blow that meets it makes it whole
+  again. Several in a row burn brighter and sound a step higher each.
+- **Balance.** Everybody with a blade has it, you too: the thin pale line under a life, or over the head of whoever
+  you face. A perfect block, a red blow jumped, sand and your cuts take it. Left alone it comes back, slower the
+  more hurt they are. At nothing they stand open and Finish comes up. On a boss that takes its life down to the next
+  third; in the last third it is the end of it. Yours at nothing: you reel for a moment.
+- **Warnings.** A glint on their blade says: block now. A blow that no guard holds glows red as it loads, has one
+  sound of its own, and fills a red circle on the floor; when the circle is full it lands. Jump it, and they lose
+  balance for having put everything into it. The ring round the Guard or Jump button closes as the blow comes.
+- **Phrases.** Each boss says the same few things with its blade, in turn, so you can learn them, and says new ones
+  at two thirds and one third of its life. The Regent dances one, two … three. Hask sets you up with a slow cut and
+  brings the hammer. Eclipse mixes what both taught you.
+- **Bosses answer.** After two of your cuts stopped in a row a boss turns the next one back, and it is its turn. The
+  same combo twice within nine seconds is turned back too.
+
+### Combos
+
+The Combos button shows them, and the fight waits while you read. Each press within 0.95 s of the last.
+
+| Name | Press | What you see |
+| --- | --- | --- |
+| Moonrise | Strike, Strike, Jump, Strike | They go up with you, guard or no guard, in a circle of light; then you come down in a pillar of it |
+| Cyclone | Strike, Strike, Force | Three turns, low, level and high, a ring of light at each, and everyone near is thrown |
+| Silent Cut | Strike, Guard, Strike | You walk through them and stand still behind; then a star of long cuts opens where they are |
+
+The name is written over the fight as it goes off, and the camera goes aside to show it. Nobody breaks out of the
+middle of one.
+
+### Sand
+
+For now in every arena, to try; in the story it is to be something you learn. Not in the mounds or the tower. You
+hold up to three handfuls and begin with one; a perfect block or a red blow jumped gives you another.
+
+- **Pulse.** A wave of sand out of the floor, all round you: whoever is within 6 m is thrown and loses balance.
+- **Sand.** A handful into the eyes of whoever is in front, up to 7 m: for 4.5 s (a boss 2.4 s) they swing at
+  whoever is near, each other too, and cannot guard.
+
+### Measured
+
+Forty fights each of four simulated players, won:
+
+| Player | The Regent | Captain Hask | Eclipse |
+| --- | --- | --- | --- |
+| Only taps Strike (before: 95 to 100% everywhere) | 50% | 45% | 15% |
+| Taps Guard and Strike in turn | 0% | 0% | 0% |
+| Hides behind the guard | 10% | 0% | 0% |
+| Answers what it sees, with a human's hand and some misses | 78% | 100% | 80% |
+
+The crabs, lizard men and lances still fall to anyone who keeps cutting.
 
 ## Where you fight
 
@@ -144,9 +209,9 @@ line of orange-red neon for eyes.
 ## Buttons that come up
 
 They come up over whoever they are about: Finish (a broken guard: one leaping last cut),
-Tap tap (blades locked: the faster hand wins), Jump (a push is coming), Guard (a blow is coming), Push
+Tap tap (blades locked: the faster hand wins), Jump (a push or a red blow is coming), Guard (a blow is coming), Push
 (three or more cuts hang). The same button below lights up with it. No other words in the fight but
-the name of who comes.
+the name of who comes and the name of a combo.
 
 Crabs fall in two in two light cuts or one heavy one, along the line the blade ran; the cut faces glow
 and cool. Guards and Eclipse are cut in two as well. No blood.
@@ -347,9 +412,9 @@ it decides in the end: the numbers are `MOVES` in `lib/art/blade-moves.ts`.
 
 ## Controls
 
-Phone: left thumb walks, right thumb has Strike, Jump, Guard and Force. Keys
+Phone: left thumb walks, right thumb has Strike, Jump, Guard and Force, and above them Pulse and Sand. Keys
 (2026-12-27, changeable: `docs/specs/drive-keys.md`): WASD or arrows, E, J or Enter strike, Space jump, Shift or K guard,
-F or L Force. Ways in: LIGHT BLADE FIGHT in the space menu,
+F or L Force, Q Pulse, R Sand. Ways in: LIGHT BLADE FIGHT in the space menu,
 and "Draw your light blade" in the pirates' ball room.
 
 ## Rules
@@ -362,4 +427,5 @@ and "Draw your light blade" in the pirates' ball room.
 
 ## Not yet
 
+- The sand wall and the sandstorm, learning powers in the story, rounds with a real crowd, boxing.
 - Playing it offline.

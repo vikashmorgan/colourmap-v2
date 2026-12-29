@@ -350,7 +350,7 @@ function start(d: Duel, f: Fighter, act: Fighter['act'], turn: number) {
   set(f, act);
   f.struck = false;
   d.turn = turn;
-  d.events.push({ type: 'tell', id: f.id });
+  d.events.push({ type: 'tell', id: f.id, red: false });
 }
 
 /** It keeps its distance, puts the rifle to its cheek, and shoots; up close it is only thin. */

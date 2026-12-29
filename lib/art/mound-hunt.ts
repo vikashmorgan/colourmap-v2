@@ -338,7 +338,7 @@ export function stepAlien(d: Duel, f: Fighter, dt: number) {
         f.struck = false;
         f.pushWait = QUEEN_SLAM;
         d.turn = 1.1;
-        d.events.push({ type: 'tell', id: f.id });
+        d.events.push({ type: 'tell', id: f.id, red: false });
       } else if (gap < near && ready) {
         set(f, 'snap');
         f.struck = false;
@@ -349,7 +349,7 @@ export function stepAlien(d: Duel, f: Fighter, dt: number) {
         f.struck = false;
         f.wait = 2.6 + d.rand() * 1.8;
         d.turn = 0.8;
-        d.events.push({ type: 'tell', id: f.id });
+        d.events.push({ type: 'tell', id: f.id, red: false });
       } else if (kind === 'mason' && f.wait <= 0 && canBuild(d)) {
         const id = d.nextId++;
         d.buds.push({ id, pos: site(d, f), grown: 0 });

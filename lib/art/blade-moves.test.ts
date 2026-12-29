@@ -85,6 +85,7 @@ describe('light blade moves', () => {
       'back',
       'finish',
       'vault',
+      'moonfall',
       'pounce',
     ]);
   });
