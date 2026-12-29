@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ball } from '@/components/dali/solids';
 import { Smith, V } from '@/components/tower/smith';
 import { jackHead, leaves, scute } from './head';
+import { JACK } from './skin';
 
 describe("Crocodile Jack's head", () => {
   const m = new Smith(0.4);
@@ -18,6 +19,20 @@ describe("Crocodile Jack's head", () => {
   it('is the same on both sides', () => {
     const b = g.boundingBox as THREE.Box3;
     expect(b.max.x + b.min.x).toBeCloseTo(0, 1);
+  });
+
+  it('takes off his glasses and puts out his tongue when he is bare', () => {
+    const kinds = (bare: boolean) => {
+      const one = new Smith(0.4);
+      jackHead(one, 0.03, bare);
+      const look = one.finish().getAttribute('aLook');
+      return new Set(Array.from({ length: look.count }, (_, i) => look.getX(i)));
+    };
+    const [worn, bare] = [kinds(false), kinds(true)];
+    for (const k of [JACK.iris.paint, JACK.tongue.paint]) {
+      expect(worn.has(k)).toBe(false);
+      expect(bare.has(k)).toBe(true);
+    }
   });
 
   it('finds where a line leaves a solid', () => {

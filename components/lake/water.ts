@@ -10,7 +10,7 @@ import { DECK, HOUSE, REACH, sandAt, shoreAt } from '@/lib/art/jack-lake';
 import type { Clock } from './house';
 
 /** Only the noise itself: a sky has no bumps. */
-const PLAIN = NOISE.replace(/vec3 bumped[\s\S]*$/, '');
+export const PLAIN = NOISE.replace(/vec3 bumped[\s\S]*$/, '');
 const n1 = (v: number) => v.toFixed(2);
 /** The way to the moon, low over the far shore. */
 export const MOON = new THREE.Vector3(-0.3, 0.34, -0.89).normalize();
@@ -98,7 +98,14 @@ export function lakeWater(clock: Clock): THREE.Mesh {
         gl_FragColor = vec4(mix(c, m, fr * 0.9), max(deep, fr * smoothstep(0.0, 1.0, vS)));
       }`,
   });
-  const geo = new THREE.CircleGeometry(1, 96, 0, Math.PI * 2);
+  const m = new THREE.Mesh(lakeSheet(), mat);
+  m.renderOrder = 4;
+  m.name = 'water';
+  return m;
+}
+
+/** The lake's face as a flat sheet that knows how far off its shore is. */
+export function lakeSheet(): THREE.BufferGeometry {
   // Rings, so that the shore is known close to it.
   const [rings, seg] = [24, 120];
   const at: number[] = [];
@@ -116,15 +123,11 @@ export function lakeWater(clock: Clock): THREE.Mesh {
         index.push(c, c + 1, c + seg + 1, c + 1, c + seg + 2, c + seg + 1);
       }
     }
-  geo.dispose();
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
   g.setAttribute('aShore', new THREE.Float32BufferAttribute(shore, 1));
   g.setIndex(index);
-  const m = new THREE.Mesh(g, mat);
-  m.renderOrder = 4;
-  m.name = 'water';
-  return m;
+  return g;
 }
 
 /** The sand round the lake, and its bed. */

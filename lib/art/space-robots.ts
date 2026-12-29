@@ -153,6 +153,12 @@ export const PLACES: Place[] = [
     line: 'A plate of pasta across from the Boss',
     picture: picture('mafia-restaurant'),
   },
+  {
+    href: '/jacks-lake/yoga',
+    name: 'Jack’s yoga',
+    line: 'Morning on the roof over his lake',
+    picture: picture('jack-yoga'),
+  },
 ];
 
 /**
