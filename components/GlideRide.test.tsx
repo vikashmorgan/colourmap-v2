@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GlideStatus } from '@/components/ride/glide-scene';
+import type { ShipStatus } from '@/components/ride/ship-scene';
 
 class FakeScene {
   static made: FakeScene[] = [];
@@ -19,7 +20,21 @@ class FakeScene {
     FakeScene.made.push(this);
   }
 }
+/** The ship has no dash: its boost is held. */
+class FakeShip {
+  static made: FakeShip[] = [];
+  pad = { x: 0, y: 0, boost: false, fire: false };
+  onStatus: (s: ShipStatus) => void = () => {};
+  start = vi.fn();
+  resize = vi.fn();
+  dispose = vi.fn();
+  constructor() {
+    if (FakeScene.broken) throw new Error('no WebGL');
+    FakeShip.made.push(this);
+  }
+}
 vi.mock('@/components/ride/glide-scene', () => ({ GlideScene: FakeScene }));
+vi.mock('@/components/ride/ship-scene', () => ({ ShipScene: FakeShip }));
 vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 vi.mock('@/components/ride/land-of', () => ({
   landOf: async (roam: boolean) => () => (roam ? 'mars' : 'dunes'),
@@ -40,6 +55,7 @@ async function mount() {
 }
 beforeEach(() => {
   FakeScene.made = [];
+  FakeShip.made = [];
   FakeScene.broken = false;
 });
 afterEach(cleanup);
@@ -85,6 +101,26 @@ describe('GlideRide', () => {
     act(() => s.onStatus({ speed: 128, ready: false, dashing: false }));
     expect(screen.getByTestId('speed').textContent).toBe('128 km/h');
     expect((screen.getByTestId('dash') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('your ship: boost and fire are held, with the keys or with a thumb', async () => {
+    render(<GlideRide on="ship" begin={begin} />);
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    const [s] = FakeShip.made;
+    fireEvent.keyDown(window, { code: 'KeyW', key: 'w' });
+    fireEvent.keyDown(window, { code: 'ShiftLeft', key: 'Shift' });
+    fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+    expect(s.pad).toEqual({ x: 0, y: 1, boost: true, fire: true });
+    fireEvent.blur(window);
+    expect(s.pad).toEqual({ x: 0, y: 0, boost: false, fire: false });
+    fireEvent.pointerDown(screen.getByTestId('boost'), { pointerId: 1 });
+    fireEvent.pointerDown(screen.getByTestId('fire'), { pointerId: 2 });
+    expect(s.pad).toMatchObject({ boost: true, fire: true });
+    fireEvent.pointerUp(screen.getByTestId('fire'), { pointerId: 2 });
+    expect(s.pad).toMatchObject({ boost: true, fire: false });
+    act(() => s.onStatus({ speed: 3240, height: 850, boosting: true }));
+    expect(screen.getByTestId('speed').textContent).toBe('3240 km/h850 m up');
+    expect(screen.queryByTestId('climb')).toBeNull();
   });
 
   it('says so without a graphics card, and tidies up when you leave', async () => {

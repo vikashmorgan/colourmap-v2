@@ -24,7 +24,6 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import { type GlideEvent, type GliderId, STILL } from '@/lib/art/glide';
-import { parseSpaceDesign } from '@/lib/art/space-design';
 import { GlideScene, type GlideStatus } from './glide-scene';
 import type { RideWorld } from './world';
 
@@ -50,7 +49,6 @@ function open(on: GliderId) {
     world: flat(),
     autoplay: false,
     who: 'yellow',
-    design: parseSpaceDesign(null),
   });
 }
 const run = (secs: number, pad = {}) => {
@@ -63,7 +61,7 @@ const behind = () => {
   return -(d.x * Math.sin(s.glider.yaw) + d.z * Math.cos(s.glider.yaw));
 };
 
-describe.each(['megalodon', 'seahorse', 'ship'] as const)('the %s over Mars, drawn', (on) => {
+describe.each(['megalodon', 'seahorse'] as const)('the %s over Mars, drawn', (on) => {
   it('starts at your spot, flies where it goes, and is followed from behind', () => {
     open(on);
     expect(s.view.group.position.x).toBeCloseTo(40);
@@ -80,7 +78,7 @@ describe.each(['megalodon', 'seahorse', 'ship'] as const)('the %s over Mars, dra
 });
 
 it('tells the page its speed, and that a dash needs a rest', () => {
-  open('ship');
+  open('megalodon');
   const statuses: GlideStatus[] = [];
   const events: GlideEvent[] = [];
   s.onStatus = (x) => statuses.push(x);

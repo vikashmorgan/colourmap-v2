@@ -153,6 +153,15 @@ export const GAME_KEYS = {
       { id: 'dash', label: 'Dash', hint: 'dash', key: 'ShiftLeft' },
     ],
   },
+  roamShip: {
+    move: 'steer',
+    actions: [
+      ...moves('Climb', 'Dive', 'Turn left', 'Turn right'),
+      { id: 'fire', label: 'Fire', hint: 'fire', key: 'Space' },
+      { id: 'boost', label: 'Boost, for as long as you hold it', hint: 'boost', key: 'ShiftLeft' },
+    ],
+    note: 'It flies by itself and keeps its height. The longer you boost, the faster it goes.',
+  },
   ship: {
     move: 'walk',
     actions: [

@@ -1,13 +1,13 @@
 /**
- * What flies low over Mars in free roam: the golden megalodon, the seahorse and your ship
- * (docs/specs/drive-free-roam.md). Pure rules: no three.js. Each keeps its own height over the
+ * What flies low over Mars in free roam: the golden megalodon and the seahorse
+ * (docs/specs/drive-free-roam.md). Your ship has its own rules (roam-ship.ts). Pure: no three.js. Each keeps its own height over the
  * ground, sees a hill coming and is over it in time, goes round what stands in its way, and climbs
  * for as long as you hold Climb. Let go and it comes down to its height again.
  */
 
 import type { Land, Vec2 } from './lizard-ride';
 
-export type GliderId = 'megalodon' | 'seahorse' | 'ship';
+export type GliderId = 'megalodon' | 'seahorse';
 
 export interface GlideFeel {
   /** Metres a second: going, and dashing. */
@@ -25,7 +25,6 @@ export interface GlideFeel {
 export const GLIDERS: Record<GliderId, GlideFeel> = {
   megalodon: { cruise: 36, dash: 78, pull: 1.1, turn: 0.85, float: 6.5, wide: 4 },
   seahorse: { cruise: 24, dash: 46, pull: 1.8, turn: 1.4, float: 4.2, wide: 1.6 },
-  ship: { cruise: 72, dash: 150, pull: 1.3, turn: 0.95, float: 7, wide: 4 },
 };
 
 /** How high over its own height it climbs, and how fast it goes up and comes down (m, m/s). */

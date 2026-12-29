@@ -49,7 +49,7 @@ export const ROAM_RIDES = [
   {
     id: 'ship',
     name: 'Your ship',
-    line: 'Low and fast over the land',
+    line: 'Endless boost, over all of Mars',
     picture: picture('rides', 'ship'),
   },
   { id: 'foot', name: 'On foot', line: 'Just your robot', picture: picture('rides', 'foot') },

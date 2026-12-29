@@ -25,6 +25,7 @@ import type { Land } from '@/lib/art/lizard-ride';
 import { cactusPosts, DUNE_CACTI } from '@/lib/art/mars-cacti';
 import { DUNE_KETTLES } from '@/lib/art/mars-eagles';
 import { greenAt, nightAt } from '@/lib/art/mars-night';
+import type { Sky } from '@/lib/art/roam-sky';
 import { MARS_GROUND } from '@/lib/art/space';
 import { worldTime } from '@/lib/art/super-clock';
 import { Ground, gullySand } from './ground';
@@ -32,6 +33,8 @@ import { Ground, gullySand } from './ground';
 export interface RideWorld {
   group: THREE.Group;
   land: Land;
+  /** The air a ship flies in; left out, there is only the ground to mind. */
+  sky?: Sky;
   ground: Ground;
   update(t: number, camera: THREE.Camera): void;
 }

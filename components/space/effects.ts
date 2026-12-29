@@ -415,7 +415,7 @@ export class Streaks {
     }
   }
 
-  update(you: Craft, dt: number) {
+  update(you: Pick<Craft, 'alive' | 'speed' | 'yaw' | 'pitch' | 'pos'>, dt: number) {
     const k = you.alive ? streakStrength(you.speed) : 0;
     const m = this.mesh.material as THREE.MeshBasicMaterial;
     m.opacity = k * 0.45;

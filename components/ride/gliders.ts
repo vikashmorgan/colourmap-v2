@@ -1,5 +1,5 @@
 /**
- * The bodies of what flies low over Mars in free roam (docs/specs/drive-free-roam.md): the golden
+ * The bodies of what flies over Mars in free roam (docs/specs/drive-free-roam.md): the golden
  * megalodon and the seahorse with you on their backs, and your own ship.
  */
 
@@ -16,6 +16,9 @@ import type { MainCharacter } from '@/lib/art/main-character';
 import type { SpaceDesign } from '@/lib/art/space-design';
 import { buildMegalodon } from './megalodon';
 import { buildSeahorse, REIN, SEAT } from './seahorse';
+
+/** Everything that flies in free roam: your ship goes by its own rules (roam-ship.ts). */
+export type FlyerId = GliderId | 'ship';
 
 export interface GliderPose {
   t: number;
@@ -134,10 +137,10 @@ function ship({ env, design, parts }: GliderKit): GliderView {
   };
 }
 
-const MAKE: Record<GliderId, (kit: GliderKit) => GliderView> = { megalodon, seahorse, ship };
+const MAKE: Record<FlyerId, (kit: GliderKit) => GliderView> = { megalodon, seahorse, ship };
 
 /** Built, in the Mars air with its gold rim, and with a shadow. */
-export function buildGlider(id: GliderId, kit: GliderKit): GliderView {
+export function buildGlider(id: FlyerId, kit: GliderKit): GliderView {
   const view = MAKE[id](kit);
   view.group.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
