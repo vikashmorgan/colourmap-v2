@@ -182,8 +182,8 @@ export const GRAVITY = 25;
 /** How high one flip takes you, and two, and three, wherever you were when you pressed (m). */
 export const FLIP_TOP = [4.6, 7.6, 10.2];
 /** A flip's slowest and fastest turn (rad/s), and how long before the floor it is over (s). */
-export const FLIP_SPIN = [7, 14];
-const FLIP_OPEN = 0.3;
+export const FLIP_SPIN = [5.6, 14];
+const FLIP_OPEN = 0.22;
 /** A press this early still counts once you are free (s). */
 export const BUFFER = 0.3;
 /** A broken guard stays open this long; the rival's last one until you end it. */
@@ -1354,6 +1354,8 @@ function land(d: Duel, f: Fighter) {
     d.events.push({ type: 'burst', id: f.id, pos: f.pos, r: m.burst || 2.4 });
   if (landed && isFinish(f.move)) slowDown(d, 0.9, 0.22);
   else if (landed && GREAT.has(f.move)) slowDown(d, 0.55, 0.3);
+  // The leg stays out there a moment, to be seen.
+  else if (landed && isKick(f.move)) slowDown(d, 0.45, 0.35);
 }
 
 /** The last blow of each combo. */
@@ -2237,11 +2239,12 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
     if (danger && !blind) {
       f.read = d.strikes;
       const roll = d.rand();
-      if (leaps && fromAir(you.move) && you.y > AIR.high && d.airWait <= 0 && roll < 0.55) {
+      const over = fromAir(you.move) && !isKick(you.move);
+      if (leaps && over && you.y > AIR.high && d.airWait <= 0 && roll < 0.55) {
         // Up to meet you.
         f.vel = [to[0] * 2, to[1] * 2];
         jump(d, f, false);
-      } else if (leaps && fromAir(you.move) && roll < 0.65) jump(d, f, true);
+      } else if (leaps && over && roll < 0.65) jump(d, f, true);
       else if (roll < (style?.guard ?? (lanced(f) ? 0.62 : 0.45)) + f.taken * 0.15) {
         set(f, 'guard');
         f.hold = 0.5;
@@ -2409,11 +2412,17 @@ const HOP: Partial<Record<MoveId, number>> = {
   finish: 2.7,
   vault: 3.3,
   comet: 1.3,
+  wheel: 0.9,
   moonfall: 1.6,
   back: 0,
-  flykick: 1.3,
+  flykick: 1.7,
   pounce: 2.6,
 };
+/** The cuts out of a front flip. */
+const fromAFlip = (id: MoveId) => id === 'wheel' || id === 'comet' || id === 'moonfall';
+/** From 0 to 1, leaving at one pace and arriving at another. */
+const carryOn = (u: number, leave: number, arrive: number) =>
+  u * (leave + u * (3 - 2 * leave - arrive + u * (leave + arrive - 2)));
 /** The part of a pounce spent going down into the knees first. */
 const CROUCH = 0.2;
 /** And the part of it in which it still aims. */
@@ -2450,8 +2459,8 @@ function stepStrike(d: Duel, f: Fighter, dt: number) {
       if (gapOf(f, foe) > 0.4) f.yaw = yawOf(to);
       f.to = keepIn(d, [foe.pos[0] - to[0] * back, foe.pos[1] - to[1] * back]);
     }
-    if (isKick(f.move) && foe && u < 0.9) {
-      // Wherever they back off to, the foot goes with them: the way there is drawn again from here.
+    if ((isKick(f.move) || (f.id === 0 && fromAFlip(f.move))) && foe && u < 0.9) {
+      // Wherever they back off to, you go with them: the way there is drawn again from here.
       const done = smooth(clamp((f.t - dt) / m.hit, 0, 1));
       const to = toward(f, foe);
       const room = clamp(gapOf(f, foe) - m.gap, -0.4, m.carry);
@@ -2474,7 +2483,12 @@ function stepStrike(d: Duel, f: Fighter, dt: number) {
       const up = f.move === 'pounce' ? clamp((u - CROUCH) / (1 - CROUCH), 0, 1) : u;
       f.y = Math.max(0, f.y0 * (1 - fall) + hop * 4 * up * (1 - up));
       const over = clamp(u / (f.move === 'back' ? 0.4 : 0.94), 0, 1);
-      f.spin = f.spin0 + (f.spin1 - f.spin0) * (over * 0.75 + over * over * 0.25);
+      const way = f.spin1 - f.spin0;
+      if (fromAFlip(f.move)) {
+        // Goes on as fast as the flip was turning, so nothing jerks, and is unhurried as the feet come under.
+        const flow = clamp((f.spinRate * m.hit * 0.94) / Math.max(0.5, Math.abs(way)), 0.5, 2.2);
+        f.spin = f.spin0 + way * carryOn(over, flow, 0.3);
+      } else f.spin = f.spin0 + way * (over * 0.75 + over * over * 0.25);
     }
     if (f.t >= m.hit) {
       f.struck = true;

@@ -81,8 +81,10 @@ export type Why = 'balance' | 'blocked' | 'weak';
 /** The special moves, in turn; what each needs: how near and far they may be (m), and a body to kick. */
 export const SPECIALS: { move: MoveId; from: number; to: number; kick: boolean }[] = [
   { move: 'kick', from: 0, to: 4.6, kick: true },
+  { move: 'roundhouse', from: 0, to: 4.6, kick: true },
   { move: 'quiet', from: 0, to: 99, kick: false },
   { move: 'heel', from: 0, to: 4.6, kick: true },
+  { move: 'axe', from: 0, to: 4.6, kick: true },
   { move: 'cyclone', from: 0, to: 4.6, kick: false },
   { move: 'flykick', from: 3, to: 99, kick: true },
 ];

@@ -229,6 +229,8 @@ export class DuelScene {
   private below = new Streaks(24);
   private sparkle = new Streaks(620);
   private sparks = new Sparks(560);
+  /** White gold behind your foot while a kick runs. */
+  private streak = new Trail(LIGHT.mine);
   private cuts = new Cuts();
   private red = new RedFloor();
   private sand: Sand;
@@ -315,6 +317,8 @@ export class DuelScene {
     }
     this.flash.renderOrder = 7;
     this.sand.points.renderOrder = 4;
+    this.streak.mesh.renderOrder = 5;
+    this.field.add(this.streak.mesh);
     this.field.add(this.rings.group, this.flash, this.red.mesh, this.sand.points);
     this.fine = opts.fine ?? true;
     const you = opts.you ? yourFencer(opts.you, this.env, this.fine) : null;
@@ -560,6 +564,11 @@ export class DuelScene {
       body.edges.forEach((e, i) => {
         fist.trails[i]?.push(e.base, e.tip, w, body.lit[i] > 0.5);
       });
+      if (f.id === 0) {
+        const leg = body.leg();
+        if (leg) this.streak.push(leg.base, leg.tip, w, f.act === 'strike' && isKick(f.move));
+        else this.streak.push(body.group.position, body.group.position, w, false);
+      }
       if (f.act === 'strike') fist.sweep.add(body.edges[0].base, body.edges[0].tip);
       const tip = body.edges[0].tip;
       const s = this.speeds.get(f.id);
@@ -661,9 +670,12 @@ export class DuelScene {
     const d = this.duel;
     switch (e.type) {
       case 'swing': {
-        // A kick leaves no light behind.
+        // A kick has a streak of its own, behind the foot.
         if (!isKick(e.move)) this.fists.get(e.id)?.sweep.start();
-        if (e.id === 0 && (e.move === 'dash' || e.move === 'comet' || isFinish(e.move)))
+        if (
+          e.id === 0 &&
+          (e.move === 'dash' || e.move === 'comet' || isFinish(e.move) || isKick(e.move))
+        )
           this.kick = 1;
         break;
       }

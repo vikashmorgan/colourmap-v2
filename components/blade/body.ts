@@ -970,7 +970,8 @@ export class DuelBody {
     this.dizzy += ((f.drunk > 0 ? 1 : 0) - this.dizzy) * (1 - Math.exp(-6 * dt));
     this.head.rotation.set(
       -bow * 0.78 + curl * 0.9 + ride.nod * floor + this.dizzy * 0.3 * Math.sin(this.t * 1.9),
-      twist * 0.9,
+      // Side on, or with the back to them, he looks over his shoulder.
+      twist * 0.9 + this.boot[3] * Math.max(-1.1, Math.min(1.1, Math.sin(p.turn) * 1.1)),
       tip * 0.7 - ride.tilt * floor - this.dizzy * 0.42 * Math.sin(this.t * 2.6 - 0.9),
     );
     this.head.position.z = ride.poke * floor;
@@ -1229,6 +1230,17 @@ export class DuelBody {
 
   /** The kicking foot: it leaves the floor and comes back to it, whatever breaks the kick off. */
   private boot: Kick = [0.12, -0.5, 0.2, 0];
+  private kicking: Edge = { base: v(), tip: v() };
+
+  /** The lower half of the kicking leg, in the arena's metres; null while both feet have the floor. */
+  leg(): Edge | null {
+    if (this.boot[3] < 0.5) return null;
+    const m = this.home().clone().multiply(this.inner.matrixWorld);
+    return {
+      base: this.kicking.base.clone().applyMatrix4(m),
+      tip: this.kicking.tip.clone().applyMatrix4(m),
+    };
+  }
 
   private placeLegs(p: Pose, hips: THREE.Vector3, dt: number) {
     const on = p.kick?.[3] ?? 0;
@@ -1254,9 +1266,13 @@ export class DuelBody {
         const [right, high, ahead, on] = this.boot;
         foot.lerp(v(-right, high, ahead).multiplyScalar(k).add(hips), on);
         // Knee up to go forward; behind the back it stays below, and the heel leads.
-        pole.lerp(ahead < 0 ? v(0, -0.9, 0.4) : v(-0.1, 0.8, 0.6), on);
-        flat.x += ((ahead < 0 ? 1.35 : -1.05 * Math.min(1, ahead)) - flat.x) * on;
+        const behind = ahead < -0.15;
+        pole.lerp(behind ? v(0, -0.9, 0.4) : v(-0.1, 0.8, 0.6), on);
+        flat.x += ((behind ? 1.35 : -1.05 * Math.max(0, Math.min(1, ahead))) - flat.x) * on;
         flat.y *= 1 - on;
+        // Out to the side it is the edge of the foot that arrives.
+        flat.z = -1.35 * Math.max(0, Math.min(1, right)) * on;
+        this.kicking = { base: foot.clone().lerp(hip, 0.42), tip: foot.clone() };
       }
       if (this.rig) {
         this.rig.leg(i, foot, pole, new THREE.Quaternion().setFromEuler(flat), this.hips);

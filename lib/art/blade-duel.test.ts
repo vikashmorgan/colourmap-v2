@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCK, JUMP_CALL, SAND, SPECIAL } from './blade-craft';
+import { BLOCK, JUMP_CALL, SAND, SPECIAL, SPECIALS } from './blade-craft';
 import {
   AIR,
   BODIES,
@@ -198,6 +198,25 @@ describe('jumping', () => {
     expect(seen).toContainEqual({ type: 'swing', id: 0, move });
     expect(has(seen, 'hit')).toBe(true);
     expect(d.you.y).toBe(0);
+  });
+
+  it('goes from the flip into the cut without a jerk, and takes its time', () => {
+    const { d } = facing('guard', 4);
+    tap(d, 'jump', 0.3);
+    tap(d, 'jump', 0.25);
+    press(d, 'strike');
+    let [spin, rate] = [d.you.spin, d.you.spinRate];
+    let turned = 0;
+    for (let i = 0; i < 200 && !(d.you.act === 'strike' && d.you.struck); i++) {
+      stepDuel(d, pad(), DT);
+      if (d.you.act !== 'strike' || d.you.struck) continue;
+      const now = (d.you.spin - spin) / DT;
+      expect(now).toBeLessThan(13);
+      expect(Math.abs(now - rate)).toBeLessThan(3.5);
+      [spin, rate] = [d.you.spin, now];
+      turned += DT;
+    }
+    expect(turned).toBeGreaterThan(0.6);
   });
 
   it('shoots back in out of a back flip', () => {
@@ -1293,6 +1312,18 @@ describe('the special button', () => {
     tap(d, 'special', 0.8);
     expect(f.life).toBeLessThan(life);
     expect(f.act).toBe('reel');
+  });
+
+  it('is not leapt over, whatever the dice say', () => {
+    const { d, f } = facing('rival');
+    d.rand = () => 0;
+    d.special = { foe: f.id, why: 'weak', left: 4 };
+    d.specials = SPECIALS.findIndex((s) => s.move === 'flykick');
+    f.pos = [d.you.pos[0], d.you.pos[1] - 5];
+    const seen = tap(d, 'special', MOVES.flykick.hit + 0.1);
+    expect(kicks(seen)).toEqual(['flykick']);
+    expect(seen.some((e) => e.type === 'jump' && e.id === f.id)).toBe(false);
+    expect(seen.some((e) => e.type === 'hit' && e.by === 0)).toBe(true);
   });
 
   it('is never broken off by the blow it answers', () => {

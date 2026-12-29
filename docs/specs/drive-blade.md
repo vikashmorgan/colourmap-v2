@@ -144,11 +144,23 @@ One more button, **Special** (X), that is only there when there is something to 
 It is calm on purpose. It fades in at its own place by the other buttons, stays 4 s whatever else goes on, and then is
 gone for at least 5 s. While it is up nobody starts anything new on you. Missing it costs nothing.
 
-What it does is another move each time, never the same twice running: a front kick, a turning back kick, a flying kick
-from 3 m or more, the Silent Cut or the Cyclone. After a blow you stopped it is always a kick. A kick goes in under a
-guard, follows whoever backs away, throws them far and takes 70 to 84 of what holds their guard, so it often leaves
+What it does is another move each time, never the same twice running: a kick, the Silent Cut or the Cyclone. After a blow you stopped it is always a kick. A kick goes in under a
+guard, follows whoever backs away, throws them far and takes 70 to 90 of what holds their guard, so it often leaves
 them staggering. A foot cuts nobody in two: it leaves whoever it beats on their knees, for the blade. Crabs and other
 beasts are not kicked; they get the blade.
+
+The kicks are after taekwondo. Asked 2026-12-29: "makes the kicks more kung fu, more accentuated. They're really good,
+but you can make them more accentuated, or like taekwondo kicks". Five of them:
+
+- **Side kick**: side on, the knee to the chest, the foot out higher than the belt, the body tipped far away from it.
+- **Roundhouse**: the leg comes round at the height of the head and takes them once round with it.
+- **Axe kick**: the leg straight up past their own face, a breath up there, and down.
+- **Spinning back kick**: round on the front foot, the back turned, and the heel comes up out of nowhere.
+- **Flying side kick**, from 3 m or more: high, the other leg folded, the whole body lying along the leg.
+
+Each comes up slowly enough to read, snaps out, and is held: the world slows for a moment as the foot lands. White
+gold light runs behind the foot, and the blade is carried across the chest, so that nothing is in front of the leg.
+Nobody leaps out of the way of one.
 
 ### Combos
 
@@ -187,7 +199,7 @@ The crabs, lizard men and lances still fall to anyone who keeps cutting.
 
 With the special button (thirty fights each, simpler players than above): it comes up four to six times a minute and
 stays until it is used or its 4 s are over. Using it wins more: somebody who only taps Strike beats the Regent 63% of
-the time, Hask 53% and Eclipse 10%, about as before; a clumsy player who blocks goes from 73% to 87% against Hask.
+the time, Hask 67% and Eclipse 10%; a clumsy player who blocks goes from 67% to 80% against the Regent.
 
 ## Where you fight
 
@@ -384,11 +396,15 @@ in none after, and in the other's in 241 before and 11 after, never deeper than 
 - **Running** with nobody near, the blade trails low behind in one hand and the other arm swings.
 - **The spine bends** at the waist: hips and chest are two parts. The hips begin every cut and the
   shoulders follow; the weight goes over the front foot.
-- **Flips.** Each number its own shape. One: long and open, an arc over the top, arms wide. Two: folded, the
+- **Flips.** Each number its own shape. One: long and open, one leg ahead and one trailing, arms wide. Two: folded, the
   blade out to one side so it draws the circle. Three: a ball, the blade held in front of the shins, a wheel
   of light. All open out to land, and from two on the floor answers with a ring. Out of a double or triple
   flip you come down on one knee, a hand on the floor, the blade swept out behind, unless you cut or walk
   on.
+- **Cutting out of a front flip.** Asked 2026-12-29: "that trick where he does a front flip and attacks seems a bit
+  like accelerated or small, very narrow … a bit too condensed … make it a bit more clean … a bit more fluid." The cut
+  goes on turning at the pace the flip had, takes about three quarters of a second, stays as open as the flip, and
+  comes down on whoever it is for, wherever they step.
 
 ## Marks of light
 

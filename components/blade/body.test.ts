@@ -263,14 +263,20 @@ describe('the fighters’ bodies', () => {
     };
     for (let i = 0; i < 40; i++) b.update(you, DT, 2);
     const floor = foot();
+    expect(b.leg()).toBeNull();
     Object.assign(you, { act: 'strike', move: 'kick', t: 0 });
     for (; you.t < MOVES.kick.hit; you.t += DT) b.update(you, DT, 2);
     expect(foot()).toBeGreaterThan(floor + 0.7);
+    // The streak behind it runs from the knee to the foot.
+    const leg = b.leg();
+    expect(leg?.tip.y).toBeGreaterThan(0.7);
+    expect(leg?.tip.distanceTo(leg.base)).toBeGreaterThan(0.3);
     // Broken off in the middle, it comes down in a moment, but not at once.
     Object.assign(you, { act: 'free', t: 0, stopped: true });
     b.update(you, DT, 2);
     for (let i = 0; i < 90; i++) b.update(you, DT, 2);
     expect(foot()).toBeLessThan(floor + 0.15);
+    expect(b.leg()).toBeNull();
     b.dispose();
   });
 
