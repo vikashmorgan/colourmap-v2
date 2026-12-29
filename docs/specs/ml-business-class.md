@@ -54,6 +54,10 @@ Under the exercises, **Your questions and notes**: write a question or a note (a
 
 Practice and the summary sit under both tabs. Parts and cards count from 1 in each tab, and the notepad tags a card "Slides 2.3" or "Code 2.3". A link to a card in the other tab opens that tab. Session titles lost their file names ("Validation without leaks", "Measuring like the business").
 
+## Examples (2026-12-29)
+
+Asked for all the School classes: "show examples, put a pill where I can see examples with an actual matrix … not too complex, but enough to be a matrix so I understand the calculus". 27 cards that compute something end with an **Example** pill, closed at first: a small table or confusion matrix, then each step beside its numbers, the result in bold. Session 3 uses one matrix all through (100 transactions, 10 frauds, TP 8, FP 4, FN 2, TN 86), so precision, recall, F1, Fβ, cost and the ROC point can be compared. The numbers are made up unless they come from the deck. The pill is the last thing on the card, so saved highlights keep their place.
+
 ## Later
 
 - The session 4 lab (NordStream Telco churn) and later sessions, when wanted.

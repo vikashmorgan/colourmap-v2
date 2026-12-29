@@ -92,9 +92,7 @@ describe('/statistics class page', () => {
     expect(html).toContain(
       '<details class="pill-fold reads"><summary>What each piece means</summary>',
     );
-    expect(html).toContain(
-      '<details class="pill-fold walk"><summary>Try it with numbers</summary>',
-    );
+    expect(html).toContain('<details class="pill-fold walk ex-fold"><summary>Example</summary>');
     expect(html).not.toContain('Worked out, step by step');
     // The summary's ideas can be highlighted, like the cards (2026-11-18).
     expect(html).toContain(
@@ -132,6 +130,30 @@ describe('/statistics class page', () => {
     // Nothing of the SQL course is carried over.
     expect(html).not.toContain('sql|');
     expect(html).not.toContain('Business case');
+  });
+
+  it('gives an Example with numbers to the cards that have none of their own', async () => {
+    getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } });
+    const html = await (await GET(request())).text();
+    const read = (name: string) =>
+      new Function(
+        `return ${html.match(new RegExp(`const ${name} = (\\{\\n[\\s\\S]*?\\n\\});`))?.[1]}`,
+      )();
+    const examples = read('EXAMPLES') as Record<
+      string,
+      { intro: string; steps: [string, string, boolean?][] }
+    >;
+    const reads = read('READS') as Record<string, { walk?: unknown }>;
+
+    expect(Object.keys(examples).length).toBeGreaterThan(35);
+    for (const [key, { intro, steps }] of Object.entries(examples)) {
+      const [lecture, id] = key.split('|');
+      expect(html, key).toContain(`{ id: '${id}', slide: `);
+      expect(Number(lecture), key).toBeLessThanOrEqual(6);
+      // One Example per card: the formula's own, or this one.
+      expect(reads[key]?.walk, key).toBeUndefined();
+      expect(intro + steps.map((s) => s[1]).join(' '), key).toMatch(/\d/);
+    }
   });
 
   it('carries Lecture 5: two variables, correlation and maximum likelihood', async () => {
