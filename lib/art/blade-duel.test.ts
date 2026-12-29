@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCK, JUMP_CALL, SAND } from './blade-craft';
+import { BLOCK, JUMP_CALL, SAND, SPECIAL, SPECIALS } from './blade-craft';
 import {
   AIR,
   BODIES,
@@ -34,7 +34,7 @@ import {
   WEIGHTLESS,
   wrap,
 } from './blade-duel';
-import { CHAINS, FINISHERS, MOVES, type MoveId } from './blade-moves';
+import { CHAINS, FINISHERS, isKick, MOVES, type MoveId } from './blade-moves';
 import { MOUND_HUNT } from './mound-hunt';
 
 const DT = 1 / 60;
@@ -198,6 +198,25 @@ describe('jumping', () => {
     expect(seen).toContainEqual({ type: 'swing', id: 0, move });
     expect(has(seen, 'hit')).toBe(true);
     expect(d.you.y).toBe(0);
+  });
+
+  it('goes from the flip into the cut without a jerk, and takes its time', () => {
+    const { d } = facing('guard', 4);
+    tap(d, 'jump', 0.3);
+    tap(d, 'jump', 0.25);
+    press(d, 'strike');
+    let [spin, rate] = [d.you.spin, d.you.spinRate];
+    let turned = 0;
+    for (let i = 0; i < 200 && !(d.you.act === 'strike' && d.you.struck); i++) {
+      stepDuel(d, pad(), DT);
+      if (d.you.act !== 'strike' || d.you.struck) continue;
+      const now = (d.you.spin - spin) / DT;
+      expect(now).toBeLessThan(13);
+      expect(Math.abs(now - rate)).toBeLessThan(3.5);
+      [spin, rate] = [d.you.spin, now];
+      turned += DT;
+    }
+    expect(turned).toBeGreaterThan(0.6);
   });
 
   it('shoots back in out of a back flip', () => {
@@ -1141,6 +1160,42 @@ describe('the craft of it', () => {
     expect(other.life).toBeLessThan(life);
   });
 
+  it('staggers about when its balance breaks, and stands still for your last cut', () => {
+    const { d, f } = facing('guard', 2.4);
+    d.foes = [f];
+    f.act = 'open';
+    f.t = 0;
+    f.hold = 3;
+    const from = f.pos;
+    run(d, 0.2);
+    expect(f.drunk).toBe(0);
+    let far = 0;
+    for (let i = 0; i < 12; i++) {
+      run(d, 0.1);
+      far = Math.max(far, Math.hypot(f.pos[0] - from[0], f.pos[1] - from[1]));
+    }
+    expect(f.act).toBe('open');
+    expect(f.drunk).toBeGreaterThan(1);
+    expect(far).toBeGreaterThan(0.3);
+    const seen = tap(d, 'strike', 0.1);
+    expect(has(seen, 'swing')).toBe(true);
+    expect(f.drunk).toBe(0);
+    expect(has(run(d, 1.2), 'slice')).toBe(true);
+  });
+
+  it('staggers with sand in the eyes; a boss waiting for its last cut only kneels', () => {
+    const { d, f } = facing('guard', 5);
+    f.blind = 2;
+    f.wait = 9;
+    run(d, 0.5);
+    expect(f.drunk).toBeGreaterThan(0.3);
+    const boss = facing('rival', 3);
+    boss.f.act = 'open';
+    boss.f.hold = 99;
+    run(boss.d, 1);
+    expect(boss.f.drunk).toBe(0);
+  });
+
   it('leaves the sand out of the mounds and the tower', () => {
     expect(newDuel(0, () => 0.5, undefined, MOUND_HUNT).sand).toBeNull();
     expect(newDuel(0).sand).toBe(SAND.first);
@@ -1181,6 +1236,118 @@ describe('the craft of it', () => {
       Array.from({ length: 10 }, (_, i) => plays(blocks, 7919 * (i + 1))).filter(Boolean).length;
     expect(wins(false)).toBeLessThanOrEqual(4);
     expect(wins(true)).toBeGreaterThanOrEqual(7);
+  });
+});
+
+describe('the special button', () => {
+  const kicks = (e: DuelEvent[]) =>
+    e.flatMap((x) => (x.type === 'swing' && x.id === 0 && isKick(x.move) ? [x.move] : []));
+
+  it('is not there until there is something to take, and a press then does nothing', () => {
+    const { d } = facing('rival');
+    run(d, 1);
+    expect(d.special).toBeNull();
+    expect(has(tap(d, 'special', 0.5), 'swing')).toBe(false);
+  });
+
+  it('comes up when you have stopped a blow, and answers it with a kick', () => {
+    const { d, f } = facing('rival');
+    run(d, 0.4, pad({ guard: true }));
+    strike(d, f, 'cut1', d.you);
+    run(d, MOVES.cut1.hit * 3, pad({ guard: true }));
+    expect(d.special).toMatchObject({ foe: f.id, why: 'blocked' });
+    const life = f.life;
+    expect(kicks(tap(d, 'special', 1))).toHaveLength(1);
+    expect(f.life).toBeLessThan(life);
+    expect(d.special).toBeNull();
+  });
+
+  it('comes up on somebody you have had under your blade for a while', () => {
+    const { d, f } = facing('hask');
+    for (let i = 1; i <= SPECIAL.blows; i++) {
+      expect(d.special).toBeNull();
+      f.poise = BODIES.hask.poise;
+      hurt(d, f, 0, 'cut1', 5, [0, -1], 0);
+    }
+    expect(d.special?.why).toBe('weak');
+  });
+
+  it('comes up on somebody staggering with sand in the eyes', () => {
+    const { d, f } = facing('guard');
+    f.blind = 4;
+    f.wait = 9;
+    run(d, 1);
+    expect(d.special).toMatchObject({ foe: f.id, why: 'balance' });
+  });
+
+  it('stays up a good while, costs nothing to miss, and then rests', () => {
+    const { d, f } = facing('rival');
+    d.special = { foe: f.id, why: 'weak', left: SPECIAL.stays };
+    run(d, SPECIAL.stays - 0.3);
+    expect(d.special).not.toBeNull();
+    const { life, poise } = d.you;
+    run(d, 0.5);
+    expect(d.special).toBeNull();
+    expect(d.you).toMatchObject({ life, poise });
+    f.blind = 9;
+    run(d, SPECIAL.rest - 0.5);
+    expect(d.special).toBeNull();
+  });
+
+  it('keeps the others from starting on you while it is up', () => {
+    const { d, f } = facing('guard');
+    d.special = { foe: f.id, why: 'weak', left: SPECIAL.stays };
+    d.turn = 0;
+    f.wait = 0;
+    expect(has(run(d, SPECIAL.stays - 0.2), 'tell')).toBe(false);
+  });
+
+  it('kicks under a guard, and follows whoever backs away', () => {
+    const { d, f } = facing('rival');
+    d.special = { foe: f.id, why: 'weak', left: 4 };
+    f.act = 'guard';
+    f.hold = 9;
+    f.vel = [0, -5];
+    const { life } = f;
+    tap(d, 'special', 0.8);
+    expect(f.life).toBeLessThan(life);
+    expect(f.act).toBe('reel');
+  });
+
+  it('is not leapt over, whatever the dice say', () => {
+    const { d, f } = facing('rival');
+    d.rand = () => 0;
+    d.special = { foe: f.id, why: 'weak', left: 4 };
+    d.specials = SPECIALS.findIndex((s) => s.move === 'flykick');
+    f.pos = [d.you.pos[0], d.you.pos[1] - 5];
+    const seen = tap(d, 'special', MOVES.flykick.hit + 0.1);
+    expect(kicks(seen)).toEqual(['flykick']);
+    expect(seen.some((e) => e.type === 'jump' && e.id === f.id)).toBe(false);
+    expect(seen.some((e) => e.type === 'hit' && e.by === 0)).toBe(true);
+  });
+
+  it('is never broken off by the blow it answers', () => {
+    const { d, f } = facing('rival');
+    d.special = { foe: f.id, why: 'blocked', left: 4 };
+    f.string = 2;
+    strike(d, f, 'cut2', d.you);
+    run(d, MOVES.cut2.hit * 0.5);
+    const { life } = d.you;
+    const seen = tap(d, 'special', 0.6);
+    expect(seen.some((e) => e.type === 'hit' && e.by === 0 && isKick(e.move))).toBe(true);
+    expect(d.you.life).toBe(life);
+  });
+
+  it('leaves the last of a life to the blade: a kick puts them on their knees', () => {
+    const { d, f } = facing('guard');
+    f.life = 3;
+    d.special = { foe: f.id, why: 'weak', left: 4 };
+    tap(d, 'special', 0.6);
+    expect(f.act).toBe('open');
+    expect(d.foes).toContain(f);
+    // And the same button ends it.
+    tap(d, 'special', 2);
+    expect(d.foes).not.toContain(f);
   });
 });
 

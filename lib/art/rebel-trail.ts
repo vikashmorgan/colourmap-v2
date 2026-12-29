@@ -47,6 +47,12 @@ export const STOPS = {
   ribs: { from: -505, to: -412 },
 } as const;
 
+/** Where the little robots play on the road (docs/specs/drive-small-robots.md): room to run on both sides. */
+export const PLAY_SPOTS: { at: Vec2; yaw: number }[] = [-940, -745, -575, -335].map((x) => {
+  const [at, to] = [onTrail(x), onTrail(x + 1)];
+  return { at, yaw: Math.atan2(to[0] - at[0], to[1] - at[1]) };
+});
+
 /** How many frames of the hull stand, and how far to each side of the road their feet are (m). */
 export const RIBS = 9;
 export const RIB_WIDE = 15.5;

@@ -33,6 +33,7 @@ import { bladeCue } from '@/lib/art/blade-sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { HUNT } from '@/lib/art/mound-hunt';
 import type { RobotBuild } from '@/lib/art/robot-build';
+import { clearMine } from '@/lib/art/small-robots';
 import { LAST_FIGHT, moodOf, TOWER_STAGES } from '@/lib/art/tower-fight';
 
 const ink = 'rgba(245,236,220,';
@@ -49,6 +50,7 @@ const START: DuelStatus = {
   theirs: null,
   sand: null,
   prompt: null,
+  special: false,
   lock: 0,
   hung: 0,
   over: 'none',
@@ -70,6 +72,7 @@ export function keyOf(key: string): Command | 'guard' | null {
   if (k === ' ') return 'jump';
   if (k === 'k' || k === 'shift') return 'guard';
   if (k === 'l' || k === 'f') return 'push';
+  if (k === 'x') return 'special';
   if (k === 'q') return 'pulse';
   if (k === 'r') return 'sand';
   return null;
@@ -166,6 +169,8 @@ export default function BladeDuel({
   const [failed, setFailed] = useState(false);
   /** The tower is won: nothing left to fight, only the way up and the view. */
   const [calm, setCalm] = useState(false);
+  /** The miners' pit is cleared: a small robot comes with you, for the first time or again. */
+  const [friend, setFriend] = useState<'new' | 'old' | null>(null);
   /** Dark for a moment, on the stair. */
   const [dark, setDark] = useState(false);
 
@@ -356,6 +361,11 @@ export default function BladeDuel({
   }, [title]);
 
   useEffect(() => {
+    if (status.over !== 'won' || place !== 'mine') setFriend(null);
+    else setFriend(clearMine() ? 'new' : 'old');
+  }, [status.over, place]);
+
+  useEffect(() => {
     if (!combo) return;
     const id = setTimeout(() => setCombo(null), 1500);
     return () => clearTimeout(id);
@@ -435,6 +445,7 @@ export default function BladeDuel({
   const viewing = tower && status.over === 'won';
   const prompt = status.prompt;
   const calls = prompt?.kind;
+  const large = calls === 'finish' || calls === 'lock';
   // Blade on blade: the view is what matters, so everything but the one button steps back.
   const locked = status.over === 'none' && calls === 'lock';
   const quiet: CSSProperties = { opacity: locked ? 0.18 : 1, transition: 'opacity 240ms' };
@@ -759,6 +770,28 @@ export default function BladeDuel({
       {!status.boss && status.theirs !== null && status.over === 'none' && (
         <FoeBalance u={status.theirs} at={foeRef} />
       )}
+      {/* Beside the other buttons on a wide screen, above them on an upright phone. */}
+      <style>{`.blade-special { right: 236px; bottom: calc(40px + env(safe-area-inset-bottom)) }
+        @media (orientation: portrait) {
+          .blade-special { right: 24px; bottom: calc(${status.sand === null ? 268 : 316}px + env(safe-area-inset-bottom)) }
+        }
+        @keyframes blade-special { from { opacity: 0; scale: 0.7 } }`}</style>
+      {ready && !calm && !locked && status.special && status.over === 'none' && (
+        <button
+          type="button"
+          className="blade-special"
+          onPointerDown={act('special')}
+          style={{
+            ...round(100, true),
+            border: '2px solid #ffd58a',
+            boxShadow: '0 0 36px rgba(255,170,70,0.75), inset 0 0 16px rgba(255,190,100,0.4)',
+            // It comes up softly: there is time.
+            animation: 'blade-special 420ms ease-out',
+          }}
+        >
+          Special
+        </button>
+      )}
       {prompt && status.over === 'none' && (
         <button
           ref={promptRef}
@@ -769,7 +802,7 @@ export default function BladeDuel({
             ? holdGuard
             : {
                 onPointerDown: act(
-                  prompt.kind === 'jump' ? 'jump' : prompt.kind === 'push' ? 'push' : 'strike',
+                  prompt.kind === 'jump' || prompt.kind === 'push' ? prompt.kind : 'strike',
                 ),
               })}
           style={{
@@ -777,15 +810,15 @@ export default function BladeDuel({
             left: '50%',
             top: '35%',
             transform: 'translate(-50%, -50%)',
-            width: prompt.kind === 'finish' || prompt.kind === 'lock' ? 92 : 68,
-            height: prompt.kind === 'finish' || prompt.kind === 'lock' ? 92 : 68,
+            width: large ? 92 : 68,
+            height: large ? 92 : 68,
             borderRadius: '50%',
             border: '2px solid #ffd58a',
             background: 'rgba(110,48,14,0.62)',
             boxShadow: '0 0 36px rgba(255,170,70,0.75), inset 0 0 16px rgba(255,190,100,0.4)',
             color: '#F5ECDC',
             fontFamily: serif,
-            fontSize: prompt.kind === 'finish' || prompt.kind === 'lock' ? 20 : 16,
+            fontSize: large ? 20 : 16,
             cursor: 'pointer',
             touchAction: 'none',
             zIndex: 1,
@@ -888,6 +921,16 @@ export default function BladeDuel({
           <p style={{ margin: 0, fontSize: 32, textShadow: '0 1px 12px rgba(7,5,5,0.9)' }}>
             {status.over === 'won' ? last.beaten : 'You are down.'}
           </p>
+          {friend === 'new' && (
+            <p style={{ margin: 0, fontSize: 20, textShadow: '0 1px 12px rgba(7,5,5,0.9)' }}>
+              The mine is clear. A small robot comes with you now.
+            </p>
+          )}
+          {friend && (
+            <Link href="/small-robots" style={pill}>
+              {friend === 'new' ? 'Meet your small robot' : 'Your small robot'}
+            </Link>
+          )}
           <button
             type="button"
             onClick={again}
