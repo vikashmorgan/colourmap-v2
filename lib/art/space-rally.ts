@@ -281,11 +281,10 @@ const say = (what: RallyNews, text: string | null = null): BattleEvent => ({
   text,
 });
 
-/** The four lined up behind the start, you on the outside. */
 /** How far each stands behind the start: a row for each of the first four, you in the last. */
 const ROWS = [26, 39, 52, 65, 26, 65];
 
-/** `as` is who you are: that one does not race against itself. */
+/** Everybody lined up behind the start. `as` is who you are: that one does not race against itself. */
 export function newRally(track: RaceTrack = RALLY_TRACK, as = ''): Rally {
   const start = track.gates[0];
   const [second, third, first, ...more] = track.rivals;

@@ -69,8 +69,9 @@ export const SHOTS: Record<RaceTrack['id'], DroneShot[]> = {
       says: 'riders',
       keys: [
         key([-13, 14, 2.5], [-27, 19, 2.4], 44),
-        key([-19, -4, 2.6], [-39, -5, 2.4], 44),
-        key([-34, -18, 2.8], [-58, -18, 2.4], 46),
+        // Between the two on the right: Skink in the first row, another in the second.
+        key([-22, -1.5, 2.6], [-39, -5, 2.4], 44),
+        key([-37.5, -15.5, 2.8], [-58, -18, 2.4], 46),
         key([-51, -15, 2.7], [-65, -21.5, 2.2], 46),
       ],
     },
