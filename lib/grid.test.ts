@@ -197,6 +197,7 @@ describe('placeOf: where a page sits on the map', () => {
     expect(placeOf('/robot-builder')?.node.label).toBe('Robot Builder');
     expect(placeOf('/pirate-town')?.node.label).toBe('Pirate Town');
     expect(placeOf('/pirate-outpost')?.node.label).toBe('Hidden Outpost');
+    expect(placeOf('/neon-street')?.node.label).toBe('Neon Street');
     expect(placeOf('/geometry-field/city')?.node.label).toBe('City of Dreams');
     expect(placeOf('/geometry-field/city/vision')?.node.label).toBe('City vision');
     expect(placeOf('/geometry-field')?.node.label).toBe('Geometry');

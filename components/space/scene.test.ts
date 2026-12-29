@@ -81,6 +81,7 @@ import { WAVE_KILLS } from '@/lib/art/space-arms';
 import { MOUTH, onCanyon, wallHigh } from '@/lib/art/space-canyon-land';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
+import { lengthOf, shotsFor } from '@/lib/art/space-race-opening';
 import { GRID_TIME, yourRacer } from '@/lib/art/space-rally';
 import { GATES } from '@/lib/art/space-rally-land';
 import type { RallyBike } from './rally-bike';
@@ -206,6 +207,33 @@ describe('the space scene', () => {
     expect(inside.env).toBe(space);
     scene.frame(1 / 60);
     expect(inside.groundLight.group.visible).toBe(false);
+    scene.dispose();
+  });
+
+  it('opens the view wide as you come out over Mars, and closes up behind you again', () => {
+    const { scene } = make();
+    const far = () => {
+      const { camera } = scene as unknown as { camera: import('three').Camera };
+      const [x, y, z] = playerOf(scene.battle).pos;
+      return Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z);
+    };
+    const fly = (seconds: number) => {
+      for (let i = 0; i < seconds * 10; i++) scene.frame(0.1);
+    };
+    scene.goTo('mars');
+    scene.battle.crafts.forEach((c) => {
+      if (!c.player) c.alive = false;
+    });
+    const usual = far();
+    fly(4.5);
+    expect(far()).toBeGreaterThan(usual + 40);
+    fly(7);
+    expect(far()).toBeLessThan(usual + 12);
+    // On the way to a race there is no such opening.
+    scene.goTo('space');
+    scene.goTo('mars', true);
+    fly(4.5);
+    expect(far()).toBeLessThan(usual + 12);
     scene.dispose();
   });
 
@@ -1210,6 +1238,7 @@ describe('the Mars Rally in the scene', () => {
     expect(scene.place).toBe('mars');
     expect(scene.rally?.phase).toBe('grid');
     const hp = playerOf(scene.battle).hp;
+    scene.endFilm();
     run(scene, GRID_TIME + 1);
     const s = scene.status();
     expect(s.race?.phase).toBe('race');
@@ -1228,6 +1257,36 @@ describe('the Mars Rally in the scene', () => {
     const same = scene.rally;
     scene.startRally();
     expect(scene.rally).toBe(same);
+  });
+
+  it('holds the count while the drone films the start, whole once and short after that', () => {
+    const scene = overMars();
+    const said: BattleEvent[] = [];
+    scene.onEvent = (e) => said.push(e);
+    const film = () => {
+      scene.endRally();
+      said.length = 0;
+      scene.startRally('ship', 'canyon');
+      // The canyon's own people may still be on their way.
+      for (let i = 0; scene.status().landing && i < 9000; i++) scene.frame(1 / 30);
+      const you = [...yourRacer(scene.rally as never).pos];
+      expect(scene.status().film).not.toBeNull();
+      let t = 0;
+      for (; scene.status().film && t < 40; t += 1 / 15) {
+        expect(scene.rally?.phase).toBe('grid');
+        expect(yourRacer(scene.rally as never).pos).toEqual(you);
+        expect(said).toHaveLength(0);
+        scene.frame(1 / 15);
+      }
+      return t;
+    };
+    expect(film()).toBeCloseTo(lengthOf(shotsFor('canyon', false)), 0);
+    expect(said.length).toBeGreaterThan(0);
+    run(scene, GRID_TIME + 0.2);
+    expect(scene.rally?.phase).toBe('race');
+    expect(film()).toBeCloseTo(lengthOf(shotsFor('canyon', true)), 0);
+    scene.endRally();
+    expect(scene.status().film).toBeNull();
   });
 
   it('leaves for the fight, climbing', () => {
@@ -1322,6 +1381,7 @@ describe('the Mars Rally in the scene', () => {
     scene.onGoal = (g) => goals.push(g);
     scene.endRally();
     scene.startRally('ship', 'canyon');
+    scene.endFilm();
     run(scene, GRID_TIME + 0.5);
     expect(scene.status().race?.name).toBe('Canyon Race');
     expect(goals.at(-1)?.name).toMatch(/Gate|Start line/);

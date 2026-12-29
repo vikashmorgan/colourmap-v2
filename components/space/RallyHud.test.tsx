@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RallyStatus } from '@/lib/art/space-rally';
-import { FlameTank, placeName, RallyBar, RallyCard } from './RallyHud';
+import { FlameTank, placeName, RallyBar, RallyCard, RallyFilm } from './RallyHud';
 
 const race = (over: Partial<RallyStatus> = {}): RallyStatus => ({
   name: 'Mars Rally',
@@ -71,5 +71,23 @@ describe('the race screen', () => {
     expect(leave).toHaveBeenCalledOnce();
     rerender(<RallyCard race={race({ place: 1 })} onAgain={again} onLeave={leave} />);
     expect(screen.getByRole('heading').textContent).toContain('You won the Mars Rally');
+  });
+
+  it('names the race and then its riders over the drone, and a tap goes on to the count', () => {
+    const skip = vi.fn();
+    const film = (says: 'race' | 'riders' | null, touch = true) => (
+      <RallyFilm race={race({ phase: 'grid' })} says={says} touch={touch} onSkip={skip} />
+    );
+    const { rerender } = render(film('race'));
+    expect(screen.getByTestId('rally-title').textContent).toBe('Mars Rally');
+    expect(screen.getByText('Tap to start')).toBeTruthy();
+    rerender(film('riders', false));
+    expect(screen.queryByTestId('rally-title')).toBeNull();
+    expect(screen.getByTestId('rally-riders').textContent).toBe(
+      'Needle  ·  Rust  ·  The Ox  ·  You',
+    );
+    expect(screen.getByText('Enter to start')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip to the start' }));
+    expect(skip).toHaveBeenCalledOnce();
   });
 });

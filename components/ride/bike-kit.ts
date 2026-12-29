@@ -15,12 +15,19 @@ import { bar, hang, pipe, ring, type Site, shop, turned } from '@/components/rob
 import {
   BIKE_LIGHTS,
   type BikeCoat,
+  type BikeCore,
+  type BikeFork,
   type BikeLamp,
   type BikeNose,
+  type BikePipes,
+  type BikeProw,
+  type BikeRear,
+  type BikeTail,
   type BikeTank,
   OWN_COAT,
 } from '@/lib/art/bikes';
 import { hexOf } from '@/lib/art/robot-build';
+import { cores } from './bikes/cores';
 import { machinePaint } from './plating';
 
 export const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -77,13 +84,21 @@ export interface BikeView {
 }
 
 /** A jet's flame out of a round mouth, along -z: a soft body with a white heart. */
-function flame(r: number, long: number, time: { value: number }, power: { value: number }) {
+function flame(
+  r: number,
+  long: number,
+  time: { value: number },
+  power: { value: number },
+  fine: boolean,
+) {
   const g = new THREE.Group();
+  // A thin one needs few cells, and so does any on a phone.
+  const [round, rows] = r > 0.07 ? (fine ? [24, 20] : [14, 12]) : fine ? [14, 12] : [10, 8];
   for (const [wide, far, k] of [
     [r, long, 0.5],
     [r * 0.6, long * 0.55, 1.1],
   ]) {
-    const geo = new THREE.CylinderGeometry(1, 1, 1, 24, 20, true);
+    const geo = new THREE.CylinderGeometry(1, 1, 1, round, rows, true);
     geo.translate(0, 0.5, 0).rotateX(-PI / 2);
     const m = new THREE.Mesh(
       geo,
@@ -128,6 +143,12 @@ export interface Colours {
   /** The parts you swapped. */
   tank?: BikeTank;
   nose?: BikeNose;
+  pipes?: BikePipes;
+  fork?: BikeFork;
+  prow?: BikeProw;
+  rear?: BikeRear;
+  core?: BikeCore;
+  tail?: BikeTail;
   /** Hardly a chip in its paint. */
   clean?: boolean;
   /** Old chrome instead of paint. */
@@ -142,6 +163,12 @@ export interface Stuff {
   lamp: BikeLamp;
   tank: BikeTank;
   nose: BikeNose;
+  pipes: BikePipes;
+  fork: BikeFork;
+  prow: BikeProw;
+  rear: BikeRear;
+  core: BikeCore;
+  tail: BikeTail;
   paint: THREE.Material;
   second: THREE.Material;
   dark: THREE.Material;
@@ -154,7 +181,7 @@ export interface Stuff {
 /** Its own colours under the coat you gave it (lib/art/bikes.ts). */
 export function dressed(
   own: Colours,
-  { main, second, finish, lamp, light, tank, nose }: BikeCoat,
+  { main, second, finish, lamp, light, tank, nose, pipes, fork, prow, rear, core, tail }: BikeCoat,
 ): Colours {
   return {
     ...own,
@@ -163,6 +190,12 @@ export function dressed(
     lamp,
     tank,
     nose,
+    pipes,
+    fork,
+    prow,
+    rear,
+    core,
+    tail,
     light: hexOf(BIKE_LIGHTS, light),
     ...(finish !== 'own' && { clean: finish !== 'worn', chrome: finish === 'chrome' }),
   };
@@ -194,6 +227,12 @@ export function stuff(
     lamp: c.lamp ?? 'ring',
     tank: c.tank ?? 'own',
     nose: c.nose ?? 'own',
+    pipes: c.pipes ?? 'own',
+    fork: c.fork ?? 'own',
+    prow: c.prow ?? 'own',
+    rear: c.rear ?? 'own',
+    core: c.core ?? OWN_COAT.core,
+    tail: c.tail ?? 'own',
     paint: c.chrome
       ? machinePaint(c.paint, env, c.clean, 0.3, 0.92)
       : machinePaint(c.paint, env, c.clean),
@@ -538,6 +577,15 @@ export function pane(m: Stuff, o: Pane): THREE.Mesh {
   return glass;
 }
 
+export interface Jet {
+  at: THREE.Vector3;
+  r: number;
+  long?: number;
+  way?: THREE.Vector3;
+  /** A reactor's mouth at the back, this wide: it glows as you chose. */
+  core?: number;
+}
+
 /** What a bike is made of besides `m.g`, which stands still. */
 export interface Made {
   fit: Fit;
@@ -547,8 +595,8 @@ export interface Made {
   fans?: THREE.Object3D[];
   /** Glass, drawn after the rest. */
   glass?: THREE.Object3D[];
-  /** The mouths of its jets, looking along -z: where, and how wide. */
-  jets: { at: THREE.Vector3; r: number; long?: number }[];
+  /** The mouths of its jets: where, how wide, and which way they blow (along -z unless said). */
+  jets: Jet[];
   /** Its lamps in front, looking along +z. */
   lamps: { at: THREE.Vector3; r: number; onWheel?: boolean }[];
   /** The red strips behind: where, and how wide. */
@@ -634,13 +682,26 @@ export function finish(m: Stuff, made: Made): BikeView {
 
   const time = { value: 0 };
   const power = { value: 0 };
-  const burns = made.jets.map(({ at, r, long }) => {
-    const f = flame(r, long ?? 1.5, time, power);
+  const glow = cores(
+    m.core,
+    made.jets.flatMap(({ at, core }) => (core ? [{ at, r: core }] : [])),
+    m.light,
+    time,
+    p.fine,
+  );
+  if (glow) group.add(glow);
+  const burns = made.jets.map(({ at, r, long, way, core }) => {
+    // Before a lit mouth the flame is a slimmer one, so that you see in.
+    const open = glow && core;
+    const f = flame(open ? r * 0.6 : r, long ?? 1.5, time, power, p.fine);
     f.position.copy(at);
-    const heat = mesh(new THREE.CircleGeometry(r * 0.75, 24), p.glow('#ff7a2c', 1.2), f);
-    heat.rotation.y = PI;
-    heat.position.z = 0.2;
-    const haze = glowSprite('#ff7a2a', r * 6, 0.5);
+    if (way) f.quaternion.setFromUnitVectors(V(0, 0, -1), way.clone().normalize());
+    if (!open) {
+      const heat = mesh(new THREE.CircleGeometry(r * 0.75, 24), p.glow('#ff7a2c', 1.2), f);
+      heat.rotation.y = PI;
+      heat.position.z = 0.2;
+    }
+    const haze = glowSprite('#ff7a2a', r * 6, open ? 0.25 : 0.5);
     haze.position.z = -0.06;
     f.add(haze);
     group.add(f);

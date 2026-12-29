@@ -75,7 +75,7 @@ All sample files shipped in `public/sounds/` must be commercially redistributabl
 
 ---
 
-## Space game — `public/sounds/space/` (54 files, ~670 KB)
+## Space game — `public/sounds/space/` (57 files, ~1.2 MB)
 
 Our own mixes for the space game: recorded layers from the two CC0 sets below, layered with sounds
 we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 kbps MP3.
@@ -93,6 +93,9 @@ we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 
   and siren recordings from [OpenGameArt](https://opengameart.org) authors
   - **License:** CC0 1.0 (as the package's README states)
   - **Retrieved from:** npm package `game-sound-effects` 0.2.6
+- **The start of a race** (`crowd`, `boots`, `start`, `start-canyon`, `start-short`; 2026-12-29): made by our own
+  scripts. The crowd, boots, drums and air horns are made from scratch; the strings and horns are the CC0 orchestra in this folder.
+  `start-canyon` is the short Epic Theme: its brass and strings also play MuseScore General (MIT License, S. Christian Collins).
 - **Retrieval date:** 2026-12-24
 - **Attribution required:** no (CC0); credited as good practice
 
@@ -103,12 +106,33 @@ we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 
 `town-rebels.mp3` (2026-12-26) was made for this app in code: a plucked string worked out by the
 project's own script, with made wind. No outside recording is in it.
 
-## The story's opening — `public/sounds/story/` (5 files, ~3 MB)
+## The story's opening — `public/sounds/story/` (5 of 6 files, ~3 MB)
 
 Our own music for the walk after the crash (`docs/specs/drive-story.md`), composed and mixed with a
 script on 2026-12-26 from the recorded CC0 orchestra already in this folder and sounds made from
 scratch: `1-waking.mp3`, `2-walk-loop.mp3`, `3-wide-view.mp3`, `4-scorpions-loop.mp3`,
 `5-first-lights.mp3`. Nothing in it comes from elsewhere.
+
+## The lost saxophonist — `story/radio.mp3`, `tower/dish.mp3`
+
+Our own tune, played by a script on 2026-12-29 from the recorded saxophone in `saxophone/` and, for the low
+string in the second one, the cello in this folder. The radio's noise is made from scratch.
+
+### Saxophone — `public/sounds/saxophone/`
+
+- **Distribution:** npm package `tonejs-instrument-saxophone-mp3` (tonejs-instruments by Nicolas Brosowsky)
+- **License:** [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), as its README states
+- **Attribution required:** yes. Changes: cut, bent, joined and mixed.
+
+---
+
+## Jazz cellar band (`bars/cellar-band.mp3`)
+
+Written for the game and played with recorded notes from **tonejs-instruments** by Nicholaus P. Brosowsky (saxophone, acoustic guitar, electric guitar, contrabass, piano). The brushes and the bass drum are made in code.
+
+- Source: https://github.com/nbrosowsky/tonejs-instruments (npm `tonejs-instrument-*-mp3`, retrieved 2026-12-29)
+- License of the samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Changes: tuned, bent, layered and mixed into one tune of 86.4 seconds
 
 ---
 

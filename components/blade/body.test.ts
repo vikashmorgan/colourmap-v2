@@ -71,6 +71,8 @@ describe('the fighters’ bodies', () => {
     expect(now({ act: 'strike', move: 'cut2', stopped: true })[0]).not.toBe(cut);
     expect(pose({ act: 'guard', against: 'cut1' })).toBe(guardPose('cut1'));
     expect(pose({ act: 'open' })).toBe(OPEN);
+    expect(now({ act: 'open', drunk: 1 })[0]).toBe('drunk');
+    expect(now({ act: 'free', blind: 2, drunk: 1 })[0]).toBe('drunk blind');
     expect(pose({ act: 'air', t: 0.05 })).toBe(LAUNCH);
     expect(pose({ act: 'air', t: 0.3 })).toBe(RISE);
     // One flip, two, three: each its own way.
@@ -252,6 +254,32 @@ describe('the fighters’ bodies', () => {
     b.dispose();
   });
 
+  it('raises a foot to kick, and stands on it again', () => {
+    const b = new DuelBody('guard');
+    const { you } = newDuel();
+    const foot = () => {
+      const { parts } = (b as unknown as { legs: { parts: THREE.Object3D[] }[] }).legs[1];
+      return parts[3].position.y;
+    };
+    for (let i = 0; i < 40; i++) b.update(you, DT, 2);
+    const floor = foot();
+    expect(b.leg()).toBeNull();
+    Object.assign(you, { act: 'strike', move: 'kick', t: 0 });
+    for (; you.t < MOVES.kick.hit; you.t += DT) b.update(you, DT, 2);
+    expect(foot()).toBeGreaterThan(floor + 0.7);
+    // The streak behind it runs from the knee to the foot.
+    const leg = b.leg();
+    expect(leg?.tip.y).toBeGreaterThan(0.7);
+    expect(leg?.tip.distanceTo(leg.base)).toBeGreaterThan(0.3);
+    // Broken off in the middle, it comes down in a moment, but not at once.
+    Object.assign(you, { act: 'free', t: 0, stopped: true });
+    b.update(you, DT, 2);
+    for (let i = 0; i < 90; i++) b.update(you, DT, 2);
+    expect(foot()).toBeLessThan(floor + 0.15);
+    expect(b.leg()).toBeNull();
+    b.dispose();
+  });
+
   it('starts the light right above the fist', () => {
     const b = new DuelBody('you');
     const { you } = newDuel();
@@ -294,7 +322,29 @@ describe('the fighters’ bodies', () => {
     expect(b.lit[1]).toBeGreaterThan(0.9);
     expect(b.loose.children).toHaveLength(1);
     expect(SIZE.rival).toBeGreaterThan(SIZE.you);
+    // A blow lights up its head with the rest of it.
     b.flash(1);
+    let lit = 0;
+    b.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
+      if (m?.vertexColors && m.emissiveIntensity > 0.3 && m.emissive.r > 0.5) lit++;
+    });
+    expect(lit).toBeGreaterThan(0);
+    b.dispose();
+  });
+
+  it('staggers like a drunk out of balance: it goes over both ways, on its feet, head and all', () => {
+    const b = new DuelBody('rival');
+    const f = { ...newDuel().you, kind: 'rival' as const, act: 'open' as const, hold: 9 };
+    const tips: number[] = [];
+    for (let t = 0; t < 4; t += DT) {
+      f.drunk = t + 0.01;
+      b.update(f, DT, 3);
+      const head = b.skull().at;
+      tips.push(head.x - f.pos[0]);
+    }
+    expect(Math.max(...tips)).toBeGreaterThan(0.15);
+    expect(Math.min(...tips)).toBeLessThan(-0.15);
     b.dispose();
   });
 });

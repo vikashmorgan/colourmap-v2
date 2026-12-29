@@ -568,9 +568,12 @@ export class BuilderScene<B extends { place: Place } = RobotBuild> {
     if (away(focus) && wasBack) return;
     if (away(focus)) this.toward = FACING + Math.PI * 0.86;
     else if (wasBack) this.toward = FACING;
-    if (this.toward !== null)
-      // The short way round.
-      this.toward += Math.round((this.turn - this.toward) / TAU) * TAU;
+    if (this.toward !== null) this.face(this.toward);
+  }
+  /** Turns it by itself, the short way round, to stand at `turn`: 0 looks straight at you (radians). */
+  face(turn: number) {
+    this.toward = turn + Math.round((this.turn - turn) / TAU) * TAU;
+    this.alone = 0;
   }
   /** Where it is turning to by itself, until you take hold of it. */
   private toward: number | null = null;

@@ -7,7 +7,9 @@
 import * as THREE from 'three';
 import { NOISE } from '@/components/space/hull-skin';
 
-export type ScaleKind = 'hunter' | 'stalker';
+/** The two who fight, and the one who races (components/riders/lizard-racer.ts). */
+export type LancerKind = 'hunter' | 'stalker';
+export type ScaleKind = LancerKind | 'racer';
 
 interface Tones {
   back: string;
@@ -17,10 +19,11 @@ interface Tones {
   /** How strong its bands are. */
   bands: number;
 }
-/** The hunter is olive and ochre, like the rocks; the stalker burnt red, with bands. */
+/** The hunter is olive and ochre, like the rocks; the stalker burnt red, with bands; the racer sand. */
 export const TONES: Record<ScaleKind, Tones> = {
   hunter: { back: '#7c6f42', dark: '#453a22', belly: '#a5855a', warm: '#b8743a', bands: 0.35 },
   stalker: { back: '#8f4c2e', dark: '#3d1f16', belly: '#a87a50', warm: '#b9743c', bands: 0.95 },
+  racer: { back: '#a97f49', dark: '#4a2f1c', belly: '#cda670', warm: '#bd6a2c', bands: 0.8 },
 };
 
 const SCALES = /* glsl */ `

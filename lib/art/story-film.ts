@@ -8,7 +8,7 @@ import type { Vec2 } from './lizard-ride';
 import { DUNE_CACTI } from './mars-cacti';
 import { FALLEN_RING } from './mars-ring';
 import type { Vec3 } from './space-crabs';
-import { CAMP, type Film, GAP, PEAK, WRECK } from './story';
+import { CAMP, type Film, GAP, PEAK, RADIO, WRECK } from './story';
 
 export interface Shot {
   at: Vec3;
@@ -198,6 +198,16 @@ function staged(film: Exclude<Film, 'crash'>, t: number, see: Seen): Shot {
         at: blend(near, far, k),
         look: blend(face, [lx, you[1] + 11, lz], k),
         fov: mix(42, 52, k),
+      };
+    }
+    case 'radio': {
+      // Past his shoulder, down at the dial, and slowly back until the smoke stands over both.
+      const k = ease(t / 13);
+      const way = Math.atan2(RADIO[0] - me[0], RADIO[1] - me[1]);
+      return {
+        at: over(from(me, way, mix(0.4, -4.6, k), mix(1.5, 2.6, k)), mix(1.5, 2.1, k)),
+        look: over(RADIO, mix(0.6, 1.9, k)),
+        fov: mix(36, 46, k),
       };
     }
     case 'vista': {

@@ -1,10 +1,13 @@
 /** The main menu of the whole game (docs/specs/drive-main-menu.md): its name, and where it leads. */
 
 import { TOWNS } from './faction-towns';
+import { NEON_PLACE } from './neon-people';
 
 export const GAME = 'Space Robots';
 export const MENU_HREF = '/space-robots';
 export const ROAM_HREF = '/space-robots/roam';
+/** The jazz bar under the Mars city (docs/specs/drive-jazz-bars.md). */
+export const CELLAR_HREF = `${MENU_HREF}/jazz-cellar`;
 /** Straight into the story, without its own first page. */
 export const STORY_HREF = '/story?play=1';
 
@@ -95,10 +98,22 @@ export const PLACES: Place[] = [
     picture: picture('outpost'),
   },
   {
+    href: NEON_PLACE.href,
+    name: NEON_PLACE.name,
+    line: 'Night in the main city',
+    picture: picture('neon-street'),
+  },
+  {
     href: '/geometry-field/mothership',
     name: 'Mothership',
     line: 'Walk its rooms',
     picture: picture('mothership'),
+  },
+  {
+    href: CELLAR_HREF,
+    name: 'Jazz cellar',
+    line: 'Under the city, a band plays',
+    picture: picture('jazz-cellar'),
   },
 ];
 

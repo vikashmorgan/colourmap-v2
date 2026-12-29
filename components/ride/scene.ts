@@ -11,6 +11,8 @@ import { saddle } from '@/components/mothership/rebel-cape';
 import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
 import { onFoot } from '@/components/mothership/tumble';
+import { Helper } from '@/components/small-robots/helper';
+import { RoadBand } from '@/components/small-robots/roadside';
 import { dropPictures, letGo } from '@/components/space/let-go';
 import { inAir } from '@/components/space/mars-air';
 import { lightMars } from '@/components/space/mars-night';
@@ -76,9 +78,10 @@ import {
 import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
-import { TRAIL_HEAD } from '@/lib/art/rebel-trail';
+import { PLAY_SPOTS, TRAIL_HEAD } from '@/lib/art/rebel-trail';
 import type { Weapon } from '@/lib/art/ride-saber';
 import type { ScorpionWhat } from '@/lib/art/scorpion';
+import type { SmallBuild } from '@/lib/art/small-robots';
 import { CRABS, GUN_IDS, type GunId } from '@/lib/art/space-crabs';
 import {
   budgetFrame,
@@ -210,6 +213,9 @@ export class RideScene {
     },
   };
   readonly ride: Ride;
+  readonly helper: Helper | null = null;
+  /** The little ones who play on the road (docs/specs/drive-small-robots.md). */
+  readonly band: RoadBand | null = null;
   protected alone = false;
   readonly phone: boolean;
   pad: RidePad = { ...STILL };
@@ -307,6 +313,8 @@ export class RideScene {
       /** Free roam: where you start on Mars, and on what. */
       begin?: Begin;
       on?: 'lizard' | 'snail' | 'foot';
+      /** The small robot that comes with you on foot (docs/specs/drive-small-robots.md). */
+      helper?: SmallBuild | null;
     } = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
@@ -345,6 +353,14 @@ export class RideScene {
     if (!opts.game && !opts.alone && !opts.begin) {
       this.trail = new RideTrail(this.world.ground, this.env, this.phone ? 0 : SHADE);
       this.scene.add(this.trail.group);
+      const { floor, hold } = this.world.land;
+      this.band = new RoadBand(PLAY_SPOTS, this.env, {
+        fine: !this.phone,
+        floor,
+        hold: (p) => hold(p, 0.35),
+      });
+      warm(this.band.group);
+      this.scene.add(this.band.group);
       if (opts.trail) this.begin = TRAIL_HEAD;
     }
     const { at, yaw } = opts.alone ?? opts.begin ?? this.begin;
@@ -364,6 +380,16 @@ export class RideScene {
     hand.add(this.saber.hilt);
     this.you.hold(hand);
     warm(this.you.group);
+    if (opts.helper) {
+      const { land } = this.world;
+      this.helper = new Helper(opts.helper, this.env, {
+        fine: !this.phone,
+        floor: land.floor,
+        hold: (p) => land.hold(p, 0.35),
+      });
+      warm(this.helper.group);
+      this.scene.add(this.helper.group);
+    }
     this.fx = new RayFx(this.world.land.floor);
     this.dust = new Dust(this.phone ? 160 : 320);
     this.fire = new FireBreath(this.phone ? 260 : 520);
@@ -654,6 +680,8 @@ export class RideScene {
     this.drawTracks(dt);
     if (events.some((e) => e.type === 'mount')) this.sit();
     this.drawYou(dt, events);
+    this.band?.step(youAt(this.ride).pos, dt);
+    this.helper?.step(this.ride.riding || this.ride.on !== null ? null : this.ride.you, dt);
     this.cutDown(events);
     this.drawCrabs(dt);
     this.tantrum?.update(this.ride.boss, youAt(this.ride).pos, this.t, dt, this.world.land.floor);
@@ -1294,6 +1322,8 @@ export class RideScene {
     this.lizard.dispose();
     this.dali.dispose();
     this.you.dispose();
+    this.helper?.dispose();
+    this.band?.dispose();
     for (const v of [...this.crabs.values(), ...this.spare]) v.dispose();
     for (const v of [...this.snails.values(), ...this.slime.values()]) v.dispose();
     this.tantrum?.dispose();

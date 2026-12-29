@@ -19,7 +19,10 @@ import {
   V,
 } from '../bike-kit';
 import { Hull } from '../plating';
-import { boards, cover, dart, exhaust, rear, saddle, tank, twin } from './custom-parts';
+import { boards, cover, dart, exhaust, saddle, tank, twin } from './custom-parts';
+import { exhausts } from './pipes';
+import { reactor } from './reactors';
+import { rocket } from './rockets';
 
 const { PI } = Math;
 const Y = 0.6;
@@ -157,13 +160,23 @@ export function cruiser(env: THREE.Texture | null, fine: boolean, coat?: BikeCoa
   );
   const { g } = m;
   const engine = V(0, 0.42, -0.2);
-  const blades = barrel(m);
-  const under = dart(m, V(0, 0.24, 1.42), 0.9, 0.085, true);
+  // A rocket you chose takes the place of the whole barrel.
+  const swapped =
+    m.nose === 'own'
+      ? null
+      : rocket(m, m.nose, V(0, Y, 1.78), 1.5, m.nose === 'borer' ? 0.18 : 0.215);
+  const blades = swapped ? swapped.fan : barrel(m);
+  const under = dart(m, V(0, 0.24, 1.42), 0.9, 0.085, true, m.paint, false);
   twin(m, engine, 0.24);
-  const pipes = [1, -1].flatMap((x) => [
-    exhaust(m, engine, x, true, V(x * 0.33, 0.19, -1.36)),
-    exhaust(m, engine, x, false, V(x * 0.31, 0.4, -1.52)),
-  ]);
+  const pipes = exhausts(
+    m,
+    { from: V(0.15, 0.7, -0.14), end: V(0.33, 0.27, -1.42), foot: V(0.33, 0.62, -0.92) },
+    (to) =>
+      [1, -1].flatMap((x) => [
+        exhaust(m, engine, x, true, to(V(x * 0.33, 0.19, -1.36))),
+        exhaust(m, engine, x, false, to(V(x * 0.31, 0.36, -1.46))),
+      ]),
+  );
   const hull = tank(m, [
     [0.7, 1.1, 0.055, 0.055],
     [0.58, 1.1, 0.135, 0.115],
@@ -199,11 +212,11 @@ export function cruiser(env: THREE.Texture | null, fine: boolean, coat?: BikeCoa
     4,
   );
   cover(m, [
-    [-0.46, 0.62, 0.09, 0.12],
-    [-0.7, 0.72, 0.18, 0.15],
-    [-1.1, 0.74, 0.215, 0.17],
-    [-1.55, 0.65, 0.18, 0.145],
-    [-1.92, 0.52, 0.08, 0.055],
+    [-0.48, 0.64, 0.1, 0.11],
+    [-0.7, 0.77, 0.18, 0.14],
+    [-0.98, 0.79, 0.21, 0.15],
+    [-1.23, 0.73, 0.21, 0.145],
+    [-1.41, 0.6, 0.185, 0.12],
   ]);
   const eye = neck(m);
   boards(m, V(0.34, 0.36, 0.38), 0.12);
@@ -220,6 +233,7 @@ export function cruiser(env: THREE.Texture | null, fine: boolean, coat?: BikeCoa
     ],
     0.016,
   );
+  const rear = reactor(m, { at: V(0, 0.4, -1.42), r: 0.19, long: 0.78 });
   return finish(m, {
     fit: {
       seat: V(0, 1.09, -0.45),
@@ -228,10 +242,14 @@ export function cruiser(env: THREE.Texture | null, fine: boolean, coat?: BikeCoa
       back: 0.02,
     },
     wheel,
-    fans: [blades],
-    jets: [rear(m, V(0, 0.44, -1.5), 0.12), under.jet, ...pipes],
+    fans: blades ? [blades] : [],
+    jets: [...rear, under.jet, ...(swapped ? [swapped.jet] : []), ...pipes],
     lamps: [eye],
-    tails: [{ at: V(0, 0.54, -1.96), wide: 0.12 }],
+    tails: [
+      m.tail === 'none'
+        ? { at: V(0, 0.74, -1.0), wide: 0.1 }
+        : { at: V(0, 0.61, -1.53), wide: 0.14 },
+    ],
     pads: [
       { at: V(0, 0.13, 0.95), r: 0.06 },
       { at: V(0, 0.15, -0.2), r: 0.12 },

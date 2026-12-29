@@ -78,6 +78,7 @@ export const GAME_KEYS = {
       },
       { id: 'guard', label: 'Guard (hold)', hint: 'guard', key: 'ShiftLeft', also: ['KeyK'] },
       { id: 'push', label: 'Force', hint: 'Force', key: 'KeyF', also: ['KeyL'] },
+      { id: 'special', label: 'Special, when its button is up', hint: 'special', key: 'KeyX' },
       { id: 'pulse', label: 'Sand pulse, in the arenas', key: 'KeyQ' },
       { id: 'sand', label: 'Sand in the eyes, in the arenas', key: 'KeyR' },
     ],
@@ -168,7 +169,12 @@ export const GAME_KEYS = {
   },
   town: {
     move: 'walk',
-    actions: [...walking, { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' }, ROLL_KEY],
+    actions: [
+      ...walking,
+      { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' },
+      ROLL_KEY,
+      { id: 'sit', label: 'Sit down with the fortune teller, get up', key: 'KeyE' },
+    ],
     note: 'Drag the picture with the mouse to look around.',
   },
   storyFight: {

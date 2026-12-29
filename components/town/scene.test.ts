@@ -27,8 +27,10 @@ vi.mock('three', async (importOriginal) => {
 vi.setConfig({ testTimeout: 60_000 });
 
 import * as THREE from 'three';
+import type { Helper } from '@/components/small-robots/helper';
 import { AIR } from '@/components/space/mars-air';
 import {
+  fromTown,
   inTown,
   MARKET,
   PIERS,
@@ -39,8 +41,11 @@ import {
   SHIP_HALL,
   type TownSide,
 } from '@/lib/art/faction-towns';
+import { CHAIR, TELLER } from '@/lib/art/fortune';
 import { inPlace, MONKS, PRAYER_PLACES } from '@/lib/art/monks';
 import { HEARTH } from '@/lib/art/outpost';
+import { DEFAULT_SMALL } from '@/lib/art/small-robots';
+import type { TownMap } from '@/lib/art/town-walk';
 import { TownScene, type TownStatus } from './scene';
 
 let scene: TownScene;
@@ -62,7 +67,7 @@ function live(side: TownSide) {
     canvas.width = 900;
     canvas.height = 600;
     made.length = 0;
-    scene = new TownScene(canvas, { side, autoplay: false });
+    scene = new TownScene(canvas, { side, autoplay: false, helper: DEFAULT_SMALL });
     scene.onStatus = (s) => made.push(s);
     scene.frame(1 / 60);
     before = {
@@ -124,6 +129,16 @@ describe('the Rebel town as a place of its own', () => {
     scene.pad = { x: 0, y: 1, run: false };
     run(3.6);
     expect(scene.camera.fov).toBeCloseTo(56, 0);
+  });
+
+  it('has your small robot run up and walk beside you, on ground that is free', () => {
+    const { helper, map } = scene as unknown as { helper: Helper; map: TownMap };
+    scene.pad = { x: 0, y: 1, run: false };
+    run(4);
+    const [x, z] = inTown(REBEL_TOWN, ...scene.walker.pos);
+    const at = helper.group.position;
+    expect(Math.hypot(at.x - x, at.z - z)).toBeLessThan(5);
+    expect(map.free(...fromTown(REBEL_TOWN, at.x, at.z), 0.3)).toBe(true);
   });
 
   it('keeps the camera under a low roof', () => {
@@ -256,6 +271,27 @@ describe('the Rebel town as a place of its own', () => {
     // Whoever leans on a mast stands closer to it than you can walk.
     for (const { x, z } of REBEL_DEEDS)
       expect(scene.map?.nearest(x, z, 0.6), `${x} ${z}`).not.toBeNull();
+  });
+
+  it('has a fortune teller, who reads your future once you stand before her', () => {
+    scene.walker.pos = [...CHAIR];
+    run(0.5);
+    expect(scene.status()).toMatchObject({
+      part: 'The fortune teller',
+      teller: { reads: false, says: '' },
+    });
+    expect(scene.sit()).toBe(true);
+    run(5);
+    expect(scene.status().teller?.says).not.toBe('');
+    // The camera sits across the table from her, through a long lens.
+    const at = scene.camera.position.clone();
+    const [x, z] = inTown(REBEL_TOWN, TELLER.x, TELLER.z);
+    expect(Math.hypot(at.x - x, at.z - z)).toBeLessThan(3);
+    expect(scene.camera.fov).toBeLessThan(35);
+    // Walking off, you get up.
+    scene.pad = { x: 0, y: -1, run: false };
+    run(0.2);
+    expect(scene.status().teller?.reads ?? false).toBe(false);
   });
 
   it('has monks at prayer by their candles, whom you can walk up to but not through', () => {

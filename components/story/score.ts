@@ -7,9 +7,10 @@
 import { loadMuted } from '@/components/space/sound';
 
 export type Part = 'waking' | 'walk' | 'wide' | 'lights';
-type Track = Part | 'danger';
+type Track = Part | 'danger' | 'radio';
 
 export const PARTS: Record<Track, string> = {
+  radio: '/sounds/story/radio.mp3',
   waking: '/sounds/story/1-waking.mp3',
   walk: '/sounds/story/2-walk-loop.mp3',
   wide: '/sounds/story/3-wide-view.mp3',
@@ -24,6 +25,8 @@ const LOOP = { from: 0.3, to: 50.3 };
 /** How the walk gives way, and how the danger comes and goes (s). */
 const FADE = { walk: 2, up: 1, down: 6 };
 const LOUD = 0.85;
+/** How loud the wind is while there is no music. */
+export const WIND = 0.06;
 
 /** The next bar line at or after `now`, counted from `first`. */
 export const nextBar = (first: number, now: number) =>
@@ -46,6 +49,9 @@ export class Score {
   private wants: Part | null = null;
   private wind: { gain: GainNode; filter: BiquadFilterNode; source: AudioBufferSourceNode } | null =
     null;
+  /** The ship's radio is on; and what it plays. */
+  private air = false;
+  private tape: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   playing: Part | null = null;
 
   constructor(
@@ -87,6 +93,7 @@ export class Score {
   /** What was asked for before it had loaded begins now. */
   private catchUp() {
     if (this.wants && this.ready(this.wants)) this.play(this.wants);
+    if (this.air) this.radio(true);
   }
 
   private ready(part: Part) {
@@ -168,6 +175,28 @@ export class Score {
     }
   }
 
+  /** The broken radio in the wreck: nine seconds of him, once, and off. */
+  radio(on: boolean) {
+    this.air = on;
+    const { ctx } = this;
+    if (!ctx) return;
+    if (!on) {
+      this.tape?.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+      this.tape?.source.stop(ctx.currentTime + 0.5);
+      this.tape = null;
+      return;
+    }
+    const buffer = this.buffers.get('radio');
+    if (this.tape || !buffer) return;
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    source.connect(gain);
+    gain.connect(this.out as GainNode);
+    source.start();
+    this.tape = { source, gain };
+  }
+
   /** The ship on its way down, 0 (still) to 1 (as loud as it gets). */
   roar(k: number) {
     const { ctx } = this;
@@ -219,6 +248,7 @@ export class Score {
     void this.ctx?.close();
     this.ctx = null;
     this.voices = [];
+    this.tape = null;
     this.wind = null;
   }
 }

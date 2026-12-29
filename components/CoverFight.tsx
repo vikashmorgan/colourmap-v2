@@ -24,10 +24,12 @@ import { NO_SELECT, padOf } from '@/components/Mothership';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import { painted } from '@/components/space/first-picture';
 import { inTurns } from '@/components/space/slices';
+import { Said } from '@/components/story/hud';
 import { TowerMusic } from '@/components/tower/music';
 import { COVER_STAGES, GUN, LONG_SECOND, type Part } from '@/lib/art/cover-fight';
 import { coverCue } from '@/lib/art/cover-sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
+import { type Line, lineAt } from '@/lib/art/story';
 import { meetRobot } from '@/lib/my-robot';
 
 const CREAM = '#F5ECDC';
@@ -82,11 +84,20 @@ export interface CoverMount {
   onStage?: (stage: number) => void;
   /** Leave, in place of the way back to the fights. */
   onLeave?: () => void;
+  /** What is said while the dish plays what it caught; without it you go on straight from the view. */
+  heard?: Line[];
   /** You go on from the view at the top. */
   onDone?: () => void;
 }
 
-export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone }: CoverMount) {
+export default function CoverFight({
+  who,
+  stage: begin,
+  heard,
+  onStage,
+  onLeave,
+  onDone,
+}: CoverMount) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<CoverScene | null>(null);
   const [status, setStatus] = useState<CoverStatus>(START);
@@ -99,7 +110,10 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
   const keys = useRef(new Set<string>());
   const walkPad = useRef({ x: 0, y: 0 });
   /** As it was mounted: a step kept on the way does not begin it again. */
-  const first = useRef({ who, begin });
+  const first = useRef({ who, begin, dish: heard !== undefined });
+  const musicRef = useRef<TowerMusic | null>(null);
+  /** Seconds since the dish began to play, or null before that. */
+  const [listened, setListened] = useState<number | null>(null);
   const won = useRef(onStage);
   won.current = onStage;
 
@@ -119,7 +133,8 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
     let shown = START;
     const held = keys.current;
     const audio = new CoverAudio();
-    const music = new TowerMusic();
+    const music = new TowerMusic(undefined, first.current.dish);
+    musicRef.current = music;
     const wake = () => {
       audio.start();
       music.start();
@@ -249,6 +264,22 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
     const id = setTimeout(() => setTitle(''), 2600);
     return () => clearTimeout(id);
   }, [title]);
+
+  const listening = listened !== null;
+  useEffect(() => {
+    if (!listening) return;
+    const from = performance.now();
+    const id = setInterval(() => setListened((performance.now() - from) / 1000), 200);
+    return () => clearInterval(id);
+  }, [listening]);
+  const goOn = () => {
+    if (!onDone) sceneRef.current?.again();
+    else if (heard && !listening) {
+      musicRef.current?.listen();
+      setListened(0);
+    } else onDone();
+  };
+  const said = listening ? lineAt(heard, listened) : null;
 
   /* ── Thumbs ─────────────────────────────────────────────── */
 
@@ -567,9 +598,12 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
       {view && (
         // The view is the prize: one word and one button, low down, once it has had its time.
         <div className="cover-view">
-          <p style={{ margin: 0, fontFamily: 'var(--font-handwritten), cursive', fontSize: 40 }}>
-            All of Mars
-          </p>
+          {said && <Said text={said.text} film />}
+          {!listening && (
+            <p style={{ margin: 0, fontFamily: 'var(--font-handwritten), cursive', fontSize: 40 }}>
+              All of Mars
+            </p>
+          )}
           <button
             type="button"
             style={{
@@ -583,7 +617,7 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
               fontSize: 16,
               cursor: 'pointer',
             }}
-            onClick={() => (onDone ? onDone() : sceneRef.current?.again())}
+            onClick={goOn}
           >
             {onDone ? 'Go on' : 'Fight for it again'}
           </button>

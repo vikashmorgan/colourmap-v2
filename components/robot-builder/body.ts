@@ -5,14 +5,17 @@
  */
 
 import * as THREE from 'three';
+import type { ArmyKind } from '@/components/mothership/army-coats';
 import type { BikerKind } from '@/components/mothership/biker-jackets';
 import type { Dressed } from '@/components/mothership/cowboy';
+import type { GroovyKind } from '@/components/mothership/groovy';
 import { ARM, HIP_JOINT, LEG, SOLE } from '@/components/mothership/lantern-suit';
 import type { PonchoCloth } from '@/components/mothership/rebel-poncho';
 import { type Look, type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
 import type { Wear } from '@/components/mothership/tailor';
 import { stuffs } from '@/components/mothership/tailor';
 import { join } from '@/components/pirates/paint';
+import { wornOn } from '@/components/robots/army-packs';
 import { glassBubble } from '@/components/robots/bubble';
 import { buildCape, type Cape } from '@/components/robots/cape';
 import type { Recipe } from '@/components/robots/head';
@@ -24,9 +27,11 @@ import { Walker } from '@/components/space/walker';
 import {
   DYES,
   hexOf,
+  isArmy,
   isBiker,
   isCape,
   isDome,
+  isGroovy,
   isHat,
   isHelmet,
   isLamp,
@@ -79,6 +84,7 @@ function headOf(b: RobotBuild, tone: Tone): Pick<RobotChoice, 'head' | 'lamp'> {
     glass: isDome(b.top) ? b.top : undefined,
     tops: b.top === 'none' || isDome(b.top) ? [] : [b.top],
     hat: isHat(b.bubble) ? b.bubble : undefined,
+    tilt: b.tilt,
     covered: b.bubble === 'glass' || b.bubble === 'hood',
     neck,
     tone,
@@ -126,7 +132,12 @@ export function choiceOf(b: RobotBuild): RobotChoice {
           rolled: b.cuffs === 'rolled',
         }
       : undefined,
+    army: isArmy(b.coat)
+      ? { kind: b.coat.slice('army-'.length) as ArmyKind, rolled: b.cuffs === 'rolled' }
+      : undefined,
+    groovy: isGroovy(b.coat) ? (b.coat.slice('groovy-'.length) as GroovyKind) : undefined,
     cloak: b.coat === 'poncho' ? { ...dye, holes: PONCHO_HOLES, whole: true } : undefined,
+    star: b.star === 'none' ? undefined : b.star,
     noPack: b.back !== 'none',
     ...(b.cut === 'thin' ? { legs: 'thin' as const } : { cut: b.cut }),
     pads: b.pads === 'none' ? undefined : b.pads,
@@ -181,7 +192,8 @@ export function bodyOf(b: RobotBuild, env: THREE.Texture | null, fine = true): D
   if (b.back !== 'none' && !isCape(b.back)) {
     const pack = new THREE.Group();
     pack.position.z = behind(d.chest);
-    PACKS[b.back]({ ...site, g: pack }, b.bubble !== 'glass');
+    const worn = wornOn(d.chest, [d.head, ...d.arms.map((arm) => arm.group)]);
+    PACKS[b.back]({ ...site, g: pack }, b.bubble !== 'glass', worn);
     d.chest.add(join(pack));
   }
   if (b.bubble === 'glass') glassBubble({ ...site, g: d.head });

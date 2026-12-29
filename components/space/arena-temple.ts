@@ -180,7 +180,7 @@ function heart(): THREE.Mesh {
   );
 }
 
-/** Flagstones in rings, a carved band, and the flower of circles in gold at the middle. */
+/** Flagstones in rings right to a plain round keystone, a carved band, and thin lines of gold. */
 const LOOK = `
   float wide = cFbm(vec3(vF * 0.24, 1.0)); float mid = cFbm(vec3(vF * 1.1, 3.0)); float fine = cFbm(vec3(vF * 4.0, 6.0));
   float s = struck(vF); float beat = floorBreath(r * 0.11);
@@ -188,7 +188,7 @@ const LOOK = `
   // Flags: rings of stones, each as wide as the last, joints worn soft.
   float w = 1.6; float ring = floor((r - 4.4) / w); float n = floor(6.2831853 * (4.4 + (ring + 0.5) * w) / 2.0); float u = a / 6.2831853 * n + 0.5 * mod(ring, 2.0) + 0.17 * ring;
   float eu = min(fract(u), 1.0 - fract(u)) * 6.2831853 * r / n; float er = min(fract((r - 4.4) / w), 1.0 - fract((r - 4.4) / w)) * w;
-  float tone = cHash(vec3(floor(u), ring, 5.0)); float flag = step(4.4, r) * (1.0 - step(9.2, r) * step(r, 11.4)) ;
+  float tone = cHash(vec3(floor(u), ring, 5.0)); float flag = step(1.2, r) * (1.0 - step(9.2, r) * step(r, 11.4));
   float joint = smoothstep(0.06 + px, 0.02, min(eu, er) + 0.05 * (fine - 0.5)) * flag;
   c *= mix(1.0, 0.72 + 0.5 * tone, flag); c = mix(c, vec3(0.085, 0.072, 0.036), 0.8 * joint); fHigh = -0.035 * joint + 0.012 * fine + 0.02 * tone * flag;
   // Moss in the joints and the hollows, where nobody treads.
@@ -205,15 +205,10 @@ const LOOK = `
       cut = max(smoothstep(q, 0.0, abs(sq - 0.36) - 0.03), max(smoothstep(q, 0.0, abs(sq - 0.21) - 0.03) * (1.0 - open), open * step(sq, 0.36))); }
     c *= mix(1.10, 0.34, cut * (0.7 + 0.3 * fine)); fHigh -= 0.05 * cut;
   }
-  // The flower of circles, cut in the middle stone and filled with gold.
-  if (r < 4.4) {
-    vec2 q = vF / 4.4; float l = 9.0;
-    for (int i = 0; i < 19; i++) { float k = float(i); float b = (i < 7 ? k : k * 0.5) * 1.0471976; float d = i < 1 ? 0.0 : i < 7 ? 0.27 : mod(k, 2.0) < 0.5 ? 0.54 : 0.4677;
-      l = min(l, abs(length(q - d * vec2(cos(b), sin(b))) - 0.27)); }
-    l = max(l, r / 4.4 - 0.82) * 4.4; l = min(l, abs(r - 3.68)); gold = max(gold, stroke(l, 0.034, px)); c *= 0.92 + 0.12 * mid;
-  }
+  // The keystone in the middle: one round slab, plain and trodden smooth, a line of gold round it.
+  float key = smoothstep(1.2 + px, 1.2 - px, r); c = mix(c, c * (1.12 + 0.2 * mid), key);
   // Lines of gold between the rings, broken where feet have worn them.
-  float lines = min(min(abs(r - 4.4), abs(r - 9.2)), min(abs(r - 11.4), abs(r - 12.95))); gold = max(gold, stroke(lines, 0.045, px) * smoothstep(0.24, 0.36, mid));
+  float lines = min(min(min(abs(r - 1.2), abs(r - 4.4)), abs(r - 9.2)), min(abs(r - 11.4), abs(r - 12.95))); gold = max(gold, stroke(lines, 0.045, px) * smoothstep(0.24, 0.36, mid));
   vec3 metal = mix(vec3(0.62, 0.32, 0.075), vec3(1.0, 0.66, 0.22), 0.35 + 0.65 * fine);
   c = mix(c, metal, gold); fMetal = 0.9 * gold; fRough = mix(0.93 - 0.12 * smoothstep(9.0, 2.0, r), 0.34, gold); fHigh -= 0.012 * gold;
   diffuseColor.rgb = c;

@@ -33,7 +33,7 @@ of their own, and most of them led back only to the Space game.
 - **Races** has the two races on Mars, one picture each. A race opens with the choice of your ride, and
   goes straight to its grid (`drive-waiting.md`, "Straight to Mars").
 - **Other places** has the pictures of the places with their own page: the rides on their own, Space, the fight over Mars, the
-  towns, the hidden outpost, the mothership.
+  towns, the hidden outpost, the neon street of the main city (`drive-neon-street.md`), the mothership.
 - A place loads when you point at its picture or choose it, not before: each is a whole 3D game. While you
   wait there is the red neon atom (`drive-waiting.md`).
 - **Every place leads back here** with "All places", where it had "Space" before. The Space game has it in

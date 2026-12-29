@@ -11,6 +11,7 @@ import { REBEL_CAST } from '@/components/mothership/rebel-cast';
 import { buildRebel, buildYou, type RebelView } from '@/components/mothership/rebels';
 import { onFoot } from '@/components/mothership/tumble';
 import { buildPirate } from '@/components/pirates/crew';
+import { Helper } from '@/components/small-robots/helper';
 import { dropPictures, letGo, onlyOnCard } from '@/components/space/let-go';
 import { inLounge, loungeFor } from '@/components/space/lounge-light';
 import { AIR, inAir, marsSkyDome, setMood, stepAir } from '@/components/space/mars-air';
@@ -41,6 +42,7 @@ import {
   TOWNS,
   type TownSide,
 } from '@/lib/art/faction-towns';
+import { betweenCurtains, tellerBoom, tellerRoof } from '@/lib/art/fortune';
 import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
@@ -48,6 +50,7 @@ import { SULFUR, type SulfurField, sulfurAt } from '@/lib/art/mars-sulfur';
 import { deckAt } from '@/lib/art/rebel-decks';
 import { robotById } from '@/lib/art/robots';
 import { startRoll } from '@/lib/art/roll';
+import type { SmallBuild } from '@/lib/art/small-robots';
 import { MARS_GROUND } from '@/lib/art/space';
 import {
   budgetFrame,
@@ -60,17 +63,20 @@ import {
 import { standing } from '@/lib/art/stand-still';
 import { DUNES_END, duneAt, levelAt, shoreAt } from '@/lib/art/town-dunes';
 import { postAt, type Soul, soulAt, townsfolk } from '@/lib/art/town-people';
-import { type Pad, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
+import { type Pad, type Spot, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
 import { FOLK } from './folk';
 import { FolkOut } from './folk-out';
 import { candlelight, MonksOut } from './monks-out';
 import { NEON_FOLK } from './neon-folk';
+import { TellerOut } from './teller-out';
 
 export interface TownStatus {
   /** Whether the town is built and you can walk. */
   ready: boolean;
   /** The part of it you stand in. */
   part: string;
+  /** The fortune teller, while you stand before her: whether she reads for you now, and what she says. */
+  teller?: { reads: boolean; says: string };
 }
 
 /** How long one piece of building may hold a frame (ms). */
@@ -158,6 +164,7 @@ export class TownScene {
   private who: MainCharacter;
   private cape: MainCape;
   private you: RebelView;
+  private helper: Helper | null = null;
   private feet: Feet;
   private lamp: THREE.PointLight;
   private souls: Soul[] = [];
@@ -168,6 +175,7 @@ export class TownScene {
   /** Everybody who is out. */
   private folk: FolkOut | null = null;
   private monks: MonksOut | null = null;
+  private teller: TellerOut | null = null;
   private blobs: THREE.InstancedMesh | null = null;
   private tick: (t: number) => void = () => {};
   /** How far you look aside and up from straight ahead. */
@@ -194,6 +202,8 @@ export class TownScene {
       who?: MainCharacter;
       cape?: MainCape;
       autoplay?: boolean;
+      /** The small robot that comes with you (docs/specs/drive-small-robots.md). */
+      helper?: SmallBuild | null;
       /** You rode here: it opens out of blown sand (docs/specs/drive-trails.md). */
       fromTrail?: boolean;
     },
@@ -233,6 +243,7 @@ export class TownScene {
     this.you = this.dressed(buildYou(this.who, this.env, !this.phone, this.cape), YOUR_SCALE);
     this.feet = this.onFeet();
     this.scene.add(this.you.group);
+    if (opts.helper) this.bringHelper(opts.helper);
     this.lamp = new THREE.PointLight(
       this.side === 'pirate' ? '#ff5a3a' : '#ff9a48',
       this.side === 'outpost' ? 9 : 26,
@@ -332,7 +343,10 @@ export class TownScene {
     });
     const map = new TownMap(at.r + 80, this.ground, this.water);
     later(() => this.readWalls(town, map));
-    if (this.side === 'rebel') later(() => this.bringMonks(map));
+    if (this.side === 'rebel') {
+      later(() => this.bringMonks(map));
+      later(() => this.bringTeller(map));
+    }
     later(() => {
       this.souls = townsfolk(this.side, map, this.posts());
       this.bringFolk(this.souls);
@@ -406,6 +420,13 @@ export class TownScene {
       later(() => monks.build(i, this.env, (v, size) => this.dressed(v, size), this.plan));
   }
 
+  private bringTeller(map: TownMap) {
+    TellerOut.stand(map);
+    this.teller = new TellerOut(this.phone);
+    this.teller.build(this.env, this.ground, this.plan);
+    this.roofs.push(tellerRoof);
+  }
+
   private bringPirate(who: keyof typeof PIRATE_SPOTS) {
     const post: Post = PIRATE_SPOTS[who];
     // On a phone their furs have far fewer hairs.
@@ -477,6 +498,33 @@ export class TownScene {
           map.read(attributes.position.array, index.array, from, Math.min(all, from + PATCH)),
         );
     });
+  }
+
+  /** Your small robot, at the size of the doors as you are. It goes only where somebody can stand. */
+  private bringHelper(build: SmallBuild) {
+    const town = TOWNS[this.side].at;
+    this.helper = new Helper(build, this.env, {
+      fine: !this.phone,
+      scale: YOUR_SCALE,
+      floor: this.stand,
+      hold: (to, from) => {
+        const { map } = this;
+        if (!map) return to;
+        const free = ([x, z]: Spot) => map.free(...fromTown(town, x, z), 0.35);
+        // Along a wall it goes on in the one way that is left.
+        const near = ([to, [to[0], from[1]], [from[0], to[1]], from] as Spot[]).find(free);
+        if (near) return near;
+        const out = map.nearest(...fromTown(town, ...to));
+        return out ? inTown(town, ...out) : to;
+      },
+    });
+    const { group } = this.helper;
+    this.dressed({ group, update: () => {}, dispose: () => {} }, YOUR_SCALE);
+    // Its shadow, as everybody's here: the sun's own are worked out once.
+    const blob = groundBlob('#000000', 0.9, 0.9, false, 0.55);
+    blob.position.y = 0.04;
+    group.add(blob);
+    this.scene.add(group);
   }
 
   /** Your own feet. They know the world, not the plan. */
@@ -553,6 +601,11 @@ export class TownScene {
     return this.map !== null && startRoll(this.walker, this.pad);
   }
 
+  /** Sits you down before the fortune teller, or lets you get up. */
+  sit(): boolean {
+    return this.teller?.sit() ?? false;
+  }
+
   /** Everything still to build, at once. */
   finish() {
     this.building?.finish();
@@ -601,6 +654,8 @@ export class TownScene {
   }
 
   protected walk(dt: number) {
+    // Whoever walks off gets up first.
+    if (this.teller?.reads && (this.pad.x !== 0 || this.pad.y !== 0)) this.teller.sit();
     if (this.map) stepWalker(this.walker, this.pad, this.map, dt);
   }
 
@@ -612,9 +667,13 @@ export class TownScene {
     const [wx, wz] = inTown(town, ...pos);
     this.you.group.position.set(wx, this.stand(wx, wz), wz);
     this.you.group.rotation.set(0, yaw + town.yaw, 0);
-    this.you.group.visible = this.boom > 2.4;
+    // Whoever sits before the fortune teller is the camera, and nobody stands in the way.
+    const sits = (this.teller?.film(false)?.part ?? 0) > 0.35;
+    this.you.group.visible = this.boom > 2.4 && !sits;
     onFoot(this.you, this.feet, this.walker.roll, t, dt);
     this.you.flow(dt);
+    this.helper?.step({ pos: [wx, wz], yaw: yaw + town.yaw, speed: this.walker.speed }, dt);
+    if (this.helper) this.helper.group.visible = !sits;
     this.lamp.position.set(
       pos[0] - Math.sin(yaw + 0.9) * 4,
       y + 5,
@@ -688,6 +747,7 @@ export class TownScene {
       }
     }
     this.monks?.draw(t, pos, this.camAt);
+    this.teller?.draw(t, dt, pos);
     blobs.instanceMatrix.needsUpdate = true;
   }
 
@@ -703,6 +763,12 @@ export class TownScene {
     if (film) return film;
     const w = this.shoulder();
     const from = ABOVE[this.side];
+    const hers = this.teller?.film(this.camera.aspect < 1);
+    if (hers) {
+      w.at.lerp(hers.at, hers.part);
+      w.look.lerp(hers.look, hers.part);
+      return w;
+    }
     if (!from) return w;
     w.at.lerp(new THREE.Vector3(...from.at), this.opening);
     w.look.lerp(new THREE.Vector3(...from.look), this.opening);
@@ -715,7 +781,8 @@ export class TownScene {
     const way = yaw + this.aside;
     const [fx, fz] = [Math.sin(way), Math.cos(way)];
     const head = new THREE.Vector3(pos[0], this.ground(...pos) + CAMERA.head, pos[1]);
-    const far = this.map?.clear(pos[0], pos[1], -fx, -fz, CAMERA.back) ?? CAMERA.back;
+    const room = this.teller ? Math.min(CAMERA.back, tellerBoom(...pos)) : CAMERA.back;
+    const far = this.map?.clear(pos[0], pos[1], -fx, -fz, room) ?? room;
     // It comes in at once when a wall is behind you, and goes back out slowly.
     this.boom = far < this.boom ? far : this.boom + (far - this.boom) * 0.05;
     // Close behind you it is at your shoulder, under the roof you stand under.
@@ -732,6 +799,7 @@ export class TownScene {
       head.y + low - (low + CAMERA.head - OPENING.low) * o,
       head.z - fz * back + fx * aside * (1 + 2.6 * o),
     );
+    if (this.teller) [at.x, at.z] = betweenCurtains(at.x, at.z);
     // Never through a tent, and never under a dune.
     const under = this.ground(at.x, at.z);
     for (const roof of this.roofs) at.y = Math.min(at.y, under + roof(at.x, at.z));
@@ -756,7 +824,11 @@ export class TownScene {
     const wide = this.camera.aspect < 1 ? 70 : 56;
     const above = ABOVE[this.side];
     const first = above ? above.fov[this.camera.aspect < 1 ? 1 : 0] : wide * OPENING.lens;
-    const fov = this.film()?.fov ?? wide + (first - wide) * this.opening;
+    const hers = this.teller?.film(this.camera.aspect < 1);
+    const yours = hers
+      ? wide + (hers.fov - wide) * hers.part
+      : wide + (first - wide) * this.opening;
+    const fov = this.film()?.fov ?? yours;
     if (Math.abs(fov - this.camera.fov) < 0.01) return;
     this.camera.fov = fov;
     this.camera.updateProjectionMatrix();
@@ -798,12 +870,14 @@ export class TownScene {
   }
 
   status(): TownStatus {
-    return { ready: this.map !== null, part: partOf(this.side, ...this.walker.pos) };
+    const at = { ready: this.map !== null, part: partOf(this.side, ...this.walker.pos) };
+    const v = this.teller;
+    return v && (v.asks || v.reads) ? { ...at, teller: { reads: v.reads, says: v.says } } : at;
   }
 
   private tell() {
     const s = this.status();
-    const key = `${s.ready}${s.part}`;
+    const key = `${s.ready}${s.part}${s.teller?.reads}${s.teller?.says}`;
     if (key === this.told) return;
     this.told = key;
     this.onStatus(s);
@@ -815,10 +889,12 @@ export class TownScene {
     setMood(null);
     this.building = null;
     this.you.dispose();
+    this.helper?.dispose();
     for (const v of this.full) v?.dispose();
     for (const v of this.named) v.dispose();
     this.folk?.dispose();
     this.monks?.dispose();
+    this.teller?.dispose();
     this.blobs?.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.DirectionalLight) o.shadow.dispose();
