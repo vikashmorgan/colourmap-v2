@@ -18,9 +18,11 @@ import {
   HIPS,
   LIMBS,
   type Reach,
+  type TowerPose,
   TowerRobot,
 } from '@/components/tower/robots';
 import { type Coat, PI, type Smith, V } from '@/components/tower/smith';
+import { type Feel, feel } from './feel';
 import { electricGuitar, fret, type Guitar, STRINGS, steelGuitar } from './guitars';
 import { Hand, type HandShape } from './hands';
 import { type BandHead, bandHead, type HeadKind } from './heads';
@@ -30,8 +32,8 @@ import { B, bandSkin } from './skin';
 export type Musician = 'solace' | 'delta' | 'afro';
 export const MUSICIANS: Musician[] = ['solace', 'delta', 'afro'];
 
-/** What he is doing at one moment. */
-export interface Playing {
+/** What he is doing at one moment. The gestures (see `feel`) come by themselves unless they are given. */
+export interface Playing extends Partial<Feel> {
   t: number;
   /** How full his bellows are, 0 to 1. */
   breath?: number;
@@ -44,15 +46,18 @@ export interface Playing {
   strum?: number;
   /** Lids, 0 open to 1 shut. */
   lids?: number;
+  /** How long a beat is, in seconds. */
+  beat?: number;
 }
 
 type P2 = [number, number];
+type Moment = Playing & Feel;
 const sides = [1, -1] as const;
 const FRAME: Frame = {
   scale: 2.35,
   waist: 0.15,
   neck: V(0, 0.525, 0.02),
-  arms: sides.map((s) => ({ at: V(s * 0.24, 0.42, 0), upper: 0.33, fore: 0.32 })),
+  arms: sides.map((s) => ({ at: V(s * 0.235, 0.42, 0), upper: 0.355, fore: 0.355 })),
   hip: V(0.1, -0.04, 0),
   thigh: 0.46,
   shin: 0.47,
@@ -60,7 +65,7 @@ const FRAME: Frame = {
 };
 const HEAD_AT = V(0, 0.235, 0);
 const HEAD_SIZE = 1.2;
-const PALM = 1.18;
+const PALM = 1.2;
 
 /* ── Clothes ──────────────────────────────────────────────── */
 
@@ -74,6 +79,12 @@ const at3 = (y0: number): [P3, P3] => [
   [-0.36, y0, -0.3],
   [0.36, 0.62, 0.32],
 ];
+
+/** Cloth on the chest whose lower part hangs with the hips, so that he can bend. */
+function drape(m: Smith, build: () => void) {
+  const hips = m.along(HIPS, V(0, FRAME.waist, 0));
+  m.soft(CHEST, [hips], (_x, y) => [0.92 * smooth(0.2, -0.12, y)], build);
+}
 
 /** A jacket hanging open: `edge` is how far from the middle its front is at each height, down from the neck. */
 function jacket(m: Smith, h: number, cloth: Coat, hem: number, edge: P2[]) {
@@ -103,24 +114,33 @@ function jacket(m: Smith, h: number, cloth: Coat, hem: number, edge: P2[]) {
     const throat = Math.max(Math.hypot(x, z - 0.012) - 0.09, 0.44 - y);
     return carve(carve(shell, -open, 0.012), -throat, 0.012);
   };
-  m.on(CHEST, () => wool(m, f, at3(hem - 0.03), h, cloth, round(0.21)));
+  drape(m, () => wool(m, f, at3(hem - 0.03), h, cloth, round(0.21)));
   return { worn };
 }
+
+/** Creases round an elbow: they run across the arm and gather on its inside. */
+const crease = (x: number, y: number, z: number, at: number, reach: number) =>
+  0.0036 *
+  Math.exp(-(((y - at) / reach) ** 2)) *
+  (0.3 + 0.7 * smooth(-0.05, 0.05, z)) *
+  Math.sin(y * 84 + 2.4 * Math.sin(Math.atan2(x, z) * 1.5 + y * 21) + x * 26);
 
 /** Sleeves down to the wrist, or rolled at the elbow over bare iron. */
 function sleeve(m: Smith, i: number, h: number, cloth: Coat, rolled: boolean, cuff?: Coat) {
   const s = sides[i];
   const { upper, fore } = FRAME.arms[i];
   const bone = LIMBS + i * 3;
-  const end = rolled ? -upper * 0.82 : -upper;
+  const end = rolled ? -upper * 0.74 : -upper;
   m.on(bone, () => {
     const f = body([
-      [rod([-s * 0.015, 0.005, 0], [0, end, 0], 0.085, 0.07), 0],
-      [egg([0, end * 0.75, -0.004], [0.078, 0.07, 0.078]), 0.04],
+      [rod([-s * 0.012, 0.004, 0], [0, -upper * 0.5, 0], 0.084, 0.068), 0],
+      [rod([0, -upper * 0.45, 0], [0, end, 0], 0.066, rolled ? 0.068 : 0.06), 0.05],
     ]);
     const folds: Solid = (x, y, z) =>
       Math.max(
-        f(x, y, z) + 0.004 * Math.sin(y * 60 + x * 30) * smooth(-0.1, -0.3, y),
+        f(x, y, z) +
+          crease(x, y, z, rolled ? end : -upper * 0.8, 0.1) +
+          crease(x, y, z, -0.06, 0.05) * 0.6,
         rolled ? end - y : -9,
       );
     wool(
@@ -130,77 +150,82 @@ function sleeve(m: Smith, i: number, h: number, cloth: Coat, rolled: boolean, cu
         [-0.13, end - 0.09, -0.13],
         [0.13, 0.11, 0.13],
       ],
-      h,
+      h * 0.9,
       cloth,
       round(0.075),
     );
     if (!rolled) return;
     for (const [y, r] of [
-      [0.012, 0.071],
-      [-0.012, 0.074],
+      [0.014, 0.066],
+      [-0.012, 0.069],
     ])
       m.at(V(0, end + y, 0), [PI / 2 + 0.05, 0, 0], () => m.ring(r, 0.0145, cloth));
-    m.bar(V(0, end + 0.03, 0), V(0, -upper, 0), 0.044, 0.036, B.iron, 24);
+    m.bar(V(0, end + 0.03, 0), V(0, -upper, 0), 0.044, 0.034, B.iron, 24);
   });
   m.on(bone + 1, () => {
     if (rolled) {
       m.at(V(), [0, 0, PI / 2], () =>
         m.turned(
           [
-            [0, -0.048],
-            [0.036, -0.045],
-            [0.044, -0.034],
-            [0.044, 0.034],
-            [0.036, 0.045],
-            [0, 0.048],
+            [0, -0.046],
+            [0.034, -0.044],
+            [0.042, -0.033],
+            [0.042, 0.033],
+            [0.034, 0.044],
+            [0, 0.046],
           ],
           B.iron,
           32,
         ),
       );
+      // A lean forearm: full under the elbow, thin at the wrist.
       plain(
         m,
         body([
-          [rod([0, -0.07, 0], [0, -fore * 0.84, 0], 0.048, 0.034), 0],
-          [egg([0, -fore * 0.36, -0.006], [0.054, 0.095, 0.056]), 0.04],
+          [rod([0, -0.05, 0], [0, -fore * 0.9, 0], 0.041, 0.027), 0],
+          [egg([s * 0.006, -fore * 0.3, -0.006], [0.05, 0.1, 0.05]), 0.045],
         ]),
         [
           [-0.09, -fore, -0.09],
-          [0.09, 0, 0.09],
+          [0.09, 0.02, 0.09],
         ],
         h * 0.8,
         B.iron,
       );
-      for (const y of [0.86, 0.9])
-        m.at(V(0, -fore * y, 0), [PI / 2, 0, 0], () => m.ring(0.034, 0.0055, B.brass));
+      for (const y of [0.88, 0.915])
+        m.at(V(0, -fore * y, 0), [PI / 2, 0, 0], () => m.ring(0.0285, 0.005, B.brass));
     } else {
-      const low = -fore * 0.86;
-      const f = rod([0, 0, 0], [0, -fore, 0], 0.071, 0.054);
+      const low = -fore * 0.85;
+      const f = body([
+        [rod([0, 0, 0], [0, -fore * 0.5, 0], 0.061, 0.055), 0],
+        [rod([0, -fore * 0.45, 0], [0, -fore, 0], 0.054, 0.047), 0.04],
+      ]);
+      // Open at the wrist, with a hem.
+      const arm: Solid = (x, y, z) =>
+        f(x, y, z) +
+        crease(x, y, z, -0.05, 0.085) +
+        0.5 * crease(x, y, z, low + 0.05, 0.06) -
+        0.003 * smooth(low + 0.03, low + 0.02, y);
+      const bore: Solid = (x, y, z) => Math.max(Math.hypot(x, z) - 0.041, y - low - 0.06);
       wool(
         m,
-        (x, y, z) =>
-          carve(
-            Math.max(
-              f(x, y, z) + 0.004 * Math.sin(y * 70 + z * 40) * smooth(-0.14, -0.02, y),
-              low - y,
-            ),
-            Math.max(-9, 0.04 - Math.hypot(x, z) - 9 * smooth(low + 0.03, low + 0.04, y)),
-            0.004,
-          ),
+        (x, y, z) => carve(Math.max(arm(x, y, z), low - y), -bore(x, y, z), 0.004),
         [
           [-0.1, low - 0.02, -0.1],
-          [0.1, 0.1, 0.1],
+          [0.1, 0.09, 0.1],
         ],
-        h,
+        h * 0.9,
         cloth,
-        round(0.065),
+        round(0.06),
       );
       if (cuff) {
-        m.bar(V(0, low + 0.03, 0), V(0, low - 0.022, 0), 0.05, 0.051, cuff, 28);
-        m.ball(0.008, B.brass, V(s * 0.05, low - 0.01, 0));
+        m.bar(V(0, low + 0.04, 0), V(0, low - 0.024, 0), 0.0395, 0.0405, cuff, 32);
+        m.ball(0.0065, B.brass, V(s * 0.041, low - 0.012, 0));
+        for (const k of [0, 1, 2])
+          m.ball(0.0062, B.brass, V(0, low + 0.018 + k * 0.022, -0.054), V(1, 1, 0.6));
       }
     }
-    m.bar(V(0, -0.05, 0), V(0, -fore, 0), 0.026, 0.024, B.blued, 18);
+    m.bar(V(0, -0.05, 0), V(0, -fore, 0), 0.024, 0.021, B.blued, 18);
   });
 }
 
@@ -230,7 +255,7 @@ function solaceBody(m: Smith) {
   // A cage of iron, open in front, where his bellows hang.
   const hole: Solid = (x, y, z) =>
     Math.max(Math.abs(x) - 0.146, 0.03 - z, Math.abs(y - 0.2) - 0.24);
-  m.on(CHEST, () => {
+  drape(m, () => {
     plain(
       m,
       (x, y, z) => Math.max(carve(LEAN(x, y, z), -hole(x, y, z), 0.008), -0.08 - y),
@@ -242,6 +267,20 @@ function solaceBody(m: Smith) {
       m.bar(V(s * 0.146, 0.02, 0.085), V(s * 0.146, 0.41, 0.1), 0.0075, 0.0075, B.brass, 14),
     );
   });
+  // A band of black silk round his middle, over the end of the cage.
+  drape(m, () =>
+    plain(
+      m,
+      (x, y, z) => {
+        const d = Math.min(LEAN(x, y, z), (Math.hypot(x / 0.172, (z - 0.01) / 0.134) - 1) * 0.134);
+        const pleat = 0.0025 * Math.sin(y * 190);
+        return Math.max(d - 0.011 - pleat, -d - 0.012, Math.abs(y + 0.045) - 0.085);
+      },
+      at3(-0.16),
+      h * 0.85,
+      B.ribbon,
+    ),
+  );
   const { worn } = jacket(m, h, B.ivory, -0.36, [
     [0.098, 0.6],
     [0.12, 0.36],
@@ -249,7 +288,7 @@ function solaceBody(m: Smith) {
     [0.15, -0.12],
     [0.215, -0.36],
   ]);
-  m.on(CHEST, () => {
+  drape(m, () => {
     for (const s of sides) {
       const edge: P2[] = [
         [0.095, 0.56],
@@ -327,7 +366,7 @@ function deltaBody(m: Smith) {
   const h = m.fine > 0.6 ? 0.0068 : 0.016;
   const shirt: Solid = (x, y, z) =>
     LEAN(x, y, z) - 0.008 + 0.004 * Math.sin(x * 40 + y * 25) * smooth(0.2, -0.1, y);
-  m.on(CHEST, () => {
+  drape(m, () => {
     const v: Solid = (x, y, z) =>
       Math.max(Math.abs(x) - 0.05 * smooth(0.36, 0.52, y), 0.36 - y, -z);
     plain(m, (x, y, z) => Math.max(LEAN(x, y, z), -0.08 - y), at3(-0.14), h * 1.5, B.iron);
@@ -405,7 +444,7 @@ function deltaBody(m: Smith) {
 function afroBody(m: Smith) {
   const h = m.fine > 0.6 ? 0.0068 : 0.016;
   const shirt: Solid = (x, y, z) => LEAN(x, y, z) - 0.009;
-  m.on(CHEST, () => {
+  drape(m, () => {
     plain(m, (x, y, z) => Math.max(LEAN(x, y, z), -0.08 - y), at3(-0.14), h * 1.5, B.iron);
     // Open far down over bare iron.
     const v: Solid = (x, y, z) =>
@@ -442,7 +481,7 @@ function afroBody(m: Smith) {
     [0.16, -0.1],
     [0.18, -0.2],
   ]);
-  m.on(CHEST, () => {
+  drape(m, () => {
     for (const s of sides) {
       // The shirt's long collar lies over the jacket's.
       wool(
@@ -621,6 +660,8 @@ export class Player {
   readonly horn: Horn | null = null;
   readonly guitar: Guitar | null = null;
   private lungs: ReturnType<typeof bellows> | null = null;
+  private loud = 0;
+  private last = 0;
   private tool: THREE.Group;
   private cord: THREE.Mesh | null = null;
   /** The parts that are not of its one skin, in the same space as its bones. */
@@ -634,7 +675,9 @@ export class Player {
   ) {
     const look = LOOKS[who];
     const p = shop(env, fine > 0.6);
-    this.robot = new TowerRobot({ frame: FRAME, build: look.build, skin: bandSkin }, env, fine);
+    // His own shoulders: they rise as he breathes.
+    const frame = { ...FRAME, arms: FRAME.arms.map((a) => ({ ...a, at: a.at.clone() })) };
+    this.robot = new TowerRobot({ frame, build: look.build, skin: bandSkin }, env, fine);
     this.group.add(this.robot.group);
     this.robot.group.add(this.own);
     this.head = bandHead(head ?? look.head, env, fine > 0.6);
@@ -696,65 +739,132 @@ export class Player {
     ) as [THREE.Vector3, THREE.Vector3];
   }
 
+  /** Lifts and pushes his shoulders, left and right. */
+  private shrug(up: [number, number], ahead: [number, number]) {
+    this.robot.frame.arms.forEach((a, i) => {
+      a.at.copy(FRAME.arms[i].at).add(V(0, 0.028 * up[i], 0.03 * ahead[i]));
+    });
+  }
+
+  /** Pulls the instrument in when a hand on it is further away than its arm is long. */
+  private pull() {
+    for (const i of [0, 1]) {
+      const { at, upper, fore } = this.robot.frame.arms[i];
+      const way = this.from(CHEST, at).sub(this.wrists()[i]);
+      const far = way.length() - (upper + fore) * 0.985;
+      if (far > 0) this.tool.position.addScaledVector(way.normalize(), far);
+    }
+    this.tool.updateMatrix();
+  }
+
   play(s: Playing) {
-    if (this.who === 'solace') this.blow(s);
-    else this.pick(s);
+    // The body follows the loudness slowly; a note starts at once, a man of iron does not.
+    const level = s.level ?? 0;
+    const step = s.t - this.last;
+    this.loud =
+      step < 0 || step > 1 ? level : this.loud + (level - this.loud) * (1 - Math.exp(-step * 2));
+    this.last = s.t;
+    const moment = { ...feel(s.t, this.loud, s.beat), ...s };
+    if (this.who === 'solace') this.blow(moment);
+    else if (this.who === 'delta') this.pluck(moment);
+    else this.wail(moment);
     this.head.shine(s.level ?? 0, s.t);
   }
 
-  private blow({ t, breath = 0.4, level = 0, keys = [1, 1, 0, 0, 0, 0], lids = 0.55 }: Playing) {
-    const sway = Math.sin(t * 0.85);
-    const lean = 0.1 * level;
+  /** The saxophonist: the horn is a part of him, so it goes where his whole body goes. */
+  private blow({
+    t,
+    breath = 0.4,
+    level = 0,
+    keys = [1, 1, 0, 0, 0, 0],
+    lids = 0.55,
+    lift,
+    sway,
+    turn,
+    dip,
+    tap,
+    rest,
+  }: Moment) {
+    const up = Math.max(0, lift);
+    const down = Math.max(0, -lift);
+    this.shrug(
+      [0.9 * breath + 0.5 * up - 0.3 * sway, 0.9 * breath + 0.5 * up + 0.3 * sway],
+      [0.7 * down - 0.6 * up, 0.7 * down - 0.6 * up],
+    );
     const pose = {
-      hips: V(0.012 * sway, 0.972 - 0.012 * level, 0),
-      turn: [0.03 - lean * 0.35, 0.05 * sway, 0.012 * sway] as P3,
-      chest: [0.05 - lean, 0.03 * Math.sin(t * 0.6 + 1), -0.02 * sway] as P3,
-      head: [0.13 - lean * 0.9, -0.05, 0.05 * Math.sin(t * 0.85 + 0.6)] as P3,
+      // Back on his heels with his belly out, or folded over the bell with his knees deep.
+      hips: V(
+        0.075 * sway,
+        0.975 - 0.035 * Math.abs(sway) - 0.11 * dip - 0.03 * down,
+        0.1 * up - 0.09 * down,
+      ),
+      turn: [-0.2 * up + 0.2 * down, 0.3 * turn, -0.07 * sway] as P3,
+      chest: [0.02 - 0.24 * up + 0.32 * down, 0.26 * turn, 0.12 * sway] as P3,
+      head: [
+        0.1 - 0.2 * up + 0.12 * down - 0.1 * rest,
+        -0.05 - 0.22 * turn,
+        0.07 * sway + 0.04 * Math.sin(t * 0.9),
+      ] as P3,
       hands: [reach(V(0.3, 1.3, 0.3), [0.8, -1, -0.5]), reach(V(-0.3, 1.2, 0.3), [-1, -0.5, -0.6])],
-      feet: [reach(V(0.17, 0.05, 0.1), [0.35, 0, 1]), reach(V(-0.16, 0.05, -0.05), [-0.4, 0, 1])],
+      feet: [
+        reach(V(0.2, 0.05, 0.16), [0.4 + 0.2 * sway, 0, 1]),
+        reach(V(-0.2, 0.05 + 0.035 * tap * (1 - up), -0.08), [-0.45 + 0.2 * sway, 0, 1]),
+      ],
     };
     this.robot.pose(pose);
     const tool = this.tool;
     const mouth = this.from(HEAD, this.head.mouth.clone().multiplyScalar(HEAD_SIZE).add(HEAD_AT));
-    const q = this.robot.bones[HEAD].quaternion.clone();
-    // The horn hangs by his right side; loud, he lifts it.
-    q.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(-lean * 1.5, 0, 0)), 0.5);
+    // Loud and high he swings the bell up and out; low, it hangs between his knees.
+    const q = this.robot.bones[CHEST].quaternion
+      .clone()
+      .slerp(this.robot.bones[HEAD].quaternion, 0.5);
     tool.quaternion
       .copy(q)
       .multiply(
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1 - lean * 1.8, 0.1, -0.2, 'YXZ')),
+        new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(
+            0.1 - 0.34 * up - 0.1 * down + 0.2 * rest,
+            0.1 - 0.14 * turn,
+            -0.2 - 0.12 * sway,
+            'YXZ',
+          ),
+        ),
       );
     tool.position
       .copy(mouth)
       .sub(TIP.clone().multiplyScalar(1.12).applyQuaternion(tool.quaternion));
+    // Between two phrases it comes out of his mouth.
+    tool.position.add(
+      V(0.0, -0.1, 0.07).multiplyScalar(rest).applyQuaternion(this.robot.bones[CHEST].quaternion),
+    );
     this.horn?.press(keys);
     if (this.horn) this.horn.glow.value = level;
     const [left, right] = this.hands;
     left.group.position.set(0.082, -0.128, -0.082);
-    left.group.quaternion.copy(basis(V(-0.16, 0.05, 1), V(-1, 0, -0.1)));
+    left.group.quaternion.copy(basis(V(-0.3, 0.16, 1), V(-1, 0, -0.2)));
     right.group.position.set(-0.088, -0.366, -0.075);
-    right.group.quaternion.copy(basis(V(0.16, 0.03, 1), V(1, 0, -0.1)));
+    right.group.quaternion.copy(basis(V(0.3, 0.12, 1), V(1, 0, -0.2)));
     for (const h of this.hands) h.group.scale.setScalar(1 / 1.12);
-    const down = (k: number) => shape(0.24 + 0.15 * k, 1.06 + 0.16 * k, 0.62 + 0.14 * k);
+    // A finger that is up stands well clear of its key.
+    const down1 = (k: number) => shape(0.02 + 0.3 * k, 0.92 + 0.22 * k, 0.5 + 0.22 * k);
+    const little = shape(0.02, 0.62, 0.4);
+    const thumb: [number, number, number] = [0.9, 0.55, 0.3];
     // Where the hands are is measured with every key down, so that they stay when a finger lifts.
-    const held = {
-      fingers: [1, 1, 1, 1].map(down),
-      thumb: [0.9, 0.55, 0.3] as [number, number, number],
-    };
+    const held = { fingers: [1, 1, 1, 1].map(down1), thumb };
     left.shape(held);
     this.touch(left, 1, PEARLS[1].clone().add(V(0.002, 0, 0.002)));
     right.shape(held);
     this.touch(right, 1, PEARLS[4].clone().add(V(-0.002, 0, 0.002)));
-    left.shape({
-      fingers: [down(keys[0]), down(keys[1]), down(keys[2]), shape(0.35, 0.95, 0.6)],
-      thumb: [0.9, 0.55, 0.3],
-    });
-    right.shape({
-      fingers: [down(keys[3]), down(keys[4]), down(keys[5]), shape(0.35, 0.95, 0.6)],
-      thumb: [0.9, 0.55, 0.3],
-    });
+    left.shape({ fingers: [down1(keys[0]), down1(keys[1]), down1(keys[2]), little], thumb });
+    right.shape({ fingers: [down1(keys[3]), down1(keys[4]), down1(keys[5]), little], thumb });
     const [a, b] = this.wrists();
-    pose.hands = [reach(a, [0.75, -1, -0.45]), reach(b, [-1, -0.45, -0.65])];
+    // His elbows are wings: out and up when he lifts, close when he bends.
+    const wing = 0.75 * up - 0.35 * down;
+    const chest = this.robot.bones[CHEST].quaternion;
+    pose.hands = [
+      { at: a, pole: V(1, -0.75 + wing + 0.25 * sway, -0.25).applyQuaternion(chest) },
+      { at: b, pole: V(-1, -0.6 + wing - 0.25 * sway, -0.45).applyQuaternion(chest) },
+    ];
     this.robot.pose(pose);
     this.lungs?.set(breath);
     this.head.lids(lids);
@@ -772,73 +882,174 @@ export class Player {
     );
   }
 
-  private pick({ t, level = 0, fret: at = 5, strum = 0, lids = 0.4 }: Playing) {
-    const sits = this.who === 'delta';
-    const nod = Math.sin(t * 2.1);
-    const sway = Math.sin(t * 1.05);
-    const up = 0.12 * level;
-    const pose = {
-      hips: sits ? V(0, 0.6, -0.12) : V(0.03 * sway, 0.955, 0),
-      turn: (sits ? [0.02, 0.0, 0.01 * sway] : [-0.05 - up * 0.4, -0.12, 0.03 * sway]) as P3,
-      chest: (sits
-        ? [0.14, 0.05, 0.02 * sway]
-        : [-0.02 - up * 0.6, 0.05, 0.05 + 0.02 * sway]) as P3,
-      head: (sits
-        ? [0.02 + 0.05 * nod - up, 0.2, 0.05 * sway]
-        : [0.08 + 0.05 * nod - up * 2, 0.2, -0.08 + 0.06 * sway]) as P3,
-      hands: [reach(V(0.4, 1.3, 0.3), [0.8, -1, -0.3]), reach(V(-0.1, 1.2, 0.3), [-1, 0.1, -0.5])],
-      feet: sits
-        ? [
-            reach(V(0.2, 0.05, 0.36), [0.3, 0.6, 1]),
-            reach(V(-0.19, 0.05 + 0.03 * Math.max(0, nod), 0.3), [-0.35, 0.6, 1]),
-          ]
-        : [reach(V(0.24, 0.05, 0.12), [0.45, 0, 1]), reach(V(-0.2, 0.05, -0.04), [-0.35, 0, 1])],
-    };
+  /** The Delta man: he sits, rocks a little and keeps time with his foot. */
+  private pluck({
+    t,
+    level = 0,
+    fret: at = 5,
+    strum = 0,
+    lids = 0.4,
+    lift,
+    sway,
+    turn,
+    tap,
+  }: Moment) {
+    const up = Math.max(0, lift);
+    const down = Math.max(0, -lift);
+    this.shrug([0.4 * up + 0.3 * tap, 0.4 * up - 0.4 * strum * level], [0.3 * down, 0.3 * down]);
+    this.neck(
+      { at, strum, level, t, lids, off: 0, slide: true },
+      {
+        hips: V(0, 0.6, -0.12),
+        turn: [0.02 - 0.05 * up, 0.05 * turn, 0.02 * sway],
+        chest: [0.15 - 0.2 * up + 0.12 * down, 0.05 + 0.09 * turn, 0.05 * sway],
+        head: [0.04 - 0.22 * up + 0.14 * down + 0.07 * tap, 0.2 - 0.1 * turn, 0.09 * sway],
+        hands: [],
+        feet: [
+          reach(V(0.2, 0.05, 0.36), [0.3, 0.6, 1]),
+          reach(V(-0.19, 0.05 + 0.05 * tap, 0.3), [-0.35, 0.6, 1]),
+        ],
+      },
+      {
+        hang: V(-0.05, 0.03, 0.29),
+        tilt: [-0.14, -0.2, 0.3 + 0.08 * up],
+        elbow: [0.65, -1, -0.15],
+      },
+    );
+  }
+
+  /** The electric man: the guitar hangs low, everything over it is loose. */
+  private wail({
+    t,
+    level = 0,
+    fret: at = 5,
+    strum = 0,
+    lids = 0.4,
+    lift,
+    sway,
+    turn,
+    dip,
+    tap,
+    swing,
+  }: Moment) {
+    const up = Math.max(0, lift);
+    const down = Math.max(0, -lift);
+    this.shrug(
+      [0.7 * up - 0.4 * sway, 0.3 * up + 0.5 * sway + swing],
+      [0.5 * down - 0.4 * up, 0.5 * down - 0.5 * swing],
+    );
+    this.neck(
+      { at, strum, level, t, lids, off: swing, slide: false },
+      {
+        // His hips lead and his shoulders come after them.
+        hips: V(0.1 * sway, 0.935 - 0.13 * dip - 0.04 * Math.abs(sway), 0.13 * up - 0.06 * down),
+        turn: [-0.24 * up + 0.12 * down, -0.12 + 0.34 * turn, -0.11 * sway],
+        chest: [0.04 - 0.3 * up + 0.26 * down, 0.02 - 0.18 * turn, 0.17 * sway + 0.05],
+        head: [
+          0.1 - 0.34 * up + 0.22 * down + 0.13 * tap * (1 - up),
+          0.16 - 0.25 * turn,
+          -0.06 - 0.16 * sway,
+        ],
+        hands: [],
+        feet: [
+          reach(V(0.31, 0.05, 0.2), [0.55 + 0.25 * sway, 0, 1]),
+          reach(V(-0.27, 0.05 + 0.04 * tap * (1 - up), -0.12), [-0.5 + 0.25 * sway, 0, 1]),
+        ],
+      },
+      {
+        hang: V(0.0, -0.2, 0.27),
+        tilt: [-0.1 - 0.14 * up, -0.16 - 0.1 * turn, 0.36 + 0.4 * up - 0.1 * down - 0.06 * sway],
+        elbow: [1, -0.7 + 0.5 * up, -0.1],
+      },
+    );
+  }
+
+  /** Both guitarists: the hands find the strings, and the arms follow the hands. */
+  private neck(
+    {
+      at,
+      strum,
+      level,
+      t,
+      lids,
+      off,
+      slide,
+    }: {
+      at: number;
+      strum: number;
+      level: number;
+      t: number;
+      lids: number;
+      off: number;
+      slide: boolean;
+    },
+    pose: TowerPose,
+    { hang, tilt, elbow }: { hang: THREE.Vector3; tilt: P3; elbow: P3 },
+  ) {
+    pose.hands = [reach(V(0.4, 1.1, 0.3), elbow), reach(V(-0.1, 1.1, 0.3), [-1, 0.1, -0.5])];
     this.robot.pose(pose);
     const tool = this.tool;
     const chest = this.robot.bones[CHEST];
-    tool.position.copy(this.from(CHEST, sits ? V(-0.05, 0.03, 0.29) : V(-0.03, 0.0, 0.27)));
+    tool.position.copy(this.from(CHEST, hang));
     tool.quaternion
       .copy(chest.quaternion)
-      .multiply(
-        new THREE.Quaternion().setFromEuler(
-          new THREE.Euler(sits ? -0.14 : -0.04, -0.2, (sits ? 0.3 : 0.42) + up * 0.8, 'YXZ'),
-        ),
-      );
+      .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...tilt, 'YXZ')));
+    tool.updateMatrix();
     const [left, right] = this.hands;
-    const x = fret(at) + 0.012;
+    for (const h of this.hands) h.group.scale.setScalar(1 / 1.12);
     // Under and behind the neck, the fingers up over the edge and down on the strings.
-    left.group.position.set(x, -0.118, -0.062);
-    left.group.quaternion.copy(basis(V(0.05, 0.5, 0.86), V(0, 0.86, -0.5)));
-    const shake = 0.05 * Math.sin(t * 34) * level;
-    const press = (k: number) => shape(0.12 + 0.05 * k + shake, 1.25 + 0.2 * k, 1.0 + 0.1 * k);
+    left.group.position.set(fret(at) + 0.012, -0.118, -0.062);
+    left.group.quaternion.copy(basis(V(0.12, 0.55, 0.8), V(0, 0.82, -0.55)));
+    const shake = 0.06 * Math.sin(t * 34) * level;
+    const press = (k: number) => shape(0.02 + 0.16 * k + shake, 1.1 + 0.3 * k, 0.85 + 0.2 * k);
     left.shape({
-      fingers: sits
+      fingers: slide
         ? [press(0.2), press(0.4), press(0), shape(-0.05, 0.75, 0.45)]
-        : [press(1), press(0.2), press(1), press(0)],
+        : [press(1), press(0.1), press(1), press(-0.3)],
       thumb: [1.15, 0.25, 0.1],
     });
-    this.touch(left, 1, V(fret(at) - 0.012, sits ? 0.012 : 0.004, STRINGS + 0.007));
-    const y = 0.075 - 0.028 * strum;
-    right.group.position.set(-0.115, y + 0.045, STRINGS + 0.062);
-    right.group.quaternion.copy(basis(V(0.62, -0.75 - 0.12 * strum, -0.12), V(0.05, 0.05, -1)));
+    this.touch(left, 1, V(fret(at) - 0.012, slide ? 0.012 : 0.004, STRINGS + 0.007));
+    // The wrist turns with every stroke.
+    const flick = 0.3 * strum;
+    right.group.position.set(-0.115, 0.12 - 0.028 * strum, STRINGS + 0.062);
+    right.group.quaternion.copy(
+      basis(V(0.62, -0.72 - flick, -0.12), V(0.05, 0.05 + 0.2 * strum, -1)),
+    );
+    const open = (k: number) =>
+      shape(k - 0.12 * strum - 0.35 * off, 0.62 + (k - 0.42) * 1.1 - 0.35 * off, 0.32 - 0.1 * off);
     right.shape({
-      fingers: [
-        shape(0.42, 0.62, 0.3),
-        shape(0.5, 0.7, 0.35),
-        shape(0.55, 0.75, 0.4),
-        shape(0.5, 0.75, 0.4),
-      ],
-      thumb: [0.6, 0.35, 0.2],
+      fingers: [open(0.42), open(0.5), open(0.56), open(0.52)],
+      thumb: [0.6 - 0.3 * off, 0.35, 0.2],
     });
     this.touch(
       right,
       0,
-      V(-0.045, 0.012 - 0.03 * strum, STRINGS + 0.006 + 0.006 * Math.abs(strum)),
+      V(-0.045, 0.012 - 0.045 * strum, STRINGS + 0.006 + 0.01 * Math.abs(strum)),
     );
-    for (const h of this.hands) h.group.scale.setScalar(1 / 1.12);
+    this.pull();
+    if (off > 0) {
+      // Thrown up over his shoulder: out to the side first, then high.
+      const inv = tool.matrix.clone().invert();
+      const u = Math.min(1, off);
+      const out = this.from(CHEST, V(-0.62, 0.2, 0.34)).applyMatrix4(inv);
+      const high = this.from(CHEST, V(-0.46, 1.0, 0.1)).applyMatrix4(inv);
+      const start = right.group.position.clone();
+      right.group.position
+        .copy(start.multiplyScalar((1 - u) ** 2))
+        .addScaledVector(out, 2 * u * (1 - u))
+        .addScaledVector(high, u * u);
+      const raised = tool.quaternion
+        .clone()
+        .invert()
+        .multiply(chest.quaternion)
+        .multiply(basis(V(-0.1, 1, 0.1), V(0.2, 0, -1)));
+      right.group.quaternion.slerp(raised, smooth(0.1, 0.9, u));
+    }
     const [a, b] = this.wrists();
-    pose.hands = [reach(a, [0.55, -1, -0.25]), reach(b, [-1, 0.0, -0.5])];
+    pose.hands = [
+      { at: a, pole: V(...elbow).applyQuaternion(chest.quaternion) },
+      { at: b, pole: V(-1, 0.05 - 0.4 * off, -0.55 + 0.3 * off).applyQuaternion(chest.quaternion) },
+    ];
     this.robot.pose(pose);
     this.head.lids(lids);
     if (this.cord) {
@@ -846,11 +1057,11 @@ export class Player {
       this.lace(
         [
           V(-0.27, 0.0, -0.02).applyMatrix4(m),
-          this.from(CHEST, V(-0.2, 0.1, -0.13)),
+          this.from(CHEST, V(-0.225, 0.08, -0.12)),
           this.from(CHEST, V(-0.04, 0.36, -0.2)),
           this.from(CHEST, V(0.13, 0.52, -0.09)),
           this.from(CHEST, V(0.165, 0.5, 0.07)),
-          this.from(CHEST, V(0.12, 0.3, 0.215)),
+          this.from(CHEST, V(0.13, 0.3, 0.215)),
           V(0.24, 0.147, -0.01).applyMatrix4(m),
         ],
         0.0095,

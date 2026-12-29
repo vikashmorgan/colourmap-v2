@@ -20,7 +20,7 @@ const SPOTS: Record<Musician, [number, number, number]> = {
 /** They are drawn at 4.2 m. */
 const SCALE = 0.43;
 /** Moments of the tune in which everything that can move has moved. */
-const TRIES = [0.1, 1, 4.3, 30, 45.3, 47.9];
+const TRIES = [0.1, 1, 4.3, 30, 35, 45.3, 47.1, 47.9];
 
 /** Lays meshes together that never move against each other. Whatever moves, or changes, stays as it is. */
 export function lessPieces(root: THREE.Object3D, move: (nr: number) => void, tries: number) {
