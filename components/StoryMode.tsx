@@ -259,7 +259,6 @@ export default function StoryMode({
       <JackLake
         who="yellow"
         told={at.current?.who ?? 'unknown'}
-        score={score.current}
         onLeave={leave}
         onDone={() => {
           reached('guest');
@@ -286,8 +285,8 @@ export default function StoryMode({
         text={SOUTH}
         go="Go to the lake"
         onGo={() => {
+          // The lake has a song of its own.
           hush();
-          score.current?.start();
           setPhase('lake');
         }}
       />
