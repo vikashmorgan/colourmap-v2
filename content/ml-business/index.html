@@ -509,7 +509,7 @@ textarea[aria-label="Your note"] { padding-right: 40px !important; }
   .reads dt { font: 600 13.5px/1.5 ui-monospace, 'Cascadia Code', Consolas, monospace; overflow-wrap: anywhere; }
   .reads dd { margin: 0; font-size: 15px; line-height: 1.45; }
   .reads .flow-label { margin: 0 0 2px; }
-  /* What each piece means / Worked out, step by step: closed pills, opened on demand (asked for 2026-11-27). */
+  /* What each piece means / Example: closed pills, opened on demand (asked for 2026-11-27). */
   .pill-fold > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; width: fit-content; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font: 600 11px system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); user-select: none; }
   .pill-fold > summary::-webkit-details-marker { display: none; }
   /* The lines you write, in warm orange (2026-11-27). */
@@ -524,6 +524,13 @@ textarea[aria-label="Your note"] { padding-right: 40px !important; }
   .pill-fold[open] > summary { margin-bottom: 6px; }
   .pill-folds { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
   .pill-folds > .pill-fold[open] { flex-basis: 100%; }
+  /* The Example pill, the same in every School class that has one (asked 2026-12-29). */
+  .ex-fold { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
+  .ex-fold > summary { padding: 4px 16px; border-color: var(--accent); color: var(--ink); font: 600 14px/1.5 system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+  .ex-fold > summary::after, .ex-fold[open] > summary::after { content: none; }
+  .ex-fold > summary:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .ex-fold[open] > summary { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+  [data-theme="night"] .ex-fold .steps { background: none; border: 1px solid var(--line); }
   sub, sup { font-size: .72em; line-height: 0; }
   .ex { display: grid; gap: 8px; padding: 12px 0 4px; }
   .ex > .foot { margin-top: 2px; }
@@ -2118,8 +2125,48 @@ const letterSpan = (key, shown) => `<span class="kw kw-v" data-kw="${key}">${sho
 function kwText(s) { return esc(s).split(/`([^`]+)`/).map((p, i) => (i % 2 ? `<code>${symbolize(p)}</code>` : p.replace(TERMS, m => `<span class="kw-t" data-kw="${m.toLowerCase()}">${m}</span>`))).join(''); }
 // A code box: calls get their peeks, comments go quiet.
 function mathHtml(s) { return symbolize(esc(s)).replace(/(^|[ \t])(# [^\n]*)/gm, '$1<span class="cmt">$2</span>'); }
+/* ---------- An example with small numbers, behind the Example pill ----------
+ * Asked for 2026-12-29, for all the School classes: "show examples, put a pill where I can see examples with an actual matrix".
+ * pic draws the table or matrix first; then each step beside its numbers. It comes last on the card, so saved
+ * highlights keep their place. Session 3 uses one matrix all through: 100 transactions, 10 frauds. */
+const FRAUD_100 = () => tbl(['', 'flagged', 'not flagged', 'total'], [['fraud', 'TP = 8', 'FN = 2', '10'], ['legit', 'FP = 4', 'TN = 86', '90'], ['total', '12', '88', '100']]);
+const FIVE_SCORES = () => tbl(['transaction', 'score', 'truth'], [['A', '0.9', 'fraud'], ['B', '0.8', 'fraud'], ['C', '0.6', 'legit'], ['D', '0.4', 'fraud'], ['E', '0.2', 'legit']]);
+const EXAMPLES = {
+  '1|sl1-unit': { intro: 'Two customers made five orders. The same data, two ways to say what a row is:', steps: [['row = one order', '5 rows, target: will this order be returned?'], ['row = one customer', '2 rows, target: will this customer come back?', true]] },
+  '1|balance': { intro: 'Take 100 clients like these, and a model that always answers “no”:', steps: [['clients who say no', '88, all judged right'], ['clients who say yes', '12, all missed'], ['accuracy', '88 / 100 = 0.88, and not one subscriber found', true]] },
+  '1|dummies': { intro: 'Three clients with one word column, marital:', pic: () => tbl(['client', 'marital', 'marital_married', 'marital_single'], [['1', 'married', '1', '0'], ['2', 'single', '0', '1'], ['3', 'divorced', '0', '0']]), steps: [['1 column of words', 'becomes 2 columns of 0 and 1'], ['the third value', 'divorced has no column: it is the row with 0 and 0', true]] },
+  '1|split': { intro: '1,000 clients, 117 of them yes, cut 70 / 30:', pic: () => tbl(['', 'rows', 'yes', 'share of yes'], [['all', '1,000', '117', '0.117'], ['train', '700', '82', '0.117'], ['test', '300', '35', '0.117']]), steps: [['train', '0.70 × 117 = 81.9, so 82 yes'], ['test', '0.30 × 117 = 35.1, so 35 yes'], ['both parts', '82 / 700 and 35 / 300 are both 0.117', true]] },
+  '1|accuracy': { intro: '100 clients, 12 of them would say yes. A model picks 10 to call, and 6 say yes:', pic: () => tbl(['', 'called', 'not called'], [['would say yes', '6', '6'], ['would say no', '4', '84']]), steps: [['accuracy of the model', '(6 + 84) / 100 = 0.90'], ['accuracy of always “no”', '88 / 100 = 0.88: almost the same'], ['subscribers found', 'the model 6 of 12, always “no” 0 of 12', true]] },
+  '2|sl2-lottery': { intro: 'The same model, five different random splits:', steps: [['the five scores', '0.86, 0.91, 0.88, 0.84, 0.91'], ['lowest and highest', '0.84 and 0.91: 0.07 apart, by luck alone'], ['their mean', '4.40 / 5 = 0.88', true]] },
+  '2|sl2-holdout': { intro: '1,000 rows:', steps: [['test, set aside first', '0.20 × 1000 = 200'], ['what is left', '1000 − 200 = 800'], ['validation', 'a quarter of it: 0.25 × 800 = 200'], ['train', '800 − 200 = 600', true]] },
+  '2|sl2-kfold': { intro: '10 rows and k = 5, so each fold holds 2 rows:', pic: () => tbl(['round', 'tested on', 'trained on', 'right'], [['1', 'rows 1, 2', 'the other 8', '1 of 2'], ['2', 'rows 3, 4', 'the other 8', '2 of 2'], ['3', 'rows 5, 6', 'the other 8', '2 of 2'], ['4', 'rows 7, 8', 'the other 8', '1 of 2'], ['5', 'rows 9, 10', 'the other 8', '2 of 2']]), steps: [['the five scores', '0.5, 1, 1, 0.5, 1'], ['their mean', '4 / 5 = 0.80', true], ['every row', 'was tested exactly once']] },
+  '2|sl2-std': { intro: 'Two models, three folds each:', pic: () => tbl(['', 'fold 1', 'fold 2', 'fold 3', 'mean'], [['A', '0.70', '0.98', '0.84', '0.84'], ['B', '0.78', '0.80', '0.82', '0.80']]), steps: [['A, distances to the mean', '−0.14, 0.14, 0'], ['squared, then averaged', '(0.0196 + 0.0196 + 0) / 3 = 0.0131'], ['std of A', '√0.0131 = 0.11'], ['std of B, the same way', '√0.00027 = 0.02'], ['so', 'A is 0.84 ± 0.11, B is 0.80 ± 0.02: B is the one you can count on', true]] },
+  '2|sl2-strat': { intro: '100 rows, 10 of them positive, 5 folds of 20 rows:', pic: () => tbl(['positives in fold', '1', '2', '3', '4', '5'], [['KFold, by chance', '4', '3', '2', '1', '0'], ['StratifiedKFold', '2', '2', '2', '2', '2']]), steps: [['recall in fold 5, KFold', 'found / 0 positives: it cannot be computed'], ['recall in fold 5, stratified', 'found / 2 positives: fine', true]] },
+  '2|sl2-pipe': { intro: 'One column. The training rows are 1, 2 and 3, the test row is 10. The scaler subtracts the mean:', steps: [['leaky, mean of all rows', '(1 + 2 + 3 + 10) / 4 = 4'], ['clean, mean of the training rows', '(1 + 2 + 3) / 3 = 2', true], ['the difference', 'the 4 already knows that a 10 is coming']] },
+  '3|sl3-cliff': { intro: '1,000 rows, 95 % negative, and a model that always says negative:', steps: [['right', '950 of 1,000'], ['accuracy', '950 / 1000 = 0.95'], ['positives caught', '0 of 50 = 0', true]] },
+  '3|sl3-matrix': { intro: '100 transactions, 10 of them frauds. The model flags 12:', pic: FRAUD_100, steps: [['row “fraud”', '8 caught + 2 missed = 10 frauds'], ['row “legit”', '4 false alarms + 86 left alone = 90'], ['column “flagged”', '8 + 4 = 12 alarms'], ['accuracy', 'the diagonal: (8 + 86) / 100 = 0.94', true]] },
+  '3|sl3-costs': { intro: 'The same matrix, with €5 for a false alarm and €200 for a miss:', pic: FRAUD_100, steps: [['false alarms', '4 × 5 = €20'], ['misses', '2 × 200 = €400'], ['total', '20 + 400 = €420', true], ['never flagging anything', '10 × 200 = €2,000']] },
+  '3|sl3-pr': { intro: 'Read each one along one line of the matrix:', pic: FRAUD_100, steps: [['precision, down the column “flagged”', '8 / (8 + 4) = 8 / 12 = 0.667'], ['recall, along the row “fraud”', '8 / (8 + 2) = 8 / 10 = 0.800', true]] },
+  '3|sl3-dial': { intro: 'Five transactions, two places to cut:', pic: FIVE_SCORES, steps: [['cut at 0.7', 'flags A and B'], ['precision, recall', '2 / 2 = 1.00, 2 / 3 = 0.67'], ['cut at 0.3', 'flags A, B, C and D'], ['precision, recall', '3 / 4 = 0.75, 3 / 3 = 1.00', true], ['so', 'a lower cut catches more frauds, with more false alarms']] },
+  '3|sl3-f1': { intro: 'With precision 0.667 and recall 0.800:', steps: [['top', '2 × 0.667 × 0.800 = 1.067'], ['bottom', '0.667 + 0.800 = 1.467'], ['F1', '1.067 / 1.467 = 0.727', true], ['the plain average', '(0.667 + 0.800) / 2 = 0.734: F1 is a little lower, nearer the weaker side']] },
+  '3|sl3-fbeta': { intro: 'The same precision 0.667 and recall 0.800, with β = 2, then β = 0.5:', steps: [['β = 2, top', '(1 + 4) × 0.667 × 0.800 = 2.667'], ['β = 2, bottom', '4 × 0.667 + 0.800 = 3.467'], ['F2', '2.667 / 3.467 = 0.769, pulled towards recall', true], ['β = 0.5, top', '(1 + 0.25) × 0.667 × 0.800 = 0.667'], ['β = 0.5, bottom', '0.25 × 0.667 + 0.800 = 0.967'], ['F0.5', '0.667 / 0.967 = 0.690, pulled towards precision', true]] },
+  '3|sl3-roc': { intro: 'Five transactions, 3 frauds and 2 legit. Each cut gives one point:', pic: FIVE_SCORES, steps: [['cut at 0.7', 'FPR 0 / 2 = 0, TPR 2 / 3 = 0.67'], ['cut at 0.5', 'FPR 1 / 2 = 0.5, TPR 2 / 3 = 0.67'], ['cut at 0.3', 'FPR 1 / 2 = 0.5, TPR 3 / 3 = 1'], ['cut at 0.1', 'FPR 2 / 2 = 1, TPR 3 / 3 = 1'], ['so', 'join the points and you have the ROC curve', true]] },
+  '3|sl3-auc': { intro: 'Compare every fraud with every legit one: 3 × 2 = 6 pairs.', pic: FIVE_SCORES, steps: [['A, 0.9', 'above 0.6 and 0.2: 2 pairs won'], ['B, 0.8', 'above 0.6 and 0.2: 2 pairs won'], ['D, 0.4', 'above 0.2 only: 1 pair won'], ['AUC', '(2 + 2 + 1) / 6 = 0.83', true]] },
+  '3|scenario': { intro: 'What the model that never flags anything really does:', steps: [['right', '284,807 − 492 = 284,315'], ['accuracy', '284315 / 284807 = 0.9983'], ['cost', '492 × 200 = €98,400', true]] },
+  '3|matrix-code': { intro: 'What sklearn prints for the 100 transactions. Rows are the truth, columns the prediction, and “legit” comes first:', pic: () => tbl(['', 'predicted 0', 'predicted 1'], [['truth 0', '86', '4'], ['truth 1', '2', '8']]), steps: [['.ravel() reads', 'row by row: 86, 4, 2, 8'], ['so', 'TN = 86, FP = 4, FN = 2, TP = 8', true]] },
+  '3|cost': { intro: 'Two models on the same 100 transactions:', steps: [['model 1', 'FP = 4, FN = 2: 4 × 5 + 2 × 200 = €420'], ['model 2', 'FP = 30, FN = 0: 30 × 5 + 0 × 200 = €150', true], ['so', 'more mistakes, 30 against 6, and still the cheaper model']] },
+  '3|operating': { intro: 'One matrix gives one point of the curve:', pic: FRAUD_100, steps: [['FPR', '4 / (4 + 86) = 4 / 90 = 0.044'], ['TPR', '8 / (8 + 2) = 0.80'], ['the point to mark', '(0.044, 0.80)', true]] },
+  '4|s4': { intro: 'Two thresholds on made-up validation counts, €5 a wasted call and €50 a missed yes:', pic: () => tbl(['threshold', 'FP', 'FN'], [['0.5', '10', '40'], ['0.1', '200', '8']]), steps: [['at 0.5', '10 × 5 + 40 × 50 = €2,050'], ['at 0.1', '200 × 5 + 8 × 50 = €1,400', true], ['so', 'many more wasted calls, and still cheaper']] },
+  '4|s5': { intro: 'What class_weight="balanced" computes, for 1,000 rows with 117 yes:', steps: [['the rule', 'rows / (2 × rows of the class)'], ['weight of a yes', '1000 / (2 × 117) = 4.27'], ['weight of a no', '1000 / (2 × 883) = 0.57'], ['all the yes together', '117 × 4.27 = 500'], ['all the no together', '883 × 0.566 = 500: the two sides weigh the same', true]] },
+  '4|s6': { intro: 'One made-up client. Start at the average, then add each push, in log-odds:', steps: [['start', '−2.0, a probability of 0.12'], ['the month', '+ 0.5'], ['the contact type', '+ 0.3'], ['said yes last time', '+ 1.9'], ['the sum', '−2.0 + 0.5 + 0.3 + 1.9 = 0.7'], ['back to a probability', '1 / (1 + e^(−0.7)) = 0.67', true]] },
+};
+
+// An idea worked out on small numbers, closed behind the Example pill.
+function walkHtml(w) {
+  return `<details class="pill-fold walk ex-fold"><summary>Example</summary><p>${kwText(w.intro)}</p>${w.pic ? w.pic() : ''}<dl class="steps"><div class="steps-head"><dt>The piece</dt><dd>Gives</dd></div>${w.steps.map(([piece, nums, result]) => `<div${result ? ' class="result"' : ''}><dt>${mathHtml(piece)}</dt><dd>${mathHtml(nums)}</dd></div>`).join('')}</dl></details>`;
+}
 function readsHtml(r, extra = '') {
-  return `<div class="pill-folds"><details class="pill-fold reads"><summary>What each piece means</summary><dl>${r.parts.map(([sym, say]) => `<div><dt>${mathHtml(sym)}</dt><dd>${kwText(say)}</dd></div>`).join('')}</dl></details>${r.walk ? `<details class="pill-fold walk"><summary>Worked out, step by step</summary><p>${kwText(r.walk.intro)}</p><dl class="steps"><div class="steps-head"><dt>The piece</dt><dd>Gives</dd></div>${r.walk.steps.map(([piece, nums, result]) => `<div${result ? ' class="result"' : ''}><dt>${mathHtml(piece)}</dt><dd>${mathHtml(nums)}</dd></div>`).join('')}</dl></details>` : ''}${extra}</div>`;
+  return `<div class="pill-folds"><details class="pill-fold reads"><summary>What each piece means</summary><dl>${r.parts.map(([sym, say]) => `<div><dt>${mathHtml(sym)}</dt><dd>${kwText(say)}</dd></div>`).join('')}</dl></details>${r.walk ? walkHtml(r.walk) : ''}${extra}</div>`;
 }
 const PARA = String.fromCharCode(10, 10);
 const paras = t => t.split(PARA).map(p => `<p>${kwText(p)}</p>`).join('');
@@ -2181,6 +2228,7 @@ function cardHtml(s, c, gi) {
     ${ex ? '' : `${c.read ? `<p class="watch read-res"><b>How to read your result</b>${kwText(c.read)}</p>` : ''}${c.watch ? `<p class="watch"><b>Watch out</b>${kwText(c.watch)}</p>` : ''}`}
     ${linksHtml(s, c)}
     ${c.opens ? `<p><button type="button" class="ref-go" data-go="${esc(cardKey(c.opens[0], c.opens[1]))}">${esc(c.opens[2])} ›</button></p>` : ''}
+    ${EXAMPLES[`${s.n}|${c.id}`] ? walkHtml(EXAMPLES[`${s.n}|${c.id}`]) : ''}
     <div class="notes"></div>
     <div class="foot"><button type="button" class="note-btn" aria-pressed="false">Question or comment</button>${caseOf(key) ? '<button type="button" class="case-btn" aria-controls="case-pad">The case</button>' : ''}${ON_BRAIN && c.slide ? `<a class="slide-link" href="/api/coding/slides/LLMs${s.n}.pdf#page=${c.slide}" target="_blank" rel="noopener" aria-label="Slide ${c.slide} of ${s.pages}">Slide ${c.slide}<span class="of">/${s.pages}</span> ›</a>` : ''}
       ${marksHtml(m)}</div>

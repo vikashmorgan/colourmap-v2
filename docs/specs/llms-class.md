@@ -123,7 +123,7 @@ Asked for: "add ability to start or pause the sessions, and a counter that shows
 - The Timer window has a **❚❚ Pause / ▶ Start** button. Paused, nothing counts even while you scroll or type; the clock button on the page dims. Start resumes the session (after a break of 30 minutes or more it becomes a new one). **New session** still starts a fresh one.
 - Under the clock: **Today: N sessions · total time**. A session counts once it has a minute.
 - A closed **More** pill holds a bar graph of today's sessions: one bar per session, its height the minutes, coloured like the clock, the start time under it, the session and length on hover.
-- On every card, **What each piece means** and **Worked out, step by step** are closed pills side by side; a click opens one, and it takes the full width.
+- On every card, **What each piece means** and **Example** (was *Worked out, step by step*, renamed 2026-12-29) are closed pills side by side; a click opens one, and it takes the full width.
 - On the exercise task cards, **How to read your result** and **Watch out** join the same row of closed pills (asked for: "make sure the open closable stuff also for the exercises"). The code stays visible. Lecture cards keep their Watch out open.
 
 ## Finish session (2026-11-28)
