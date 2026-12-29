@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { weaponName } from '@/lib/art/ride-saber';
 import type { DesertEvent, Step } from '@/lib/art/story';
-import type { Score } from './score';
+import { type Score, WIND } from './score';
 import type { StoryStatus } from './story-scene';
 
 const base: StoryStatus = {
@@ -61,6 +61,7 @@ const fakeScore = () => ({
   play: vi.fn(),
   danger: vi.fn(),
   roar: vi.fn(),
+  radio: vi.fn(),
   hit: vi.fn(),
 });
 let score: ReturnType<typeof fakeScore>;
@@ -219,9 +220,19 @@ describe('the music', () => {
     for (const e of events) follow(score as unknown as Score, e);
     return score;
   };
-  it('has a part for waking, the wide view and the first lights', () => {
+  it('leaves you in the wind with the broken radio, and begins when it is over', () => {
+    on({ type: 'film', film: 'wake' }, { type: 'film', film: 'radio' });
+    expect(score.play).not.toHaveBeenCalled();
+    expect(score.roar).toHaveBeenLastCalledWith(WIND);
+    expect(score.radio.mock.calls).toEqual([[true]]);
+    on({ type: 'over', film: 'radio' });
+    expect(score.radio).toHaveBeenLastCalledWith(false);
+    expect(score.roar).toHaveBeenLastCalledWith(0);
+    expect(score.play).toHaveBeenCalledWith('waking');
+  });
+  it('has a part for the walk, the wide view and the first lights', () => {
     on(
-      { type: 'film', film: 'wake' },
+      { type: 'over', film: 'radio' },
       { type: 'film', film: 'vista' },
       { type: 'film', film: 'camp' },
     );

@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveMuted } from '@/components/space/sound';
-import { BAR, barAfter, LONG, PARTS, TowerMusic } from './music';
+import { BAR, barAfter, DISH, LONG, PARTS, TowerMusic } from './music';
 
 function fake() {
   const node = () => ({
@@ -52,7 +52,7 @@ async function playing() {
 
 describe('the radio tower’s music', () => {
   it('has a recording for every part, light enough to load on the way up', () => {
-    for (const part of PARTS) {
+    for (const part of [...PARTS, DISH]) {
       const at = join(process.cwd(), 'public/sounds/tower', `${part}.mp3`);
       expect(existsSync(at), part).toBe(true);
       expect(statSync(at).size, part).toBeLessThan(1_500_000);
@@ -94,6 +94,32 @@ describe('the radio tower’s music', () => {
     expect(sources[3].stop).toHaveBeenCalled();
     m.dispose();
     expect(ctx.close).toHaveBeenCalled();
+  });
+
+  it('lets the great music go when the dish is to be heard, and plays that once', async () => {
+    const f = fake();
+    const m = new TowerMusic(() => f.ctx as never, true);
+    m.start();
+    await vi.waitFor(() => expect(f.ctx.decodeAudioData).toHaveBeenCalledTimes(PARTS.length + 1));
+    await vi.waitFor(() => expect(f.sources.length).toBe(2));
+    m.follow({ ...WON, out: true });
+    const before = f.sources.length;
+    m.listen();
+    m.listen();
+    m.follow({ ...WON, out: true });
+    expect(f.sources).toHaveLength(before + 1);
+    expect(f.sources.slice(0, before).every((s) => s.stop.mock.calls.length > 0)).toBe(true);
+    m.dispose();
+    expect(f.sources[before].stop).toHaveBeenCalled();
+  });
+
+  it('plays what the dish caught as soon as it has loaded', async () => {
+    const f = fake();
+    const m = new TowerMusic(() => f.ctx as never, true);
+    m.listen();
+    m.start();
+    await vi.waitFor(() => expect(f.sources).toHaveLength(1));
+    expect(f.sources[0].loop).toBe(false);
   });
 
   it('stays silent when the sound is off', () => {

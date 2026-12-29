@@ -36,6 +36,7 @@ import {
   lineAt,
   newDesert,
   PEAK,
+  RADIO,
   STEP_LINES,
   type Step,
   startOf,
@@ -46,6 +47,7 @@ import {
 import { CRASH, from, type Shot, shipAt, shotOf } from '@/lib/art/story-film';
 import { Camp, campPosts } from './camp';
 import { Canyon } from './canyon';
+import { wreckRadio } from './dead-radio';
 import { farTower } from './far-tower';
 import { Marker } from './marker';
 import { Plume, THREAD } from './plume';
@@ -105,6 +107,12 @@ const ease = (k: number) => {
   return u * u * (3 - 2 * u);
 };
 
+/** The dial, in time with /sounds/story/radio.mp3: it stutters, holds while he plays, and dies. */
+const dialLit = (t: number) =>
+  t < 1.4
+    ? Math.sin(t * 31) + Math.sin(t * 17) > 0.2
+    : t < 10.6 || (t < 12 && Math.sin(t * 27) > 0.4);
+
 export class StoryScene extends RideScene {
   onStory: (s: StoryStatus) => void = () => {};
   onTale: (e: DesertEvent) => void = () => {};
@@ -131,6 +139,7 @@ export class StoryScene extends RideScene {
   readonly canyon: Canyon;
   /** You walk toward the sun: a little light from behind, so that your robot shows its paint. */
   private paint = new THREE.PointLight('#ffd9a6', 6, 6, 1.2);
+  private radio = wreckRadio();
   private thread = new Plume(THREAD);
   private beacon: THREE.Mesh;
   private late: number;
@@ -171,7 +180,13 @@ export class StoryScene extends RideScene {
     this.camp = new Camp(floor);
     this.world.ground.tread(...CAMP, TRODDEN);
     this.canyon = new Canyon(floor);
-    const stands = [Wreck.post(floor), ...campPosts(), ...canyonPosts()];
+    this.layRadio(floor);
+    const stands = [
+      Wreck.post(floor),
+      { x: RADIO[0], z: RADIO[1], r: 1.1 },
+      ...campPosts(),
+      ...canyonPosts(),
+    ];
     const base = this.land;
     this.land = {
       floor: base.floor,
@@ -188,6 +203,7 @@ export class StoryScene extends RideScene {
     this.scene.add(
       this.camp.group,
       this.wreck.group,
+      this.radio.group,
       this.canyon.group,
       this.marker.group,
       this.thread.mesh,
@@ -242,6 +258,15 @@ export class StoryScene extends RideScene {
     this.snapCamera();
   }
 
+  /** Half in the sand where it fell, its dial toward where you get up. */
+  private layRadio(floor: (x: number, z: number) => number) {
+    const { group } = this.radio;
+    const { at } = startOf('walk');
+    group.position.set(RADIO[0], floor(...RADIO) - 0.12, RADIO[1]);
+    group.rotation.set(0.1, Math.atan2(RADIO[1] - at[1], at[0] - RADIO[0]), 0.14, 'YXZ');
+    group.scale.setScalar(0.8);
+  }
+
   private place(at: Vec2, yaw: number) {
     const { you } = this.ride;
     you.pos = this.land.hold(at, 0.6);
@@ -257,6 +282,8 @@ export class StoryScene extends RideScene {
       if (e.type === 'step') this.stepped(e.step);
       if (e.type === 'rush') this.send(e.foes);
       if (e.type === 'film') this.filmed(e.film);
+      // You turn from it, to the desert.
+      if (e.type === 'over' && e.film === 'radio') this.ride.you.yaw = startOf('walk').yaw;
       this.onTale(e);
     }
   }
@@ -283,6 +310,10 @@ export class StoryScene extends RideScene {
     this.answer = null;
     // Whoever was in the middle of a blow stands and looks.
     for (const c of r.crabs) if (c.state === 'snap' || c.state === 'back') c.state = 'run';
+    if (film === 'radio') {
+      const { pos } = r.you;
+      r.you.yaw = Math.atan2(RADIO[0] - pos[0], RADIO[1] - pos[1]);
+    }
     if (film === 'talk') {
       const c = r.crabs.find((x) => x.kind === 'chief');
       if (!c) return;
@@ -502,6 +533,7 @@ export class StoryScene extends RideScene {
     this.sun.intensity = MARS_SUNLIGHT.power * (1 - 0.86 * night);
     this.fill.intensity = MARS_SUNLIGHT.fill * (1 - 0.78 * night);
     this.scene.environmentIntensity = 1 - 0.82 * night;
+    this.radio.dial.visible = d.film?.id === 'radio' && dialLit(d.film.t);
     const crash = d.film?.id === 'crash' ? d.film.t : null;
     const { floor } = this.world.land;
     const pose = shipAt(crash ?? CRASH.still, floor);
