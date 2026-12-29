@@ -86,6 +86,7 @@ describe('free roam', () => {
       '/rebel-town',
       '/pirate-town',
       '/pirate-outpost',
+      '/neon-street',
       '/geometry-field/mothership',
       '/space-robots/jazz-cellar',
     ]);
