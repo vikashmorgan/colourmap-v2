@@ -1161,7 +1161,8 @@ then "ideally it should be part of the 3d map. But race able in spaceship drive 
   gone back for; the gold ring shows the next one. Far off the way you are told to turn back.
 - **Flame**: a tank that burns for about 3 seconds and fills again by itself in about 11; each gate
   gives a little back. Without it you come last, with it well used you win.
-- **The look**: long low shadows, dust trails, tyre tracks pressed in the sand that the wind fills in
+- **The look**: long low shadows, dust trails (since 2026-12-29 also a low one right behind each racer, see
+  "Sand behind the riders" in drive-canyon-race.md), tyre tracks pressed in the sand that the wind fills in
   again, spray in the lake, which mirrors the sky and the nearest rocks. No streak lines while racing.
 - **What you race on**: since 2026-12-27 you choose at the start, your own ship or one of the hover bikes
   (`drive-bike.md`, "In the Mars Rally").

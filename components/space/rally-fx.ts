@@ -29,7 +29,7 @@ export class Dust {
 
   constructor(
     readonly size: number,
-    name: 'dust' | 'smoke' = 'dust',
+    name: 'dust' | 'smoke' | 'trail' = 'dust',
   ) {
     const attr = (key: string, n: number) => {
       const a = new THREE.BufferAttribute(new Float32Array(size * n), n);
@@ -43,8 +43,14 @@ export class Dust {
     this.look = attr('aLook', 4);
     for (let i = 0; i < size; i++) this.look.setXYZW(i, -99, 1, 0, 0);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { ...AIR, uT: { value: 0 }, uTall: { value: 800 } },
-      vertexShader: `attribute vec3 aGo; attribute vec4 aLook; uniform float uT; uniform float uTall;
+      uniforms: {
+        ...AIR,
+        uT: { value: 0 },
+        uTall: { value: 800 },
+        // A racer's own trail comes closer to the eye than a cloud may, and is paler than the ground.
+        uTrail: { value: name === 'trail' ? 1 : 0 },
+      },
+      vertexShader: `attribute vec3 aGo; attribute vec4 aLook; uniform float uT; uniform float uTall; uniform float uTrail;
         varying float vU; varying float vKind; varying float vSeed; varying vec3 vP; ${AIR_GLSL}
         void main(){
           float age = uT - aLook.x; float u = age / aLook.y;
@@ -56,21 +62,24 @@ export class Dust {
           vec4 v = viewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * v;
           float grow = mix(0.35 + 1.5 * sqrt(max(u, 0.0)), 0.6 + 0.9 * u, vKind);
+          grow *= 1.0 - 0.3 * uTrail * (1.0 - smoothstep(0.0, 0.5, u));
           gl_PointSize = (u < 0.0 || u > 1.0) ? 0.0 : min(uTall * 0.75, aLook.z * grow * projectionMatrix[1][1] * uTall * 0.5 / max(-v.z, 0.5));
           // Too close to the eye it would fill the screen: it thins out instead. A small one may come closer.
-          vU = u + (1.0 - smoothstep(4.0, 16.0, -v.z / min(1.0, aLook.z / 2.0))) * 2.0;
+          float clear = uTrail > 0.5 ? smoothstep(2.0, 5.5, -v.z) : smoothstep(4.0, 16.0, -v.z / min(1.0, aLook.z / 2.0));
+          vU = u + (1.0 - clear) * 2.0;
         }`,
-      fragmentShader: `varying float vU; varying float vKind; varying float vSeed; varying vec3 vP; ${AIR_GLSL}
+      fragmentShader: `uniform float uTrail; varying float vU; varying float vKind; varying float vSeed; varying vec3 vP; ${AIR_GLSL}
         void main(){
           vec2 q = gl_PointCoord - 0.5; float r = length(q) * 2.0;
           if (r > 1.0 || vU >= 1.0) discard;
           float n = airNoise(gl_PointCoord * 3.2 + vSeed * 31.0 + vU) * 0.65 + airNoise(gl_PointCoord * 8.0 + vSeed * 17.0) * 0.35;
           // Thin at its foot, so the ground never cuts it in a straight line.
           float body = smoothstep(1.0, 0.1, r + (n - 0.5) * 0.75) * smoothstep(0.34, -0.05, q.y);
-          float a = body * (1.0 - vU) * smoothstep(0.0, 0.07, vU) * mix(0.6, 0.5, vKind);
+          float a = body * (1.0 - vU) * smoothstep(0.0, mix(0.07, 0.12, uTrail), vU) * mix(0.6, 0.5, max(vKind, uTrail));
           // Lit from above and from the sun's side, brown in its own shade.
           float lit = clamp(0.62 - q.y * 0.8 + (n - 0.5) * 0.7, 0.0, 1.0);
           vec3 dust = mix(vec3(0.60, 0.33, 0.18), vec3(1.0, 0.72, 0.45), lit);
+          dust = mix(dust, vec3(1.0, 0.82, 0.60) * (0.78 + 0.3 * lit), 0.75 * uTrail);
           vec3 spray = mix(vec3(0.55, 0.37, 0.25), vec3(0.98, 0.87, 0.72), lit);
           gl_FragColor = vec4(marsAir(marsLit(mix(dust, spray, vKind)), vP), a);
         }`,

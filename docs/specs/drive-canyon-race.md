@@ -189,6 +189,11 @@ fogginess or elements like this in a subtle way." (`canyon-dust.ts`, `sun-shafts
 
 - Fine grains hang in the air round you, brighter toward the sun. They whirl where a bike has passed.
 - The shafts of sun in the ship and the passage breathe slowly and have drifting grains in them.
+- **Sand behind the riders**, in both Mars races (asked 2026-12-29: "a bit of sand or trail behind the
+  riders … not too much that it blinds you when you're behind"). A low trail of pale sand is sucked along
+  right behind every bike, yours too, more in a slide and on a landing. It thins out before it reaches your
+  eyes and is gone within about a second and a half, so the way ahead stays clear. None in the air or on
+  water; in the ship and the pipes it lies on their floor. (`TRAIL` in `race-pack.ts`)
 - Thin haze creeps low in the passage, the ship and the graveyard, and opens where you ride.
 - Now and then the wind takes a sheet of sand off the edge of a wall.
 - All of it stays faint on the first lap.
