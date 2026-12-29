@@ -29,6 +29,7 @@ import { FIGHTS_HREF } from '@/lib/art/fights';
 import type { Begin } from '@/lib/art/lizard-land';
 import { rideCue, saberCue } from '@/lib/art/lizard-sound';
 import { nextWeapon, type Weapon, weaponName } from '@/lib/art/ride-saber';
+import { helperNow } from '@/lib/art/small-robots';
 import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
@@ -214,6 +215,7 @@ export default function LizardRide({
             on: roam?.on,
             who: loadMainCharacter(),
             cape: loadMainCape(),
+            helper: helperNow(),
             world,
             autoplay: false,
           });
