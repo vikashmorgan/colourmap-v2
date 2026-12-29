@@ -5,12 +5,14 @@
 
 import * as THREE from 'three';
 import type { Dressed } from '@/components/mothership/cowboy';
-import { yourBody, yourCape } from '@/components/mothership/your-robot';
+import { yourCape } from '@/components/mothership/your-robot';
 import { type BikeBeam, bikeBeam } from '@/components/ride/bike-beam';
 import type { BikeView } from '@/components/ride/bike-kit';
 import { buildHoverBike } from '@/components/ride/hover-bike';
+import { racerBody } from '@/components/riders/cast';
 import { hangs, type Lean, needs, stepLean, upright } from '@/lib/art/bike-lean';
-import { type BikeCoat, type BikeId, loadCoat } from '@/lib/art/bikes';
+import type { BikeCoat, BikeId } from '@/lib/art/bikes';
+import { coatFor, type RacerId } from '@/lib/art/racers';
 import { tumbled } from '@/lib/art/ride-flow';
 import { RACERS, type Racer } from '@/lib/art/space-rally';
 import { inAir } from './mars-air';
@@ -29,6 +31,9 @@ const MIDDLE = new THREE.Vector3(0, 1.1, 0);
 
 export class RallyBike {
   readonly group = new THREE.Group();
+  readonly coat: BikeCoat;
+  /** Which racer you are on it; null when it is not yours. */
+  private as: RacerId | null;
   private view: BikeView;
   /** Only yours: each is two more lights for everything on Mars to reckon with. */
   private beam: BikeBeam | null;
@@ -42,16 +47,18 @@ export class RallyBike {
     readonly id: BikeId,
     env: THREE.Texture | null,
     fine: boolean,
-    readonly coat: BikeCoat = loadCoat(id),
-    /** Somebody else on a bike of theirs; without it, you on yours. */
-    rider?: Dressed,
+    /** Who you race as; or somebody else on a bike of theirs, in its paint. */
+    who: RacerId | { rider: Dressed; coat: BikeCoat } = 'you',
   ) {
-    this.view = buildHoverBike(env, fine, id, coat);
-    this.beam = rider ? null : bikeBeam(this.view);
-    const body = rider ?? yourBody(env, fine);
+    const yours = typeof who === 'string';
+    this.as = yours ? who : null;
+    this.coat = yours ? coatFor(who, id) : who.coat;
+    this.view = buildHoverBike(env, fine, id, this.coat);
+    this.beam = yours ? bikeBeam(this.view) : null;
+    const body = yours ? racerBody(who, env, fine) : who.rider;
     this.view.seat(body);
     this.view.update({ t: 0, burn: 0, boost: 0, steer: 0, lean: 0.3, roll: 0, bank: 0, look: 0 });
-    this.cape = rider ? null : yourCape(body, env, fine);
+    this.cape = who === 'you' ? yourCape(body, env, fine) : null;
     this.group.add(this.view.group);
     this.group.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -64,9 +71,10 @@ export class RallyBike {
     this.group.visible = false;
   }
 
-  /** Whether this is still that bike, in the paint and parts you gave it. */
-  is(id: BikeId) {
-    return this.id === id && JSON.stringify(this.coat) === JSON.stringify(loadCoat(id));
+  /** Whether this is still that racer on that bike, in the paint and parts you gave it. */
+  is(id: BikeId, as: RacerId = 'you') {
+    if (this.id !== id || this.as !== as) return false;
+    return JSON.stringify(this.coat) === JSON.stringify(coatFor(as, id));
   }
 
   /** `c` null puts it away. `turn` is the wheel, + to the right; `inside` when you look from its seat. */

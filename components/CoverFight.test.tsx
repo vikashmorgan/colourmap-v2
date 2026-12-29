@@ -51,11 +51,17 @@ vi.mock('@/components/cover/sound', () => ({
     dispose = audio.dispose;
   },
 }));
-const music = vi.hoisted(() => ({ start: vi.fn(), follow: vi.fn(), dispose: vi.fn() }));
+const music = vi.hoisted(() => ({
+  start: vi.fn(),
+  follow: vi.fn(),
+  listen: vi.fn(),
+  dispose: vi.fn(),
+}));
 vi.mock('@/components/tower/music', () => ({
   TowerMusic: class {
     start = music.start;
     follow = music.follow;
+    listen = music.listen;
     dispose = music.dispose;
   },
 }));
@@ -223,6 +229,20 @@ describe('the way up to the tower', () => {
     expect(music.follow).toHaveBeenLastCalledWith(expect.objectContaining({ out: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Go on' }));
     expect(done).toHaveBeenCalled();
+  });
+
+  it('lets a story hear what the dish caught before it goes on', async () => {
+    const done = vi.fn();
+    const heard = [{ at: 0, text: 'The saxophone again.' }];
+    const s = await mount(done, { heard });
+    await act(async () => s.tell(status({ tower: 'top', over: 'won' })));
+    fireEvent.click(screen.getByRole('button', { name: 'Go on' }));
+    expect(music.listen).toHaveBeenCalledOnce();
+    expect(done).not.toHaveBeenCalled();
+    expect(screen.queryByText('All of Mars')).toBeNull();
+    expect(screen.getByTestId('line').textContent).toBe('The saxophone again.');
+    fireEvent.click(screen.getByRole('button', { name: 'Go on' }));
+    expect(done).toHaveBeenCalledOnce();
   });
 
   it('begins where a story says, as whom it says, and tells it of every stretch won', async () => {

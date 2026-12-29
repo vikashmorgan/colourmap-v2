@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { stuffs } from '@/components/mothership/tailor';
-import { HAT_KINDS, putHat } from './hats';
+import { HAT_KINDS, putHat, TILTS, type TiltKind } from './hats';
 import { type Recipe, robotHead } from './head';
 import { cropped, SKULL_KINDS, SKULLS } from './skulls';
 
@@ -68,6 +68,34 @@ describe('a hat on a robot', () => {
     // What is the head's own, without the hat, stays under the crown.
     h.group.children.at(-1)?.removeFromParent();
     expect(boxOf(h.group).max.y).toBeLessThan(0.13);
+  });
+});
+
+describe('how a hat is worn', () => {
+  const worn = (tilt?: TiltKind) => {
+    const hat = headed({ hat: 'flat', tilt, ears: undefined }).group.children.at(-1);
+    if (!hat) throw new Error('no hat');
+    const at = (x: number, z: number) => new THREE.Vector3(x, 0, z).applyEuler(hat.rotation).y;
+    return { side: at(0.1, 0) - at(-0.1, 0), front: at(0, 0.1) };
+  };
+
+  it('is straight unless told, and leans the way it says', () => {
+    expect(worn().side).toBeCloseTo(0);
+    expect(worn('left').side).toBeGreaterThan(0.04);
+    expect(worn('right').side).toBeLessThan(-0.04);
+    expect(worn('back').front).toBeGreaterThan(worn().front + 0.015);
+  });
+
+  it('never comes further down over the eyes', () => {
+    for (const tilt of Object.keys(TILTS) as TiltKind[])
+      expect(worn(tilt).front).toBeGreaterThanOrEqual(worn().front - 1e-6);
+  });
+
+  it('has the head up inside it on the side that is raised', () => {
+    const k = cropped(SKULLS.block, TILTS.left);
+    const high = k.high ?? 0;
+    expect(k.whole(0.06, high + 0.008, 0)).toBeLessThan(0);
+    expect(k.whole(-0.06, high - 0.008, 0)).toBeGreaterThan(0);
   });
 });
 

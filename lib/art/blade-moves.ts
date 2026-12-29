@@ -71,6 +71,12 @@ export type MoveId =
   | 'moonfall'
   | 'cyclone'
   | 'quiet'
+  /* Asked 2026-12-29: "a few simple buttons, but a very aesthetic, varied fighting experience". */
+  | 'moulinet'
+  | 'ghost'
+  | 'crescent'
+  | 'petal'
+  | 'butterfly'
   /* Asked 2026-12-29: "a button … that does like special attacks or kicks or like cool stuff". */
   | 'kick'
   | 'roundhouse'
@@ -473,6 +479,70 @@ export const MOVES: Record<MoveId, Move> = {
     path: 'through',
     early: [0.62, 0.71, 0.8],
   },
+  moulinet: {
+    ...GROUND,
+    name: 'Flourish',
+    time: 0.98,
+    hit: 0.5,
+    chain: 0.66,
+    carry: 2.2,
+    damage: 10,
+    poise: 13,
+    knock: 2.4,
+    stop: 0.06,
+    early: [0.24],
+  },
+  ghost: {
+    ...GROUND,
+    name: 'Turned back',
+    time: 1.12,
+    hit: 0.46,
+    chain: 0.7,
+    carry: 2.4,
+    arc: 1.6,
+    damage: 13,
+    poise: 14,
+    knock: 3,
+    stop: 0.09,
+  },
+  crescent: {
+    ...GROUND,
+    name: 'New moon',
+    time: 0.94,
+    hit: 0.4,
+    chain: 0.6,
+    carry: 2.4,
+    damage: 13,
+    poise: 14,
+    knock: 3,
+    stop: 0.09,
+  },
+  petal: {
+    ...GROUND,
+    name: 'Falling petal',
+    time: 1.6,
+    hit: 0.64,
+    chain: 1.04,
+    carry: 2.8,
+    damage: 23,
+    poise: 31,
+    knock: 7,
+    stop: 0.15,
+  },
+  butterfly: {
+    ...GROUND,
+    name: 'Butterfly',
+    time: 1.5,
+    hit: 0.7,
+    chain: 1,
+    carry: 3.4,
+    arc: Math.PI,
+    damage: 22,
+    poise: 29,
+    knock: 9,
+    stop: 0.14,
+    early: [0.42],
+  },
   kick: {
     ...GROUND,
     name: 'Side kick',
@@ -581,9 +651,20 @@ export const CHAIN_UP: MoveId[] = ['cut1', 'rise', 'cut1', 'whirl'];
 export const CHAIN_TURN: MoveId[] = ['cut1', 'cut2', 'cut3', 'spin'];
 /** The fourth goes in point first, then takes the legs. */
 export const CHAIN_LOW: MoveId[] = ['cut1', 'cut2', 'lunge', 'reap'];
-export const CHAINS = [CHAIN, CHAIN_UP, CHAIN_TURN, CHAIN_LOW];
+/** What the others string together: always these four, so that you can learn to read them. */
+export const FOE_CHAINS = [CHAIN, CHAIN_UP, CHAIN_TURN, CHAIN_LOW];
+/** Yours alone. Down, round the wrong way with the back to them, up off the floor, and falling on one knee. */
+export const CHAIN_DANCE: MoveId[] = ['cut1', 'ghost', 'crescent', 'petal'];
+/** The blade wheels on one side and the other, two cuts, and over in the air, lying flat. */
+export const CHAIN_FLOURISH: MoveId[] = ['moulinet', 'cut1', 'cut2', 'butterfly'];
+/** Up off the floor first, down, round, and the air again. */
+export const CHAIN_MOON: MoveId[] = ['crescent', 'cut1', 'ghost', 'butterfly'];
+export const CHAINS = [CHAIN, CHAIN_DANCE, CHAIN_FLOURISH, CHAIN_TURN, CHAIN_MOON, CHAIN_UP];
 /** The chain a fighter is in: they take turns. */
-export const chainOf = (time: number) => CHAINS[time % CHAINS.length];
+export const chainOf = (time: number, yours = true) => {
+  const all = yours ? CHAINS : FOE_CHAINS;
+  return all[time % all.length];
+};
 
 /** A move that comes down out of the air. */
 export const fromAir = (id: MoveId) =>
@@ -1038,7 +1119,10 @@ const homeLow = (at: number): Key[] => [
 ];
 
 /** Each move's keys, timed from the moment it lands. */
-const OWN: Record<Exclude<MoveId, 'moon' | 'moonfall' | 'cyclone' | 'quiet' | KickId>, Key[]> = {
+const OWN: Record<
+  Exclude<MoveId, 'moon' | 'moonfall' | 'cyclone' | 'quiet' | KickId | FlowId>,
+  Key[]
+> = {
   // Down from the right shoulder to the left hip, and on round behind the left.
   cut1: [
     { at: -0.2, hilt: [0.22, 0.4, 0.26], blade: [0.2, 0.95, -0.05], twist: 0.4, drop: 0.12 },
@@ -2211,8 +2295,366 @@ const KICKS: Record<KickId, Key[]> = {
 };
 
 /** Each move's keys, the great moves of the combos made out of what is there. */
+type FlowId = 'moulinet' | 'ghost' | 'crescent' | 'petal' | 'butterfly';
+/** Where the turned back cut ends and the rising one begins: the arm long, the blade far out to the right. */
+const OUT = {
+  hilt: [0.42, 0.26, 0.1],
+  blade: [0.8, 0.06, -0.6],
+  twist: 0.95,
+} satisfies Partial<Pose>;
+/** The blade up at the right shoulder, ready to fall: where the first cut begins. */
+const SHOULDER = {
+  hilt: [0.22, 0.42, 0.25],
+  blade: [0.2, 0.95, -0.08],
+  twist: 0.4,
+} satisfies Partial<Pose>;
+/** The free hand behind the back, as a fencer has it. */
+const BEHIND: V3 = [-0.12, -0.04, -0.28];
+/**
+ * Asked 2026-12-29: "the fighting is simple, but the moves are really elaborate and cool and flow well and
+ * natural". Each begins where another ends, so any of them can follow.
+ */
+const FLOWS: Record<FlowId, Key[]> = {
+  // One hand, upright: the blade wheels past the left side and up through them, then past the right.
+  moulinet: [
+    { at: -0.5, ...SHOULDER, lean: 0.06, drop: 0.12, palm: BEHIND, ...R_AHEAD },
+    { at: -0.408, hilt: [0, 0.5, 0.36], blade: [-0.2, 0.7, -0.68], twist: -0.1, lean: 0.02 },
+    { at: -0.332, hilt: [-0.16, 0.3, 0.32], blade: [-0.42, -0.62, -0.66], twist: -0.45, lean: 0.1 },
+    {
+      at: -0.261,
+      hilt: [-0.08, 0.22, 0.52],
+      blade: [-0.16, -0.12, 0.98],
+      twist: -0.25,
+      lean: 0.18,
+      drop: 0.2,
+      palm: BEHIND,
+      ...L_AHEAD,
+    },
+    { at: -0.196, hilt: [0.03, 0.44, 0.46], blade: [0.04, 0.96, 0.28], twist: 0.05, lean: 0.06 },
+    { at: -0.13, hilt: [0.18, 0.46, 0.26], blade: [0.3, 0.34, -0.89], twist: 0.4, lean: 0 },
+    { at: -0.065, hilt: [0.28, 0.26, 0.28], blade: [0.36, -0.88, -0.3], twist: 0.55, lean: 0.1 },
+    {
+      at: 0,
+      hilt: [0.14, 0.24, 0.55],
+      blade: [0.1, 0, 1],
+      twist: 0.15,
+      lean: 0.22,
+      drop: 0.24,
+      palm: BEHIND,
+      ...R_AHEAD,
+    },
+    { at: 0.06, hilt: [0.1, 0.46, 0.48], blade: [0, 0.86, 0.5], twist: 0.1, lean: 0.08 },
+    { at: 0.16, ...SHOULDER, lean: 0.04, drop: 0.12, palm: BEHIND },
+    { at: 0.46, ...SETTLED },
+  ],
+  // Round the wrong way, low, the blade hidden behind the turn, and out level at the end of a long arm.
+  ghost: [
+    {
+      at: -0.46,
+      hilt: [-0.32, 0.16, 0.14],
+      blade: [-0.72, -0.05, -0.7],
+      twist: -0.85,
+      lean: 0.18,
+      drop: 0.2,
+      turn: 0,
+      ...R_AHEAD,
+    },
+    {
+      at: -0.32,
+      hilt: [-0.3, 0.12, 0.2],
+      blade: [-0.84, -0.2, -0.5],
+      twist: -0.95,
+      lean: 0.32,
+      drop: 0.46,
+      turn: Math.PI * 0.42,
+      left: [-0.18, 0.12],
+      right: [0.2, -0.14],
+    },
+    {
+      at: -0.18,
+      hilt: [-0.26, 0.22, 0.3],
+      blade: [-0.94, 0.02, -0.34],
+      twist: -0.9,
+      lean: 0.3,
+      drop: 0.48,
+      turn: Math.PI * 1.14,
+      left: [-0.22, -0.16],
+      right: [0.22, 0.2],
+    },
+    {
+      at: -0.055,
+      hilt: [-0.16, 0.34, 0.42],
+      blade: [-0.92, 0.08, 0.38],
+      twist: -0.6,
+      lean: 0.2,
+      drop: 0.4,
+      turn: Math.PI * 1.8,
+      ...L_AHEAD,
+    },
+    {
+      at: 0,
+      hilt: [0.1, 0.4, 0.58],
+      blade: [0.02, 0.06, 1],
+      twist: 0.05,
+      lean: 0.14,
+      drop: 0.36,
+      turn: TAU * 0.985,
+      palm: [-0.4, 0.3, 0.1],
+      left: [-0.2, 0.6],
+      right: [0.28, -0.5],
+    },
+    {
+      at: 0.05,
+      hilt: [0.34, 0.42, 0.46],
+      blade: [0.84, 0.06, 0.54],
+      twist: 0.55,
+      lean: 0.08,
+      turn: TAU,
+      palm: [-0.56, 0.38, -0.06],
+    },
+    {
+      at: 0.12,
+      hilt: [0.48, 0.38, 0.22],
+      blade: [0.99, 0.06, -0.08],
+      twist: 0.9,
+      lean: 0.06,
+      drop: 0.38,
+      palm: [-0.62, 0.42, -0.04],
+    },
+    { at: 0.24, ...OUT, lean: 0.12, drop: 0.32, palm: [-0.5, 0.26, 0.1] },
+    ...homeRight(0.4),
+  ],
+  // A hand down on the floor, the blade skims it, and all of him rises behind the cut until it points at the sky.
+  crescent: [
+    { at: -0.4, ...OUT, lean: 0.14, drop: 0.26, ...L_AHEAD },
+    {
+      at: -0.24,
+      hilt: [0.44, 0.04, 0],
+      blade: [0.72, -0.36, -0.6],
+      twist: 1,
+      lean: 0.52,
+      drop: 0.7,
+      left: [-0.22, 0.58],
+      right: [0.3, -0.5],
+      palm: [-0.26, -0.3, 0.42],
+    },
+    {
+      at: -0.09,
+      hilt: [0.36, -0.06, 0.3],
+      blade: [0.78, -0.46, 0.42],
+      twist: 0.6,
+      lean: 0.5,
+      drop: 0.64,
+      palm: [-0.34, -0.2, 0.36],
+    },
+    {
+      at: 0,
+      hilt: [0.1, 0.18, 0.57],
+      blade: [0.12, -0.08, 1],
+      twist: 0.05,
+      lean: 0.24,
+      drop: 0.36,
+      ...R_AHEAD,
+    },
+    {
+      at: 0.05,
+      hilt: [-0.02, 0.48, 0.5],
+      blade: [-0.12, 0.66, 0.74],
+      twist: -0.1,
+      lean: 0,
+      drop: 0.14,
+    },
+    {
+      at: 0.12,
+      hilt: [0.06, 0.74, 0.28],
+      blade: [0, 1, 0.02],
+      twist: 0.1,
+      lean: -0.16,
+      drop: 0,
+      palm: [-0.52, 0.34, 0.08],
+    },
+    { at: 0.2, ...SHOULDER, hilt: [0.2, 0.52, 0.22], lean: -0.06, drop: 0.06 },
+    { at: 0.46, ...SETTLED },
+  ],
+  // Up on one leg, round slowly with the blade over the head, and down with all the weight on one knee.
+  petal: [
+    {
+      at: -0.64,
+      ...SHOULDER,
+      hilt: [0.2, 0.52, 0.22],
+      lean: -0.04,
+      drop: 0.08,
+      turn: 0,
+      ...R_AHEAD,
+    },
+    {
+      at: -0.46,
+      hilt: [0.2, 0.74, 0.16],
+      blade: [0.66, 0.72, -0.2],
+      twist: 0.4,
+      lean: -0.08,
+      drop: 0,
+      turn: -Math.PI * 0.3,
+      palm: [-0.5, 0.5, 0.12],
+      kick: [0.14, -0.16, 0.36, 1],
+      left: [-0.06, 0.02],
+    },
+    {
+      at: -0.27,
+      hilt: [0.2, 0.8, 0.12],
+      blade: [0.72, 0.62, -0.32],
+      twist: 0.4,
+      lean: -0.1,
+      drop: 0,
+      turn: -Math.PI * 1.1,
+      palm: [-0.54, 0.5, 0.08],
+      kick: [0.14, -0.1, 0.4, 1],
+    },
+    {
+      at: -0.09,
+      hilt: [0.16, 0.8, 0.2],
+      blade: [0.14, 0.88, -0.46],
+      twist: 0.2,
+      lean: -0.08,
+      drop: 0,
+      turn: -Math.PI * 1.82,
+      palm: null,
+      kick: [0.12, -0.42, 0.42, 0.8],
+    },
+    {
+      at: 0,
+      hilt: [0, 0.38, 0.57],
+      blade: [0, 0.08, 1],
+      twist: 0,
+      lean: 0.4,
+      drop: 0.46,
+      turn: -TAU,
+      left: [-0.2, 0.5],
+      right: [0.22, -0.46],
+    },
+    { at: 0.06, hilt: [0.06, 0.06, 0.48], blade: [0.1, -0.44, 0.9], lean: 0.5, drop: 0.72 },
+    {
+      at: 0.18,
+      hilt: [0.3, 0.02, 0.32],
+      blade: [0.72, -0.36, 0.6],
+      twist: 0.45,
+      lean: 0.4,
+      drop: 0.84,
+      palm: [-0.5, 0.6, -0.06],
+    },
+    {
+      at: 0.4,
+      hilt: [0.4, 0.06, 0.16],
+      blade: [0.92, -0.3, 0.2],
+      twist: 0.7,
+      lean: 0.32,
+      drop: 0.8,
+      palm: [-0.54, 0.62, -0.08],
+    },
+    ...homeRight(0.64),
+  ],
+  // Off the floor and flat in the air, turning like a top, the legs long behind; the blade goes round twice.
+  butterfly: [
+    {
+      at: -0.7,
+      ...OUT,
+      hilt: [0.4, 0.2, 0.11],
+      blade: [0.78, 0, -0.64],
+      lean: 0.16,
+      drop: 0.26,
+      turn: 0,
+      ...L_AHEAD,
+    },
+    {
+      at: -0.54,
+      hilt: [0.42, 0.08, -0.04],
+      blade: [0.58, -0.3, -0.76],
+      twist: 1,
+      lean: 0.5,
+      drop: 0.54,
+      turn: 0.1,
+      palm: [-0.5, 0.06, 0.24],
+    },
+    {
+      at: -0.36,
+      hilt: [0.44, 0.32, 0.28],
+      blade: [0.98, 0.1, 0.14],
+      twist: 0.6,
+      lean: 1.05,
+      drop: 0,
+      tuck: 0.6,
+      turn: -Math.PI * 0.62,
+      palm: [-0.62, 0.3, 0.1],
+      kick: [0.24, 0.05, -0.84, 1],
+    },
+    {
+      at: -0.2,
+      hilt: [0.42, 0.36, 0.32],
+      blade: [0.96, 0.12, 0.24],
+      twist: 0.5,
+      lean: 1.25,
+      drop: 0,
+      tuck: 0.72,
+      turn: -Math.PI * 1.24,
+      palm: [-0.62, 0.34, 0.06],
+      kick: [0.24, 0.14, -0.86, 1],
+    },
+    {
+      at: -0.07,
+      hilt: [0.36, 0.4, 0.32],
+      blade: [0.92, 0.18, 0.34],
+      twist: 0.5,
+      lean: 0.62,
+      drop: 0.04,
+      tuck: 0.5,
+      turn: -Math.PI * 1.78,
+      palm: null,
+      kick: [0.2, -0.4, -0.3, 0.7],
+    },
+    {
+      at: 0,
+      hilt: [0.05, 0.34, 0.57],
+      blade: [0.12, 0, 1],
+      twist: 0,
+      lean: 0.32,
+      drop: 0.36,
+      tuck: 0,
+      turn: -TAU * 0.985,
+      ...R_AHEAD,
+    },
+    {
+      at: 0.055,
+      hilt: [-0.25, 0.2, 0.43],
+      blade: [-0.84, -0.24, 0.44],
+      twist: -0.7,
+      turn: -TAU,
+      lean: 0.34,
+      drop: 0.5,
+    },
+    {
+      at: 0.13,
+      hilt: [-0.35, 0.12, 0.22],
+      blade: [-0.9, -0.32, -0.28],
+      twist: -0.95,
+      lean: 0.3,
+      drop: 0.56,
+      left: [-0.24, -0.5],
+      right: [0.2, 0.54],
+    },
+    {
+      at: 0.3,
+      hilt: [-0.34, 0.14, 0.14],
+      blade: [-0.72, -0.1, -0.7],
+      twist: -1,
+      lean: 0.2,
+      drop: 0.4,
+    },
+    ...homeLeft(0.46),
+  ],
+};
 export const KEYS: Record<MoveId, Key[]> = {
   ...OWN,
+  ...FLOWS,
   ...KICKS,
   moon: OWN.rise,
   moonfall: OWN.comet,
@@ -2665,6 +3107,8 @@ export function guardPose(against: MoveId | null): Pose {
     case 'whirl':
     case 'dash':
     case 'spin':
+    case 'ghost':
+    case 'butterfly':
     case 'reap':
     case 'part':
     case 'round':
@@ -2681,6 +3125,9 @@ export function guardPose(against: MoveId | null): Pose {
       return GUARD_LEVEL;
     case 'fall':
     case 'wheel':
+    case 'petal':
+    case 'moulinet':
+    case 'crescent':
     case 'comet':
     case 'moonfall':
     case 'hammer':
@@ -2796,6 +3243,11 @@ export const DRIVE: Record<MoveId, V3> = {
   moonfall: [0, -1, -0.4],
   cyclone: [1, -0.1, -0.4],
   quiet: [1, 0, -0.2],
+  moulinet: [0.2, 0.8, -0.5],
+  ghost: [-1, 0, -0.4],
+  crescent: [0.2, 0.9, -0.4],
+  petal: [0, -1, -0.4],
+  butterfly: [1, -0.1, -0.4],
   kick: [0, 0.3, -1],
   roundhouse: [-0.9, 0.2, -0.4],
   axe: [0, -1, -0.3],
@@ -2835,6 +3287,11 @@ export const TILT: Record<MoveId, number> = {
   moonfall: 1.5,
   cyclone: 0.15,
   quiet: 0.04,
+  moulinet: 1.4,
+  ghost: -0.05,
+  crescent: 1.2,
+  petal: 1.5,
+  butterfly: 0.12,
   kick: 0,
   roundhouse: 0,
   axe: 0,

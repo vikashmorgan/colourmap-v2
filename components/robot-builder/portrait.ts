@@ -76,6 +76,8 @@ export function subjectOf(
     case 'top':
     case 'bubble':
       return headOf(b, env, fine);
+    case 'tilt':
+      return headOf({ ...b, bubble: 'flat' }, env, fine);
     case 'chest':
     case 'finish': {
       const d = bodyOf(b, env, fine);
@@ -99,10 +101,16 @@ export function subjectOf(
       return robot({ ...b, coat: 'biker-road' }, env, fine, 0.92);
     case 'sign':
       return { ...robot({ ...b, coat: 'biker-road' }, env, fine, 0.92), turn: Math.PI - 0.3 };
+    case 'star':
+      return id === 'back'
+        ? { ...robot({ ...b, coat: 'army-padded' }, env, fine, 0.92), turn: Math.PI - 0.3 }
+        : robot(b, env, fine, 0.92);
     case 'cut':
     case 'cloth':
     case 'pads': {
-      const cut = key === 'cloth' ? 'boots' : key === 'pads' ? 'straight' : b.cut;
+      const ribbed = id === 'tobacco' || id === 'plum';
+      const cut =
+        key === 'cloth' ? (ribbed ? 'flared' : 'boots') : key === 'pads' ? 'straight' : b.cut;
       const d = bodyOf({ ...b, cut, pads: key === 'pads' ? b.pads : 'none' }, env, fine);
       d.chest.removeFromParent();
       return { what: d.root, high: 1.0, turn: -0.35 };

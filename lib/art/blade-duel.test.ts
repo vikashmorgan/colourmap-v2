@@ -265,7 +265,7 @@ describe('cutting', () => {
   it('goes the other way about it the next time round', () => {
     const { d, f } = facing('guard');
     const moves: MoveId[] = [];
-    for (let i = 0; i < 700 && moves.length < 16; i++) {
+    for (let i = 0; i < 1600 && moves.length < CHAINS.flat().length; i++) {
       Object.assign(f, {
         life: 999,
         poise: 50,
@@ -278,6 +278,32 @@ describe('cutting', () => {
       for (const e of d.events) if (e.type === 'swing' && e.id === 0) moves.push(e.move);
     }
     expect(moves).toEqual(CHAINS.flat());
+  });
+
+  it('is met by a guard that stays up until a slow cut has come', () => {
+    const { d, f } = facing('guard');
+    d.rand = () => 0;
+    strike(d, d.you, 'petal', f);
+    d.you.t = 0;
+    const seen = run(d, MOVES.petal.hit - 3 * DT);
+    expect(has(seen, 'hit')).toBe(false);
+    expect(f.act).toBe('guard');
+  });
+
+  it('leaves the floor for a butterfly turn, strikes on the way and again as it lands', () => {
+    const { d, f } = facing('guard');
+    Object.assign(f, { life: 999, poise: 999, wait: 99 });
+    strike(d, d.you, 'butterfly', f);
+    let top = 0;
+    const seen: DuelEvent[] = [];
+    for (let t = 0; t < MOVES.butterfly.time; t += DT) {
+      stepDuel(d, pad(), DT);
+      top = Math.max(top, d.you.y);
+      seen.push(...d.events);
+    }
+    expect(top).toBeGreaterThan(0.8);
+    expect(seen.filter((e) => e.type === 'early')).toHaveLength(1);
+    expect(d.you.y).toBe(0);
   });
 
   it('keeps a press made a moment too early', () => {

@@ -19,10 +19,18 @@ describe('the film before a race on Mars', () => {
   it('starts with the race’s name from the air, shows the riders, and ends coming down behind you', () => {
     for (const id of IDS) {
       const shots = shotsFor(id, false);
-      expect(shots.map((s) => s.id)).toEqual(['flight', 'above', 'crowd', 'riders', 'down']);
+      const army = id === 'canyon' ? ['army'] : [];
+      expect(shots.map((s) => s.id)).toEqual([
+        'flight',
+        'above',
+        'crowd',
+        ...army,
+        'riders',
+        'down',
+      ]);
       expect(shots[0].says).toBe('race');
-      expect(shots[3].says).toBe('riders');
-      expect(lengthOf(shots)).toBeLessThan(20);
+      expect(shots.find((s) => s.id === 'riders')?.says).toBe('riders');
+      expect(lengthOf(shots)).toBeLessThan(id === 'canyon' ? 23 : 20);
     }
   });
 

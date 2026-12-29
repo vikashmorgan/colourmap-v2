@@ -33,17 +33,23 @@ import {
   Task,
   ThumbStick,
 } from './hud';
-import type { Score } from './score';
+import { type Score, WIND } from './score';
 import type { StoryScene, StoryStatus } from './story-scene';
 
 /** What the music does as the story goes on. */
 export function follow(score: Score, e: DesertEvent) {
   if (e.type === 'film') {
-    if (e.film === 'wake') score.play('waking');
     if (e.film === 'vista') score.play('wide');
     if (e.film === 'camp' || e.film === 'arrive') score.play('lights');
-    if (e.film !== 'crash') score.roar(0);
+    // Quiet, and a little wind, until the radio has been.
+    if (e.film !== 'crash') score.roar(e.film === 'wake' || e.film === 'radio' ? WIND : 0);
+    if (e.film === 'radio') score.radio(true);
     if (e.film === 'talk') score.danger(false);
+  }
+  if (e.type === 'over' && e.film === 'radio') {
+    score.radio(false);
+    score.roar(0);
+    score.play('waking');
   }
   if (e.type === 'rush') score.danger(true);
   if (e.type === 'step') {

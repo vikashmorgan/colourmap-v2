@@ -222,6 +222,20 @@ describe('the robot builder', () => {
     expect(parts()).toContain('On top');
   });
 
+  it('asks how a hat is worn only when there is one, a bit loose until you choose', async () => {
+    await open();
+    tab('Head', 'Hats');
+    expect(parts()).not.toContain('Hat tilt');
+    tap('Officer cap');
+    expect(saved()).toMatchObject({ bubble: 'peaked', tilt: 'loose' });
+    tab('Head', 'Hat tilt');
+    tap('Pushed back');
+    expect(saved()).toMatchObject({ bubble: 'peaked', tilt: 'back' });
+    tab('Head', 'Hats');
+    tap('Hood');
+    expect(parts()).not.toContain('Hat tilt');
+  });
+
   it("gives the rider's suit in ochre, in place of chest, arms and legs", async () => {
     await open();
     tab('Clothes');
@@ -230,6 +244,21 @@ describe('the robot builder', () => {
     expect(parts()).toEqual(['Jacket', 'Jacket colour']);
     tab('Body');
     expect(parts()).toEqual(['Build']);
+  });
+
+  it('turns round to show a star painted on the back, and stays far off for a whole new robot', async () => {
+    await open();
+    tab('Paint', 'Painted star');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('chest');
+    tap('On the back');
+    expect(saved().star).toBe('back');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('back');
+    tap('On the chest');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('chest');
+    tab('Start');
+    tap('Biker');
+    expect(saved().star).toBe('none');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('whole');
   });
 
   it('zooms in on what you are choosing, or on the head, and back out to the whole body', async () => {

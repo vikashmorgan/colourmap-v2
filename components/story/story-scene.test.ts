@@ -30,7 +30,7 @@ import * as THREE from 'three';
 import { buildLizardMan } from '@/components/ride/lizard-men';
 import { AIR } from '@/components/space/mars-air';
 import { MARS_DAY } from '@/lib/art/mars-night';
-import { CAMP, type DesertEvent, FILM_TIME, GAP, ROAM, TALK } from '@/lib/art/story';
+import { CAMP, type DesertEvent, FILM_TIME, GAP, RADIO, ROAM, TALK } from '@/lib/art/story';
 import { StoryScene, type StoryStatus } from './story-scene';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -94,7 +94,19 @@ describe('the opening, drawn', () => {
     expect(s.tale.film?.id).toBe('wake');
     expect(s.world.group.getObjectByName('eggs')?.visible).toBe(false);
     s.skip();
+    // The dead radio before you comes on, and is dark again once he has played.
+    const dial = s.scene.getObjectByName('dial') as THREE.Object3D;
+    run(5);
+    expect(s.tale.film?.id).toBe('radio');
+    expect(dial.visible).toBe(true);
+    const { pos } = s.ride.you;
+    expect(Math.hypot(pos[0] - RADIO[0], pos[1] - RADIO[1])).toBeLessThan(5);
+    const toRadio = s.ride.you.yaw;
+    run(8);
+    expect(dial.visible).toBe(false);
+    s.skip();
     run(0.2);
+    expect(s.ride.you.yaw).not.toBeCloseTo(toRadio, 1);
     expect(seen.at(-1)).toMatchObject({ goal: null, task: 'Walk, any way you like' });
     expect(s.scene.getObjectByName('marker')?.parent?.visible).toBe(false);
     const from = [...s.ride.you.pos];

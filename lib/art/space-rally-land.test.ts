@@ -108,7 +108,7 @@ describe('what stands on the plain', () => {
 
 describe('the mines', () => {
   it('stand on level ground, clear of the way, the rock, the lake and each other', () => {
-    expect(new Set(MINES.map((m) => m.kind)).size).toBe(6);
+    expect(new Set(MINES.map((m) => m.kind)).size).toBe(7);
     for (const m of MINES) {
       expect(nearCourse(m.x, m.z).off - m.r).toBeGreaterThan(WAY_HALF + 20);
       expect(lakeAt(m.x, m.z)).toBe(0);

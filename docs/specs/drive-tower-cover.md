@@ -79,6 +79,8 @@ The next stretch wakes when you walk on. Between them nothing hunts you.
 - At its end the camera steps back: him at the edge, and all of Mars. It turns slowly by itself; the right
   thumb looks round. The great music opens here. After eight seconds one button: **Go on** in a story,
   **Fight for it again** outside one.
+- A story may give `heard`: what is said while the dish plays what it caught (`drive-story.md`). Then the first
+  **Go on** lets the great music fade and the minute of saxophone begin, over the same view; the next one goes on.
 
 ## The long second
 

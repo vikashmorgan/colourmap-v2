@@ -125,8 +125,10 @@ describe('the scene at the lake', () => {
     s.goOn();
     expect(told.at(-1)?.choices).toHaveLength(3);
     s.answer('juice');
+    // His answer, and then the tape he wants.
     s.goOn();
-    s.goOn();
+    expect(stages.at(-1)).toBe('jack');
+    for (let i = 0; i < 3; i++) s.goOn();
     expect(stages.at(-1)).toBe('free');
     expect(told.at(-1)).toMatchObject({ stage: 'free', goal: null, choices: [] });
     s.pad = { x: 0, y: -1, run: false };

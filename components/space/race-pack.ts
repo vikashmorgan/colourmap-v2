@@ -160,6 +160,7 @@ export class RacePack {
       p.tracks.mesh.visible = false;
       p.heat = 0;
       p.shadow.mesh.visible = p.id !== 'you';
+      if (p.on) p.on.group.visible = true;
       const c = parked.racers.find((r) => r.id === p.id);
       if (c && p.on) this.place(p, c, 0, 0);
     }
@@ -178,13 +179,12 @@ export class RacePack {
     }
     if (!this.racing) {
       this.racing = true;
-      for (const p of this.packs) {
-        p.tracks.mesh.visible = true;
-        p.shadow.mesh.visible = true;
-      }
     }
     for (const p of this.packs) {
       const c = rally.racers.find((r) => r.id === p.id);
+      // Whoever you race as is not there twice.
+      if (p.on) p.on.group.visible = !!c;
+      p.tracks.mesh.visible = p.shadow.mesh.visible = !!c;
       if (!c) continue;
       p.heat += ((c.flame ? 1 : 0) - p.heat) * Math.min(1, dt * 9);
       this.place(p, c, t, dt);

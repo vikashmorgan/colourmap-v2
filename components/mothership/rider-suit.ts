@@ -323,7 +323,7 @@ function arm(limb: HungLimb, side: 1 | -1, mats: Mats, dye: Wear) {
 }
 
 /** A broad boot with a round toe, on a thick sole. */
-function foot(limb: HungLimb, mats: Mats) {
+export function riderFoot(limb: HungLimb, mats: Mats) {
   const p = new Piece();
   /** Half as wide as it is at `z`, `more` metres wider all round. */
   const wide = (z: number, more = 0) => {
@@ -444,7 +444,7 @@ function leg(limb: HungLimb, side: 1 | -1, mats: Mats, dye: Wear) {
   };
   p.add('soft', sheet(knee, [22, 26], { ...RIDER_BLACK, edges: [0.07, 0.07, 0.07] }));
   p.into(limb.low, mats, 'shin');
-  foot(limb, mats);
+  riderFoot(limb, mats);
 }
 
 /** Dresses a robot in one, dyed like `dye`. */

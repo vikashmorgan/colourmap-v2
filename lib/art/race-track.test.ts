@@ -7,7 +7,9 @@ import { RALLY_PACE } from './space-rally-ship';
 describe('the two race tracks', () => {
   it.each(Object.values(TRACKS))('$name: gates lie on the loop, rivals are known', (t) => {
     expect(TRACKS[t.id]).toBe(t);
-    expect(t.rivals).toHaveLength(3);
+    expect(t.rivals).toHaveLength(t.id === 'canyon' ? 5 : 3);
+    // A place on the grid for each, and for you.
+    expect(t.lanes).toHaveLength(t.rivals.length + 1);
     for (const id of t.rivals) expect(RACERS[id].pace).toBeGreaterThan(100);
     for (const g of t.gates) {
       const at = t.on(g.x, g.z);

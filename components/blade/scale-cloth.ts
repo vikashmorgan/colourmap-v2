@@ -8,10 +8,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { V3 } from '@/lib/art/blade-moves';
 import { heldBy, type Lump, onto } from '@/lib/art/flesh';
-import type { ScaleKind } from './scale-skin';
+import type { LancerKind } from './scale-skin';
 
 const TAU = Math.PI * 2;
-const CLOTH: Record<ScaleKind, { cloth: string; edge: string; leather: string }> = {
+const CLOTH: Record<LancerKind, { cloth: string; edge: string; leather: string }> = {
   hunter: { cloth: '#6e3323', edge: '#a87f4a', leather: '#5e3a22' },
   stalker: { cloth: '#94734a', edge: '#5e2c1e', leather: '#4c2e1e' },
 };
@@ -83,7 +83,7 @@ const round =
 
 /** Everything that lies on the skin, in one piece of cloth and leather and one of metal. */
 export function dressed(
-  kind: ScaleKind,
+  kind: LancerKind,
   trunk: Lump[],
   all: Lump[],
   env: THREE.Texture | null,
@@ -276,7 +276,7 @@ export class Loin {
   }[] = [];
   private t = 0;
 
-  constructor(kind: ScaleKind, env: THREE.Texture | null) {
+  constructor(kind: LancerKind, env: THREE.Texture | null) {
     const { cloth, edge } = CLOTH[kind];
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,

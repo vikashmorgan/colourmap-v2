@@ -12,11 +12,13 @@
 import type { MarsSolid } from './mars-city';
 import type { Vec3 } from './space';
 
-/** The reactor over the gate: a copper ball round the pulse, on the deck you fly under. */
-export const REACTOR = { x: 950, y: 194, z: 0, r: 46 };
+/** The reactor over the gate: a copper ball round the pulse, on top of the arch you fly through. */
+export const REACTOR = { x: 950, y: 281, z: 0, r: 46 };
 
-/** The gate's two legs, either side of the way through. */
-export const PIER = { deep: 30, long: 124 };
+/** The arch's two piers, either side of the way through: across it, and along it. */
+export const PIER = { deep: 42, long: 110 };
+/** The two giants that stand guard at each end of it, on the piers' feet. */
+export const GUARD = { z: 71, out: 11, r: 11, h: 96 };
 
 export interface Tank {
   x: number;
@@ -26,15 +28,15 @@ export interface Tank {
 }
 /** The tanks south of the gate, and the chimneys behind them. */
 export const TANKS: Tank[] = [
-  { x: 918, z: 114, r: 33, h: 112 },
-  { x: 990, z: 112, r: 30, h: 84 },
-  { x: 916, z: 192, r: 31, h: 78 },
-  { x: 988, z: 188, r: 34, h: 124 },
+  { x: 918, z: 136, r: 33, h: 112 },
+  { x: 990, z: 134, r: 30, h: 84 },
+  { x: 916, z: 214, r: 31, h: 78 },
+  { x: 988, z: 210, r: 34, h: 124 },
 ];
 export const CHIMNEYS: Tank[] = [
-  { x: 1050, z: 84, r: 9, h: 250 },
-  { x: 1056, z: 186, r: 10, h: 285 },
-  { x: 1044, z: 236, r: 9, h: 225 },
+  { x: 1050, z: 112, r: 9, h: 250 },
+  { x: 1056, z: 208, r: 10, h: 285 },
+  { x: 1044, z: 258, r: 9, h: 225 },
 ];
 
 /** The drum the viaduct to the towers starts from: its deck runs in at 150 m, a dome on top. */
@@ -120,8 +122,8 @@ export const PIPELINES: Pipeline[] = [
       [-200, 900],
       [300, 760],
       [640, 420],
-      [838, 172],
-      [884, 172],
+      [838, 194],
+      [884, 194],
     ],
     [330, 760, 1310],
   ),
@@ -269,6 +271,35 @@ export function worksSolid(
       ],
       tag: 'pier',
     });
+  // The corners the round arch fills in, from where it springs to its crown.
+  const r = gate.half;
+  const spring = ground + gate.high - r;
+  const steps = 8;
+  for (const s of [-1, 1])
+    for (let i = 0; i < steps; i++) {
+      const [a, b] = [(r * i) / steps, (r * (i + 1)) / steps];
+      out.push({
+        kind: 'box',
+        min: [
+          REACTOR.x - PIER.long / 2,
+          spring + Math.sqrt(r * r - a * a),
+          gate.z + (s < 0 ? -b : a),
+        ],
+        max: [REACTOR.x + PIER.long / 2, ground + gate.high, gate.z + (s < 0 ? -a : b)],
+        tag: 'arch',
+      });
+    }
+  for (const s of [-1, 1])
+    for (const t of [-1, 1])
+      out.push({
+        kind: 'column',
+        x: REACTOR.x + t * (PIER.long / 2 + GUARD.out),
+        z: gate.z + s * GUARD.z,
+        r: GUARD.r,
+        y0: ground,
+        y1: ground + GUARD.h,
+        tag: 'guard',
+      });
   out.push({
     kind: 'ball',
     pos: [REACTOR.x, ground + REACTOR.y, REACTOR.z],

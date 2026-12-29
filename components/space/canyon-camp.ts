@@ -22,8 +22,9 @@ export class CampForge extends TownForge {
   constructor(
     tones: Record<Tone, string>,
     private own = { ...LIGHTS },
+    coarse = false,
   ) {
-    super(tones, own);
+    super(tones, own, coarse);
   }
 
   glowing(colour: string, build: () => void) {

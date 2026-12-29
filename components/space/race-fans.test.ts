@@ -12,10 +12,10 @@ vi.mock('@/components/canyon/folk-pack', async (real) => ({
 }));
 
 const track = TRACKS.canyon;
-const g = track.gates[0];
 const camera = new THREE.PerspectiveCamera();
-const lookFrom = (far: number) => {
-  camera.position.set(g.x, MARS_GROUND + track.floor(g.x, g.z) + 4 + far, g.z);
+const lookFrom = (far: number, on = track) => {
+  const g = on.gates[0];
+  camera.position.set(g.x, MARS_GROUND + on.floor(g.x, g.z) + 4 + far, g.z);
   camera.updateMatrixWorld();
 };
 type View = ReturnType<typeof fansView>;
@@ -24,24 +24,26 @@ const step = (v: View, rally: Rally | null, secs: number, over = {}) => {
     v.update({ rally, film: false, clear: false, t: i / 30, dt: 1 / 30, camera, ...over });
 };
 /** How far each shadow, so each of them, stands from the middle of the way. */
-const offs = (v: View) => {
+const offs = (v: View, on = track) => {
   const dark = v.group.getObjectByName('shadows') as THREE.InstancedMesh;
   const m = new THREE.Matrix4();
   return Array.from({ length: dark.count }, (_, i) => {
     dark.getMatrixAt(i, m);
-    return Math.abs(track.on(m.elements[12], m.elements[14]).off);
+    return Math.abs(on.on(m.elements[12], m.elements[14]).off);
   });
 };
 const fans = fansAt('canyon').length;
 
 describe('the crowd at the start', () => {
-  it('has red smoke, somebody under every shadow, and flags only in front of the riders', () => {
+  it('has red smoke, somebody under every shadow, and flags only before the riders of the Rally', () => {
     const v = fansView(track);
     expect(v.group.getObjectByName('red smoke')).toBeDefined();
-    expect(v.group.getObjectByName('fan flags')?.userData.fanFlags).toBe(PARADE.many);
+    const flags = (w: View) => w.group.getObjectByName('fan flags')?.userData.fanFlags ?? 0;
+    expect(flags(v)).toBe(0);
+    expect(flags(fansView(TRACKS.rally))).toBe(PARADE.many);
     lookFrom(0);
     step(v, null, 0.1);
-    expect(offs(v).length).toBeGreaterThan(fans);
+    expect(offs(v)).toHaveLength(fans);
   });
 
   it('is loud beside you, silent and gone far away', () => {
@@ -56,11 +58,13 @@ describe('the crowd at the start', () => {
   });
 
   it('has bearers in front of the riders who clear the way for the count', () => {
-    const v = fansView(track);
-    const rally = newRally(track);
-    lookFrom(0);
+    // In the Mars Rally: in the canyon the soldiers march there (race-army.ts).
+    const rallyTrack = TRACKS.rally;
+    const v = fansView(rallyTrack);
+    const rally = newRally(rallyTrack);
+    lookFrom(0, rallyTrack);
     step(v, rally, 1, { film: true });
-    const bearers = () => offs(v).slice(fans);
+    const bearers = () => offs(v, rallyTrack).slice(fansAt('rally').length);
     expect(Math.min(...bearers())).toBeLessThan(18);
     step(v, rally, 4, { clear: true });
     expect(Math.min(...bearers())).toBeGreaterThan(28);

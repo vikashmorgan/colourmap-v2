@@ -3,11 +3,11 @@
 Routes: `/rebel-town`, `/pirate-town`. Rules: `lib/art/faction-towns.ts` (where, what),
 `lib/art/town-walk.ts` (walking), `lib/art/town-dunes.ts`,
 `lib/art/town-people.ts`, `lib/art/rebel-plan.ts` (the Rebels' rings), `lib/art/rebel-decks.ts` (what you
-walk on there that is not sand), `lib/art/monks.ts` (where the monks sit). Buildings: `components/space/town-kit.ts`,
+walk on there that is not sand), `lib/art/monks.ts` (where the monks sit), `lib/art/fortune.ts` (the fortune teller). Buildings: `components/space/town-kit.ts`,
 `components/space/plane-parts.ts`, `components/space/plane-houses.ts`,
 `components/space/rebel-town.ts`, `rebel-ship.ts`, `town-walls.ts`, `town-lights.ts`, `town-liquid.ts`,
 `town-wires.ts`, `pirate-town.ts` beside it. Scene: `components/town/scene.ts`,
-`components/town/folk.ts`, `neon-folk.ts`, `folk-out.ts`, `monks-out.ts`. Panel: `components/TownWalk.tsx`.
+`components/town/folk.ts`, `neon-folk.ts`, `folk-out.ts`, `monks-out.ts`, `teller-out.ts`. Panel: `components/TownWalk.tsx`.
 
 ## Why
 
@@ -164,6 +164,29 @@ circles around them".
   and can stand right before them.
 - Within 34 m the nearest three are drawn in full (two within 16 m on a phone), the others as small shapes.
 - It is no temple: those are still put aside (Rules).
+
+### The fortune teller
+
+Asked 2026-12-29: "a woman bohemian gipsy with crystal ball reading ur future"; "she on one of the
+villages".
+
+- **Where**: a tent in a quiet corner of the Rebel town, between the lounge and the last house of the second
+  ring, open toward the lane (`TELLER_TENT` in `lib/art/rebel-plan.ts`; change it and all of it moves). The
+  sand under it is level.
+- **She** (`components/teller/`) is human, a calm woman with long dark hair and one white lock, a wine red
+  scarf, a flowered shawl with a fringe, gold hoops and rings. Her necklace is cogs and washers. A person
+  with dignity and some humour, never a caricature, and nobody in the game calls her names.
+- **The tent** is old sailcloth in gores round an antenna mast: wine, sand and umber, curtains tied back, small
+  lenses hung in the opening, carpets, cushions, one lantern. The table has suns and moons embroidered on it,
+  cards and candles. The glass was the eye of a great ship and still sits in its ring.
+- **The light** is worked out only in the tent's own materials (`light.ts`): no lamp of the scene, so nobody
+  else in town pays for it.
+- **A reading**: she looks up when you come near. Before her table a button says "Read my future" (key E). The
+  camera goes to your cushion, the smoke in the glass opens round a picture drawn in light, she says three
+  short lines, and looks up at you for the last. About 19 s. "Get up", E, or walking off ends it at any time.
+- **What she says** (`FORTUNES`): nine readings, two of them about the lost man with the horn. None comes back
+  before four others were told. She never speaks of the player's real life.
+- She is drawn within 60 m (38 m on a phone, where she is made more coarsely); her tent always is.
 
 ### The Pirate town
 

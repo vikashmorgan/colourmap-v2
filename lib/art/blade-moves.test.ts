@@ -3,6 +3,9 @@ import {
   arc,
   blownPose,
   CHAIN,
+  CHAIN_DANCE,
+  CHAIN_FLOURISH,
+  CHAIN_MOON,
   CHAIN_UP,
   CHAINS,
   chainOf,
@@ -10,6 +13,7 @@ import {
   FLIGHT,
   FLIPS,
   FLOW_TIME,
+  FOE_CHAINS,
   flown,
   flowPose,
   fromAir,
@@ -93,20 +97,62 @@ describe('light blade moves', () => {
     ]);
   });
 
-  it('take turns between four chains that begin alike and end on a heavy one', () => {
+  it('take turns between six chains that begin three ways and end on a heavy one', () => {
     expect(chainOf(0)).toBe(CHAIN);
-    expect(chainOf(1)).toBe(CHAIN_UP);
+    expect(chainOf(1)).toBe(CHAIN_DANCE);
     expect(chainOf(CHAINS.length)).toBe(CHAIN);
-    expect(new Set(CHAINS.map((c) => c.join())).size).toBe(4);
+    expect(new Set(CHAINS.map((c) => c.join())).size).toBe(6);
+    expect(new Set(CHAINS.map((c) => c[0])).size).toBe(3);
     for (const c of CHAINS) {
       expect(c).toHaveLength(CHAIN.length);
-      expect(c[0]).toBe('cut1');
       expect(MOVES[c[3]].damage).toBeGreaterThan(MOVES.cut3.damage);
     }
     // The rising cut comes from under the hands and ends over them.
     const [low, high] = [-0.08, 0.08].map((t) => movePose('rise', t).blade[1]);
     expect(low).toBeLessThan(-0.4);
     expect(high).toBeGreaterThan(0.4);
+  });
+
+  it('leave the others their four, so that they can be learned', () => {
+    expect(FOE_CHAINS).toHaveLength(4);
+    expect(chainOf(1, false)).toBe(CHAIN_UP);
+    for (const id of FOE_CHAINS.flat())
+      expect(['moulinet', 'ghost', 'crescent', 'petal', 'butterfly']).not.toContain(id);
+  });
+
+  it('join up in the new chains too, none of it too fast to see', () => {
+    for (const c of [CHAIN_DANCE, CHAIN_FLOURISH, CHAIN_MOON])
+      c.forEach((id, i) => {
+        const m = MOVES[id];
+        const before = c[i - 1];
+        if (before) {
+          const end = tip(movePose(before, MOVES[before].chain - MOVES[before].hit));
+          expect(apart(end, tip(movePose(id, -m.hit))), `${before} ${id}`).toBeLessThan(0.25);
+        }
+        let last = tip(movePose(id, -m.hit));
+        for (let t = 1 / 240; t < m.chain; t += 1 / 240) {
+          const at = tip(movePose(id, t - m.hit));
+          expect(apart(at, last) * 240, id).toBeLessThan(100);
+          last = at;
+        }
+      });
+  });
+
+  it('are five new shapes: low, high, turned about, on one knee and lying in the air', () => {
+    expect(movePose('crescent', -0.2).drop).toBeGreaterThan(0.6);
+    expect(movePose('crescent', 0.12).blade[1]).toBeGreaterThan(0.9);
+    // Round the other way than every other turn.
+    expect(movePose('ghost', 0.05).turn).toBeCloseTo(Math.PI * 2, 1);
+    expect(movePose('petal', -0.27).kick?.[3]).toBeGreaterThan(0.9);
+    expect(movePose('petal', 0.3).drop).toBeGreaterThan(0.75);
+    expect(movePose('butterfly', -0.2).lean).toBeGreaterThan(1);
+    // The flourish comes up from under, twice, the other hand behind the back.
+    for (const t of [-0.24, 0]) {
+      expect(movePose('moulinet', t + 0.05).blade[1]).toBeGreaterThan(
+        movePose('moulinet', t - 0.05).blade[1] + 0.8,
+      );
+      expect(movePose('moulinet', t).palm?.[2]).toBeLessThan(0);
+    }
   });
 
   it('flow: one cut ends where the next begins, and the blade never stops or turns back', () => {
