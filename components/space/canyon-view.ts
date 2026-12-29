@@ -38,6 +38,7 @@ import { caveGlow } from './canyon-glow';
 import { hulksView } from './canyon-hulks';
 import { type LampsView, lampsView } from './canyon-lamps';
 import { canyonRock, MIRROR } from './canyon-land';
+import { lettersView } from './canyon-letters';
 import { linesView } from './canyon-lines';
 import { type MineView, mineView } from './canyon-mine';
 import { type MinersView, minersView } from './canyon-miners';
@@ -189,6 +190,7 @@ export class CanyonView {
         .catch((e) => console.error('The people of the canyon did not load', e));
       return crowd.group;
     });
+    lot(() => lettersView());
     lot(() => {
       this.fans = fansView(CANYON_TRACK, phone);
       return this.fans.group;

@@ -53,6 +53,14 @@ Then 3, 2, 1, Go, as before. Nobody moves and the clock stands still while it pl
   back to the edges, and on later laps the way is as wide as ever. Nobody can be hit.
 - They are the canyon's own people (`canyon-crowd.ts`). Smoke, flags and shadows are one drawing each.
 
+## The word over the canyon's start
+
+Asked 2026-12-29: "Russian letters above … in neon above the start of the race in front at the gate of the
+race. Not on the side, centered. Big, warm orange to give a vibe." The word is his pick of four: **КОСМОС**,
+"Cosmos". Twelve metres high, it hangs on rods under the truss of the gate, low enough to be read from the
+grid during the count, over nineteen metres over whoever rides under it. Only in the Canyon Race.
+Code: `components/space/canyon-letters.ts`.
+
 ## The sound
 
 Fetched only when a race begins: a stadium's roar with claps, drums and air horns, louder the nearer you are;
