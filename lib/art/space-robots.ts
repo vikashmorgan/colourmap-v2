@@ -1,5 +1,6 @@
 /** The main menu of the whole game (docs/specs/drive-main-menu.md): its name, and where it leads. */
 
+import type { RoomId } from './communist-insides';
 import { TOWNS } from './faction-towns';
 import { NEON_PLACE } from './neon-people';
 
@@ -8,6 +9,8 @@ export const MENU_HREF = '/space-robots';
 export const ROAM_HREF = '/space-robots/roam';
 /** The jazz bar under the Mars city (docs/specs/drive-jazz-bars.md). */
 export const CELLAR_HREF = `${MENU_HREF}/jazz-cellar`;
+/** The rooms of the communists (docs/specs/drive-communist-insides.md). */
+export const communeHref = (room: RoomId) => `${MENU_HREF}/commune/${room}`;
 /** Straight into the story, without its own first page. */
 export const STORY_HREF = '/story?play=1';
 
@@ -114,6 +117,24 @@ export const PLACES: Place[] = [
     name: 'Jazz cellar',
     line: 'Under the city, a band plays',
     picture: picture('jazz-cellar'),
+  },
+  {
+    href: communeHref('hall'),
+    name: "Generals' hall",
+    line: 'Two bears keep the door',
+    picture: picture('commune-hall'),
+  },
+  {
+    href: communeHref('works'),
+    name: 'Rocket factory',
+    line: 'The happy workers',
+    picture: picture('commune-works'),
+  },
+  {
+    href: communeHref('pit'),
+    name: 'Launch station',
+    line: 'It never flew to Saturn',
+    picture: picture('commune-pit'),
   },
 ];
 

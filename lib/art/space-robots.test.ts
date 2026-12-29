@@ -2,11 +2,17 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { doorFrom, MENU_HREF, PLACES, ROAM_HREF, STORY_HREF } from './space-robots';
+import { ROOM_IDS } from './communist-insides';
+import { communeHref, doorFrom, MENU_HREF, PLACES, ROAM_HREF, STORY_HREF } from './space-robots';
 
 const root = join(__dirname, '../..');
-const hasPage = (href: string) =>
-  ['app', 'app/(app)'].some((d) => existsSync(join(root, d, href.split('?')[0], 'page.tsx')));
+/** A page of its own, or one of a page's rooms: `[room]`. */
+const hasPage = (href: string) => {
+  const path = href.split('?')[0];
+  const room = ROOM_IDS.find((id) => path === communeHref(id));
+  const folder = room ? path.replace(new RegExp(`${room}$`), '[room]') : path;
+  return ['app', 'app/(app)'].some((d) => existsSync(join(root, d, folder, 'page.tsx')));
+};
 
 describe('the main menu', () => {
   it.each([MENU_HREF, ROAM_HREF, STORY_HREF])('%s is a page', (href) => {

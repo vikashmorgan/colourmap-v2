@@ -107,14 +107,14 @@ export const SHOTS: Shot[] = [
   { at: [2.4, 1.6, 5.4], to: [2.2, 1.5, 4.2], look: [4.4, 1.55, -4], fov: 46, time: 9 },
   { at: [1.35, 1.2, -5.9], to: [1.55, 1.25, -6.1], look: [1.75, 1.75, -8.7], fov: 38, time: 9 },
 ];
-const ALL = SHOTS.reduce((s, v) => s + v.time, 0);
 
-/** Which picture it is after `t` seconds of listening, and how far through it (0 to 1). */
-export function shotAt(t: number): { shot: Shot; nr: number; k: number } {
-  let left = t % ALL;
-  for (const [nr, shot] of SHOTS.entries()) {
+/** Which picture it is after `t` seconds of looking at these, and how far through it (0 to 1). */
+export function shotOf(shots: Shot[], t: number): { shot: Shot; nr: number; k: number } {
+  let left = t % shots.reduce((s, v) => s + v.time, 0);
+  for (const [nr, shot] of shots.entries()) {
     if (left < shot.time) return { shot, nr, k: left / shot.time };
     left -= shot.time;
   }
-  return { shot: SHOTS[0], nr: 0, k: 0 };
+  return { shot: shots[0], nr: 0, k: 0 };
 }
+export const shotAt = (t: number) => shotOf(SHOTS, t);
