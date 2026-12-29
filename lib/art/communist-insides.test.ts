@@ -4,6 +4,7 @@ import {
   backFrom,
   dunes,
   HALL,
+  nearRadio,
   PIT,
   PLANS,
   ROOM_IDS,
@@ -38,6 +39,19 @@ describe.each(ROOM_IDS)('the plan of the %s', (id) => {
 it('leads from each room to the next, and round again', () => {
   const way = [PLANS.hall.door.to, PLANS.works.door.to, PLANS.pit.door.to];
   expect(way).toEqual(['works', 'pit', 'hall']);
+});
+
+describe('the radio', () => {
+  it('is in the factory, and fades as you walk away', () => {
+    const { works, hall } = PLANS;
+    const { x, z } = works.radio ?? { x: NaN, z: NaN };
+    expect(works.closed(x, z)).toBe(false);
+    expect(nearRadio(works, x + 1, z)).toBe(1);
+    const way = [2, 6, 12, 30].map((d) => nearRadio(works, x, z - d));
+    expect(way).toEqual([...way].sort((a, b) => b - a));
+    expect(way[3]).toBe(0);
+    expect(nearRadio(hall, 0, 20)).toBe(1);
+  });
 });
 
 describe('the ground', () => {

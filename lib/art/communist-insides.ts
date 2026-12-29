@@ -104,6 +104,8 @@ export interface Plan {
   ground: (x: number, z: number) => number;
   /** Where nobody can stand, whatever is there to be seen. */
   closed: (x: number, z: number) => boolean;
+  /** Where its sound comes from, when it is one thing in the room: how far off it is heard. */
+  radio?: { x: number; z: number; far: number };
   /** Round things that are not part of the room itself. */
   solids: [number, number, number][];
   /** The camera stays under this. */
@@ -139,6 +141,7 @@ export const PLANS: Record<RoomId, Plan> = {
     comesIn: { x: 5.3, z: 13.2, yaw: Math.PI },
     door: { x: WORKS_DOOR.x, z: 16.2, near: 1.9, to: 'pit', label: 'On to the launch station' },
     ground: () => 0,
+    radio: { x: -3.3, z: 10.5, far: 18 },
     closed: (x, z) => Math.abs(x) > WORKS.half - 0.5 || Math.abs(z) > WORKS.long - 0.4,
     solids: [
       [DONE.x, DONE.z, DONE.r],
@@ -194,3 +197,9 @@ export function backFrom(
 /** Near enough to the door to go on. */
 export const atDoor = ({ door }: Plan, x: number, z: number) =>
   Math.hypot(x - door.x, z - door.z) < door.near;
+
+/** How near you are to the radio: 1 beside it, 0 where it is far. 1 everywhere in a room that is all sound. */
+export function nearRadio({ radio }: Plan, x: number, z: number): number {
+  if (!radio) return 1;
+  return Math.max(0, 1 - Math.max(0, Math.hypot(x - radio.x, z - radio.z) - 1.5) / radio.far);
+}

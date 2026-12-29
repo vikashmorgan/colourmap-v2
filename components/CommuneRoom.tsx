@@ -7,6 +7,7 @@
 
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
+import { RoomSound } from '@/components/insides/room-sound';
 import type { InsideScene, InsideStatus } from '@/components/insides/scene';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { padOf } from '@/components/Mothership';
@@ -36,6 +37,8 @@ export default function CommuneRoom({ room }: { room: RoomId }) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let gone = false;
+    const sound = new RoomSound(room);
+    const wake = () => sound.start();
     const keys = new Set<string>();
     const walk = () => {
       if (sceneRef.current) sceneRef.current.pad = padOf(keys);
@@ -69,6 +72,7 @@ export default function CommuneRoom({ room }: { room: RoomId }) {
         });
         sceneRef.current = scene;
         scene.onStatus = setStatus;
+        scene.onNear = (near) => sound.hear(near);
       })
       .catch(() => {
         if (!gone) setFailed(true);
@@ -77,12 +81,18 @@ export default function CommuneRoom({ room }: { room: RoomId }) {
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', still);
+    // A finger counts as a tap for the sound only when it is lifted.
+    window.addEventListener('pointerup', wake);
+    window.addEventListener('keydown', wake);
     return () => {
       gone = true;
       window.removeEventListener('resize', fit);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', still);
+      window.removeEventListener('pointerup', wake);
+      window.removeEventListener('keydown', wake);
+      sound.dispose();
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };

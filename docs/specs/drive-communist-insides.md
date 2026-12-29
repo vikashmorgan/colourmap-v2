@@ -13,6 +13,7 @@ Vikash, 2026-12-29:
 - "at the factory, a much bigger painting of mosaic painting", "happy workers". "the factory should be for spaceship parts or for space racer parts, not for robot parts". "that glass micro windows above are a bit too much information. We need to simplify that."
 - "Put all new ideas live"
 - "make sure the hand they bring up is in the right sense. I feel like it's inverted, or it looks inverted. Or maybe the fingers are bent wrong."
+- "I wonder if we can do communist hymns, communist like army band, like the great communist songs". That the hymn is heard in these rooms is Claude's idea.
 
 ## The rooms
 
@@ -28,12 +29,14 @@ Vikash, 2026-12-29:
 2. You walk, run and roll as everywhere else on foot, and up the steps to the general. You cannot walk through walls, machines or people. The camera never leaves the room.
 3. **Look around** (button, or Enter): you stop, and see the room as in a film, four or five slow pictures one after the other. **Walk on** lets you go.
 4. At the door the button becomes the way on: hall, factory, launch station, and back to the hall. **All places** leads back to the places you can roam.
+5. From your first tap or key each room sounds. In the generals' hall the great choir sings its hymn; you come in shortly before the refrain, and after the last chord it rests 25 seconds and begins again. In the factory the same hymn comes thin out of an old radio beside the samovar, louder as you come near. In the launch station you hear old radios from your first tap or key: a low hum, a radar every three seconds, short calls from far away, a whistle between two stations. Silent everywhere when you turned the sound off.
 
 ## How it is built
 
 - Pages `/space-robots/commune/hall`, `/works` and `/pit`; three pictures under "Free roam", "Other places".
 - `lib/art/communist-insides.ts`, without three.js: the measures of the rooms, where you can walk, the doors, the pictures.
 - `components/insides/`: `scene.ts` is the walking, the same for all three. `general-hall.ts`, `works.ts`, `pit.ts` are the rooms, `hall-folk.ts`, `works-folk.ts`, `pit-folk.ts` who is in them. `room.ts` holds the lamps and the mosaic, `frieze.ts` the drawings for it, `crew.ts` the people, `bear.ts` the bears, `racer-parts.ts` what is made.
+- `lib/art/station-signals.ts` writes the station's sound itself, 24 seconds that go round without a break; there is no recording to load. `room-sound.ts` plays it, and the hymn: `public/sounds/insides/hymn.mp3`, under 1 MB, one file for both rooms, with the notices of its voices and instruments beside it.
 - What stands in your way is read off the triangles of the room itself, so moving a machine needs no second plan.
 - The rooms are drawn in metres for robots of 1.8 m. You are about 3 m in the game, so here you are drawn 1.62 times smaller.
 - `many` says how much of a room there is: `all` for a still picture, `most` on a computer, `few` on a phone (fewer people, lamps and parts, thinner fur, no shadows). Shadows are made once.
@@ -42,5 +45,5 @@ Vikash, 2026-12-29:
 ## Not yet
 
 - Doors from the canyon: the headquarters, factories and launch stand outside do not lead in here yet.
-- The hymn in the hall and the march in the factory. The rooms are silent.
+- The soldiers' march. A button for the sound in the rooms themselves.
 - Talking to anybody.

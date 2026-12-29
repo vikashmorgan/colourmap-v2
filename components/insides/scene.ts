@@ -14,7 +14,15 @@ import { dropPictures, letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
 import { later, Slices } from '@/components/space/slices';
 import { Walker as Feet } from '@/components/space/walker';
-import { atDoor, backFrom, PLANS, type Plan, type RoomId, SIZE } from '@/lib/art/communist-insides';
+import {
+  atDoor,
+  backFrom,
+  nearRadio,
+  PLANS,
+  type Plan,
+  type RoomId,
+  SIZE,
+} from '@/lib/art/communist-insides';
 import { shotOf } from '@/lib/art/jazz-cellar';
 import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
@@ -105,6 +113,9 @@ export class InsideScene {
   /** On the map, which is `SIZE` times as big as the room. */
   walker: Walker;
   onStatus: (s: InsideStatus) => void = () => {};
+  /** How near you are to where the room's sound comes from, 0 to 1. */
+  onNear: (near: number) => void = () => {};
+  private wasNear = -1;
   /** What you walk into, and what the camera would: the same without the people. */
   readonly map: TownMap;
   private walls: TownMap;
@@ -435,6 +446,11 @@ export class InsideScene {
   }
 
   private say() {
+    const near = Math.round(nearRadio(this.plan, ...this.here) * 20) / 20;
+    if (near !== this.wasNear) {
+      this.wasNear = near;
+      this.onNear(near);
+    }
     const s = this.now();
     const key = `${s.looking} ${s.door}`;
     if (key === this.shownAs) return;

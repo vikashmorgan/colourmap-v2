@@ -46,6 +46,7 @@ export const PRESSES = [8.4, 3, -2.4] as const;
 export const LATHES = [9.6, 5.2, 0.8, -3.6] as const;
 
 const { oxblood, green, ochre, blue, cream, iron, steel, brass, red, plank, black } = PAINT;
+const DIAL: Stuff = { colour: '#ffb45a', metal: 0, rough: 1, glow: 1.6 };
 const FIRE: Stuff = { colour: '#ff7a1c', metal: 0, rough: 1, glow: 3 };
 
 const wallSkin = () =>
@@ -733,6 +734,21 @@ export function works(fine = true, many: Many = 'all') {
       x,
       0.75,
       z,
+    );
+  // The old radio beside the samovar, which plays the hymn: a wooden case, its cloth, a lit dial, two knobs.
+  const radio = inAt(k, place(-3.0, 0, 10.6, 0.3).multiply(place(-0.35, 0.75, -0.2, -0.1)));
+  radio.add(box(0.36, 0.26, 0.17), PAINT.wood, 0, 0.13);
+  radio.add(box(0.2, 0.16, 0.01), plank, -0.055, 0.15, 0.086);
+  for (let i = 0; i < 5; i++)
+    radio.add(box(0.2, 0.006, 0.012), brass, -0.055, 0.09 + i * 0.03, 0.088);
+  radio.add(box(0.085, 0.07, 0.01), DIAL, 0.115, 0.185, 0.086);
+  for (const s of [-1, 1])
+    radio.add(
+      tube(0.016, 0.018, 0.02, 14).rotateX(Math.PI / 2),
+      brass,
+      0.115 + s * 0.024,
+      0.09,
+      0.09,
     );
   for (let i = 0; i < 7; i++) {
     const at = place(-9.0 + odd(i) * 0.5, 0, 12.2 + i * 0.55, odd(i, 3));
