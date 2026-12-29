@@ -29,7 +29,7 @@ import { chance } from './mars-land';
 import { ARCH } from './rally-way';
 
 /** The colours of the fire, from the nozzle out, and one ball of burning gas: `k` is its age, 0 to 1. */
-const PUFF_GLSL = `const vec3 CORE = vec3(2.4, 2.0, 1.1); const vec3 ORANGE = vec3(2.1, 0.68, 0.10); const vec3 RED = vec3(0.85, 0.11, 0.02);
+export const PUFF_GLSL = `const vec3 CORE = vec3(2.4, 2.0, 1.1); const vec3 ORANGE = vec3(2.1, 0.68, 0.10); const vec3 RED = vec3(0.85, 0.11, 0.02);
   vec3 fireOf(float k){ return k < 0.26 ? mix(CORE, ORANGE, k / 0.26) : mix(ORANGE, RED, (k - 0.26) / 0.74); }
   /** How much of it there is at q (-0.5 to 0.5): round and soft, its edge torn more the older it is. */
   float puff(vec2 q, float k, float seed, float t){
@@ -41,7 +41,7 @@ const PUFF_GLSL = `const vec3 CORE = vec3(2.4, 2.0, 1.1); const vec3 ORANGE = ve
   vec4 burning(float k, float a){ return vec4(fireOf(k) * a, a * mix(0.62, 0.42, k)); }
 `;
 /** Fire adds its light and hides a little of what is behind it. */
-const BURNS = {
+export const BURNS = {
   transparent: true,
   blending: THREE.CustomBlending,
   blendSrc: THREE.OneFactor,
@@ -53,7 +53,7 @@ const BURNS = {
 } as const;
 
 /** A square for each of `n` cards. */
-function squares(n: number) {
+export function squares(n: number) {
   const g = new THREE.InstancedBufferGeometry();
   const quad = new THREE.PlaneGeometry(1, 1);
   g.index = quad.index;

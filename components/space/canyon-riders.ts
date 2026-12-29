@@ -59,7 +59,9 @@ export function onBike(id: RiderId, env: THREE.Texture | null, fine: boolean): R
   let yaw = Number.NaN;
   return {
     group: view.group,
-    update(c, t, dt) {
+    plume: view.plume,
+    update(c, t, dt, heat) {
+      view.rev = heat;
       // They steer by the way they turn: the body goes over with it.
       const turned =
         Number.isNaN(yaw) || dt <= 0

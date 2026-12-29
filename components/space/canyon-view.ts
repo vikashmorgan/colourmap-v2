@@ -56,7 +56,7 @@ import { wreckView } from './canyon-wreck';
 import { AIR, inAir } from './mars-air';
 import { type ArmyView, armyView } from './race-army';
 import { type FansView, fansView } from './race-fans';
-import { DUST, RacePack } from './race-pack';
+import { DUST, type Own, RacePack } from './race-pack';
 import { later } from './slices';
 
 const smooth = (a: number, b: number, v: number) => {
@@ -243,7 +243,14 @@ export class CanyonView {
   };
 
   /** `rally` is the race you are in when it is this one. */
-  update(rally: Rally | null, t: number, dt: number, tall: number, camera: THREE.Camera) {
+  update(
+    rally: Rally | null,
+    t: number,
+    dt: number,
+    tall: number,
+    camera: THREE.Camera,
+    own?: Own,
+  ) {
     const { canyon, cave } = downIn(camera.position);
     AIR.uCanyon.value = canyon * (1 - 0.5 * smooth(0, 160, cave));
     const { s } = onCanyon(camera.position.x, camera.position.z);
@@ -276,11 +283,16 @@ export class CanyonView {
     this.walkers?.update(dt, you?.pos ?? null);
     this.crowd?.update(camera);
     this.miners?.update(t, dt, you ? place : null, s);
-    this.pack?.update(rally, t, dt, tall);
+    this.pack?.update(rally, t, dt, tall, own);
     if (you) this.you.set(...you.pos);
     else this.you.copy(camera.position);
     this.cast?.update(t, camera.position, this.you);
     if (canyon > 0) this.band?.step([this.you.x, this.you.z], dt);
+  }
+
+  /** What goes off at the start this step (race-launch.ts). */
+  get launched() {
+    return this.pack?.launch.heard ?? null;
   }
 
   /** The storm of the last lap: down in the canyon, less where there is a roof over you. */

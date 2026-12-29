@@ -15,7 +15,7 @@ import { rowsView } from './canyon-rows';
 import { shipView } from './canyon-ship';
 import { type CrystalField, crystalField } from './crystal-land';
 import { type FansView, fansView } from './race-fans';
-import { DUST, inCar, RacePack } from './race-pack';
+import { DUST, inCar, type Own, RacePack } from './race-pack';
 import { CARS } from './rally-cars';
 import { type RallyDust, rallyDust } from './rally-dust';
 import { type FireView, fireView, mouthsCopper } from './rally-fire';
@@ -91,7 +91,14 @@ export class RallyView {
   }
 
   /** `tall` is the picture's height in pixels, for the size of the puffs. */
-  update(rally: Rally | null, t: number, dt: number, tall: number, camera?: THREE.Camera) {
+  update(
+    rally: Rally | null,
+    t: number,
+    dt: number,
+    tall: number,
+    camera?: THREE.Camera,
+    own?: Own,
+  ) {
     this.time.value = t;
     this.works.update(t);
     this.mines.update(t);
@@ -101,7 +108,12 @@ export class RallyView {
     this.dust.update(rally ? yourRacer(rally) : null, dt);
     if (camera) for (const c of this.crystals) c.update(t, camera);
     this.breathe(dt, tall);
-    this.pack.update(rally, t, dt, tall);
+    this.pack.update(rally, t, dt, tall, own);
+  }
+
+  /** What goes off at the start this step (race-launch.ts). */
+  get launched() {
+    return this.pack.launch.heard;
   }
 
   /** The stacks smoke: one slow puff after another from each. */

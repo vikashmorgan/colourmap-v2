@@ -62,6 +62,26 @@ race. Not on the side, centered. Big, warm orange to give a vibe." The word is h
 grid during the count, over nineteen metres over whoever rides under it. Only in the Canyon Race.
 Code: `components/space/canyon-letters.ts`.
 
+## The go
+
+Asked 2026-12-29, of the film of the start: "the moment when they start the race is not epic enough. They're
+stopped and they start, right? It needs to have like fire exploding, more fire behind their engines … like in
+the spaceship drive races." In both races:
+
+- **3, 2, 1**: the engines rev on each number, harder each time, and one pair of fire mouths beside the grid
+  coughs up a small flame.
+- **Go**: fire explodes behind every racer and rolls out behind them and to both sides, with sparks, a flash on
+  the sand and brown smoke after it. Columns of fire run on ahead along both sides, faster than the racers,
+  behind the crowd so that people stand dark before them. The view shakes and is thrown wide for a moment.
+- **All race long** a tail of burning gas streams behind the engine of every bike and car: short at cruising
+  speed, metres long with the flame lit, longest in the three seconds after the go. Your own ship keeps the
+  fire it has.
+- Fire thins out close to the eye, so your own explosion never hides the way. Nothing here changes the rules:
+  nobody is faster or can be burnt.
+
+Code: `lib/art/space-race-launch.ts` (when, where, how hard), `components/space/race-launch.ts` (drawn, with
+the gas of `rally-fire.ts`), the flames in `race-pack.ts` and `rally-bike.ts`.
+
 ## The sound
 
 Fetched only when a race begins: a stadium's roar with claps, drums and air horns, louder the nearer you are;
