@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CHEST, HEAD, LIMBS } from '@/components/tower/robots';
-import { Bodyguard, dutyAt, GUARDS, type Guard, ROUND, ROUND_LONG } from './bodyguards';
+import { Bodyguard, dutyAt, GUARDS, type Guard, ROUND, ROUND_LONG, scan } from './bodyguards';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const skin = (g: Bodyguard) => g.group.children[0] as THREE.SkinnedMesh;
@@ -30,6 +30,15 @@ describe('a bodyguard’s round', () => {
   });
 });
 
+describe('where a bodyguard looks when nobody is near', () => {
+  it('is far to one side, then far to the other, without a jump', () => {
+    const all = Array.from({ length: 400 }, (_, i) => scan(i * 0.05));
+    expect(Math.max(...all)).toBeGreaterThan(0.7);
+    expect(Math.min(...all)).toBeLessThan(-0.7);
+    for (let i = 1; i < all.length; i++) expect(Math.abs(all[i] - all[i - 1])).toBeLessThan(0.12);
+  });
+});
+
 describe('the bodyguards', () => {
   const men = {} as Record<Guard, Bodyguard>;
   beforeAll(() => {
@@ -47,12 +56,17 @@ describe('the bodyguards', () => {
       expect(Number.isFinite(p.getX(i) + p.getY(i) + p.getZ(i))).toBe(true);
   });
 
-  it.each(GUARDS)('%s has two fingers at his right ear when he listens, his head bent', (w) => {
+  it.each(
+    GUARDS.filter((w) => w !== 'tommy'),
+  )('%s has two fingers at his right ear when he listens, his head bent', (w) => {
     const { bones } = men[w].robot;
     const up = () => new THREE.Vector3(0, 1, 0).applyQuaternion(bones[HEAD].quaternion);
     men[w].hold('watch');
     expect(bones[RIGHT].position.y).toBeLessThan(1.1);
-    expect(bones[LEFT].position.distanceTo(bones[RIGHT].position)).toBeLessThan(0.25);
+    // His hands are folded, unless one of them has a case to hold.
+    const apart = bones[LEFT].position.distanceTo(bones[RIGHT].position);
+    if (w === 'suitcase') expect(apart).toBeGreaterThan(0.5);
+    else expect(apart).toBeLessThan(0.25);
     const straight = up().y;
     men[w].hold('listen');
     // Down, and to the side of the hand.
@@ -82,6 +96,40 @@ describe('the bodyguards', () => {
     expect(bones[RIGHT].position.y).toBeGreaterThan(bones[CHEST].position.y + 0.4);
   });
 
+  it('never lets go of the suitcase, and holds it clear of the ground', () => {
+    const { bones } = men.suitcase.robot;
+    for (const duty of ['watch', 'listen', 'report'] as const) {
+      men.suitcase.hold(duty);
+      expect(bones[LEFT].position.x).toBeGreaterThan(0.3);
+      // The case hangs down from the hand: its far edge is half a metre below the wrist.
+      const foot = new THREE.Vector3(0, 0, 0.48)
+        .applyQuaternion(bones[LEFT].quaternion)
+        .add(bones[LEFT].position);
+      expect(foot.y).toBeGreaterThan(0.2);
+      expect(foot.y).toBeLessThan(0.6);
+    }
+  });
+
+  it('keeps both hands on the Tommy gun and swings it with his eyes', () => {
+    const { bones } = men.tommy.robot;
+    const aim = () => new THREE.Vector3(0, 0, 1).applyQuaternion(bones[RIGHT].quaternion).x;
+    const apart: number[] = [];
+    const ways: number[] = [];
+    for (const look of [-0.8, 0, 0.8]) {
+      men.tommy.hold('watch', look);
+      apart.push(bones[LEFT].position.distanceTo(bones[RIGHT].position));
+      ways.push(aim());
+    }
+    expect(Math.max(...apart) - Math.min(...apart)).toBeLessThan(0.02);
+    expect(apart[0]).toBeGreaterThan(0.2);
+    expect(ways[0]).toBeLessThan(ways[1]);
+    expect(ways[1]).toBeLessThan(ways[2]);
+    men.tommy.hold('listen');
+    const low = new THREE.Vector3(0, 1, 0).applyQuaternion(bones[HEAD].quaternion);
+    expect(low.z).toBeGreaterThan(0.15);
+    expect(bones[LEFT].position.distanceTo(bones[RIGHT].position)).toBeCloseTo(apart[1], 1);
+  });
+
   it('turns his head to you when you are near', () => {
     const g = men.pale;
     const way = () => new THREE.Vector3(0, 0, 1).applyQuaternion(g.robot.bones[HEAD].quaternion).x;
@@ -91,8 +139,13 @@ describe('the bodyguards', () => {
     expect(way()).toBeLessThan(-0.5);
   });
 
-  it('is lighter still for a phone', () => {
-    const g = new Bodyguard('crocodile', null, 0.3);
+  it.each([
+    'crocodile',
+    'agent',
+    'suitcase',
+    'tommy',
+  ] as const)('%s is lighter still for a phone', (w) => {
+    const g = new Bodyguard(w, null, 0.3);
     expect(g.robot.triangles).toBeLessThan(50_000);
     g.dispose();
   });
