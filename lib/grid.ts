@@ -264,6 +264,11 @@ export const HUBS: Hub[] = [
         label: 'Hidden Outpost',
         line: 'Find the gap in the rocks, and the camp inside',
       },
+      {
+        href: '/neon-street',
+        label: 'Neon Street',
+        line: 'Walk under the signs of the main city on Mars, at night',
+      },
     ],
   },
   {

@@ -30,11 +30,18 @@ class FakeScene {
   }
 }
 vi.mock('@/components/town/scene', () => ({ TownScene: FakeScene }));
+vi.mock('@/components/neon/scene', () => ({
+  NeonScene: class extends FakeScene {
+    constructor(c: HTMLCanvasElement, opts: { who: string }) {
+      super(c, { side: 'neon', who: opts.who });
+    }
+  },
+}));
 vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 
 import TownWalk from './TownWalk';
 
-async function mount(side: 'rebel' | 'pirate' = 'rebel') {
+async function mount(side: 'rebel' | 'pirate' | 'neon' = 'rebel') {
   const view = render(<TownWalk side={side} />);
   await waitFor(() => expect(FakeScene.made).toHaveLength(1));
   return { ...view, scene: FakeScene.made[0] };
@@ -74,6 +81,16 @@ describe('walking through a town', () => {
     expect(screen.getByRole('link', { name: 'All places' }).getAttribute('href')).toBe(
       '/space-robots/roam',
     );
+  });
+
+  it('opens the neon street the same way', async () => {
+    const { scene } = await mount('neon');
+    expect(scene.side).toBe('neon');
+    expect(screen.getByRole('heading').textContent).toBe('Neon street');
+    expect(screen.getByRole('status').textContent).toContain('Neon street');
+    act(() => scene.onStatus({ ready: true, part: 'The saxophone' }));
+    expect(screen.getByTestId('part').textContent).toBe('The saxophone');
+    expect(screen.queryByRole('link', { name: 'Build a robot' })).toBeNull();
   });
 
   it('leads from the Rebel town, and only from there, to the robot builder', async () => {

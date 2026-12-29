@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { CHAINS } from '@/lib/art/neon-people';
 import { boundsOf, GAS, type Gas, litAt, type Stroke } from '@/lib/art/neon-signs';
 import {
   COURT,
@@ -24,6 +25,7 @@ import { withBake } from './copper';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 import { chance } from './mars-land';
 import { inNeon, NEON, NEON_GLSL, placeNeon, stepNeon } from './neon-light';
+import { later } from './slices';
 import { HALF, sheetSkin, smokes, TAU, TownForge, V } from './town-kit';
 
 type R = () => number;
@@ -898,6 +900,26 @@ function between(k: Kit) {
     m.shaft([0.55, 0.12, 0.3], [x - side * 2.1, 6.5, z], 'copper', { seg: 16 });
     m.lamp(x - side * 2.1, 6, z, 11, 1.2, 0);
   }
+  // Posts and two chains across each end: the street goes on, you do not.
+  for (const z of CHAINS) {
+    for (let i = 0; i <= 4; i++) {
+      const x = -8 + i * 4;
+      m.shaft([0.26, 0.18, 1.5], [x, 0, z], 'iron', { seg: 10 });
+      m.add(new THREE.SphereGeometry(0.24, 10, 8).translate(x, 1.6, z), 'copper');
+      if (i === 4) break;
+      for (const y of [1.35, 0.8])
+        m.pipe(
+          [
+            [x, y, z],
+            [x + 2, y - 0.4, z],
+            [x + 4, y, z],
+          ],
+          0.05,
+          'iron',
+          5,
+        );
+    }
+  }
   // What stands on the pavement.
   for (let i = 0; i < 26; i++) {
     const side = r() < 0.5 ? -1 : 1;
@@ -913,6 +935,9 @@ function between(k: Kit) {
 }
 
 /* ── The ground ───────────────────────────────────────────── */
+
+/** The layer of whatever is drawn, but not in the puddles. */
+export const DRY = 1;
 
 /** Wet setts with two old rails down them. What stands over it is drawn again upside down, blurred
  * where the stone is rough and clear where the water stands. */
@@ -982,6 +1007,14 @@ export function wetGround(width: number, long: number, sharp: number): Reflector
   Object.assign(mat.uniforms, AIR, NEON, { uMid: { value: new THREE.Vector2() } });
   mat.toneMapped = false;
   m.rotation.x = -HALF;
+  // The mirror looks through a copy of your camera, made the first time: it never sees what is DRY.
+  const mirror = m.onBeforeRender;
+  m.onBeforeRender = (renderer, scene, camera, ...rest) => {
+    const { mask } = camera.layers;
+    camera.layers.disable(DRY);
+    mirror.call(m, renderer, scene, camera, ...rest);
+    camera.layers.mask = mask;
+  };
   return m;
 }
 
@@ -1043,7 +1076,7 @@ const BEHIND_GLASS = `
     diffuseColor.rgb *= (0.38 + 1.05 * lamp) * mix(1.0, slat, step(0.55, home) * close) * mix(1.0, 0.72 + 0.4 * airNoise(vec2(along * 3.0, 2.0)), close);
   }`;
 
-/** The whole street, its middle at the group's origin. */
+/** The whole street, its middle at the group's origin. Its slow parts go through `later`. */
 export function neonStreet({ sharp = 1024, drops = 2600 } = {}): NeonStreet {
   const group = new THREE.Group();
   const make = () => new TownForge(TONES, LIGHTS);
@@ -1063,52 +1096,54 @@ export function neonStreet({ sharp = 1024, drops = 2600 } = {}): NeonStreet {
       if (!first) return BUILD[f.kind](k, f, w, chance(100 + i * 7));
       first.at(...at, f.side > 0 ? Math.PI : 0, () => stand(rest));
     };
-    stand(all);
+    later(() => stand(all));
   });
-  court(k);
-  between(k);
-  for (const h of HUNG) hang(k, h);
+  later(() => {
+    court(k);
+    between(k);
+    for (const h of HUNG) hang(k, h);
+  });
 
-  const spills = k.metal.spills;
-  const sun = V(0.3, 0.8, 0.2);
-  const skins = [sheetSkin('neon-street', '1.0, 0.5, 0.2'), brickSkin(), enamelSkin()];
-  all.forEach((f, i) => {
-    const g = f.finish(sun, [], spills, skins[i]);
-    g.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const m = o.material as THREE.Material;
-      if (!m.userData.air) inAir(m, { key: 'street-light', colour: BEHIND_GLASS });
-      inNeon(m, i === 2 ? 0.9 : i ? 0.18 : 0.5);
+  let tick: (t: number) => void = () => {};
+  later(() => {
+    const spills = k.metal.spills;
+    const sun = V(0.3, 0.8, 0.2);
+    const skins = [sheetSkin('neon-street', '1.0, 0.5, 0.2'), brickSkin(), enamelSkin()];
+    all.forEach((f, i) => {
+      const g = f.finish(sun, [], spills, skins[i]);
+      g.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const m = o.material as THREE.Material;
+        if (!m.userData.air) inAir(m, { key: 'street-light', colour: BEHIND_GLASS });
+        inNeon(m, i === 2 ? 0.9 : i ? 0.18 : 0.5);
+      });
+      group.add(g);
     });
-    group.add(g);
-  });
-  const cloth = k.metal.lot.finish();
-  if (!(cloth.material as THREE.Material).userData.air) inAir(cloth.material as THREE.Material);
-  inNeon(cloth.material as THREE.Material, 0.1);
-  group.add(cloth);
-  const glass = k.tubes.finish();
-  const glows = HUNG.map((h) => {
-    const g = halo(h);
-    g.mesh.position.set(...h.at);
-    if (h.faces === 'along') g.mesh.position.z -= 0.16;
-    g.mesh.rotation.y = h.faces === 'across' ? HALF : Math.PI;
-    return g;
-  });
-  const steam = [
-    { at: V(-4.8, 0, -20), wide: 0.8, high: 9 },
-    { at: V(5.2, 0, 24), wide: 0.9, high: 11 },
-    { at: V(-5.4, 0, 64), wide: 1, high: 12 },
-    { at: V(3, 0, -88), wide: 1, high: 12 },
-  ];
-  const ground = wetGround(18.4, ENDS[1] - ENDS[0] + 500, sharp);
-  ground.position.y = 0;
-  const yard = wetGround(27, 14.2, sharp / 2);
-  yard.position.set(9.2 + 13.5, 0, 0);
-  group.add(glass.mesh, ...glows.map((g) => g.mesh), ground, yard);
-  group.add(smokes(steam, '#5a3a40', '#c8603a', 0.3), rain(drops));
-  return {
-    group,
-    update(t) {
+    const cloth = k.metal.lot.finish();
+    if (!(cloth.material as THREE.Material).userData.air) inAir(cloth.material as THREE.Material);
+    inNeon(cloth.material as THREE.Material, 0.1);
+    group.add(cloth);
+    const glass = k.tubes.finish();
+    const glows = HUNG.map((h) => {
+      const g = halo(h);
+      g.mesh.position.set(...h.at);
+      if (h.faces === 'along') g.mesh.position.z -= 0.16;
+      g.mesh.rotation.y = h.faces === 'across' ? HALF : Math.PI;
+      return g;
+    });
+    const steam = [
+      { at: V(-4.8, 0, -20), wide: 0.8, high: 9 },
+      { at: V(5.2, 0, 24), wide: 0.9, high: 11 },
+      { at: V(-5.4, 0, 64), wide: 1, high: 12 },
+      { at: V(3, 0, -88), wide: 1, high: 12 },
+    ];
+    const ground = wetGround(18.4, ENDS[1] - ENDS[0] + 500, sharp);
+    ground.position.y = 0;
+    const yard = wetGround(27, 14.2, sharp / 2);
+    yard.position.set(9.2 + 13.5, 0, 0);
+    group.add(glass.mesh, ...glows.map((g) => g.mesh), ground, yard);
+    group.add(smokes(steam, '#5a3a40', '#c8603a', 0.3), rain(drops));
+    tick = (t) => {
       placeNeon(group);
       const mid = group.getWorldPosition(new THREE.Vector3());
       for (const g of [ground, yard])
@@ -1119,6 +1154,7 @@ export function neonStreet({ sharp = 1024, drops = 2600 } = {}): NeonStreet {
       stepNeon(t);
       glass.tick(t);
       for (const g of glows) g.tick(t);
-    },
-  };
+    };
+  });
+  return { group, update: (t) => tick(t) };
 }

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { CHAINS } from '@/lib/art/neon-people';
 import { HALF_WAY, HUNG } from '@/lib/art/neon-street';
-import { type NeonStreet, neonStreet } from './neon-street';
+import { DRY, type NeonStreet, neonStreet, wetGround } from './neon-street';
 
 let street: NeonStreet;
 beforeAll(() => {
@@ -46,6 +47,8 @@ describe('the neon street, built', () => {
       for (let i = 0; i < p.count; i++) {
         expect(Number.isNaN(p.getX(i) + p.getY(i) + p.getZ(i))).toBe(false);
         const [x, y] = [p.getX(i), p.getY(i)];
+        // Only the chains hang across it, at its two ends.
+        if (CHAINS.some((z) => Math.abs(p.getZ(i) - z) < 1)) continue;
         if (m.geometry.attributes.aBake && Math.abs(x) < 4 && y > 0.5 && y < 4) blocked++;
       }
       expect(blocked).toBe(0);
@@ -69,5 +72,35 @@ describe('the neon street, built', () => {
     const low = lit();
     street.update(0.62 * 3.5);
     expect(lit()).not.toBe(low);
+  });
+
+  it('leaves what is dry out of the mirror, and gives your camera back as it was', () => {
+    const ground = wetGround(10, 10, 8);
+    ground.updateMatrixWorld(true);
+    const eye = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+    eye.position.set(0, 3, 8);
+    eye.lookAt(0, 0, 0);
+    eye.layers.enable(DRY);
+    eye.updateMatrixWorld(true);
+    const looked: THREE.Camera[] = [];
+    const renderer = {
+      xr: { enabled: false },
+      shadowMap: { autoUpdate: false },
+      state: { buffers: { depth: { setMask() {} } }, viewport() {} },
+      autoClear: true,
+      getRenderTarget: () => null,
+      setRenderTarget() {},
+      clear() {},
+      render: (_: unknown, camera: THREE.Camera) => looked.push(camera),
+    };
+    const args = [renderer, new THREE.Scene(), eye] as unknown as Parameters<
+      typeof ground.onBeforeRender
+    >;
+    ground.onBeforeRender(...args);
+    expect(looked).toHaveLength(1);
+    expect(looked[0].layers.isEnabled(DRY)).toBe(false);
+    expect(looked[0].layers.isEnabled(0)).toBe(true);
+    expect(eye.layers.isEnabled(DRY)).toBe(true);
+    ground.dispose();
   });
 });
