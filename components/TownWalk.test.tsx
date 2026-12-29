@@ -8,7 +8,7 @@ class FakeScene {
   side: string;
   who: string;
   pad = { x: 0, y: 0, run: false };
-  onStatus: (s: TownStatus & { arch?: boolean }) => void = () => {};
+  onStatus: (s: TownStatus & { door?: string }) => void = () => {};
   turned: [number, number][] = [];
   disposed = false;
   resize = vi.fn();
@@ -139,12 +139,20 @@ describe('walking through a town', () => {
 
   it('goes down to the jazz cellar, but only from its arch', async () => {
     const { scene } = await mount('neon');
-    act(() => scene.onStatus({ ready: true, part: 'The jazz court', arch: false }));
-    expect(screen.queryByRole('link', { name: 'Down to the jazz cellar' })).toBeNull();
-    act(() => scene.onStatus({ ready: true, part: 'The jazz court', arch: true }));
-    expect(screen.getByRole('link', { name: 'Down to the jazz cellar' }).getAttribute('href')).toBe(
-      '/space-robots/jazz-cellar',
-    );
+    const link = () => screen.queryByRole('link', { name: 'Down to the jazz cellar' });
+    act(() => scene.onStatus({ ready: true, part: 'The jazz court' }));
+    expect(link()).toBeNull();
+    act(() => scene.onStatus({ ready: true, part: 'The jazz court', door: 'cellar' }));
+    expect(link()?.getAttribute('href')).toBe('/space-robots/jazz-cellar');
+  });
+
+  it('goes into the restaurant of the neon street, but only from its door', async () => {
+    const { scene } = await mount('neon');
+    const link = () => screen.queryByRole('link', { name: 'Into the restaurant' });
+    act(() => scene.onStatus({ ready: true, part: 'The hotel' }));
+    expect(link()).toBeNull();
+    act(() => scene.onStatus({ ready: true, part: 'The hotel', door: 'restaurant' }));
+    expect(link()?.getAttribute('href')).toBe('/space-robots/mafia-restaurant');
   });
 
   it('leads from the Rebel town, and only from there, to the robot builder', async () => {

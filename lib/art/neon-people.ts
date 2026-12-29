@@ -8,8 +8,6 @@ import { chance, type Soul, stretch } from './town-people';
 import type { Spot, TownMap, Walker } from './town-walk';
 
 export const NEON_PLACE = { name: 'Neon street', href: '/neon-street' };
-/** The street, coming up the stairs of the jazz cellar. */
-export const FROM_CELLAR_HREF = `${NEON_PLACE.href}?from=cellar`;
 
 /** Chains hang across the street before its two ends (m). */
 export const CHAINS = [ENDS[0] + 5, ENDS[1] - 5] as const;
@@ -17,11 +15,25 @@ export const CHAINS = [ENDS[0] + 5, ENDS[1] - 5] as const;
 export const REACH = Math.max(-ENDS[0], ENDS[1]) + 4;
 /** Where you come in, with the whole street before you. */
 export const NEON_START: Walker = { pos: [-1.2, -78], yaw: 0, speed: 0 };
-/** Where you come up from the jazz cellar: before its arch, with your back to it. */
-export const FROM_CELLAR: Walker = { pos: [30, 0], yaw: -Math.PI / 2, speed: 0 };
-
-/** Near enough to the arch at the end of the court to go down to the jazz cellar. */
-export const atArch = ([x, z]: Spot) => x > 28 && Math.abs(z) < 4;
+/** What you can go into from the street: the jazz cellar and the mafia restaurant. */
+export type StreetDoor = 'cellar' | 'restaurant';
+/** Where each door is. */
+const DOOR_AT: Record<StreetDoor, Spot> = { cellar: [33, 0], restaurant: [8.5, 94] };
+/** Where you come out of each, with your back to it: far enough from a wall to see yourself. */
+export const OUT_OF: Record<StreetDoor, Walker> = {
+  cellar: { pos: [30, 0], yaw: -Math.PI / 2, speed: 0 },
+  restaurant: { pos: [2, 94], yaw: -Math.PI / 2, speed: 0 },
+};
+/** The street, coming out of one of its doors. */
+export const streetFrom = (door: StreetDoor) => `${NEON_PLACE.href}?from=${door}`;
+/** The door `from` in the address means, if it is one. */
+export const doorNamed = (from?: string): StreetDoor | undefined =>
+  (Object.keys(OUT_OF) as StreetDoor[]).find((d) => d === from);
+/** The door you stand before, near enough to go in. */
+export const doorAt = ([x, z]: Spot): StreetDoor | undefined =>
+  (Object.keys(DOOR_AT) as StreetDoor[]).find(
+    (d) => Math.hypot(x - DOOR_AT[d][0], z - DOOR_AT[d][1]) < 5.2,
+  );
 
 /** Where nobody can stand: in a house, past the chains, or on the stairs at the end of the court. */
 export function shut(x: number, z: number): boolean {

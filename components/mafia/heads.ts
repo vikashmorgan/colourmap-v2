@@ -90,9 +90,14 @@ function inlay(m: Smith, f: Solid, ways: P3[], from: THREE.Vector3, r = 0.0026) 
 }
 
 /** The skull, the jaw plate let into it, and the ribs he speaks through. */
-function head(m: Smith, f: Face, ribs: { y: number; wide: number }) {
+function head(
+  m: Smith,
+  f: Face,
+  ribs: { y: number; wide: number; coat?: Coat },
+  metal: Coat = M.iron,
+) {
   const h = m.fine > 0.6 ? 0.0055 : 0.016;
-  m.add(skinOf(f.skull, [-0.18, 0.02, -0.19], [0.18, 0.46, 0.21], h), M.iron);
+  m.add(skinOf(f.skull, [-0.18, 0.02, -0.19], [0.18, 0.46, 0.21], h), metal);
   const from = V(0, 0.19, 0);
   // From one ear down round the chin to the other.
   const half: P3[] = [
@@ -121,7 +126,7 @@ function head(m: Smith, f: Face, ribs: { y: number; wide: number }) {
     const line = Array.from({ length: 9 }, (_, j) =>
       leaves(f.skull, V((j / 4 - 1) * wide, y, 0), V(0, 0, 1), 0.4),
     );
-    m.tube(line, 0.0036, M.steel, { seg: 24, sides: 8 });
+    m.tube(line, 0.0036, ribs.coat ?? M.steel, { seg: 24, sides: 8 });
   }
   // Two bolts hold the plate.
   m.both((s) => m.ball(0.0062, M.brass, leaves(f.skull, from, V(s * 0.86, -0.2, 0.62), 0.35)));
@@ -129,7 +134,7 @@ function head(m: Smith, f: Face, ribs: { y: number; wide: number }) {
 
 /* ── Sunglasses ───────────────────────────────────────────── */
 
-type Shape = 'round' | 'square';
+export type Shape = 'round' | 'square';
 
 function glasses(m: Smith, f: Face, shape: Shape, w: number, rim: Coat) {
   const z = leaves(f.skull, V(0, f.eyes + 0.004, 0), V(0, 0, 1), 0.4).z + 0.012;
@@ -209,20 +214,32 @@ function fedora(m: Smith, f: Face, tip: number) {
   });
 }
 
-export function bossHead(m: Smith) {
+export function bossHead(m: Smith, ribs: Coat = M.steel) {
   const f = BOSS_FACE;
   neck(m, f.neck);
-  head(m, f, { y: 0.166, wide: 0.05 });
+  head(m, f, { y: 0.166, wide: 0.05, coat: ribs });
   ears(m, f, 0.05);
   glasses(m, f, 'round', 0.0485, M.gold);
   fedora(m, f, -0.02);
 }
 
-export function gunmanHead(m: Smith) {
+export interface Guise {
+  hat: boolean;
+  shape: Shape;
+  rim: Coat;
+  /** Of his face, and of the ribs he speaks through. */
+  metal: Coat;
+  ribs: Coat;
+}
+/** The gunman's head, also as others wear it: without the hat, in round glasses, of paler metal. */
+export function guestHead(m: Smith, { hat, shape, rim, metal, ribs }: Guise) {
   const f = GUNMAN_FACE;
   neck(m, f.neck);
-  head(m, f, { y: 0.15, wide: 0.032 });
+  head(m, f, { y: 0.15, wide: 0.032, coat: ribs }, metal);
   ears(m, f, 0.036);
-  glasses(m, f, 'square', 0.0385, M.blued);
-  fedora(m, f, 0.03);
+  glasses(m, f, shape, shape === 'round' ? 0.034 : 0.0385, rim);
+  if (hat) fedora(m, f, 0.03);
 }
+
+export const gunmanHead = (m: Smith) =>
+  guestHead(m, { hat: true, shape: 'square', rim: M.blued, metal: M.iron, ribs: M.steel });

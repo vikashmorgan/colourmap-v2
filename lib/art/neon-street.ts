@@ -32,6 +32,8 @@ export interface Front {
   trim: string;
   /** The line of neon along its canopy. */
   line?: Gas;
+  /** The mafia restaurant is on its ground floor (docs/specs/drive-mafia-restaurant.md). */
+  restaurant?: boolean;
 }
 const BRICK = ['#5a2a1e', '#4a2620', '#6a3424', '#432a24'];
 const COPPER = ['#8a5636', '#6e4630', '#9a6a48'];
@@ -42,11 +44,11 @@ const WALNUT = '#5c3520';
 const row = (
   side: -1 | 1,
   from: number,
-  list: readonly [number, number, FrontKind, string, string, Gas?][],
+  list: readonly [number, number, FrontKind, string, string, Gas?, boolean?][],
 ): Front[] => {
   let z = from;
-  return list.map(([w, h, kind, tone, trim, line]) => {
-    const f: Front = { side, z0: z, z1: z + w, h, kind, tone, trim, line };
+  return list.map(([w, h, kind, tone, trim, line, restaurant]) => {
+    const f: Front = { side, z0: z, z1: z + w, h, kind, tone, trim, line, restaurant };
     z += w;
     return f;
   });
@@ -63,7 +65,7 @@ export const FRONTS: readonly Front[] = [
     [20, 33, 'drum', WALNUT, CREAM, 'jade'],
     [27, 42, 'copper', COPPER[0], '#c99a66', 'rose'],
     [24, 11.5, 'sixties', TEAL, CREAM, 'jade'],
-    [32, 27, 'brick', BRICK[2], WALNUT],
+    [32, 27, 'brick', BRICK[2], WALNUT, undefined, true],
     [42, 44, 'copper', COPPER[2], '#c08a58', 'ember'],
   ]),
   ...row(-1, ENDS[0], [

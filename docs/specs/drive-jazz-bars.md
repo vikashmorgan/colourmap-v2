@@ -44,5 +44,4 @@ Vikash, 2026-12-29:
 ## Not yet
 
 - The roof bar and the miners' bar: pictures only.
-- Its door on the neon street.
 - Talking to anybody.

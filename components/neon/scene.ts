@@ -14,7 +14,7 @@ import { dropPictures, letGo, onlyOnCard } from '@/components/space/let-go';
 import { AIR, inAir, marsSkyDome, setMood, stepAir } from '@/components/space/mars-air';
 import { marsCity } from '@/components/space/mars-city';
 import { MARS_FOG, MARS_SKY } from '@/components/space/mars-props';
-import { inNeon } from '@/components/space/neon-light';
+import { inNeon, lampsOut } from '@/components/space/neon-light';
 import { DRY, neonStreet } from '@/components/space/neon-street';
 import { spaceEnv } from '@/components/space/props';
 import { later, Slices } from '@/components/space/slices';
@@ -25,11 +25,12 @@ import { NEON_FOLK } from '@/components/town/neon-folk';
 import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import {
-  atArch,
-  FROM_CELLAR,
+  doorAt,
   NEON_START,
+  OUT_OF,
   partOfStreet,
   REACH,
+  type StreetDoor,
   shut,
   streetfolk,
 } from '@/lib/art/neon-people';
@@ -54,8 +55,8 @@ export interface StreetStatus {
   ready: boolean;
   /** The part of it you stand in. */
   part: string;
-  /** You stand before the arch that goes down to the jazz cellar. */
-  arch: boolean;
+  /** The door you stand before. */
+  door?: StreetDoor;
 }
 
 /** How long one piece of building may hold a frame (ms), and how many triangles are read at a time. */
@@ -131,15 +132,15 @@ export class NeonScene {
       cape: MainCape;
       /** The small robot that comes with you (docs/specs/drive-small-robots.md). */
       helper?: SmallBuild | null;
-      /** You come up the stairs of the jazz cellar. */
-      fromCellar?: boolean;
+      /** You come out of one of the street's doors. */
+      outOf?: StreetDoor;
       autoplay?: boolean;
     },
   ) {
-    const start = as.fromCellar ? FROM_CELLAR : NEON_START;
+    const start = as.outOf ? OUT_OF[as.outOf] : NEON_START;
     this.walker = { ...start, pos: [...start.pos] };
     // The first look is for whoever sees the street for the first time.
-    if (as.fromCellar) this.opened = OPENING.hold + OPENING.glide;
+    if (as.outOf) this.opened = OPENING.hold + OPENING.glide;
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const r = new THREE.WebGLRenderer({
       canvas,
@@ -194,7 +195,8 @@ export class NeonScene {
           // A third of all there is to draw, and nobody sees it in water that shakes.
           o.layers.set(DRY);
           if (!(o instanceof THREE.Mesh)) return;
-          // It makes room for the street, which has houses of its own.
+          // It makes room for the street, which has houses and lamps of its own.
+          lampsOut(o);
           for (const m of [o.material].flat() as THREE.Material[])
             if (m.userData.air) inNeon(m, 0, true);
         }),
@@ -502,12 +504,12 @@ export class NeonScene {
 
   status(): StreetStatus {
     const { pos } = this.walker;
-    return { ready: this.seen, part: partOfStreet(...pos), arch: atArch(pos) };
+    return { ready: this.seen, part: partOfStreet(...pos), door: doorAt(pos) };
   }
 
   private tell() {
     const s = this.status();
-    const key = `${s.ready}${s.arch}${s.part}`;
+    const key = `${s.ready}${s.part}${s.door}`;
     if (key === this.told) return;
     this.told = key;
     this.onStatus(s);

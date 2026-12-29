@@ -25,6 +25,7 @@ import { withBake } from './copper';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 import { chance } from './mars-land';
 import { inNeon, NEON, NEON_GLSL, placeNeon, stepNeon } from './neon-light';
+import { restaurantFront } from './restaurant-front';
 import { later } from './slices';
 import { HALF, sheetSkin, smokes, TAU, TownForge, V } from './town-kit';
 
@@ -444,7 +445,8 @@ function brickHouse(k: Kit, f: Front, w: number, r: R) {
         plate: 1,
       });
   });
-  shops(k, f, w, r);
+  if (f.restaurant) restaurantFront(m, k.enamel, w, SHOP);
+  else shops(k, f, w, r);
   const floors = Math.floor((f.h - SHOP - 2) / FLOOR);
   const n = Math.max(2, Math.round((w - 3) / 4.2));
   const stairs = r() < 0.5 ? -w / 4 : w / 4;

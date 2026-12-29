@@ -14,6 +14,8 @@ export const communeHref = (room: RoomId) => `${MENU_HREF}/commune/${room}`;
 /** The bikers' bar in the wreck of the Rebel town, and back out of it (docs/specs/drive-biker-bar.md). */
 export const BIKER_BAR_HREF = `${MENU_HREF}/biker-bar`;
 export const TOWN_FROM_BAR = '/rebel-town?from=bar';
+/** Where the Robot Mafia eats (docs/specs/drive-mafia-restaurant.md). */
+export const RESTAURANT_HREF = `${MENU_HREF}/mafia-restaurant`;
 /** Straight into the story, without its own first page. */
 export const STORY_HREF = '/story?play=1';
 
@@ -144,6 +146,12 @@ export const PLACES: Place[] = [
     name: 'Bikers’ bar',
     line: 'In the wreck, a jukebox plays',
     picture: picture('biker-bar'),
+  },
+  {
+    href: RESTAURANT_HREF,
+    name: 'Mafia restaurant',
+    line: 'A plate of pasta across from the Boss',
+    picture: picture('mafia-restaurant'),
   },
 ];
 

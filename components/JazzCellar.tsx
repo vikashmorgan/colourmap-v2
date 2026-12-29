@@ -16,7 +16,7 @@ import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { painted } from '@/components/space/first-picture';
 import { Bars, pill, round, Stage, ThumbStick } from '@/components/story/hud';
 import WaitLink from '@/components/WaitLink';
-import { FROM_CELLAR_HREF } from '@/lib/art/neon-people';
+import { streetFrom } from '@/lib/art/neon-people';
 import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
@@ -180,7 +180,7 @@ export default function JazzCellar() {
           <KeyLine game="storyTown" />
           {status.stair ? (
             <WaitLink
-              href={FROM_CELLAR_HREF}
+              href={streetFrom('cellar')}
               line="Up the stairs"
               style={{ ...pill, position: 'absolute', right: 16, bottom: below }}
             >

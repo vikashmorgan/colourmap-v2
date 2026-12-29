@@ -189,11 +189,16 @@ export function stool(k: Kit, at: At, high = 0.78, seat: Stuff = LOOKS.oxblood) 
 }
 
 /** A bentwood chair: a round seat, two bows for a back. */
-export function chair(k: Kit, at: At, high = 0.46) {
+export function chair(
+  k: Kit,
+  at: At,
+  high = 0.46,
+  wood: Stuff = LOOKS.mahogany,
+  seat: Stuff = LOOKS.oxblood,
+) {
   const a = inAt(k, at);
-  const wood = LOOKS.mahogany;
   a.add(tube(0.205, 0.2, 0.035, 28), wood, 0, high - 0.018);
-  a.add(tube(0.17, 0.17, 0.02, 24), LOOKS.oxblood, 0, high + 0.004);
+  a.add(tube(0.17, 0.17, 0.02, 24), seat, 0, high + 0.004);
   for (const [r, up] of [
     [0.185, 0.46],
     [0.11, 0.34],

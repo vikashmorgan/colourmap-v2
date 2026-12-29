@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GANG, gangster } from '@/components/tower/gang';
-import { LIMBS, type TowerRobot } from '@/components/tower/robots';
+import { CHEST, LIMBS, type TowerRobot } from '@/components/tower/robots';
 import { MADE_MEN, type MadeMan, madeMan, pull, STANCES, type StanceName, take } from './made-men';
 import { M } from './skin';
 import { FOREGRIP, GRIP } from './tommy';
@@ -11,6 +11,7 @@ const men: Record<MadeMan, TowerRobot> = {
   boss: madeMan('boss', null, 0.4),
   gunman: madeMan('gunman', null, 0.4),
 };
+const MOST_BUTTONS = 1500;
 const skin = (who: MadeMan) => men[who].group.children[0] as THREE.SkinnedMesh;
 
 describe('the Boss and his gunman', () => {
@@ -49,6 +50,22 @@ describe('the Boss and his gunman', () => {
         expect(count(who, M[k].paint, M[k].colour), `${who} ${k}`).toBeGreaterThan(0);
     const gold = (who: MadeMan) => count(who, M.gold.paint, M.gold.colour);
     expect(gold('boss')).toBeGreaterThan(gold('gunman') * 2);
+  });
+
+  it('has Don Gigio without a gold chain on his chest', () => {
+    const g = skin('boss').geometry;
+    const [look, tint, bone] = ['aLook', 'color', 'skinIndex'].map((n) => g.getAttribute(n));
+    const red = new THREE.Color(M.gold.colour).r;
+    let n = 0;
+    for (let i = 0; i < look.count; i++)
+      if (
+        bone.getX(i) === CHEST &&
+        look.getX(i) === M.gold.paint &&
+        Math.abs(tint.getX(i) - red) < 1e-5
+      )
+        n++;
+    // Only the buttons of his jacket are left.
+    expect(n).toBeLessThan(MOST_BUTTONS);
   });
 
   it.each([

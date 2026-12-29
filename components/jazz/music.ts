@@ -1,5 +1,5 @@
 /**
- * The music of the cellar (docs/specs/drive-jazz-bars.md): one tune that goes round without a break,
+ * The music of a room: that of the cellar (docs/specs/drive-jazz-bars.md): one tune that goes round without a break,
  * louder the nearer you are to the stage. It tells where in the tune it is, so that the hands on the
  * stage are where the sound is.
  */
@@ -7,6 +7,14 @@
 import { loadMuted } from '@/components/space/sound';
 import { TUNE } from '@/lib/art/cellar-band';
 
+/** A recording that goes round: `lead` seconds before its beginning, then `loop` seconds. */
+export interface Tune {
+  file: string;
+  lead: number;
+  loop: number;
+  /** How loud it is right beside it. */
+  loud?: number;
+}
 const LOUD = 0.7;
 
 export class CellarMusic {
@@ -22,6 +30,7 @@ export class CellarMusic {
     private make: () => AudioContext = () => new AudioContext(),
     private get: (url: string) => Promise<ArrayBuffer> = (url) =>
       fetch(url).then((r) => r.arrayBuffer()),
+    private tune: Tune = TUNE,
   ) {}
 
   /** On a tap: browsers let sound begin only then. */
@@ -43,19 +52,19 @@ export class CellarMusic {
     this.out = out;
     out.gain.value = 0;
     out.connect(ctx.destination);
-    this.get(TUNE.file)
+    this.get(this.tune.file)
       .then((raw) => ctx.decodeAudioData(raw))
       .then((buffer) => {
         if (this.ctx !== ctx) return;
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         source.loop = true;
-        source.loopStart = TUNE.lead;
-        source.loopEnd = TUNE.lead + TUNE.loop;
+        source.loopStart = this.tune.lead;
+        source.loopEnd = this.tune.lead + this.tune.loop;
         source.connect(out);
         const now = ctx.currentTime;
-        const at = this.at() % TUNE.loop;
-        source.start(now, TUNE.lead + at);
+        const at = this.at() % this.tune.loop;
+        source.start(now, this.tune.lead + at);
         this.zero = now - at;
         this.hear(this.near);
       })
@@ -75,7 +84,7 @@ export class CellarMusic {
   hear(near: number) {
     this.near = near;
     if (!this.ctx || !this.out) return;
-    const loud = loadMuted() ? 0 : LOUD * (0.45 + 0.55 * near);
+    const loud = loadMuted() ? 0 : (this.tune.loud ?? LOUD) * (0.45 + 0.55 * near);
     this.out.gain.setTargetAtTime(loud, this.ctx.currentTime, 0.3);
   }
 

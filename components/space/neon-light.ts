@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { litAt } from '@/lib/art/neon-signs';
-import { HUNG, SHINES, signOf } from '@/lib/art/neon-street';
+import { HUNG, NEON_STREET, SHINES, signOf } from '@/lib/art/neon-street';
 
 const N = SHINES.length;
 const M = SHINES.filter((s) => s.of !== undefined).length;
@@ -128,4 +128,16 @@ export function inNeon<M extends THREE.Material>(mat: M, gleam = 0.5, round = fa
     );
   };
   return mat;
+}
+
+/** Puts out the city's own lamps (mars-life.ts lampField) where the street stands: their blocks are
+ * gone, and their glow would hang before its houses. */
+export function lampsOut(mesh: THREE.Mesh) {
+  const { aAt: at, aTint: tint } = mesh.geometry.attributes;
+  if (!at || !tint) return;
+  for (let i = 0; i < at.count; i++) {
+    const [x, z] = [at.getX(i) - NEON_STREET.x, at.getZ(i) - NEON_STREET.z];
+    if (Math.abs(x) < 36 && z > -114 && z < 154 && at.getY(i) < 62) tint.setXYZ(i, 0, 0, 0);
+  }
+  tint.needsUpdate = true;
 }

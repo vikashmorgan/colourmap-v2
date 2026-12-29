@@ -113,12 +113,12 @@ export function button(m: Smith, f: Solid, x: number, y: number, r: number, coat
 
 /* ── Iron hands ───────────────────────────────────────────── */
 
-type Hold = 'gun' | 'easy';
+export type Hold = 'gun' | 'easy';
 /** How far from the wrist the middle of a closed hand is, before `k`. */
-const REACH = 0.083;
+export const REACH = 0.083;
 
 /** A black hand with brass at its joints. Closed, it goes round y with the fingers ahead (+z). */
-function hand(m: Smith, s: number, k: number, hold: Hold) {
+export function hand(m: Smith, s: number, k: number, hold: Hold) {
   const h = m.fine > 0.6 ? 0.0055 : 0.016;
   m.ball(0.031 * k, M.brass);
   m.at(V(), [hold === 'gun' ? -PI / 2 : 0, 0, 0], () => {
@@ -346,7 +346,7 @@ function shoe(m: Smith, s: number, k: number, two: boolean, h: number) {
 }
 
 /** A shirt collar and a tie on a chest whose neck comes out at (0, y, z). */
-function collarAndTie(
+export function collarAndTie(
   m: Smith,
   chest: Solid,
   [y, z, r]: P3,
@@ -447,7 +447,7 @@ function collarAndTie(
 
 /* ── The Boss ─────────────────────────────────────────────── */
 
-const BOSS: Frame = {
+export const BOSS: Frame = {
   scale: 2.6,
   waist: 0.17,
   neck: V(0, 0.555, 0.045),
@@ -457,7 +457,7 @@ const BOSS: Frame = {
   shin: 0.42,
   heel: 0,
 };
-const BOSS_HAND = 1.5;
+export const BOSS_HAND = 1.5;
 const BOSS_GUN = 1.22;
 
 /** Shoulders like a bank, and a chest that fills the coat. */
@@ -626,16 +626,6 @@ function bossSuit(m: Smith, h: number) {
       M.suit,
       across,
     );
-    // One gold chain, as every boss of theirs has.
-    m.chain(
-      Array.from({ length: 21 }, (_, i) => {
-        const t = (i / 20) * 2 - 1;
-        const y = 0.245 + 0.27 * Math.abs(t) ** 1.8;
-        return front(BARREL, t * 0.2, y, 0.034 + 0.01 * (1 - Math.abs(t)));
-      }),
-      0.0235,
-      M.gold,
-    );
     overcoat(m);
   });
   m.on(HIPS, () => {
@@ -779,9 +769,10 @@ function bossArm(m: Smith, i: number, F: Frame, h: number) {
   });
 }
 
-function boss(m: Smith, F: Frame) {
+/** The Boss; at table he leaves his gun with his men. */
+export function boss(m: Smith, F: Frame, gun = true) {
   const h = m.fine > 0.6 ? 0.0085 : 0.021;
-  m.on(HEAD, () => bossHead(m));
+  m.on(HEAD, () => bossHead(m, gun ? M.steel : M.blued));
   bossSuit(m, h);
   sides.forEach((_, i) => {
     bossArm(m, i, F, h);
@@ -799,12 +790,12 @@ function boss(m: Smith, F: Frame) {
     },
     h,
   );
-  m.on(LIMBS + 5, () => armed(m, BOSS_HAND, BOSS_GUN, M.gold));
+  if (gun) m.on(LIMBS + 5, () => armed(m, BOSS_HAND, BOSS_GUN, M.gold));
 }
 
 /* ── The gunman ───────────────────────────────────────────── */
 
-const GUNMAN: Frame = {
+export const GUNMAN: Frame = {
   scale: 2.35,
   waist: 0.15,
   neck: V(0, 0.525, 0.02),
@@ -814,10 +805,10 @@ const GUNMAN: Frame = {
   shin: 0.47,
   heel: 0,
 };
-const GUNMAN_HAND = 1.18;
+export const GUNMAN_HAND = 1.18;
 const GUNMAN_GUN = 1.12;
 
-const LEAN = body([
+export const LEAN = body([
   [egg([0, 0.29, 0.015], [0.235, 0.24, 0.165]), 0],
   [rod([-0.2, 0.425, -0.005], [0.2, 0.425, -0.005], 0.075), 0.07],
   [egg([0, 0.03, 0.01], [0.178, 0.24, 0.138]), 0.09],
@@ -855,7 +846,7 @@ const VEST: Solid = (x, y, z) => {
   );
 };
 
-function gunmanChest(m: Smith, h: number) {
+export function gunmanChest(m: Smith, h: number) {
   const box3: [P3, P3] = [
     [-0.32, -0.19, -0.24],
     [0.32, 0.6, 0.27],
@@ -908,7 +899,7 @@ function gunmanChest(m: Smith, h: number) {
 }
 
 /** White sleeves rolled above the elbow, and under them the robot. */
-function gunmanArm(m: Smith, i: number, F: Frame, h: number) {
+export function gunmanArm(m: Smith, i: number, F: Frame, h: number, hold: Hold = 'gun') {
   const s = sides[i];
   const { upper, fore } = F.arms[i];
   const bone = LIMBS + i * 3;
@@ -1003,8 +994,17 @@ function gunmanArm(m: Smith, i: number, F: Frame, h: number) {
     m.at(V(0, -fore * 0.88, 0), [PI / 2, 0, 0], () => m.ring(0.036, 0.0065, M.brass));
     m.at(V(0, -fore * 0.93, 0), [PI / 2, 0, 0], () => m.ring(0.031, 0.006, M.blued));
   });
-  m.on(bone + 2, () => hand(m, s, GUNMAN_HAND, 'gun'));
+  m.on(bone + 2, () => hand(m, s, GUNMAN_HAND, hold));
 }
+
+export const GUNMAN_LEGS: Legs = {
+  wide: [0.1, 0.082, 0.082],
+  seat: [0.18, 0.15, 0.136],
+  fork: -0.205,
+  coat: M.black,
+  shoe: 1.18,
+  spats: false,
+};
 
 function gunman(m: Smith, F: Frame) {
   const h = m.fine > 0.6 ? 0.0068 : 0.017;
@@ -1013,19 +1013,7 @@ function gunman(m: Smith, F: Frame) {
   sides.forEach((_, i) => {
     gunmanArm(m, i, F, h);
   });
-  trousers(
-    m,
-    F,
-    {
-      wide: [0.1, 0.082, 0.082],
-      seat: [0.18, 0.15, 0.136],
-      fork: -0.205,
-      coat: M.black,
-      shoe: 1.18,
-      spats: false,
-    },
-    h,
-  );
+  trousers(m, F, GUNMAN_LEGS, h);
   m.on(LIMBS + 5, () => armed(m, GUNMAN_HAND, GUNMAN_GUN, M.steel));
 }
 
@@ -1033,7 +1021,7 @@ function gunman(m: Smith, F: Frame) {
 
 export type MadeMan = 'boss' | 'gunman';
 export const MADE_MEN: Record<MadeMan, Body> = {
-  boss: { frame: BOSS, build: boss, skin: mafiaSkin },
+  boss: { frame: BOSS, build: (m, F) => boss(m, F), skin: mafiaSkin },
   gunman: { frame: GUNMAN, build: gunman, skin: mafiaSkin },
 };
 const HOLDS: Record<MadeMan, P2> = {
