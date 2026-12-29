@@ -12,6 +12,7 @@
  */
 
 import { desertTownSolids } from './desert-town';
+import { bridgeSolids, MARS_BRIDGES } from './mars-bridges';
 import { eggSolids } from './mars-eggs';
 import { formationSolids } from './mars-formations';
 import { magmaSolids } from './mars-magma';
@@ -50,16 +51,20 @@ export interface MarsHall {
   max: Vec3;
 }
 
-/** The gate in the works: two legs and a deck, the reactor on it, over a gap you fly through. */
+/**
+ * The gate in the works: a triumphal arch (asked 2026-12-29: "it's very square now. You can make it a
+ * bit of an Arc of Triumph vibes, keeping its spirit"), the reactor on it, round-topped over a gap you
+ * fly through.
+ */
 export interface MarsArch {
   /** The gap's middle on the floor; you fly through it along x. */
   x: number;
   z: number;
-  /** The gap's half width (along z), its height, and how deep it runs (along x). */
+  /** The gap's half width (along z), its height at the crown, and how deep it runs (along x). */
   half: number;
   high: number;
   depth: number;
-  /** The deck over the gap. */
+  /** What stands over the crown: spandrel, cornice and attic. */
   deck: number;
 }
 
@@ -124,18 +129,6 @@ export function gateSolids(g: MarsGate, ground: number): MarsSolid[] {
   return out;
 }
 
-/** A bridge: a deck between two points at a height, on pillars, to fly under and over. */
-export interface MarsBridge {
-  from: [number, number];
-  to: [number, number];
-  y: number;
-  /** Half its width, its thickness. */
-  half: number;
-  thick: number;
-  /** Pillars every this many metres (0: none, it hangs between towers). */
-  every: number;
-}
-
 /** A pipeline on trestles: straight runs at a height. */
 export interface MarsPipe {
   from: Vec3;
@@ -165,11 +158,11 @@ export interface MarsBubble {
 }
 
 /** The works: the arch, the halls, the cooling towers, the pipes, the towers and their bridges. */
-export const MARS_ARCH: MarsArch = { x: 950, z: 0, half: 45, high: 120, depth: 140, deck: 34 };
+export const MARS_ARCH: MarsArch = { x: 950, z: 0, half: 50, high: 165, depth: 110, deck: 75 };
 
 export const MARS_HALLS: MarsHall[] = [
   // The great vault beside the gate, and a long one beyond it.
-  { kind: 'vault', min: [876, 0, -236], max: [1024, 134, -82] },
+  { kind: 'vault', min: [876, 0, -258], max: [1024, 134, -104] },
   { kind: 'vault', min: [1080, 0, -520], max: [1420, 90, -420] },
   // The pump house: three pumps whose pistons rise and fall.
   { kind: 'pumps', min: [700, 0, -470], max: [820, 70, -330] },
@@ -228,15 +221,6 @@ export function skywayEnds(w: { a: number; b: number; y: number }): [Vec3, Vec3]
 }
 
 export const MARS_OUTCROP = { x: 1100, z: -900, hx: 130, hz: 90, h: 190, dome: 48 };
-
-export const MARS_BRIDGES: MarsBridge[] = [
-  // A viaduct from its own drum at the works (VIADUCT_HEAD) into the Twist: fly under it, or over.
-  { from: [1006, 300], to: [1650, 300], y: 150, half: 16, thick: 12, every: 140 },
-  // A sky bridge hung between the Twist and the Setback.
-  { from: [1650, 320], to: [1820, 40], y: 330, half: 14, thick: 10, every: 0 },
-  // And one between the Setback and the Diagrid, higher still.
-  { from: [1820, 40], to: [1980, -260], y: 470, half: 12, thick: 10, every: 0 },
-];
 
 export const MARS_PIPES: MarsPipe[] = [
   // From the foundry to the cooling towers, low, on trestles.
@@ -335,45 +319,6 @@ export const MARS_BLOCKS: MarsBlock[] = (() => {
   }
   return out;
 })();
-
-/** The pieces of a bridge: its deck as a box run along its line (boxes along x or z, or
- * stepped along a slant), and its pillars. */
-function bridgeSolids(b: MarsBridge, ground: number): MarsSolid[] {
-  const out: MarsSolid[] = [];
-  const [x0, z0] = b.from;
-  const [x1, z1] = b.to;
-  const l = Math.hypot(x1 - x0, z1 - z0);
-  // A slanted deck is held as short boxes along it, so the gaps round it stay open.
-  const n = Math.max(1, Math.ceil(l / 30));
-  for (let i = 0; i < n; i++) {
-    const a = i / n;
-    const c = (i + 1) / n;
-    const xa = x0 + (x1 - x0) * a;
-    const xc = x0 + (x1 - x0) * c;
-    const za = z0 + (z1 - z0) * a;
-    const zc = z0 + (z1 - z0) * c;
-    out.push({
-      kind: 'box',
-      min: [Math.min(xa, xc) - b.half, ground + b.y - b.thick / 2, Math.min(za, zc) - b.half],
-      max: [Math.max(xa, xc) + b.half, ground + b.y + b.thick / 2, Math.max(za, zc) + b.half],
-      tag: 'bridge',
-    });
-  }
-  if (b.every > 0) {
-    for (let d = b.every; d < l - 1; d += b.every) {
-      out.push({
-        kind: 'column',
-        x: x0 + ((x1 - x0) * d) / l,
-        z: z0 + ((z1 - z0) * d) / l,
-        r: 8,
-        y0: ground,
-        y1: ground + b.y,
-        tag: 'pillar',
-      });
-    }
-  }
-  return out;
-}
 
 /** A pipe as short boxes along its run, and the trestle legs under the low ones. */
 function pipeSolids(p: MarsPipe, ground: number): MarsSolid[] {

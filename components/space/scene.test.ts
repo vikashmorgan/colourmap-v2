@@ -210,6 +210,33 @@ describe('the space scene', () => {
     scene.dispose();
   });
 
+  it('opens the view wide as you come out over Mars, and closes up behind you again', () => {
+    const { scene } = make();
+    const far = () => {
+      const { camera } = scene as unknown as { camera: import('three').Camera };
+      const [x, y, z] = playerOf(scene.battle).pos;
+      return Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z);
+    };
+    const fly = (seconds: number) => {
+      for (let i = 0; i < seconds * 10; i++) scene.frame(0.1);
+    };
+    scene.goTo('mars');
+    scene.battle.crafts.forEach((c) => {
+      if (!c.player) c.alive = false;
+    });
+    const usual = far();
+    fly(4.5);
+    expect(far()).toBeGreaterThan(usual + 40);
+    fly(7);
+    expect(far()).toBeLessThan(usual + 12);
+    // On the way to a race there is no such opening.
+    scene.goTo('space');
+    scene.goTo('mars', true);
+    fly(4.5);
+    expect(far()).toBeLessThan(usual + 12);
+    scene.dispose();
+  });
+
   it('stands the copper mines in space, shows the one you choose, and none over Mars', () => {
     const { scene } = make();
     const mines = () =>
