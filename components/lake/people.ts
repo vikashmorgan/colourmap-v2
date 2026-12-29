@@ -17,7 +17,7 @@ export const WAIST = 1.06;
 export const NECK = 1.47;
 
 type Top = 'crop' | 'suit' | 'band' | 'shirt' | 'open';
-type Below = 'trousers' | 'wrap' | 'high' | 'trunks';
+type Below = 'trousers' | 'wrap' | 'high' | 'trunks' | 'leggings';
 type Hair = 'long' | 'bob' | 'bun' | 'round' | 'slick' | 'curls';
 export interface Look {
   man?: boolean;
@@ -229,8 +229,58 @@ export interface Leg {
   knee: P3;
   ankle: P3;
   toes: number;
+  /** Where the floor is under it, when the whole of them goes down. */
+  floor?: number;
+  /** A foot off the floor: the way it points. */
+  points?: P3;
 }
-export const STAND: Record<'easy' | 'wide' | 'cross', [Leg, Leg]> = {
+/** How far they go down for a stretch. */
+export const LOW: Partial<Record<Deed, number>> = { lunge: 0.2, bend: 0.1 };
+export const STAND: Record<'easy' | 'wide' | 'cross' | 'tree' | 'lunge' | 'bend', [Leg, Leg]> = {
+  /** On one leg, the other foot laid against its knee. */
+  tree: [
+    {
+      hip: [0.09, 0.9, 0],
+      knee: [0.375, 0.615, 0.09],
+      ankle: [0.055, 0.56, 0.045],
+      toes: 0,
+      points: [-0.28, -0.95, 0.1],
+    },
+    { hip: [-0.085, 0.9, 0], knee: [-0.07, 0.5, 0.012], ankle: [-0.055, 0.085, -0.02], toes: 0.05 },
+  ],
+  /** One knee bent out over its foot, the other leg long. */
+  lunge: [
+    {
+      hip: [0.09, 0.9, 0],
+      knee: [0.445, 0.725, 0.05],
+      ankle: [0.47, 0.285, 0.0],
+      toes: 1.35,
+      floor: 0.2,
+    },
+    {
+      hip: [-0.09, 0.9, 0],
+      knee: [-0.355, 0.6, 0.02],
+      ankle: [-0.61, 0.285, -0.02],
+      toes: 0.15,
+      floor: 0.2,
+    },
+  ],
+  bend: [
+    {
+      hip: [0.09, 0.9, 0],
+      knee: [0.275, 0.55, 0.03],
+      ankle: [0.45, 0.185, 0],
+      toes: 0.5,
+      floor: 0.1,
+    },
+    {
+      hip: [-0.09, 0.9, 0],
+      knee: [-0.275, 0.55, 0.03],
+      ankle: [-0.45, 0.185, 0],
+      toes: -0.5,
+      floor: 0.1,
+    },
+  ],
   /** The weight on one leg, the other knee let go. */
   easy: [
     { hip: [0.085, 0.89, 0], knee: [0.118, 0.5, 0.08], ankle: [0.15, 0.125, 0.045], toes: 0.5 },
@@ -256,13 +306,34 @@ export const STAND: Record<'easy' | 'wide' | 'cross', [Leg, Leg]> = {
   ],
 };
 
-export const legOf = ({ hip, knee, ankle, toes }: Leg, man: boolean): Solid => {
+/** How they stand for what they do. */
+export const standOf = (deed: Deed, man: boolean): [Leg, Leg] =>
+  STAND[
+    deed === 'tree' || deed === 'lunge' || deed === 'bend'
+      ? deed
+      : deed === 'lean'
+        ? 'cross'
+        : man
+          ? 'wide'
+          : 'easy'
+  ];
+/** Room for the solids of somebody who stretches. */
+export const FAR: [P3, P3] = [
+  [-0.86, -0.01, -0.34],
+  [0.74, 1.62, 0.36],
+];
+export const stretches = (deed: Deed) => deed === 'tree' || deed === 'lunge' || deed === 'bend';
+
+export const legOf = ({ hip, knee, ankle, toes, floor = 0, points }: Leg, man: boolean): Solid => {
   const k = man ? 1.12 : 1;
   const mid = (u: number): P3 =>
     [0, 1, 2].map((i) => knee[i] + (ankle[i] - knee[i]) * u) as unknown as P3;
   const calf = mid(0.3);
-  const ball: P3 = [ankle[0] + Math.sin(toes) * 0.125, 0.032, ankle[2] + Math.cos(toes) * 0.125];
-  const tip: P3 = [ankle[0] + Math.sin(toes) * 0.17, 0.027, ankle[2] + Math.cos(toes) * 0.17];
+  const foot = (far: number, y: number): P3 =>
+    points
+      ? [ankle[0] + points[0] * far, ankle[1] + points[1] * far, ankle[2] + points[2] * far]
+      : [ankle[0] + Math.sin(toes) * far, y + floor, ankle[2] + Math.cos(toes) * far];
+  const [ball, tip] = [foot(0.125, 0.032), foot(0.17, 0.027)];
   return body([
     [rod(hip, knee, 0.081 * k, 0.048 * k), 0],
     [rod(knee, ankle, 0.046 * k, 0.028 * k), 0.03],
@@ -306,7 +377,18 @@ export function shoe(k: Kit, { ankle, toes }: Leg, man: boolean, stuff: Stuff, h
 
 /** Where the hands are, from the left shoulder's side: elbow, then wrist. */
 type Arm = [P3, P3];
-export type Hold = 'glass' | 'hip' | 'hair' | 'up' | 'rail' | 'tell' | 'low';
+export type Hold =
+  | 'glass'
+  | 'hip'
+  | 'hair'
+  | 'up'
+  | 'rail'
+  | 'tell'
+  | 'low'
+  /** Both palms together over the head; an arm straight out; one laid over the head. */
+  | 'high'
+  | 'out'
+  | 'over';
 export const ARMS: Record<Hold, Arm> = {
   glass: [
     [0.235, 1.16, 0.0],
@@ -336,6 +418,18 @@ export const ARMS: Record<Hold, Arm> = {
     [0.25, 1.155, -0.04],
     [0.255, 0.915, 0.03],
   ],
+  high: [
+    [0.225, 1.655, 0.0],
+    [0.03, 1.87, 0.02],
+  ],
+  out: [
+    [0.42, 1.405, 0.0],
+    [0.655, 1.415, 0.02],
+  ],
+  over: [
+    [0.235, 1.65, 0.0],
+    [0.09, 1.85, 0.02],
+  ],
 };
 export const HANDS: Record<Deed, [Hold, Hold]> = {
   dance: ['up', 'glass'],
@@ -347,11 +441,15 @@ export const HANDS: Record<Deed, [Hold, Hold]> = {
   laugh: ['tell', 'glass'],
   turn: ['hip', 'glass'],
   toast: ['hip', 'glass'],
+  tree: ['high', 'high'],
+  lunge: ['out', 'out'],
+  bend: ['low', 'over'],
 };
 
 /** Which way a hand reaches: on as the forearm goes, or bent round the hip or into the hair. */
 export function reachOf(name: Hold, s: number, d: THREE.Vector3): THREE.Vector3 {
   if (name === 'hip') return new THREE.Vector3(-s * 0.35, -0.42, 0.84).normalize();
+  if (name === 'high') return new THREE.Vector3(0, 1, 0.05).normalize();
   if (name === 'hair') return new THREE.Vector3(-s * 0.3, 0.3, -0.9).normalize();
   return d;
 }
@@ -417,7 +515,8 @@ export function personShape(look: Look, deed: Deed, fine: boolean): THREE.Buffer
   const skin: Stuff = { ...SKIN, colour: look.skin };
   const cloth = (colour: string): Stuff => ({ ...CLOTH, colour });
   const trunk = torso(man);
-  const stand = STAND[deed === 'lean' ? 'cross' : man ? 'wide' : 'easy'];
+  const stand = standOf(deed, man);
+  const room = stretches(deed) ? FAR : W;
   const [legA, legB] = stand.map((l) => legOf(l, man));
   const whole = body([
     [trunk, 0],
@@ -432,14 +531,15 @@ export function personShape(look: Look, deed: Deed, fine: boolean): THREE.Buffer
   const long = look.below === 'trousers';
 
   // The body, cut at the waist so that the chest can turn over the hips.
-  if (!long) kits[HIPS].add(skinOf(between(whole, -1, WAIST + 0.03), ...W, h), skin);
+  if (!long) kits[HIPS].add(skinOf(between(whole, -1, WAIST + 0.03), ...room, h), skin);
   else kits[HIPS].add(skinOf(between(trunk, 1.0, WAIST + 0.03), ...W, h), skin);
   kits[CHEST].add(skinOf(between(trunk, WAIST - 0.03, 2), ...W, h), skin);
   const shoes = man || long ? STUFF.black : cloth('#2a1410');
-  for (const l of stand) shoe(kits[HIPS], l, man, shoes, h);
+  if (!stretches(deed)) for (const l of stand) shoe(kits[HIPS], l, man, shoes, h);
 
   // What is worn below.
   const low = cloth(look.belowColour);
+  const up = cloth(look.topColour);
   if (long) {
     const wide = man ? [0.088, 0.072, 0.074] : [0.09, 0.088, 0.112];
     const parts: [Solid, number][] = stand.flatMap(({ hip, knee, ankle }, i): [Solid, number][] => {
@@ -451,13 +551,29 @@ export function personShape(look: Look, deed: Deed, fine: boolean): THREE.Buffer
     });
     const seat: [Solid, number] = [between(trunk, 0.86, 2, 0.013), 0.05];
     kits[HIPS].add(skinOf(between(body([...parts, seat]), 0.028, WAIST + 0.012), ...W, h), low);
-  } else {
+  } else if (look.below !== 'leggings') {
     // Swim shorts reach down the thigh; the retro ones are cut straight, up to the waist.
     const from = man ? 0.63 : 0.845;
     const f: Solid = man
       ? (x, y, z) => whole(x, y, z) - 0.016 - 0.005 * Math.sin(Math.atan2(z, Math.abs(x) - 0.1) * 5)
       : whole;
     kits[HIPS].add(skinOf(between(f, from, WAIST + 0.008, 0.009), ...W, h), low);
+  }
+  if (look.below === 'leggings') {
+    const shin = Math.min(...stand.map((l) => l.ankle[1])) + 0.07;
+    // To over the ankle; a raised foot stays bare as well.
+    const bare = stand.filter((l) => l.points).map((l) => l.ankle);
+    const f = between(whole, shin, WAIST + 0.012, 0.0085);
+    const tight: Solid = (x, y, z) =>
+      Math.max(
+        f(x, y, z),
+        ...bare.map((a) => 0.085 - Math.hypot(x - a[0], (y - a[1] + 0.03) * 0.8, z - a[2])),
+      );
+    kits[HIPS].add(skinOf(tight, ...room, h), low);
+    kits[HIPS].add(
+      laid(trunk, () => WAIST - 0.02, 0.0135, 0.008),
+      up,
+    );
   }
   if (look.below === 'wrap') {
     // A wrap tied at one hip, open over the knee that is let go.
@@ -489,7 +605,6 @@ export function personShape(look: Look, deed: Deed, fine: boolean): THREE.Buffer
     );
 
   // What is worn above. The neckline rises to the shoulders and becomes the straps.
-  const up = cloth(look.topColour);
   const chest = kits[CHEST];
   const neck =
     (mid: number, rise: number, out: number): Solid =>
@@ -558,7 +673,11 @@ export function personShape(look: Look, deed: Deed, fine: boolean): THREE.Buffer
       [egg(fore, [0.034 * w, 0.034 * w, 0.034 * w]), 0.03],
     ]);
     const span: [P3, P3] = [
-      [Math.min(shoulder[0], elbow[0], wrist[0]) - 0.1, Math.min(elbow[1], wrist[1]) - 0.1, -0.34],
+      [
+        Math.min(shoulder[0], elbow[0], wrist[0]) - 0.1,
+        Math.min(elbow[1], wrist[1], stretches(deed) ? shoulder[1] : 9) - 0.1,
+        -0.34,
+      ],
       [
         Math.max(shoulder[0], elbow[0], wrist[0]) + 0.1,
         Math.max(shoulder[1], wrist[1]) + 0.1,
@@ -608,6 +727,9 @@ export function personShape(look: Look, deed: Deed, fine: boolean): THREE.Buffer
       rail: [0, -0.4, 1],
       tell: [-s * 0.5, 1, 0.1],
       low: [-s, 0, 0],
+      high: [-s, 0, 0],
+      out: [0, -1, 0],
+      over: [-s * 0.6, -0.6, 0],
     };
     // On the hip the fingers lie forward round the waist.
     const reach = reachOf(name, s, d);
@@ -622,7 +744,7 @@ export function personShape(look: Look, deed: Deed, fine: boolean): THREE.Buffer
 
   headOf(kits[HEAD], look, skin, fine);
   const g = joined(kits.map((k) => k.done()));
-  return man ? g : poised(g);
+  return man || stretches(deed) ? g : poised(g);
 }
 
 /** The head is drawn a little small, and put on a little larger, about the neck. */

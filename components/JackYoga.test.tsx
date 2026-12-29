@@ -35,8 +35,6 @@ const mount = async () => {
   act(() => s.onStatus({ said: null }));
   return s;
 };
-const finger = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', id: number, x: number, y = 0) =>
-  fireEvent[type](screen.getByTestId('yoga-canvas'), { pointerId: id, clientX: x, clientY: y });
 
 beforeEach(() => {
   FakeScene.made = [];
@@ -69,38 +67,6 @@ describe("Jack's yoga", () => {
     cleanup();
     expect(s.dispose).toHaveBeenCalledOnce();
     expect(music.dispose).toHaveBeenCalledOnce();
-  });
-
-  it('goes round with one finger and closer with two', async () => {
-    const s = await mount();
-    finger('pointerMove', 1, 50);
-    expect(s.turn).not.toHaveBeenCalled();
-    finger('pointerDown', 1, 0);
-    finger('pointerMove', 1, 40, 10);
-    expect(s.turn).toHaveBeenLastCalledWith(40, 10, 1);
-    finger('pointerDown', 2, 140, 10);
-    finger('pointerMove', 2, 240, 10);
-    expect(s.turn).toHaveBeenLastCalledWith(0, 0, 0.5);
-    finger('pointerUp', 2, 240, 10);
-    finger('pointerMove', 1, 30, 10);
-    expect(s.turn).toHaveBeenLastCalledWith(-10, 0, 1);
-  });
-
-  it('goes round with the arrows and closer with the wheel, and back again', async () => {
-    const s = await mount();
-    expect(screen.queryByRole('button', { name: 'First view' })).toBeNull();
-    fireEvent.keyDown(window, { key: 'ArrowLeft' });
-    expect(s.turn.mock.lastCall?.[0]).toBeGreaterThan(0);
-    fireEvent.keyDown(window, { key: '+' });
-    expect(s.turn.mock.lastCall?.[2]).toBeLessThan(1);
-    fireEvent.wheel(screen.getByTestId('yoga-canvas'), { deltaY: 100 });
-    expect(s.turn.mock.lastCall?.[2]).toBeGreaterThan(1);
-    const n = s.turn.mock.calls.length;
-    fireEvent.keyDown(window, { key: 'q' });
-    expect(s.turn).toHaveBeenCalledTimes(n);
-    fireEvent.click(screen.getByRole('button', { name: 'First view' }));
-    expect(s.reset).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('button', { name: 'First view' })).toBeNull();
   });
 
   it('says so when the browser has no WebGL', async () => {

@@ -48,6 +48,22 @@ describe('the people at the party', () => {
     ]);
   });
 
+  it('spread their feet to stretch, and stand on one of them', () => {
+    const wide = (['bend', 'tree', 'drink'] as const).map((d) => {
+      const p = personShape(PEOPLE.filter((x) => !x.man)[0], d, false).getAttribute('position');
+      // What is on the floor, from side to side.
+      let low = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < p.count; i++) low = Math.min(low, p.getY(i));
+      const x = Array.from({ length: p.count }, (_, i) => i)
+        .filter((i) => p.getY(i) < low + 0.05)
+        .map((i) => p.getX(i));
+      return Math.max(...x) - Math.min(...x);
+    });
+    const [bend, tree, drink] = wide;
+    expect(bend).toBeGreaterThan(drink + 0.3);
+    expect(tree).toBeLessThan(drink);
+  }, 60_000);
+
   it('puts the weight on one hip, with feet and shoulders where they were', () => {
     const at = new THREE.BufferAttribute(new Float32Array([0, 0.05, 0, 0, 0.93, 0, 0, 1.6, 0]), 3);
     poised(new THREE.BufferGeometry().setAttribute('position', at));

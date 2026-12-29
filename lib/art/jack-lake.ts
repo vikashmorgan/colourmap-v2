@@ -106,7 +106,11 @@ export type Deed =
   | 'hair'
   | 'laugh'
   | 'turn'
-  | 'toast';
+  | 'toast'
+  /** Morning stretches: on one leg, a long lunge, a bend to the side. */
+  | 'tree'
+  | 'lunge'
+  | 'bend';
 /** One of the party: a person of people.ts by number, from 10 on a woman of cyborgs.ts, or a robot in an evening coat. */
 export interface PartyGuest extends Post {
   who: number | 'robot';
