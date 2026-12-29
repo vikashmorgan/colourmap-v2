@@ -57,6 +57,23 @@ export class SolidMap {
     return null;
   }
 
+  /** How high the highest solid over or under a place reaches; endlessly low where none stands. */
+  top(x: number, z: number, pad = 0): number {
+    let top = Number.NEGATIVE_INFINITY;
+    for (const n of this.near([x, 0, z])) {
+      const s = this.solids[n];
+      if (s.kind === 'box') {
+        const [[x0, , z0], [x1, y1, z1]] = [s.min, s.max];
+        if (x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad) top = Math.max(top, y1);
+      } else {
+        const [sx, sz, y1] =
+          s.kind === 'column' ? [s.x, s.z, s.y1] : [s.pos[0], s.pos[2], s.pos[1] + s.r];
+        if (Math.hypot(x - sx, z - sz) < s.r + pad) top = Math.max(top, y1);
+      }
+    }
+    return top;
+  }
+
   /** Every push a point gets, one after another, as if it had asked the whole list in order. */
   *pushes(p: Vec3, pad: number): Generator<Vec3> {
     let here = p;

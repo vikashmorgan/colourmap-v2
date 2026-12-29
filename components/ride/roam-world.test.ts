@@ -5,6 +5,15 @@ import { newGlider, STILL, stepGlider } from '@/lib/art/glide';
 import type { Begin } from '@/lib/art/lizard-land';
 import { type Land, newRide, startOn, stepRide, type Vec2 } from '@/lib/art/lizard-ride';
 import { ROAM } from '@/lib/art/roam-land';
+import {
+  HANDS_OFF,
+  newShip,
+  SHIP_CRUISE,
+  SHIP_TOP,
+  stepShip,
+  takeShipEvents,
+} from '@/lib/art/roam-ship';
+import type { Sky } from '@/lib/art/roam-sky';
 import { MARS_GROUND } from '@/lib/art/space';
 import {
   besideCanyon,
@@ -28,6 +37,7 @@ beforeAll(() => {
 }, 120000);
 
 const STEP = 1 / 30;
+const sky = () => world.sky as Sky;
 type Trip = {
   pos: () => Vec2;
   yaw: () => number;
@@ -58,7 +68,17 @@ function trip(on: RoamRide, land: Land, { at, yaw }: Begin): Trip {
       step: (x) => stepVelo(v, land, ahead(x), STEP),
     };
   }
-  if (on === 'megalodon' || on === 'seahorse' || on === 'ship') {
+  if (on === 'ship') {
+    const s = newShip(sky(), at, yaw);
+    return {
+      pos: () => [s.pos[0], s.pos[2]],
+      yaw: () => s.yaw,
+      y: () => s.pos[1],
+      // Held down, it stays low.
+      step: (x = 0) => stepShip(s, sky(), { ...HANDS_OFF, x, y: -1 }, STEP),
+    };
+  }
+  if (on === 'megalodon' || on === 'seahorse') {
     const g = newGlider(land, at, yaw, on);
     return {
       pos: () => g.pos,
@@ -108,6 +128,41 @@ describe('all of Mars, to ride on', () => {
   it('is one land with an edge: nobody rides out of it', () => {
     const [x, z] = world.land.hold([ROAM.x + ROAM.r + 500, ROAM.z], 2);
     expect(Math.hypot(x - ROAM.x, z - ROAM.z)).toBeLessThanOrEqual(ROAM.r + 0.01);
+  });
+});
+
+describe('your ship, over all of Mars', () => {
+  it.each(ROAM_SPOTS)('$name: takes off by itself, never hangs, and is never in the ground', ({
+    begin,
+  }) => {
+    for (const boost of [false, true]) {
+      const s = newShip(sky(), begin.at, begin.yaw);
+      let low = 99;
+      let slow = 0;
+      for (let i = 0; i < 40 / STEP; i++) {
+        const [x, , z] = s.pos;
+        stepShip(s, sky(), { ...HANDS_OFF, boost, x: Math.sin(i * 0.01) * 0.4 }, STEP);
+        low = Math.min(low, s.pos[1] - world.land.floor(s.pos[0], s.pos[2]));
+        if (Math.hypot(s.pos[0] - x, s.pos[2] - z) < 0.3 * SHIP_CRUISE * STEP) slow++;
+      }
+      expect(low).toBeGreaterThan(0);
+      // Not a second of the forty held up against anything.
+      expect(slow).toBeLessThan(1 / STEP);
+      if (boost) expect(takeShipEvents(s).filter((e) => e.type === 'bump').length).toBeLessThan(12);
+    }
+  });
+
+  it('crosses the whole map in well under a minute, over everything on it', () => {
+    const s = newShip(sky(), [ROAM.x - 3900, ROAM.z], Math.PI / 2);
+    let secs = 0;
+    while (s.pos[0] < ROAM.x + 3900 && secs < 60) {
+      const want = Math.atan2(ROAM.x + 4200 - s.pos[0], ROAM.z - s.pos[2]) - s.yaw;
+      const x = Math.max(-1, Math.min(1, -2 * Math.atan2(Math.sin(want), Math.cos(want))));
+      stepShip(s, sky(), { ...HANDS_OFF, boost: true, x }, STEP);
+      secs += STEP;
+    }
+    expect(secs).toBeLessThan(25);
+    expect(s.speed).toBeGreaterThan(SHIP_TOP * 0.6);
   });
 });
 

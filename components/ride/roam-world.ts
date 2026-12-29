@@ -10,9 +10,11 @@ import { marsWorld } from '@/components/space/mars-props';
 import { marsRock } from '@/components/space/mars-rock';
 import { RallyView } from '@/components/space/rally';
 import { later } from '@/components/space/slices';
+import type { Land } from '@/lib/art/lizard-ride';
 import { cactusPosts, MARS_CACTI } from '@/lib/art/mars-cacti';
 import { greenAt, nightAt } from '@/lib/art/mars-night';
 import { Bars, marsBars, ownFloor, underRace } from '@/lib/art/roam-land';
+import { marsSky } from '@/lib/art/roam-sky';
 import { MARS_GROUND } from '@/lib/art/space';
 import { canyonRoof } from '@/lib/art/space-canyon-land';
 import { worldTime } from '@/lib/art/super-clock';
@@ -58,14 +60,16 @@ export function roamWorld(phone: boolean): RideWorld {
       })),
     ]);
     let was = 0;
+    const land: Land = {
+      floor: ground.floor,
+      hold: (p, r, y) => bars.hold(p, r, y === undefined ? undefined : y - MARS_GROUND),
+      sand: (x, z) => ground.sand(x, z) !== null,
+      roof: (x, z) => MARS_GROUND + canyonRoof(x, z),
+    };
     Object.assign(world, {
       ground,
-      land: {
-        floor: ground.floor,
-        hold: (p, r, y) => bars.hold(p, r, y === undefined ? undefined : y - MARS_GROUND),
-        sand: (x, z) => ground.sand(x, z) !== null,
-        roof: (x, z) => MARS_GROUND + canyonRoof(x, z),
-      },
+      land,
+      sky: marsSky(land),
       update(t, camera) {
         mars.update(t, camera);
         // Nobody races here: its people stand and watch you go by.
