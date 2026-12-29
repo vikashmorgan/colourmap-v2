@@ -184,6 +184,18 @@ describe('what is said', () => {
   it('knows what you told the chief', () => {
     const lines = (['man', 'neither', 'unknown'] as const).map((a) => jackTalk(a).says[0]);
     expect(new Set([...lines, jackTalk().says[0]]).size).toBe(4);
+    // Whatever you ask him there, he ends by asking for a tape.
+    for (const { id } of jackTalk('man').choices) {
+      const tale = met();
+      const heard: string[] = [];
+      for (let i = 0; i < 12 && tale.stage === 'jack'; i++) {
+        heard.push(saidOf(tale, 'man').line?.text ?? '');
+        answer(tale, id, 'man');
+        goOn(tale, 'man');
+      }
+      expect(heard.at(-1), id).toContain('one tape');
+    }
+    expect(jackTalk().after.join()).not.toContain('tape');
     // Only in the story did you come for the page with your name.
     expect(jackTalk('man').choices.map((c) => c.id)).toEqual(['page', 'juice', 'fish']);
     expect(jackTalk().choices.map((c) => c.id)).toEqual(['juice', 'fish', 'nothing']);

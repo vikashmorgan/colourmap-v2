@@ -8,6 +8,7 @@ import {
   CLIMB,
   type Desert,
   type DesertEvent,
+  DISH_LINES,
   endFilm,
   FILM_LINES,
   FILM_TIME,
@@ -16,6 +17,7 @@ import {
   goalOf,
   isAnswer,
   isStep,
+  type Line,
   lineAt,
   newDesert,
   ROAM,
@@ -71,7 +73,10 @@ describe('the steps', () => {
     expect(steps(out)).toEqual(['walk']);
     expect(films(out)).toEqual(['wake']);
     expect(goalOf(d)).toBeNull();
-    run(d, FILM_TIME.wake + 0.2);
+    // Somebody plays on the broken radio, once, before you may walk.
+    expect(films(run(d, FILM_TIME.wake + 0.2))).toEqual(['radio']);
+    expect(taskOf(d)).toBeNull();
+    expect(run(d, FILM_TIME.radio + 0.2)).toEqual([{ type: 'over', film: 'radio' }]);
     // Nowhere you have to go: words, and no mark on the ground.
     expect(goalOf(d)).toBeNull();
     expect(taskOf(d)).toBe('Walk, any way you like');
@@ -233,6 +238,14 @@ describe('what is said', () => {
     expect(lineAt(lines, 4)).toBeNull();
     expect(lineAt(lines, 5)?.text).toBe('Two.');
     expect(lineAt(undefined, 1)).toBeNull();
+  });
+
+  it('leaves the nine seconds to the saxophone, and the hole in the minute', () => {
+    const quiet = (lines: Line[], a: number, b: number) => {
+      for (let t = a; t < b; t += 0.1) expect(lineAt(lines, t), `at ${t}`).toBeNull();
+    };
+    quiet(FILM_LINES.radio, 3.6, 10.6);
+    quiet(DISH_LINES, 17, 35.7);
   });
 
   it('fits inside its film', () => {

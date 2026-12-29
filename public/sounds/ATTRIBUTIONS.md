@@ -103,12 +103,23 @@ we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 
 `town-rebels.mp3` (2026-12-26) was made for this app in code: a plucked string worked out by the
 project's own script, with made wind. No outside recording is in it.
 
-## The story's opening — `public/sounds/story/` (5 files, ~3 MB)
+## The story's opening — `public/sounds/story/` (5 of 6 files, ~3 MB)
 
 Our own music for the walk after the crash (`docs/specs/drive-story.md`), composed and mixed with a
 script on 2026-12-26 from the recorded CC0 orchestra already in this folder and sounds made from
 scratch: `1-waking.mp3`, `2-walk-loop.mp3`, `3-wide-view.mp3`, `4-scorpions-loop.mp3`,
 `5-first-lights.mp3`. Nothing in it comes from elsewhere.
+
+## The lost saxophonist — `story/radio.mp3`, `tower/dish.mp3`
+
+Our own tune, played by a script on 2026-12-29 from the recorded saxophone in `saxophone/` and, for the low
+string in the second one, the cello in this folder. The radio's noise is made from scratch.
+
+### Saxophone — `public/sounds/saxophone/`
+
+- **Distribution:** npm package `tonejs-instrument-saxophone-mp3` (tonejs-instruments by Nicolas Brosowsky)
+- **License:** [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), as its README states
+- **Attribution required:** yes. Changes: cut, bent, joined and mixed.
 
 ---
 

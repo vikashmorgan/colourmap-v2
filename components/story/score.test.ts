@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BAR, nextBar, PARTS, Score } from './score';
 
@@ -143,6 +145,30 @@ describe('the score', () => {
     s.dispose();
     expect(ctx.close).toHaveBeenCalled();
     s.play('walk');
+  });
+
+  it('plays the broken radio once, also when it loads late, and lets go of it', async () => {
+    const s = make();
+    s.radio(true);
+    s.start();
+    s.radio(false);
+    await loaded();
+    expect(of(PARTS.radio)).toHaveLength(0);
+    s.radio(true);
+    s.radio(true);
+    expect(of(PARTS.radio)).toHaveLength(1);
+    s.radio(false);
+    expect(of(PARTS.radio)[0].stop).toHaveBeenCalled();
+    const late = make();
+    late.start();
+    late.radio(true);
+    expect(of(PARTS.radio)).toHaveLength(0);
+    await loaded();
+    expect(of(PARTS.radio)).toHaveLength(1);
+  });
+
+  it('has a recording for the radio', () => {
+    expect(existsSync(join(process.cwd(), 'public', PARTS.radio))).toBe(true);
   });
 
   it('is silent when you turned the sound off, and plays on when nothing can be heard', async () => {
