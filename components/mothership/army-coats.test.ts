@@ -38,10 +38,10 @@ function worn(kind: ArmyKind, { rolled = false, fine = false } = {}) {
 }
 
 describe('the army clothes', () => {
-  it('are four old ones and four futuristic ones', () => {
+  it('are six old ones and six futuristic ones', () => {
     const future = KINDS.filter((k) => armyCut(k).future);
-    expect(future).toHaveLength(4);
-    expect(KINDS).toHaveLength(8);
+    expect(future).toHaveLength(6);
+    expect(KINDS).toHaveLength(12);
   });
 
   it.each(KINDS)('%s covers the back, and the front if it is buttoned up', (kind) => {
@@ -49,7 +49,8 @@ describe('the army clothes', () => {
     expect(whole).toBe(true);
     for (const y of [0.1, 0.25, 0.45]) {
       expect(hits(0.05, y, -1), `back at ${y}`).toBeGreaterThan(0);
-      expect(hits(0.05, y, 1) > 0, `front at ${y}`).toBe(armyCut(kind).closed);
+      // Close to the middle: fur leans in over the edges of an open coat.
+      expect(hits(0.02, y, 1) > 0, `front at ${y}`).toBe(armyCut(kind).closed);
     }
   });
 
@@ -77,6 +78,16 @@ describe('the army clothes', () => {
     const hem = tails.map((tail) => new THREE.Vector3(0, -0.6, 0).applyMatrix4(tail.matrix).z);
     expect(hem[0]).toBeGreaterThan(0.2);
     expect(hem[1]).toBeLessThan(-0.2);
+  });
+
+  it('has fur only on the fur coats, each with a skin of its own under it', () => {
+    for (const kind of KINDS) {
+      const { b } = worn(kind);
+      const parts: string[] = [];
+      b.root.traverse((o) => o.userData.part && parts.push(o.userData.part));
+      expect(parts.includes('army fur'), kind).toBe(!!armyCut(kind).fur);
+      expect(parts.includes('army hide'), kind).toBe(!!armyCut(kind).fur);
+    }
   });
 
   it('has armour in the old paint, and only where it is armour', () => {

@@ -1,7 +1,7 @@
 /**
  * Russian army clothes for the robots (docs/specs/drive-army-coats.md). Asked 2026-12-29: "do a few
  * Russian army … clothing. And then futuristic Russian army". Four as they were, four as they could be
- * on Mars. A red star is the only sign on any of them, as on the hats.
+ * on Mars; then two and two "with big fur jackets as well". A red star is the only sign on any of them, as on the hats.
  *
  * They hang on the chest of Lantern's bones, like the biker jackets: the waist is at 0, the shoulders at
  * 0.5. What is under the waist hangs in two halves of its own, that swing with the legs. A new one is a
@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { growFur, type Patch, type Pelt } from '@/components/mothership/army-furs';
 import {
   bikerMats,
   Cloth,
@@ -33,6 +34,8 @@ import {
   type Point,
   plate,
   put,
+  sheet,
+  sleeve,
   strap,
   through,
   type Wear,
@@ -45,7 +48,7 @@ type Side = (typeof SIDES)[number];
 const line = <T>(n: number, at: (t: number) => T) =>
   Array.from({ length: n + 1 }, (_, i) => at(i / n));
 
-type Stuff = 'wool' | 'cotton' | 'leather';
+type Stuff = 'wool' | 'cotton' | 'leather' | 'suede';
 type Dye = Wear & Record<'worn' | 'deep', string>;
 export interface ArmyCut {
   stuff: Stuff;
@@ -61,6 +64,8 @@ export interface ArmyCut {
   /** The sleeves can be rolled up. */
   rolls: boolean;
   future: boolean;
+  /** Its fur: only the collar, the cuffs and the edges, or `whole` all of it, so much thicker (m). */
+  fur?: { pelt: Pelt; whole?: number };
 }
 
 export const ARMY = {
@@ -147,6 +152,50 @@ export const ARMY = {
     rolls: false,
     future: true,
   },
+  /** The sentry's sheepskin: the hide outside, the wool inside and out over every edge. */
+  sheepskin: {
+    stuff: 'suede',
+    dye: { base: '#8a5f3a', worn: '#c79a68', deep: '#40270f', folds: 0.7 },
+    closed: false,
+    belted: false,
+    long: 0.7,
+    rolls: false,
+    future: false,
+    fur: { pelt: 'sheep' },
+  },
+  /** A whole bear, shut and belted, its collar as wide as the shoulders. */
+  bear: {
+    stuff: 'suede',
+    dye: { base: '#26180f', worn: '#46301f', deep: '#120b07' },
+    closed: true,
+    belted: true,
+    long: 0.62,
+    rolls: false,
+    future: false,
+    fur: { pelt: 'bear', whole: 0.03 },
+  },
+  /** The commissar of the wolves: black leather, hot wires along its edge, a grey mantle of fur. */
+  wolf: {
+    stuff: 'leather',
+    dye: { base: '#1d1614', worn: '#5d4a42', deep: '#080505', folds: 0.7 },
+    closed: false,
+    belted: false,
+    long: 0.76,
+    rolls: false,
+    future: true,
+    fur: { pelt: 'wolf' },
+  },
+  /** A white bear for the ice, in rings with warm wires between. */
+  icebear: {
+    stuff: 'suede',
+    dye: { base: '#8b7e64', worn: '#bdb092', deep: '#4a4230' },
+    closed: true,
+    belted: true,
+    long: 0.24,
+    rolls: false,
+    future: true,
+    fur: { pelt: 'polar', whole: 0.026 },
+  },
 } satisfies Record<string, ArmyCut>;
 export type ArmyKind = keyof typeof ARMY;
 export const armyCut = (kind: ArmyKind): ArmyCut => ARMY[kind];
@@ -200,6 +249,11 @@ function woolTexture() {
 function armyMats(mats: Mats, stuff: Stuff): Mats {
   if (stuff === 'leather') return bikerMats(mats, 'leather');
   const soft = (mats.soft as THREE.MeshStandardMaterial).clone();
+  if (stuff === 'suede') {
+    soft.roughness = 1;
+    soft.envMapIntensity = 0.45;
+    return { ...mats, soft };
+  }
   soft.map = stuff === 'wool' ? woolTexture() : twillTexture();
   soft.bumpMap = soft.map;
   soft.bumpScale = stuff === 'wool' ? 1.4 : 0.7;
@@ -248,7 +302,9 @@ function widthOf(cut: ArmyCut) {
     const [a, b] = [table[i - 1], table[i]];
     return mix(a.x, b.x, clamp((a.y - y) / (a.y - b.y || 1)));
   };
-  return (y: number) => mix(wideAt(Math.max(y, 0.2)), under(y), ease(y, 0.42, 0.28));
+  const thick = cut.fur?.whole ?? 0;
+  return (y: number) =>
+    mix(wideAt(Math.max(y, 0.2)), under(y), ease(y, 0.42, 0.28)) + thick * ease(y, 0.5, 0.36);
 }
 
 /** Everything a trim is sewn with. */
@@ -271,6 +327,10 @@ interface Table {
   /** Where its front edge is (radians). */
   edge: (y: number) => number;
   pad: (side: Side) => (u: number, v: number, off?: number) => THREE.Vector3;
+  /** Its fur, over the waist and on the two halves under it. */
+  furs: Record<'high' | Side, Patch[]>;
+  /** What presses the fur flat: 0 where nothing of it is left, 1 where it is free. */
+  press: ((p: THREE.Vector3) => number)[];
 }
 
 const PUFF = { down: 0.011, rings: 0.017 };
@@ -310,7 +370,9 @@ function table(cut: ArmyCut, fine: boolean): Table {
   const edge = (y: number) => {
     if (cut.closed) return 0.02 + 0.3 * ease(y, -0.02, -0.75) + 0.1 * ease(y, 0, -0.1);
     const gap = mix(0.128, 0.158, ease(y, 0.6, 0.05));
-    return Math.asin(clamp(gap / Math.max(0.16, wide(y)))) + 0.16 * ease(y, 0, -0.7);
+    // Its corners at the neck stay under a collar of fur.
+    const under = cut.fur ? 0.5 * ease(y, 0.44, 0.56) : 0;
+    return Math.asin(clamp(gap / Math.max(0.16, wide(y)))) + 0.16 * ease(y, 0, -0.7) + under;
   };
   const pads = Object.fromEntries(SIDES.map((s) => [s, shoulder(s, true)]));
   const both = () => ({ 1: new Cloth(fine), [-1]: new Cloth(fine) }) as Record<Side, Cloth>;
@@ -328,6 +390,8 @@ function table(cut: ArmyCut, fine: boolean): Table {
     back: (x, y, off) => on(Math.PI + x / wide(y), y, off),
     edge,
     pad: (side) => pads[side],
+    furs: { high: [], 1: [], [-1]: [] } as Table['furs'],
+    press: [],
   };
 }
 
@@ -953,6 +1017,228 @@ const buttons = (t: Table, xs: number[], ys: number[], r: number, off = 0.007) =
   for (const x of xs) for (const y of ys) snap(t.high, t.front(x, y, off), r, BRASS);
 };
 
+/* ── Fur ───────────────────────────────────────────────────── */
+
+const BARE: Wear = { base: '#ffffff' };
+/** A hair so long, more or less, and shorter where something lies on the fur. */
+const hair =
+  (t: Table, long: number): Patch['long'] =>
+  (p, r) =>
+    long * (0.6 + 0.65 * r) * t.press.reduce((k, f) => Math.min(k, f(p)), 1);
+
+/** All of the coat in fur, in front as far as its edges. */
+function furBody(t: Table, long: number) {
+  const { cut } = t;
+  const n = (k: number) => t.high.n(k);
+  const round = (u: number, y: number, from = 0, to = 1) => {
+    const e = t.edge(y);
+    const q = t.on(mix(e, TURN - e, mix(from, to, u)), y);
+    return q;
+  };
+  t.furs.high.push({
+    skin: sheet((u, v) => round(u, mix(0.585, -0.02, v)), [n(84), n(30)], BARE),
+    hairs: 12000,
+    long: hair(t, long),
+  });
+  for (const side of SIDES) {
+    const pad = t.pad(side);
+    t.furs.high.push({
+      skin: sheet((u, v) => pad(mix(0.2, 1, u), mix(0.04, 0.96, v)), [n(16), n(24)], BARE),
+      hairs: 2200,
+      long: hair(t, long * 0.9),
+      out: 0.8,
+    });
+    const half = side > 0 ? [0, 0.503] : [0.497, 1];
+    t.furs[side].push({
+      skin: sheet((u, v) => round(u, mix(0, -cut.long, v), half[0], half[1]), [n(44), n(26)], BARE),
+      hairs: Math.round(1500 + 12500 * cut.long),
+      long: hair(t, long * 1.15),
+    });
+  }
+}
+
+/** A thick roll of fur along `way`, `r` thick at a place on it (0 to 1). */
+function roll(
+  way: THREE.Vector3[],
+  r: (v: number) => number,
+  cells: Point,
+  squash = 1.15,
+): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(way);
+  return sheet(
+    (u, v) => {
+      const c = curve.getPoint(v);
+      const go = curve.getTangent(v);
+      const out = V(c.x, 0.12, c.z).normalize();
+      out.addScaledVector(go, -out.dot(go)).normalize();
+      const across = go.clone().cross(out);
+      const w = r(v) * (1 + 0.12 * noise(v * 14, 3));
+      const a = u * TURN;
+      return c
+        .addScaledVector(out, Math.cos(a) * w)
+        .addScaledVector(across, Math.sin(a) * w * squash);
+    },
+    cells,
+    BARE,
+    true,
+  );
+}
+
+/** A collar of fur: down both fronts to `low`, then through `half`, from one shoulder to the nape. */
+function furCollar(
+  t: Table,
+  {
+    low,
+    half,
+    thin,
+    thick,
+    hairs,
+    long,
+    squash,
+  }: {
+    low: number;
+    half: [number, number, number][];
+    thin: number;
+    thick: number;
+    hairs: number;
+    long: number;
+    squash?: number;
+  },
+) {
+  const down = t.cut.closed ? [] : line(3, (k) => mix(low, 0.42, k));
+  const right = [
+    ...down.map((y) => t.on(t.edge(y) + 0.14, y, 0.012)),
+    ...half.map(([x, y, z]) => V(x, y, z)),
+  ];
+  const left = right.filter((q) => q.x > 0).map((q) => V(-q.x, q.y, q.z));
+  const way = [...right, ...left.reverse()];
+  t.furs.high.push({
+    skin: roll(
+      way,
+      (v) =>
+        mix(thin, thick, Math.sin(v * Math.PI) ** 1.3) *
+        Math.sqrt(Math.max(0.02, Math.min(1, Math.min(v, 1 - v) * 22))),
+      [t.high.n(18), t.high.n(80)],
+      squash,
+    ),
+    hairs,
+    long: hair(t, long),
+    out: 0.8,
+  });
+}
+
+/** Fur along the front edges under the waist, and round the hem. */
+function furEdges(t: Table, r: number, long: number, hem = true) {
+  const end = -t.cut.long;
+  for (const side of SIDES) {
+    const way = line(7, (k) => mix(0.03, end + 0.02, k)).map((y) =>
+      t.on(side * (t.edge(y) + 0.09), y, 0.008),
+    );
+    t.furs[side].push({
+      skin: roll(way, () => r, [t.high.n(12), t.high.n(36)]),
+      hairs: 2300,
+      long: hair(t, long),
+      out: 0.8,
+    });
+    if (!hem) continue;
+    const ring = line(12, (k) =>
+      t.on(side * mix(t.edge(end) + 0.09, Math.PI - 0.1, k), end + 0.02, 0.006),
+    );
+    t.furs[side].push({
+      skin: roll(ring, () => r * 1.1, [t.high.n(12), t.high.n(48)]),
+      hairs: 3000,
+      long: hair(t, long),
+      out: 0.8,
+    });
+  }
+}
+
+/** The fur of a sleeve: all of it, or a cuff as wide as a hand. */
+function furSleeve(
+  arm: HungLimb,
+  i: number,
+  cut: ArmyCut,
+  env: THREE.Texture | null,
+  fine: boolean,
+) {
+  if (!cut.fur) return;
+  const { pelt, whole } = cut.fur;
+  const cells: [number, number] = fine ? [30, 18] : [18, 10];
+  const folds = (a: number, y: number) =>
+    0.012 * crease(Math.sin(a) * 1.2 + i * 5, y * 7, Math.cos(a) * 1.2);
+  const lit = pelt === 'polar';
+  const long =
+    (m: number, seams: number[] = []): Patch['long'] =>
+    (p, r) =>
+      m *
+      (0.6 + 0.65 * r) *
+      seams.reduce((k, y) => Math.min(k, 0.12 + ease(Math.abs(p.y - y), 0.008, 0.045)), 1);
+  if (!whole) {
+    const cuff = sleeve(
+      [
+        [0.062, -0.302],
+        [0.092, -0.298],
+        [0.108, -0.26],
+        [0.104, -0.2],
+        [0.076, -0.176],
+      ],
+      cells,
+      BARE,
+    );
+    const m = pelt === 'wolf' ? 0.062 : 0.034;
+    growFur(arm.low, [{ skin: cuff, hairs: 2600, long: long(m), out: 0.8 }], pelt, env, { fine });
+    return;
+  }
+  const m = lit ? 0.05 : 0.066;
+  const up = sleeve(
+    [
+      [0.066, -0.365],
+      [0.098, -0.34],
+      [0.105, -0.24],
+      [0.11, -0.1],
+      [0.108, 0.0],
+      [0.07, 0.06],
+    ],
+    cells,
+    BARE,
+    folds,
+  );
+  const low = sleeve(
+    [
+      [0.066, -0.262],
+      [0.1, -0.272],
+      [0.114, -0.248],
+      [0.112, -0.16],
+      [0.104, -0.04],
+      [0.086, 0.045],
+    ],
+    cells,
+    BARE,
+    folds,
+  );
+  growFur(arm.group, [{ skin: up, hairs: 3600, long: long(m, lit ? [-0.16] : []) }], pelt, env, {
+    fine,
+  });
+  growFur(arm.low, [{ skin: low, hairs: 3600, long: long(m, lit ? [-0.11] : []) }], pelt, env, {
+    fine,
+  });
+  if (!lit) return;
+  const wire = (on: THREE.Object3D, y: number, r: number, mats: Mats) => {
+    const p = new Cloth(fine);
+    const ring = line(28, (k) => V(Math.sin(k * TURN) * r, y, Math.cos(k * TURN) * r)).slice(0, -1);
+    p.add('glow', cord(ring, 0.0042, true, 6, 1), HOT, 1.5);
+    p.into(on, mats, 'army wire');
+  };
+  return (mats: Mats) => {
+    wire(arm.group, -0.16, 0.121, mats);
+    wire(arm.low, -0.11, 0.122, mats);
+  };
+}
+
+/** Presses the fur flat round the waist, for a belt. */
+const girdle = (p: THREE.Vector3) =>
+  0.1 + 0.9 * (1 - ease(p.y, -0.035, -0.01) * ease(p.y, 0.12, 0.06));
+
 /** What is sewn on each, and how its sleeves end. */
 const TRIM: Record<ArmyKind, { cuff: Cuff; sew: (t: Table) => void }> = {
   greatcoat: {
@@ -1544,6 +1830,214 @@ const TRIM: Record<ArmyKind, { cuff: Cuff; sew: (t: Table) => void }> = {
       star(t.belt, c.clone().add(V(0, 0, 0.007)), V(0, 0, 1), 0.031);
     },
   },
+  sheepskin: {
+    cuff: 'plain',
+    sew: (t) => {
+      const { dye } = t.cut;
+      furCollar(t, {
+        low: 0.03,
+        half: [
+          [0.222, 0.52, 0.15],
+          [0.212, 0.6, 0.05],
+          [0.16, 0.655, -0.06],
+          [0, 0.685, -0.13],
+        ],
+        thin: 0.03,
+        thick: 0.07,
+        hairs: 9500,
+        long: 0.036,
+        squash: 1.3,
+      });
+      furEdges(t, 0.026, 0.034);
+      for (const side of SIDES) {
+        // Seams, sewn thick, down the side and under the chest.
+        const seam = (p: Cloth, from: number, to: number, a: number) =>
+          p.edge((k) => t.on(side * a, mix(from, to, k), 0.004), 30, 0.0042, dye.deep);
+        seam(t.high, 0.42, 0, 2.05);
+        seam(t.low[side], 0, -0.62, 2.05);
+        // A slanted pocket, edged in wool.
+        const slit = line(5, (k) => t.on(side * mix(0.98, 1.3, k), mix(0.15, 0.03, k), 0.01));
+        t.furs.high.push({
+          skin: roll(slit, () => 0.016, [t.high.n(10), t.high.n(14)]),
+          hairs: 700,
+          long: hair(t, 0.026),
+          out: 0.8,
+        });
+      }
+      const yoke = (k: number) => t.on(mix(1.35, TURN - 1.35, k), 0.36, 0.004);
+      t.high.edge(yoke, 50, 0.0042, dye.deep);
+      const at = t.on(0.98, 0.35, 0.012);
+      star(t.high, at, outOf(at), 0.032);
+    },
+  },
+  bear: {
+    cuff: 'plain',
+    sew: (t) => {
+      t.press.push(girdle);
+      const way = sash(t, -1, 0.02);
+      const lies = line(50, (k) => way(k));
+      t.press.push(
+        (p) => 0.1 + 0.9 * ease(Math.min(...lies.map((q) => q.distanceTo(p))), 0.03, 0.06),
+      );
+      furBody(t, 0.07);
+      furCollar(t, {
+        low: 0,
+        half: [
+          [0.03, 0.47, 0.262],
+          [0.13, 0.52, 0.222],
+          [0.215, 0.592, 0.11],
+          [0.205, 0.64, -0.03],
+          [0.12, 0.668, -0.125],
+          [0, 0.678, -0.15],
+        ],
+        thin: 0.05,
+        thick: 0.082,
+        hairs: 9000,
+        long: 0.092,
+      });
+      t.belt.add(
+        'soft',
+        strap(way, (k) => away(way(k)), 0.044, 0.008, 70, { ...STRAP, edges: [0.1, 0, 0] }),
+      );
+      belt(t, 0.076, STRAP);
+      const c = t.front(0, 0.022, 0.026);
+      t.belt.add('metal', box(0.1, 0.082, 0.012).translate(c.x, c.y, c.z), BRASS);
+      star(t.belt, V(c.x, c.y, c.z + 0.009), V(0, 0, 1), 0.03);
+    },
+  },
+  wolf: {
+    cuff: 'plain',
+    sew: (t) => {
+      const { long } = t.cut;
+      furCollar(t, {
+        low: 0.12,
+        half: [
+          [0.25, 0.5, 0.16],
+          [0.268, 0.58, 0.03],
+          [0.2, 0.655, -0.08],
+          [0, 0.69, -0.14],
+        ],
+        thin: 0.034,
+        thick: 0.092,
+        hairs: 11500,
+        long: 0.098,
+      });
+      facings(t, { ...REDS, base: '#5d1814' }, () => 0.055);
+      for (const side of SIDES)
+        for (const [p, from, to] of [
+          [t.high, 0.12, 0],
+          [t.low[side], 0, -long],
+        ] as const)
+          p.add(
+            'glow',
+            cord(
+              line(30, (k) => t.on(side * t.edge(mix(from, to, k)), mix(from, to, k), 0.006)),
+              0.0034,
+              false,
+              6,
+              1,
+            ),
+            HOT,
+            1.5,
+          );
+      // A chain holds it over the chest, on a star at each side.
+      const [a, b] = SIDES.map((side) => t.on(side * (t.edge(0.27) + 0.12), 0.27, 0.12));
+      const hang = new THREE.CatmullRomCurve3(
+        line(8, (k) =>
+          a
+            .clone()
+            .lerp(b, k)
+            .add(V(0, -0.05 * Math.sin(k * Math.PI), 0.02 * Math.sin(k * Math.PI))),
+        ),
+      );
+      const links = 17;
+      for (let i = 0; i <= links; i++) {
+        const k = i / links;
+        const g = new THREE.TorusGeometry(0.0125, 0.0036, 6, t.high.n(16)).scale(1.35, 1, 1);
+        if (i % 2) g.rotateX(Math.PI / 2);
+        g.rotateZ(Math.atan2(hang.getTangent(k).y, hang.getTangent(k).x));
+        const q = hang.getPoint(k);
+        t.high.add('metal', g.translate(q.x, q.y, q.z), STEEL);
+      }
+      for (const q of [a, b]) star(t.high, q, outOf(q), 0.034);
+    },
+  },
+  icebear: {
+    cuff: 'ring',
+    sew: (t) => {
+      t.press.push(girdle);
+      const seams = [0.4, 0.27, 0.14, -0.12];
+      t.press.push((p) =>
+        seams.reduce((k, y) => Math.min(k, 0.12 + ease(Math.abs(p.y - y), 0.008, 0.05)), 1),
+      );
+      // Shut under a band of leather, with steel clasps.
+      t.press.push((p) => (p.z > 0 ? ease(Math.abs(p.x), 0.045, 0.075) : 1));
+      furBody(t, 0.052);
+      const from = 0.2;
+      for (const y of seams) {
+        const p = (k: number) => t.on(k, y, 0.019);
+        if (y > 0)
+          t.high.add(
+            'glow',
+            cord(
+              line(70, (k) => p(mix(from, TURN - from, k))),
+              0.0042,
+              false,
+              6,
+              1,
+            ),
+            HOT,
+            1.5,
+          );
+        else
+          for (const side of SIDES)
+            t.low[side].add(
+              'glow',
+              cord(
+                line(36, (k) => p(side * mix(from + 0.1, Math.PI, k))),
+                0.0042,
+                false,
+                6,
+                1,
+              ),
+              HOT,
+              1.5,
+            );
+      }
+      const band = (u: number, v: number) =>
+        t.front(mix(-0.05, 0.05, u), mix(0.55, 0.05, v), 0.014);
+      t.high.sheet(band, [10, 30], {
+        base: '#3a2c22',
+        worn: '#80634a',
+        deep: '#17100b',
+        edges: [0.12, 0, 0],
+      });
+      for (const y of [0.45, 0.335, 0.205, 0.1]) {
+        const c = t.front(0, y, 0.022);
+        t.high.add('metal', face(box(0.085, 0.024, 0.011), c, outOf(c)), STEEL);
+        t.high.add('metal', face(box(0.018, 0.036, 0.015), c, outOf(c)), '#5a5149');
+      }
+      furCollar(t, {
+        low: 0,
+        half: [
+          [0.035, 0.585, 0.2],
+          [0.15, 0.628, 0.13],
+          [0.188, 0.65, 0],
+          [0.13, 0.668, -0.12],
+          [0, 0.675, -0.155],
+        ],
+        thin: 0.052,
+        thick: 0.066,
+        hairs: 6500,
+        long: 0.062,
+      });
+      belt(t, 0.064, { base: '#3a2c22', worn: '#80634a', deep: '#17100b' });
+      const c = t.front(0, 0.022, 0.028);
+      t.belt.add('metal', box(0.1, 0.066, 0.016).translate(c.x, c.y, c.z), STEEL);
+      star(t.belt, V(c.x, c.y, c.z + 0.011), V(0, 0, 1), 0.024);
+      for (const side of SIDES) pouch(t, side * 0.72, 0.07, 0.08);
+    },
+  },
 };
 
 const BOOT: Wear = { base: '#1d1713', worn: '#6a584a', deep: '#080605', folds: 0.8 };
@@ -1612,13 +2106,17 @@ export function armyCoat(
   t.high.into(top, mine, 'army');
   t.belt.into(top, mats, 'army belt');
   t.hard.into(top, armour, 'army plates');
+  const { envMap: env } = mats.soft as THREE.MeshStandardMaterial;
   SIDES.forEach((side, i) => {
     sewSleeve(arms[i], side, mine, cut, { rolled: armyRolled(wear), cuff, fine });
+    furSleeve(arms[i], i, cut, env, fine)?.(mine);
   });
+  if (cut.fur) growFur(top, t.furs.high, cut.fur.pelt, env, { fine });
   return SIDES.map((side) => {
     const tail = new THREE.Group();
     t.low[side].into(tail, mine, 'army tail');
     t.hardLow[side].into(tail, armour, 'army plates');
+    if (cut.fur) growFur(tail, t.furs[side], cut.fur.pelt, env, { fine, hem: -cut.long });
     top.add(tail);
     return tail;
   });

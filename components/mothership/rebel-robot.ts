@@ -84,6 +84,7 @@ import {
   thinWaist,
 } from '@/components/mothership/thin-robot';
 import { join } from '@/components/pirates/paint';
+import { wornOn } from '@/components/robots/army-packs';
 import type { CapeKind } from '@/components/robots/cape';
 import {
   type HelmetRecipe,
@@ -810,7 +811,8 @@ export function rebelRobot(
   if (choice.pack) {
     const pack = new THREE.Group();
     pack.position.z = behind(b.chest);
-    PACKS[choice.pack]({ ...site, g: pack }, false);
+    const worn = wornOn(b.chest, [b.head, ...b.arms.map((arm) => arm.group)]);
+    PACKS[choice.pack]({ ...site, g: pack }, false, worn);
     b.chest.add(join(pack));
   }
   const relay = choice.cables && shoulderCables(site, b, choice.cables, !bare && !cloak);

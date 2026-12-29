@@ -14,6 +14,7 @@ import { type Look, type RobotChoice, rebelRobot } from '@/components/mothership
 import type { Wear } from '@/components/mothership/tailor';
 import { stuffs } from '@/components/mothership/tailor';
 import { join } from '@/components/pirates/paint';
+import { wornOn } from '@/components/robots/army-packs';
 import { glassBubble } from '@/components/robots/bubble';
 import { buildCape, type Cape } from '@/components/robots/cape';
 import type { Recipe } from '@/components/robots/head';
@@ -187,7 +188,8 @@ export function bodyOf(b: RobotBuild, env: THREE.Texture | null, fine = true): D
   if (b.back !== 'none' && !isCape(b.back)) {
     const pack = new THREE.Group();
     pack.position.z = behind(d.chest);
-    PACKS[b.back]({ ...site, g: pack }, b.bubble !== 'glass');
+    const worn = wornOn(d.chest, [d.head, ...d.arms.map((arm) => arm.group)]);
+    PACKS[b.back]({ ...site, g: pack }, b.bubble !== 'glass', worn);
     d.chest.add(join(pack));
   }
   if (b.bubble === 'glass') glassBubble({ ...site, g: d.head });

@@ -129,9 +129,9 @@ describe('the robot you build', () => {
 });
 
 describe('the army clothes on offer', () => {
-  it('are eight, in their own colours, and only the shirt has sleeves to roll up', () => {
+  it('are twelve, in their own colours, and only the shirt has sleeves to roll up', () => {
     const army = COATS.map((c) => c.id).filter(isArmy);
-    expect(army).toHaveLength(8);
+    expect(army).toHaveLength(12);
     expect(army.some(isBiker)).toBe(false);
     expect(army.filter(hasSleeves)).toEqual(['army-field']);
     expect(toBuild({ coat: 'army-iron', cut: 'army', cloth: 'khaki' })).toMatchObject({

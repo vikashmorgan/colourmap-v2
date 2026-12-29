@@ -171,6 +171,10 @@ export const COATS = options([
   { id: 'army-orbit', name: 'Pressure suit' },
   { id: 'army-iron', name: 'Plated armour' },
   { id: 'army-redline', name: 'Red line coat' },
+  { id: 'army-sheepskin', name: 'Sheepskin coat' },
+  { id: 'army-bear', name: 'Bear coat' },
+  { id: 'army-wolf', name: 'Wolf coat' },
+  { id: 'army-icebear', name: 'Ice bear jacket' },
 ]);
 /** The Dust Riders' sign, on the back of a biker's jacket. */
 export const SIGNS = options([
@@ -239,6 +243,10 @@ const GEAR = options([
   { id: 'rocket', name: 'Rocket' },
   { id: 'wings', name: 'Wing pack' },
   { id: 'bundle', name: "Traveller's bundle" },
+  { id: 'rucksack', name: 'Leather rucksack' },
+  { id: 'radio', name: 'Field radio' },
+  { id: 'miners', name: "Miner's frame" },
+  { id: 'mapcase', name: 'Map case' },
 ]);
 export const BACKS = options([...GEAR, ...CAPE_KINDS]);
 /** The two places to choose from; a cape and a pack never go together. */
