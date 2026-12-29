@@ -9,7 +9,7 @@
 
 import { TELLER } from './fortune';
 import { MARS_SUN } from './mars-light';
-import { ARENA, RING, ringOf } from './rebel-plan';
+import { ARENA, BIKER_BAR, RING, ringAt, ringOf } from './rebel-plan';
 
 export interface Town {
   x: number;
@@ -175,11 +175,14 @@ export function hallFloor(x: number, z: number): number {
 }
 
 /** What the part of town at a place in its plan is called. */
+/** What you stand before when you can go into the bikers' bar. */
+export const BIKERS_DOOR = 'The bikers’ bar';
 export function partOf(side: TownSide, x: number, z: number): string {
   const near = (a: number, b: number, r: number) => Math.hypot(x - a, z - b) < r;
   if (side === 'rebel') {
     if (near(SHIP_HALL.x, SHIP_HALL.z, 32)) return 'The ship';
     if (near(MARKET.x, MARKET.z, 32)) return 'The market';
+    if (near(...ringAt(BIKER_BAR.rad + 1, BIKER_BAR.deg), 6)) return BIKERS_DOOR;
     if (near(TELLER.x, TELLER.z, 9)) return 'The fortune teller';
     const { r, deg } = ringOf(x, z);
     const off = ((deg - ARENA) * Math.PI) / 180;

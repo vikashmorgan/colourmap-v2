@@ -14,8 +14,8 @@ import { dropPictures, letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
 import { later, Slices } from '@/components/space/slices';
 import { Walker as Feet } from '@/components/space/walker';
+import { shotIn } from '@/lib/art/bar-shots';
 import { atDoor, backFrom, PLANS, type Plan, type RoomId, SIZE } from '@/lib/art/communist-insides';
-import { shotOf } from '@/lib/art/jazz-cellar';
 import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { dropRoll, startRoll } from '@/lib/art/roll';
@@ -351,7 +351,7 @@ export class InsideScene {
     const { plan } = this;
     const tall = this.camera.aspect < 1;
     if (this.looks !== null) {
-      const { shot, k } = shotOf(plan.shots, this.looks);
+      const { shot, k } = shotIn(plan.shots, this.looks);
       return {
         at: new THREE.Vector3(...shot.at).lerp(new THREE.Vector3(...shot.to), k),
         look: new THREE.Vector3(...shot.look),

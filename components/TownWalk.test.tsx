@@ -43,6 +43,7 @@ vi.mock('@/components/neon/scene', () => ({
 }));
 vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 
+import { BIKERS_DOOR } from '@/lib/art/faction-towns';
 import { clearMine, DEFAULT_SMALL } from '@/lib/art/small-robots';
 import TownWalk from './TownWalk';
 
@@ -66,6 +67,15 @@ describe('walking through a town', () => {
     act(() => scene.onStatus({ ready: true, part: 'The market' }));
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByTestId('part').textContent).toBe('The market');
+  });
+
+  it('offers the way into the bikers’ bar only where you stand before it', async () => {
+    const { scene } = await mount();
+    act(() => scene.onStatus({ ready: true, part: 'The arena' }));
+    expect(screen.queryByRole('link', { name: 'Into the bikers’ bar' })).toBeNull();
+    act(() => scene.onStatus({ ready: true, part: BIKERS_DOOR }));
+    const way = screen.getByRole('link', { name: 'Into the bikers’ bar' });
+    expect(way.getAttribute('href')).toBe('/space-robots/biker-bar');
   });
 
   it('rolls, by button and by key, once a press', async () => {

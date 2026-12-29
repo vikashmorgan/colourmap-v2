@@ -48,6 +48,7 @@ import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { SULFUR, type SulfurField, sulfurAt } from '@/lib/art/mars-sulfur';
 import { deckAt } from '@/lib/art/rebel-decks';
+import { BIKER_BAR, inward, ringAt } from '@/lib/art/rebel-plan';
 import { robotById } from '@/lib/art/robots';
 import { startRoll } from '@/lib/art/roll';
 import type { SmallBuild } from '@/lib/art/small-robots';
@@ -206,6 +207,8 @@ export class TownScene {
       helper?: SmallBuild | null;
       /** You rode here: it opens out of blown sand (docs/specs/drive-trails.md). */
       fromTrail?: boolean;
+      /** You come out of the bikers' bar, and stand before it (docs/specs/drive-biker-bar.md). */
+      fromBar?: boolean;
     },
   ) {
     this.side = opts.side;
@@ -234,6 +237,11 @@ export class TownScene {
     loungeFor(this.phone);
     this.light(this.phone);
     this.walker = { ...START[this.side], pos: [...START[this.side].pos] };
+    if (opts.fromBar && this.side === 'rebel') {
+      const { deg, rad } = BIKER_BAR;
+      this.walker = { pos: ringAt(rad - 7, deg), yaw: inward(deg) + Math.PI / 2, speed: 0 };
+      this.opened = OPENING.hold + OPENING.glide;
+    }
     const { x, z, yaw } = TOWNS[this.side].at;
     this.plan.position.set(x, this.floor(x, z), z);
     this.plan.rotation.y = yaw;

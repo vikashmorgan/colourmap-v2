@@ -11,6 +11,9 @@ export const ROAM_HREF = '/space-robots/roam';
 export const CELLAR_HREF = `${MENU_HREF}/jazz-cellar`;
 /** The rooms of the communists (docs/specs/drive-communist-insides.md). */
 export const communeHref = (room: RoomId) => `${MENU_HREF}/commune/${room}`;
+/** The bikers' bar in the wreck of the Rebel town, and back out of it (docs/specs/drive-biker-bar.md). */
+export const BIKER_BAR_HREF = `${MENU_HREF}/biker-bar`;
+export const TOWN_FROM_BAR = '/rebel-town?from=bar';
 /** Straight into the story, without its own first page. */
 export const STORY_HREF = '/story?play=1';
 
@@ -135,6 +138,12 @@ export const PLACES: Place[] = [
     name: 'Launch station',
     line: 'It never flew to Saturn',
     picture: picture('commune-pit'),
+  },
+  {
+    href: BIKER_BAR_HREF,
+    name: 'Bikers’ bar',
+    line: 'In the wreck, a jukebox plays',
+    picture: picture('biker-bar'),
   },
 ];
 

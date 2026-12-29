@@ -6,7 +6,7 @@
  * much bigger.
  */
 
-import type { Shot } from './jazz-cellar';
+import type { Shot } from './bar-shots';
 
 export const SIZE = 1.62;
 export type RoomId = 'hall' | 'works' | 'pit';

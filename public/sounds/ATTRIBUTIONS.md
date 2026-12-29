@@ -134,6 +134,14 @@ Written for the game and played with recorded notes from **tonejs-instruments** 
 - License of the samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - Changes: tuned, bent, layered and mixed into one tune of 86.4 seconds
 
+## Jukebox of the bikers' bar (`bars/juke-1.mp3`, `juke-2.mp3`, `juke-3.mp3`)
+
+Three tunes written for the game and played with recorded notes from **tonejs-instruments** by Nicholaus P. Brosowsky (electric guitar, electric bass, piano, saxophone). Drums, spring echo and the crackle of the old record are made in code.
+
+- Source: https://github.com/nbrosowsky/tonejs-instruments (npm `tonejs-instrument-*-mp3`, retrieved 2026-12-29)
+- License of the samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Changes: tuned, bent, distorted, layered and mixed into tunes of 71, 76 and 35 seconds
+
 ---
 
 ## Licensing policy for new additions
