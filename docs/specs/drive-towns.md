@@ -110,6 +110,8 @@ plum evening sky.
   - Moroccan carpets (`components/space/carpets.ts`; asked 2026-12-27: "the shops, ils ont des tapis. Un peu
     en mode marocain"): four on the floor, laid askew, and one hung by the reactor.
   - You can walk in as far as the reactor. What is on its shelves is drawn only within 70 m.
+- **The bikers' bar**: a piece of the engine room between the arena and the wall, with a sign and bikes before
+  it. You can go in (`drive-biker-bar.md`).
 - **The market** between the square and the bow. Its floor is the ship's cargo hatch, lying where it fell;
   round it a broken ring of shelters roofed in tôle and beige and brown cloth. The square is kept clear for a duel:
   13 m of floor and 22 m round it with nothing taller than 0.8 m (`drive-blade.md`).

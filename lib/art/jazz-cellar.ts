@@ -4,6 +4,7 @@
  * is about 3 m, so all of it stands `SIZE` times as big, and what is walked is in the game's own metres.
  */
 
+import { type Shot, shotIn } from './bar-shots';
 import type { Spot } from './town-walk';
 
 export const SIZE = 1.62;
@@ -90,14 +91,6 @@ export const atStair = ([x, z]: Spot) =>
 
 /* ── Sitting down to listen ───────────────────────────────── */
 
-export interface Shot {
-  at: [number, number, number];
-  look: [number, number, number];
-  fov: number;
-  /** Where it has drifted to at its end. */
-  to: [number, number, number];
-  time: number;
-}
 /** The pictures you see while you listen, one after the other, round and round. */
 export const SHOTS: Shot[] = [
   { at: [0.15, 1.35, -3.5], to: [0.05, 1.45, -4.3], look: [0.1, 2.35, -10], fov: 58, time: 11 },
@@ -107,14 +100,4 @@ export const SHOTS: Shot[] = [
   { at: [2.4, 1.6, 5.4], to: [2.2, 1.5, 4.2], look: [4.4, 1.55, -4], fov: 46, time: 9 },
   { at: [1.35, 1.2, -5.9], to: [1.55, 1.25, -6.1], look: [1.75, 1.75, -8.7], fov: 38, time: 9 },
 ];
-const ALL = SHOTS.reduce((s, v) => s + v.time, 0);
-
-/** Which picture it is after `t` seconds of listening, and how far through it (0 to 1). */
-export function shotAt(t: number): { shot: Shot; nr: number; k: number } {
-  let left = t % ALL;
-  for (const [nr, shot] of SHOTS.entries()) {
-    if (left < shot.time) return { shot, nr, k: left / shot.time };
-    left -= shot.time;
-  }
-  return { shot: SHOTS[0], nr: 0, k: 0 };
-}
+export const shotAt = (t: number) => shotIn(SHOTS, t);

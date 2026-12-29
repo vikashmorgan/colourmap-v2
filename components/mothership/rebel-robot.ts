@@ -833,9 +833,10 @@ export function rebelRobot(
     if (hands)
       close = () =>
         void frameHand(b.arms[i], side, skinned, arms.metal, 0, true).removeFromParent();
+    const salutes = !!choice.flat && side === -1;
     fist = hands
-      ? frameHand(b.arms[i], side, skinned, arms.metal, choice.flat && side === -1 ? 0 : undefined)
-      : gloves(b.arms[i], side, mats, tone ? '#3a2a1e' : look.second, bronze.metal);
+      ? frameHand(b.arms[i], side, skinned, arms.metal, salutes ? 0 : undefined)
+      : gloves(b.arms[i], side, mats, tone ? '#3a2a1e' : look.second, bronze.metal, salutes);
   });
   b.head.position.set(0, 0.8, 0.018);
   const made = choice.own?.head(env, fine) ?? (recipe && robotHead(recipe, env, fine));

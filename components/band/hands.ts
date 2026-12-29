@@ -7,10 +7,9 @@
  */
 
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { V } from '@/components/dali/solids';
+import { body, egg, rod, type Solid, skinOf, V } from '@/components/dali/solids';
 import { mesh } from '@/components/pirates/paint';
-import { bar, type Shop, turned } from '@/components/robots/kit';
+import { type Shop, turned } from '@/components/robots/kit';
 
 /** How far each of a finger's three joints is bent, in radians. */
 export type Curl = [number, number, number];
@@ -22,8 +21,8 @@ export interface HandShape {
 }
 
 const LONG = [0.96, 1.06, 1, 0.8];
-const PARTS = [0.047, 0.034, 0.026];
-export const KNUCKLE = 0.092;
+const PARTS = [0.052, 0.037, 0.027];
+export const KNUCKLE = 0.098;
 
 export class Hand {
   readonly group = new THREE.Group();
@@ -43,23 +42,38 @@ export class Hand {
     const plate = p.worn(look.plate, look.painted);
     const joint = p.worn(look.joint, false, 0.28);
     const tip = p.worn(look.tip ?? look.plate, false, 0.4);
-    const dark = p.worn('#1b1512', false, 0.45);
     const s = { p };
-    mesh(new THREE.SphereGeometry(0.027, p.n(24), p.n(16)), joint, g);
-    const palm = mesh(new RoundedBoxGeometry(0.082, 0.074, 0.028, 4, 0.012), plate, g);
-    palm.position.set(0, 0.052, -0.004);
-    const back = mesh(new RoundedBoxGeometry(0.066, 0.05, 0.014, 3, 0.006), dark, g);
-    back.position.set(0, 0.05, 0.012);
-    // Rods over the back of the hand, one to a finger.
+    mesh(new THREE.SphereGeometry(0.026, p.n(24), p.n(16)), joint, g);
+    // One cast piece: a bone to each finger, narrow at the wrist, and the ball of the thumb.
+    const bones: [Solid, number][] = [0, 1, 2, 3].map((i) => {
+      const x = -side * (1.5 - i) * 0.0218;
+      return [
+        rod([x * 0.45, 0.012, -0.002], [x, KNUCKLE - 0.006, -0.005], 0.0155, 0.0112),
+        i ? 0.007 : 0,
+      ];
+    });
+    const palm = body([
+      ...bones,
+      [egg([-side * 0.026, 0.042, 0.009], [0.017, 0.03, 0.014]), 0.014],
+      [egg([side * 0.024, 0.044, 0.007], [0.013, 0.032, 0.011]), 0.012],
+    ]);
+    const h = p.n(40) > 30 ? 0.003 : 0.0065;
+    mesh(skinOf(palm, [-0.06, -0.012, -0.03], [0.06, 0.12, 0.035], h), plate, g);
+    // Sinews over the back of the hand, one to a finger.
     for (let i = 0; i < 4; i++) {
-      const x = (i - 1.5) * 0.0215;
-      const rod = mesh(new THREE.CapsuleGeometry(0.0032, 0.05, 4, 8), joint, g);
-      rod.position.set(x, 0.054, -0.0205);
+      const x = -side * (1.5 - i) * 0.0218;
+      const from = V(x * 0.4, 0.014, -0.0165);
+      const to = V(x, KNUCKLE - 0.004, -0.0155);
+      const way = to.clone().sub(from);
+      const line = mesh(new THREE.CapsuleGeometry(0.0024, way.length(), 4, 8), joint, g);
+      line.position.copy(from).addScaledVector(way, 0.5);
+      line.quaternion.setFromUnitVectors(V(0, 1, 0), way.normalize());
     }
     const link = (to: THREE.Object3D, long: number, r: number, last: boolean) => {
       const o = new THREE.Group();
       to.add(o);
-      const pin = mesh(new THREE.CylinderGeometry(r * 1.02, r * 1.02, r * 2.1, p.n(18)), joint, o);
+      mesh(new THREE.SphereGeometry(r * 1.06, p.n(18), p.n(12)), joint, o);
+      const pin = mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, r * 2.24, p.n(16)), tip, o);
       pin.rotation.z = Math.PI / 2;
       const tube = new THREE.Group();
       tube.rotation.x = -Math.PI / 2;
@@ -79,7 +93,22 @@ export class Hand {
           tip,
           24,
         );
-      else bar(s, tube, r, r * 0.7, long - r * 0.75, plate, 24);
+      // A finger bone: full near its joint, slim before the next one.
+      else
+        turned(
+          s,
+          tube,
+          [
+            [r * 0.7, r * 0.55],
+            [r * 1.02, r * 1.05],
+            [r * 1.03, long * 0.4],
+            [r * 0.86, long * 0.68],
+            [r * 0.8, long - r * 0.95],
+            [r * 0.62, long - r * 0.7],
+          ],
+          plate,
+          24,
+        );
       return o;
     };
     for (let i = 0; i < 4; i++) {
@@ -100,13 +129,13 @@ export class Hand {
       this.fingers.push(chain);
     }
     const root = new THREE.Group();
-    root.position.set(-side * 0.036, 0.028, 0.002);
+    root.position.set(-side * 0.034, 0.032, 0.008);
     root.rotation.set(0, 0, side * 0.95);
     g.add(root);
     let on: THREE.Object3D = root;
-    [0.044, 0.036, 0.028].forEach((l, j) => {
+    [0.046, 0.038, 0.028].forEach((l, j) => {
       const o = link(on, l, 0.0115 - j * 0.0008, j === 2);
-      if (j) o.position.y = [0.044, 0.036][j - 1];
+      if (j) o.position.y = [0.046, 0.038][j - 1];
       this.thumb.push(o);
       on = o;
     });

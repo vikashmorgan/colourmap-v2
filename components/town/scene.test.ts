@@ -44,6 +44,7 @@ import {
 import { CHAIR, TELLER } from '@/lib/art/fortune';
 import { inPlace, MONKS, PRAYER_PLACES } from '@/lib/art/monks';
 import { HEARTH } from '@/lib/art/outpost';
+import { BIKER_BAR, ringAt } from '@/lib/art/rebel-plan';
 import { DEFAULT_SMALL } from '@/lib/art/small-robots';
 import type { TownMap } from '@/lib/art/town-walk';
 import { TownScene, type TownStatus } from './scene';
@@ -389,6 +390,20 @@ describe('coming in from the trail', () => {
     vi.unstubAllGlobals();
     // It builds a whole town, like live() does, and gets the same time for it.
   }, 120_000);
+});
+
+describe('coming out of the bikers’ bar', () => {
+  it('puts you down a few steps before it, and does not show the whole town first', () => {
+    const canvas = document.createElement('canvas');
+    scene = new TownScene(canvas, { side: 'rebel', autoplay: false, fromBar: true });
+    const bar = ringAt(BIKER_BAR.rad, BIKER_BAR.deg);
+    const { pos } = scene.walker;
+    expect(Math.hypot(pos[0] - bar[0], pos[1] - bar[1])).toBeLessThan(10);
+    scene.frame(1 / 30);
+    const cam = scene.camera.position;
+    const at = inTown(REBEL_TOWN, ...pos);
+    expect(Math.hypot(cam.x - at[0], cam.z - at[1])).toBeLessThan(12);
+  });
 });
 
 describe('the hidden outpost as a place of its own', () => {

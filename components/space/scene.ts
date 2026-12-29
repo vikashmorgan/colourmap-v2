@@ -80,7 +80,8 @@ import {
   wingSlot,
 } from '@/lib/art/space';
 import { SHIELD_MAX, WAVE_KILLS } from '@/lib/art/space-arms';
-import { MOUTH } from '@/lib/art/space-canyon-land';
+import { HALL, MOUTH } from '@/lib/art/space-canyon-land';
+import { DRY, WATER_SHOT, waterShot } from '@/lib/art/space-canyon-shot';
 import { MineSound } from '@/lib/art/space-canyon-sound';
 import {
   DEFAULT_SPACE_DESIGN,
@@ -111,6 +112,7 @@ import {
   RATIO_STEPS,
   startStep,
 } from '@/lib/art/space-quality';
+import { revAt } from '@/lib/art/space-race-launch';
 import {
   type DroneShot,
   droneAt,
@@ -217,6 +219,7 @@ import { SpaceSound } from './sound';
 import { dropPlace } from './spare';
 import { type FarClock, marsClock, spaceClock } from './super-clock';
 import { type SwarmView, swarmView } from './swarm';
+import { WaterTwin } from './water-twin';
 
 export interface SpaceStatus {
   hp: number;
@@ -549,6 +552,8 @@ export class SpaceScene {
   private rallyRide: RallyRide = 'ship';
   private rallyAs: RacerId = 'you';
   private rallyBike: RallyBike | null = null;
+  /** You on the still water of the canyon's yellow hall. */
+  private twin = new WaterTwin();
   private rallyRest = 0;
   /** Leaving your mothership: seconds since the launch tunnel showed (-1 when not), pictures still to
    * draw before it starts, who waits for that, and the gate on your carrier's prow. */
@@ -742,7 +747,7 @@ export class SpaceScene {
     this.boardersPic = boardersView(this.env);
     this.scene.add(this.boardersPic.group);
     this.scene.add(this.trails.group, this.smoke.group, this.debris.mesh, this.streaks.mesh);
-    this.scene.add(this.beams.group, this.shot.group);
+    this.scene.add(this.beams.group, this.shot.group, this.twin.group);
     // The station's repair field: a slow warm glow you can find from afar.
     this.repairGlow = glowSprite('#ffb070', REPAIR_RADIUS * 2.2, 0.16);
     this.repairGlow.position.set(...REPAIR_AT);
@@ -2126,15 +2131,34 @@ export class SpaceScene {
       dt,
       camera: this.camera,
     });
-    this.canyonView?.update(on('canyon'), this.t, dt, tall, this.camera);
+    const plume = this.onBike() ? (this.rallyBike?.plume ?? null) : null;
+    const own = { plume, film: film.on };
+    this.canyonView?.update(on('canyon'), this.t, dt, tall, this.camera, own);
     // After it: the wind is one, and blows where you race.
-    this.rallyView?.update(on('rally'), this.t, dt, tall, this.camera);
+    this.rallyView?.update(on('rally'), this.t, dt, tall, this.camera, own);
+    // The fire of the start: a thump on each number, and at the go the view is thrown back.
+    const off = this.canyonView?.launched ?? this.rallyView?.launched;
+    if (!off) return;
+    this.onEvent({ type: 'rally', what: off === 'go' ? 'wall' : 'blast', text: null });
+    this.shake = Math.max(this.shake, off === 'go' ? 1 : 0.3);
+    if (off === 'go') this.warpKick = Math.max(this.warpKick, 0.7);
+  }
+
+  /** You, upside down in the still water while you ride over it. */
+  private reflect(biking: boolean) {
+    const s = this.rally?.track.id === 'canyon' ? this.canyonView?.along : null;
+    const near = s != null && s > HALL.from - 300 && s < HALL.to + 30;
+    const you = biking ? this.rallyBike?.group : this.views.get(playerOf(this.battle).id)?.group;
+    // Made ready before you reach it, so that nothing stops there.
+    if (near && you && this.twin.ready(you)) this.renderer.compile(this.twin.group, this.camera);
+    this.twin.update(near && you && this.overWater() > 0 ? you : null, this.t);
   }
 
   private draw(dt: number) {
     const b = this.battle;
     // While you race, the fight waits out of sight, and your ship too when you ride the bike.
     const biking = this.onBike();
+    if (this.rallyBike) this.rallyBike.rev = this.rally ? revAt(this.rally, !!this.film) : 0;
     const flying = biking ? [] : this.rally ? [playerOf(b)] : b.crafts;
     this.rallyBike?.update(
       biking && this.rally ? yourRacer(this.rally) : null,
@@ -2150,6 +2174,7 @@ export class SpaceScene {
       else v.group.visible = false;
       v.damage(1 - c.hp / c.maxHp);
     }
+    this.reflect(biking);
     b.motherships.forEach((m, i) => {
       this.motherships[i].visible = m.hp > 0;
       // The pirates' main ship also shows the guns and towers it has lost.
@@ -2353,6 +2378,12 @@ export class SpaceScene {
     return !!this.rally && this.rallyRide !== 'ship';
   }
 
+  /** How far you are out over the still water of the canyon's yellow hall, 0 to 1. */
+  private overWater(): number {
+    const s = this.rally?.track.id === 'canyon' ? this.canyonView?.along : null;
+    return s == null ? 0 : waterShot(s);
+  }
+
   private target(): { pos: THREE.Vector3; look: THREE.Vector3 } {
     const you = playerOf(this.battle);
     const f = new THREE.Vector3(...forwardOf(you.yaw, you.pitch));
@@ -2365,6 +2396,8 @@ export class SpaceScene {
     const c = this.onBike() ? BIKE_CHASE[this.view] : this.view === 'far' ? FAR : CHASE;
     const right = new THREE.Vector3(-Math.cos(you.yaw), 0, Math.sin(you.yaw));
     const wide = arrivalWide(this.cameOut);
+    // Over the still water it falls back, low, and looks up at the crystals.
+    const low = this.overWater();
     return {
       pos: p
         .clone()
@@ -2375,12 +2408,19 @@ export class SpaceScene {
             SPRING.boostBack * this.boostEase +
             SPRING.driveBack * this.driveEase +
             SPRING.waveBack * this.waveEase +
-            ARRIVAL_BACK * wide
+            ARRIVAL_BACK * wide +
+            WATER_SHOT.back * low
           ),
         )
-        .addScaledVector(up, c.up + SPRING.waveUp * this.waveEase + ARRIVAL_UP * wide)
-        .addScaledVector(right, this.swing),
-      look: p.clone().addScaledVector(f, c.ahead),
+        .addScaledVector(
+          up,
+          c.up + SPRING.waveUp * this.waveEase + ARRIVAL_UP * wide + WATER_SHOT.up * low,
+        )
+        .addScaledVector(right, this.swing + WATER_SHOT.side * low),
+      look: p
+        .clone()
+        .addScaledVector(f, c.ahead)
+        .addScaledVector(up, WATER_SHOT.lift * low),
     };
   }
 
@@ -2408,7 +2448,9 @@ export class SpaceScene {
     this.camera.fov =
       fovFor(this.width, this.height) +
       28 * this.warpKick ** 2 +
-      (this.view === 'cockpit' ? 0 : SPRING.boostFov * this.boostEase) +
+      (this.view === 'cockpit'
+        ? 0
+        : SPRING.boostFov * this.boostEase + WATER_SHOT.fov * this.overWater()) +
       SPRING.driveFov * this.driveEase;
     this.camera.updateProjectionMatrix();
     if (this.cameOut >= 0 && this.tunnelAt < 0) {
@@ -2428,6 +2470,8 @@ export class SpaceScene {
     this.camLook.lerp(look, Math.min(1, k * 1.5));
     this.camera.position.copy(this.camPos);
     this.camera.position.set(...holdOff(this.place, this.camPos.toArray(), SAND_CLEAR));
+    if (this.overWater() > 0)
+      this.camera.position.y = Math.max(this.camera.position.y, MARS_GROUND + DRY);
     if (this.shake > 0) {
       const a = SPRING.shake * this.shake ** 2;
       this.camera.position.add(
@@ -2613,6 +2657,7 @@ export class SpaceScene {
     this.scene.traverse(drop);
     this.tunnel.scene.traverse(drop);
     this.rallyBike?.dispose();
+    this.twin.dispose();
     this.mirrors.dispose();
     this.glow.dispose();
     letGo(this.renderer);

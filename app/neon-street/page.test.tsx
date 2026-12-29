@@ -2,8 +2,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/TownWalk', () => ({
-  default: ({ side, fromCellar }: { side: string; fromCellar: boolean }) => (
-    <div data-testid="town">{`${side} ${fromCellar}`}</div>
+  default: ({ side, outOf }: { side: string; outOf?: string }) => (
+    <div data-testid="town">{`${side} ${outOf}`}</div>
   ),
 }));
 
@@ -15,11 +15,16 @@ const open = async (q: { from?: string }) =>
 
 it('opens the neon street', async () => {
   await open({});
-  expect(screen.getByTestId('town').textContent).toBe('neon false');
+  expect(screen.getByTestId('town').textContent).toBe('neon undefined');
   expect(metadata.title).toBe('Neon Street');
 });
 
-it('knows when you come up from the cellar', async () => {
-  await open({ from: 'cellar' });
-  expect(screen.getByTestId('town').textContent).toBe('neon true');
+it.each(['cellar', 'restaurant'])('knows when you come out of the %s', async (from) => {
+  await open({ from });
+  expect(screen.getByTestId('town').textContent).toBe(`neon ${from}`);
+});
+
+it('starts at the beginning for a door it does not know', async () => {
+  await open({ from: 'toString' });
+  expect(screen.getByTestId('town').textContent).toBe('neon undefined');
 });

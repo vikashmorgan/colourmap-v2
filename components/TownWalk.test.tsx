@@ -8,7 +8,7 @@ class FakeScene {
   side: string;
   who: string;
   pad = { x: 0, y: 0, run: false };
-  onStatus: (s: TownStatus) => void = () => {};
+  onStatus: (s: TownStatus & { door?: string }) => void = () => {};
   turned: [number, number][] = [];
   disposed = false;
   resize = vi.fn();
@@ -43,6 +43,7 @@ vi.mock('@/components/neon/scene', () => ({
 }));
 vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 
+import { BIKERS_DOOR } from '@/lib/art/faction-towns';
 import { clearMine, DEFAULT_SMALL } from '@/lib/art/small-robots';
 import TownWalk from './TownWalk';
 
@@ -66,6 +67,15 @@ describe('walking through a town', () => {
     act(() => scene.onStatus({ ready: true, part: 'The market' }));
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByTestId('part').textContent).toBe('The market');
+  });
+
+  it('offers the way into the bikers’ bar only where you stand before it', async () => {
+    const { scene } = await mount();
+    act(() => scene.onStatus({ ready: true, part: 'The arena' }));
+    expect(screen.queryByRole('link', { name: 'Into the bikers’ bar' })).toBeNull();
+    act(() => scene.onStatus({ ready: true, part: BIKERS_DOOR }));
+    const way = screen.getByRole('link', { name: 'Into the bikers’ bar' });
+    expect(way.getAttribute('href')).toBe('/space-robots/biker-bar');
   });
 
   it('rolls, by button and by key, once a press', async () => {
@@ -125,6 +135,24 @@ describe('walking through a town', () => {
     act(() => scene.onStatus({ ready: true, part: 'The saxophone' }));
     expect(screen.getByTestId('part').textContent).toBe('The saxophone');
     expect(screen.queryByRole('link', { name: 'Build a robot' })).toBeNull();
+  });
+
+  it('goes down to the jazz cellar, but only from its arch', async () => {
+    const { scene } = await mount('neon');
+    const link = () => screen.queryByRole('link', { name: 'Down to the jazz cellar' });
+    act(() => scene.onStatus({ ready: true, part: 'The jazz court' }));
+    expect(link()).toBeNull();
+    act(() => scene.onStatus({ ready: true, part: 'The jazz court', door: 'cellar' }));
+    expect(link()?.getAttribute('href')).toBe('/space-robots/jazz-cellar');
+  });
+
+  it('goes into the restaurant of the neon street, but only from its door', async () => {
+    const { scene } = await mount('neon');
+    const link = () => screen.queryByRole('link', { name: 'Into the restaurant' });
+    act(() => scene.onStatus({ ready: true, part: 'The hotel' }));
+    expect(link()).toBeNull();
+    act(() => scene.onStatus({ ready: true, part: 'The hotel', door: 'restaurant' }));
+    expect(link()?.getAttribute('href')).toBe('/space-robots/mafia-restaurant');
   });
 
   it('leads from the Rebel town, and only from there, to the robot builder', async () => {

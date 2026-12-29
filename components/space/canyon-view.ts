@@ -24,6 +24,7 @@ import { type Racer, type Rally, yourRacer } from '@/lib/art/space-rally';
 import type { FireSound } from '@/lib/art/space-rally-fire';
 import { type CableView, cableView } from './canyon-cable';
 import { capsulesView } from './canyon-capsules';
+import { type CartsView, cartsView } from './canyon-carts';
 import { CanyonCast } from './canyon-cast';
 import { communeView } from './canyon-commune';
 import { type CrowdView, crowdView, TALL, watchers } from './canyon-crowd';
@@ -56,7 +57,7 @@ import { wreckView } from './canyon-wreck';
 import { AIR, inAir } from './mars-air';
 import { type ArmyView, armyView } from './race-army';
 import { type FansView, fansView } from './race-fans';
-import { DUST, RacePack } from './race-pack';
+import { DUST, type Own, RacePack } from './race-pack';
 import { later } from './slices';
 
 const smooth = (a: number, b: number, v: number) => {
@@ -91,6 +92,7 @@ export class CanyonView {
   private lamps: LampsView | null = null;
   private veins: VeinsView | null = null;
   private miners: MinersView | null = null;
+  private carts: CartsView | null = null;
   private pack: RacePack | null = null;
   private dust: DustView | null = null;
   private gale: GaleView | null = null;
@@ -180,8 +182,13 @@ export class CanyonView {
     lot(passageView);
     lot(capsulesView);
     lot(() => {
+      this.carts = cartsView();
+      return this.carts.group;
+    });
+    lot(() => {
       this.walkers = walkers();
-      const crowd = crowdView([...watchers(), ...this.walkers.people], phone);
+      const pushers = this.carts?.people ?? [];
+      const crowd = crowdView([...watchers(), ...this.walkers.people, ...pushers], phone);
       loadFolk()
         .then((shapes) => {
           crowd.dress(shapes);
@@ -243,7 +250,14 @@ export class CanyonView {
   };
 
   /** `rally` is the race you are in when it is this one. */
-  update(rally: Rally | null, t: number, dt: number, tall: number, camera: THREE.Camera) {
+  update(
+    rally: Rally | null,
+    t: number,
+    dt: number,
+    tall: number,
+    camera: THREE.Camera,
+    own?: Own,
+  ) {
     const { canyon, cave } = downIn(camera.position);
     AIR.uCanyon.value = canyon * (1 - 0.5 * smooth(0, 160, cave));
     const { s } = onCanyon(camera.position.x, camera.position.z);
@@ -254,7 +268,8 @@ export class CanyonView {
       m.visible = canyon > 0.3 && s > MIRROR.from - 170 && s < MIRROR.to - 45;
     this.mine?.update(rally && rally.phase === 'race' ? yourRacer(rally).next : -1);
     const you = rally ? yourRacer(rally) : null;
-    const place = you ? onCanyon(you.pos[0], you.pos[2]).s : s;
+    const spot = you ? onCanyon(you.pos[0], you.pos[2]) : null;
+    const place = spot ? spot.s : s;
     this.along = canyon > 0.3 ? place : null;
     this.shine(you, canyon, s, place, camera);
     if (this.dark > 0) this.deep?.update(t, dt, you ? place : null);
@@ -274,13 +289,19 @@ export class CanyonView {
     this.blow(you, canyon, s, dt);
     this.cable?.update(dt, you ? place : null);
     this.walkers?.update(dt, you?.pos ?? null);
+    this.carts?.update(dt, spot, s);
     this.crowd?.update(camera);
     this.miners?.update(t, dt, you ? place : null, s);
-    this.pack?.update(rally, t, dt, tall);
+    this.pack?.update(rally, t, dt, tall, own);
     if (you) this.you.set(...you.pos);
     else this.you.copy(camera.position);
     this.cast?.update(t, camera.position, this.you);
     if (canyon > 0) this.band?.step([this.you.x, this.you.z], dt);
+  }
+
+  /** What goes off at the start this step (race-launch.ts). */
+  get launched() {
+    return this.pack?.launch.heard ?? null;
   }
 
   /** The storm of the last lap: down in the canyon, less where there is a roof over you. */

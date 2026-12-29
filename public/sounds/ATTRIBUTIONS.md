@@ -134,6 +134,36 @@ Written for the game and played with recorded notes from **tonejs-instruments** 
 - License of the samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - Changes: tuned, bent, layered and mixed into one tune of 86.4 seconds
 
+## Jukebox of the bikers' bar (`bars/juke-1.mp3`, `juke-2.mp3`, `juke-3.mp3`)
+
+Three tunes written for the game and played with recorded notes from **tonejs-instruments** by Nicholaus P. Brosowsky (electric guitar, electric bass, piano, saxophone). Drums, spring echo and the crackle of the old record are made in code.
+
+- Source: https://github.com/nbrosowsky/tonejs-instruments (npm `tonejs-instrument-*-mp3`, retrieved 2026-12-29)
+- License of the samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Changes: tuned, bent, distorted, layered and mixed into tunes of 71, 76 and 35 seconds
+
+---
+
+## The communists' hymn (`insides/hymn.mp3`)
+
+Our own melody and words, sung and played by the project's script on 2026-12-29.
+
+- **Choir:** voices made from festvox-ru, Copyright (c) 2005 Nickolay V. Shmyrev. All rights reserved. Modified. BSD-like licence, whole notice in `insides/hymn-voices-licence.txt`; it must stay with the file.
+- **Instruments:** MuseScore General SoundFont, Copyright (c) 2018-2021 S. Christian Collins; based on Fluid (R3) GM, Copyright (c) 2000-2002, 2008 Frank Wen, and Fluid (R3) Mono GM, Copyright (c) 2014-2017 Michael Cowgill. MIT License, whole notice in `insides/hymn-instruments-licence.txt`. Marching drums CC0.
+- **Commercial use and redistribution:** allowed, with the notices.
+
+The signals of the launch station are made in the browser (`lib/art/station-signals.ts`), from no recording.
+
+---
+
+## Kitchen waltz of the mafia restaurant (`bars/kitchen-waltz.mp3`)
+
+A tune of our own, written for the game and played with recorded notes from **tonejs-instruments** by Nicholaus P. Brosowsky (acoustic guitar, harmonium, contrabass). The mandolin is the guitar in quick double strokes, the accordion the harmonium. The hiss, the room and the old radio are made in code.
+
+- Source: https://github.com/nbrosowsky/tonejs-instruments (npm `tonejs-instrument-*-mp3`, retrieved 2026-12-29)
+- License of the samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Changes: tuned, layered, filtered and mixed into one tune of 94.4 seconds
+
 ---
 
 ## Licensing policy for new additions

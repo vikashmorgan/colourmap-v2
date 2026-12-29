@@ -94,6 +94,24 @@ describe('the music of the cellar', () => {
     expect(f.ctx.close).toHaveBeenCalledOnce();
   });
 
+  it('plays another tune in another room, as loud as that one is', async () => {
+    const f = fake();
+    const get = vi.fn(async () => new ArrayBuffer(1));
+    const other = { file: '/other.mp3', lead: 1, loop: 20, loud: 0.1 };
+    const m = new CellarMusic(
+      () => 0,
+      () => f.ctx as unknown as AudioContext,
+      get,
+      other,
+    );
+    m.start();
+    await settle();
+    expect(get).toHaveBeenCalledWith('/other.mp3');
+    expect(f.source).toMatchObject({ loopStart: 1, loopEnd: 21 });
+    m.hear(1);
+    expect(f.gain.setTargetAtTime.mock.calls.at(-1)?.[0]).toBeCloseTo(0.1);
+  });
+
   it('does not begin once you have left', async () => {
     const f = fake();
     const { m } = make(f);

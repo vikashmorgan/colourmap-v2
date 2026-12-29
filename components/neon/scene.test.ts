@@ -28,7 +28,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 import * as THREE from 'three';
 import type { Helper } from '@/components/small-robots/helper';
 import { AIR } from '@/components/space/mars-air';
-import { NEON_START } from '@/lib/art/neon-people';
+import { NEON_START, OUT_OF } from '@/lib/art/neon-people';
 import { NEON_STREET } from '@/lib/art/neon-street';
 import { DEFAULT_SMALL } from '@/lib/art/small-robots';
 import { soulAt } from '@/lib/art/town-people';
@@ -169,14 +169,41 @@ describe('the neon street', () => {
     expect(bodies()).toBe(n);
   });
 
+  it('says so when you come to the arch, though the court is the same part of the street', () => {
+    const was = scene.walker.pos;
+    scene.walker.pos = [20, 0];
+    run(0.1);
+    expect(told.at(-1)?.part).toBe('The jazz court');
+    expect(told.at(-1)?.door).toBeUndefined();
+    scene.walker.pos = [30, 0];
+    run(0.1);
+    expect(told.at(-1)).toMatchObject({ part: 'The jazz court', door: 'cellar' });
+    scene.walker.pos = was;
+    run(0.1);
+  });
+
+  it('says so when you come to the restaurant, and when you leave its door', () => {
+    const was = scene.walker.pos;
+    const map = scene.map as NonNullable<typeof scene.map>;
+    expect(map.free(6, 94)).toBe(true);
+    scene.walker.pos = [6, 94];
+    run(0.1);
+    expect(told.at(-1)).toMatchObject({ part: 'The hotel', door: 'restaurant' });
+    scene.walker.pos = [...OUT_OF.restaurant.pos];
+    run(0.1);
+    expect(told.at(-1)?.door).toBeUndefined();
+    scene.walker.pos = was;
+    run(0.1);
+  });
+
   it('has you before the arch, facing the street, when you come up from the cellar', () => {
     const up = new NeonScene(document.createElement('canvas'), {
       who: 'yellow',
       cape: 'none',
-      fromCellar: true,
+      outOf: 'cellar',
       autoplay: false,
     });
-    expect(up.status().part).toBe('The jazz court');
+    expect(up.status()).toMatchObject({ part: 'The jazz court', door: 'cellar' });
     // The camera is at your shoulder from the start, between you and the arch.
     expect(up.camera.position.x).toBeGreaterThan(up.walker.pos[0] + NEON_STREET.x);
     expect(up.camera.position.x).toBeLessThan(up.walker.pos[0] + NEON_STREET.x + 9);

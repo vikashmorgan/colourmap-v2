@@ -18,18 +18,19 @@ import {
 import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
-import type { NeonScene } from '@/components/neon/scene';
+import type { NeonScene, StreetStatus } from '@/components/neon/scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { CapePick, loadMainCape } from '@/components/space/CapePick';
 import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
 import { painted } from '@/components/space/first-picture';
 import type { TownScene, TownStatus } from '@/components/town/scene';
-import { TOWNS, type TownSide } from '@/lib/art/faction-towns';
+import WaitLink from '@/components/WaitLink';
+import { BIKERS_DOOR, TOWNS, type TownSide } from '@/lib/art/faction-towns';
 import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
-import { NEON_PLACE } from '@/lib/art/neon-people';
+import { NEON_PLACE, type StreetDoor } from '@/lib/art/neon-people';
 import { helperNow } from '@/lib/art/small-robots';
-import { ROAM_HREF } from '@/lib/art/space-robots';
+import { BIKER_BAR_HREF, CELLAR_HREF, RESTAURANT_HREF, ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
 
@@ -47,6 +48,11 @@ const pill = {
   textDecoration: 'none',
 } as const;
 const PLACES = { ...TOWNS, neon: NEON_PLACE };
+/** The doors of the neon street that are open, and what is said at them. */
+const DOORS: Partial<Record<StreetDoor, { href: string; line: string }>> = {
+  cellar: { href: CELLAR_HREF, line: 'Down to the jazz cellar' },
+  restaurant: { href: RESTAURANT_HREF, line: 'Into the restaurant' },
+};
 const STILL = { x: 0, y: 0, run: false };
 
 interface Hold {
@@ -71,13 +77,16 @@ const SAID: CSSProperties = {
 export default function TownWalk({
   side,
   fromTrail = false,
-  fromCellar = false,
+  fromBar = false,
+  outOf,
 }: {
   side: TownSide | 'neon';
   /** You rode here: it opens out of the sand that closed over the trail (docs/specs/drive-trails.md). */
   fromTrail?: boolean;
-  /** You come up into the neon street from its jazz cellar. */
-  fromCellar?: boolean;
+  /** You come out of the bikers' bar (docs/specs/drive-biker-bar.md). */
+  fromBar?: boolean;
+  /** You come out into the neon street by one of its doors. */
+  outOf?: StreetDoor;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<TownScene | NeonScene | null>(null);
@@ -86,7 +95,10 @@ export default function TownWalk({
     const scene = sceneRef.current;
     if (scene && 'sit' in scene) scene.sit();
   }, []);
-  const [status, setStatus] = useState<TownStatus>({ ready: false, part: '' });
+  const [status, setStatus] = useState<TownStatus & Pick<StreetStatus, 'door'>>({
+    ready: false,
+    part: '',
+  });
   const [who, setWho] = useState<MainCharacter>('yellow');
   const [cape, setCape] = useState<MainCape>('none');
   const [failed, setFailed] = useState(false);
@@ -130,7 +142,7 @@ export default function TownWalk({
             who: loadMainCharacter(),
             cape: loadMainCape(),
             helper: helperNow(),
-            fromCellar,
+            outOf,
           });
       }
       const { TownScene } = await import('@/components/town/scene');
@@ -141,6 +153,7 @@ export default function TownWalk({
           cape: loadMainCape(),
           helper: helperNow(),
           fromTrail,
+          fromBar,
         });
     };
     Promise.all([open(), meetRobot()])
@@ -166,7 +179,7 @@ export default function TownWalk({
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [side, fromTrail, fromCellar, sitDown]);
+  }, [side, fromTrail, fromBar, outOf, sitDown]);
 
   // The thumb stick: put a thumb down anywhere low on the left and roll it.
   const stickRef = useRef<Hold | null>(null);
@@ -209,6 +222,7 @@ export default function TownWalk({
   };
 
   const teller = status.teller;
+  const door = status.ready && status.door ? DOORS[status.door] : undefined;
   const knob = stick ?? { dx: 0, dy: 0 };
   return (
     <div
@@ -365,6 +379,23 @@ export default function TownWalk({
           {teller.reads ? 'Get up' : 'Read my future'}
         </button>
       )}
+      {door && (
+        <WaitLink
+          href={door.href}
+          line={door.line}
+          style={{
+            ...pill,
+            position: 'absolute',
+            right: 24,
+            bottom: 'calc(136px + env(safe-area-inset-bottom))',
+            zIndex: 1,
+            fontSize: 16,
+            padding: '12px 20px',
+          }}
+        >
+          {door.line}
+        </WaitLink>
+      )}
       {status.ready && !teller?.reads && (
         <button
           type="button"
@@ -382,6 +413,20 @@ export default function TownWalk({
         >
           Roll
         </button>
+      )}
+      {status.part === BIKERS_DOOR && (
+        <WaitLink
+          href={BIKER_BAR_HREF}
+          line="Into the bikers’ bar"
+          style={{
+            ...pill,
+            position: 'absolute',
+            right: 16,
+            bottom: 'calc(136px + env(safe-area-inset-bottom))',
+          }}
+        >
+          Into the bikers’ bar
+        </WaitLink>
       )}
       {!teller?.reads && <KeyLine game="town" />}
       <div

@@ -23,7 +23,7 @@ Vikash, 2026-12-29:
 1. The atom, "Down to the jazz cellar". Then the whole room from under the crown of the vault, and the camera comes down to your shoulder.
 2. You walk, run and roll between the tables as everywhere else on foot. You cannot walk onto the stage, behind the bar or through a table. The camera never leaves the room.
 3. **Listen to the band** (button, Enter or Space): you stop, and see the band as in a film, six slow pictures one after the other. **Get up** lets you walk on.
-4. At the foot of the iron stair the button becomes **Up the stairs**. It leads to the places you can roam, and to the neon street once that is there.
+4. At the foot of the iron stair the button becomes **Up the stairs**. It leads up to the jazz court of the neon street (`drive-neon-street.md`), before its arch.
 
 ## The music
 
@@ -36,7 +36,7 @@ Vikash, 2026-12-29:
 
 - Page `/space-robots/jazz-cellar`, and a picture under "Free roam".
 - `lib/art/jazz-cellar.ts`: where everything stands, where you can walk, the pictures while you listen. `lib/art/cellar-band.ts`: the notes. Both without three.js.
-- `components/jazz/`: `scene.ts` puts it together; `cellar.ts` is the room, `furniture.ts`, `neon.ts`, `photos.ts`, `skins.ts` what it is made of, `folk.ts` and `cellar-folk.ts` the guests, `cellar-band.ts` the stage, `music.ts` the sound.
+- `components/jazz/`: `scene.ts` puts it together on `bar-scene.ts`, which it shares with the bikers' bar (`drive-biker-bar.md`); `cellar.ts` is the room, `furniture.ts`, `neon.ts`, `photos.ts`, `skins.ts` what it is made of, `folk.ts` and `cellar-folk.ts` the guests, `cellar-band.ts` the stage, `music.ts` the sound.
 - Drawn in metres for robots of 1.8 m and shown 1.62 times as big, because everybody in the game is about 3 m.
 - The lamps hang still: shadows are made once, and none on a phone. Fewer lamps and guests there (five instead of twelve). Metal and glass throw back the room itself.
 - Under 1,200,000 triangles on the phone setting, about 2,000,000 on a computer. Not measured on a real phone.
@@ -44,5 +44,4 @@ Vikash, 2026-12-29:
 ## Not yet
 
 - The roof bar and the miners' bar: pictures only.
-- Its door on the neon street.
 - Talking to anybody.

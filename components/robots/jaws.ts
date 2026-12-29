@@ -1,6 +1,7 @@
 /** Mouths and chins (docs/specs/drive-robot-heads.md), on whatever skull they are given. */
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { type Solid, skinOf, V } from '@/components/dali/solids';
 import { box, mesh } from '@/components/pirates/paint';
 import {
@@ -295,6 +296,26 @@ const teeth: Jaw = (s, on, y) => {
       block(o, (i - 2) * 0.0166, q * 0.0066, 0.0152, 0.0118, s.p.worn('#cdbf9f', s.t.painted));
 };
 
+/** The same two rows in solid gold, wider, each tooth a small ingot: he paid for all of them. */
+const gold: Jaw = (s, on, y) => {
+  const { p } = s;
+  const metal = p.worn('#e0a23a', false, 0.2);
+  const dark = p.metal('#0d0907', 0.4, 0.6);
+  for (let i = -3; i <= 2; i++)
+    for (const q of [-1, 1]) {
+      const x = (i + 0.5) * 0.0158;
+      const h = y + q * 0.0077;
+      const z = ahead(on, x, h);
+      // Turned with the skin it stands in.
+      const side = ahead(on, x - 0.006, h) - ahead(on, x + 0.006, h);
+      const o = hang(s.g, V(x, h, z - 0.0055), V(side / 0.012, 0, 1));
+      const tooth = new RoundedBoxGeometry(0.0149, 0.0144, 0.013, p.fine ? 3 : 1, 0.0032);
+      mesh(tooth, metal, o);
+      const gum = mesh(new THREE.BoxGeometry(0.0168, 0.017, 0.004), dark, o);
+      gum.position.z = -0.006;
+    }
+};
+
 /** Four upright openings, like the front of an old lorry. */
 const vents: Jaw = () => {};
 
@@ -362,6 +383,7 @@ const bumper: Jaw = (s, on, y) => {
 export const JAW_WINS: Partial<Record<JawKind, (y: number) => Window>> = {
   voice: slot(0.04, 0.0145, 0.008),
   teeth: slot(0.043, 0.0135, 0.006),
+  gold: slot(0.05, 0.0175, 0.008),
   shutter: slot(0.041, 0.0205, 0.008),
   vents: (y) => {
     const one = slot(0.0052, 0.02, 0.005)(y);
@@ -380,6 +402,7 @@ export const JAWS = {
   patch,
   voice,
   teeth,
+  gold,
   vents,
   shutter,
   radio,

@@ -77,6 +77,8 @@ export interface BikeView {
   /** Where its lamp is, and the colour of its lights. */
   eye: THREE.Vector3;
   light: string;
+  /** The mouths its fire leaves by. */
+  jets: readonly Jet[];
   /** Hangs somebody on it, astride: hands on the bars, feet on the pegs. */
   seat(body: Dressed): void;
   update(p: BikePose): void;
@@ -714,6 +716,7 @@ export function finish(m: Stuff, made: Made): BikeView {
     group,
     eye: made.lamps[0]?.at ?? V(0, 0.8, 1),
     light: m.light,
+    jets: made.jets,
     seat(body) {
       rider = body;
       body.root.scale.multiplyScalar(TALL);

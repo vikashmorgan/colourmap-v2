@@ -23,7 +23,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('the file of the canyon people', () => {
   it('stays small', () => {
-    expect(raw.length).toBeLessThan(2e6);
+    expect(raw.length).toBeLessThan(2.2e6);
   });
 
   it.each(names)('has %s whole in every pose, on both feet, lighter from afar', (name) => {

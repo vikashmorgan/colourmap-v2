@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import TownWalk from '@/components/TownWalk';
+import { doorNamed } from '@/lib/art/neon-people';
 
 /** The neon street of the main city on Mars, to walk through (docs/specs/drive-neon-street.md). */
 export const metadata: Metadata = {
@@ -13,5 +14,5 @@ export default async function NeonStreetPage({
 }: {
   searchParams: Promise<{ from?: string }>;
 }) {
-  return <TownWalk side="neon" fromCellar={(await searchParams).from === 'cellar'} />;
+  return <TownWalk side="neon" outOf={doorNamed((await searchParams).from)} />;
 }

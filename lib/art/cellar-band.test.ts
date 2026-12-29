@@ -24,6 +24,23 @@ describe('the band of the cellar', () => {
     expect(bandAt(28.9).delta.fret).not.toBe(bandAt(30.8).delta.fret);
   });
 
+  it('takes the horn from his mouth while the others play, and is back in time', () => {
+    expect(bandAt(5).solace.rest).toBe(0);
+    expect(bandAt(40).solace.rest).toBe(1);
+    const back = Array.from({ length: 300 }, (_, i) => 50 + i * 0.05);
+    for (const t of back)
+      if ((bandAt(t).solace.level ?? 0) > 0) expect(bandAt(t).solace.rest).toBe(0);
+  });
+
+  it('throws the arm up before a long note, and strikes with it down', () => {
+    const all = Array.from({ length: 1440 }, (_, i) => bandAt(43 + i * 0.01).afro);
+    expect(Math.max(...all.map((h) => h.swing ?? 0))).toBe(1);
+    all.forEach((h, i) => {
+      // Never far from one hundredth of a second to the next.
+      if (i) expect(Math.abs((h.swing ?? 0) - (all[i - 1].swing ?? 0))).toBeLessThan(0.12);
+    });
+  });
+
   it('goes round without a jump, also from before its beginning', () => {
     const { t: _a, ...a } = bandAt(5).solace;
     const { t: _b, ...b } = bandAt(5 + TUNE.loop).solace;

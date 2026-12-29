@@ -1,14 +1,17 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   CHAINS,
-  FROM_CELLAR,
+  doorAt,
+  doorNamed,
   NEON_START,
+  OUT_OF,
   partOfStreet,
   REACH,
   shut,
+  streetFrom,
   streetfolk,
 } from './neon-people';
-import { ENDS, HUNG, TOWER_FOOT } from './neon-street';
+import { ENDS, FRONTS, HUNG, TOWER_FOOT } from './neon-street';
 import { type Soul, soulAt } from './town-people';
 import { stepWalker, TownMap } from './town-walk';
 
@@ -25,10 +28,28 @@ describe('where you can walk', () => {
     expect(NEON_START.yaw).toBe(0);
   });
 
-  it('lets you come up from the cellar with your back to its arch', () => {
-    expect(partOfStreet(...FROM_CELLAR.pos)).toBe('The jazz court');
-    expect(map.free(...FROM_CELLAR.pos)).toBe(true);
-    expect(Math.sin(FROM_CELLAR.yaw)).toBe(-1);
+  it('lets you come out of each door with your back to it', () => {
+    for (const door of ['cellar', 'restaurant'] as const) {
+      const { pos, yaw } = OUT_OF[door];
+      expect(map.free(...pos)).toBe(true);
+      expect(Math.sin(yaw)).toBe(-1);
+      expect(doorNamed(new URL(streetFrom(door), 'http://x').searchParams.get('from') ?? '')).toBe(
+        door,
+      );
+    }
+    expect(partOfStreet(...OUT_OF.cellar.pos)).toBe('The jazz court');
+  });
+
+  it('has the restaurant door in the middle of its own house, and no door elsewhere', () => {
+    const house = FRONTS.filter((f) => f.restaurant);
+    expect(house).toHaveLength(1);
+    expect(OUT_OF.restaurant.pos[1]).toBe((house[0].z0 + house[0].z1) / 2);
+    expect(doorAt([6, 94])).toBe('restaurant');
+    expect(doorAt([30, 0])).toBe('cellar');
+    for (const pos of [NEON_START.pos, [-5, 94], [5.5, 84], [20, 0]] as const)
+      expect(doorAt([...pos])).toBeUndefined();
+    expect(doorNamed()).toBeUndefined();
+    expect(doorNamed('hotel')).toBeUndefined();
   });
 
   it('is the street and the court, not the houses, nor past the chains', () => {

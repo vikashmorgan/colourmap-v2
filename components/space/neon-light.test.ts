@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { HUNG, NEON_STREET, SHINES } from '@/lib/art/neon-street';
 import { inAir } from './mars-air';
-import { inNeon, NEON, placeNeon, shineAt, stepNeon } from './neon-light';
+import { lampField } from './mars-life';
+import { inNeon, lampsOut, NEON, placeNeon, shineAt, stepNeon } from './neon-light';
 
 const compiled = (m: THREE.Material) => {
   const s = {
@@ -44,5 +45,15 @@ describe('neon light', () => {
     const city = inNeon(inAir(new THREE.MeshStandardMaterial()), 0, true);
     expect(compiled(city).fragmentShader).toContain('vAirP - uStreet');
     expect(city.customProgramCacheKey()).not.toBe(wall.customProgramCacheKey());
+  });
+
+  it("puts out the city's lamps where the street stands, and only those", () => {
+    const { x, z } = NEON_STREET;
+    const lamp = (at: [number, number, number]) => ({ at, colour: '#ffd080', size: 9 });
+    const field = lampField([lamp([x - 12, 9, z + 61]), lamp([x - 60, 9, z]), lamp([x, 90, z])]);
+    lampsOut(field);
+    const tint = field.geometry.attributes.aTint;
+    expect([0, 1, 2].map((i) => tint.getX(i) > 0)).toEqual([false, true, true]);
+    lampsOut(new THREE.Mesh());
   });
 });

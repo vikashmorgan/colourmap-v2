@@ -78,7 +78,7 @@ import {
   SQUAD,
 } from '@/lib/art/space';
 import { WAVE_KILLS } from '@/lib/art/space-arms';
-import { MOUTH, onCanyon, wallHigh } from '@/lib/art/space-canyon-land';
+import { HALL, MOUTH, onCanyon, wallHigh } from '@/lib/art/space-canyon-land';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
 import { lengthOf, shotsFor } from '@/lib/art/space-race-opening';
@@ -1390,6 +1390,33 @@ describe('the Mars Rally in the scene', () => {
     scene.startRally();
     expect(scene.status().race?.name).toBe('Canyon Race');
     const you = () => playerOf(scene.battle).pos;
+    // Out over the still water you see it from lower, farther back and wider, and yourself in it.
+    const { camera, twin } = scene as unknown as {
+      camera: THREE.PerspectiveCamera;
+      twin: { group: THREE.Group };
+    };
+    const rally = scene.rally as NonNullable<typeof scene.rally>;
+    rally.phase = 'race';
+    const seenAt = (s: number) => {
+      const c = rally.track.at(s);
+      // Twice: the first time the camera is still on its way there.
+      for (let go = 0; go < 2; go++) {
+        const me = yourRacer(rally);
+        me.pos = [c.x, rally.track.floor(c.x, c.z) - 320 + 3, c.z];
+        me.yaw = me.heading = c.yaw;
+        me.speed = 60;
+        run(scene, 1);
+      }
+      const [x, y, z] = you();
+      const back = Math.hypot(camera.position.x - x, camera.position.z - z);
+      return { back, up: camera.position.y - y, fov: camera.fov, mirrored: twin.group.visible };
+    };
+    const [before, over] = [seenAt(4120), seenAt(HALL.from + 100)];
+    expect(before.mirrored).toBe(false);
+    expect(over.mirrored).toBe(true);
+    expect(over.back).toBeGreaterThan(before.back + 2);
+    expect(over.up).toBeLessThan(before.up + 0.3);
+    expect(over.fov).toBeGreaterThan(before.fov + 5);
     scene.endRally();
     const { s, off } = onCanyon(you()[0], you()[2]);
     expect(you()[1] + 320).toBeGreaterThan(wallHigh(s, off < 0 ? -1 : 1));
