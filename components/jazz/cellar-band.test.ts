@@ -1,0 +1,67 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { STAGE } from '@/lib/art/jazz-cellar';
+import { CellarBand, lessPieces } from './cellar-band';
+
+const pieces = (o: THREE.Object3D) => {
+  let n = 0;
+  o.traverse((x) => {
+    if (x instanceof THREE.Mesh) n++;
+  });
+  return n;
+};
+
+describe('drawing somebody in fewer pieces', () => {
+  it('lays together what stays put, and leaves free what moves', () => {
+    const root = new THREE.Group();
+    const arm = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial();
+    const one = (on: THREE.Object3D, x: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(), mat);
+      m.position.x = x;
+      on.add(m);
+      return m;
+    };
+    one(root, 0);
+    one(root, 2);
+    one(arm, 4);
+    one(arm, 6);
+    const key = one(root, 8);
+    root.add(arm);
+    lessPieces(
+      root,
+      (i) => {
+        arm.rotation.y = i;
+        key.position.y = i;
+      },
+      2,
+    );
+    expect(pieces(root)).toBe(3);
+    expect(key.parent).toBe(root);
+    arm.rotation.y = 0;
+    root.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(arm);
+    expect([b.min.x, b.max.x]).toEqual([expect.closeTo(3.5), expect.closeTo(6.5)]);
+  });
+});
+
+describe('the band on the stage', () => {
+  it('is three men on the boards, in few pieces, and they play', () => {
+    const band = new CellarBand(null, 0.4);
+    expect(band.group.children).toHaveLength(3);
+    for (const m of band.group.children) {
+      expect(Math.hypot(m.position.x, m.position.z - STAGE.z)).toBeLessThan(STAGE.r);
+      expect(m.position.y).toBe(STAGE.y);
+    }
+    expect(pieces(band.group)).toBeLessThan(330);
+    const turns = () => {
+      const all: string[] = [];
+      band.group.traverse((o) => all.push(o.quaternion.toArray().join()));
+      return all.join();
+    };
+    band.update(0.1);
+    const a = turns();
+    band.update(1);
+    expect(turns()).not.toBe(a);
+  });
+});
