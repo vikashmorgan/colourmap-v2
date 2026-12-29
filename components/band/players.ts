@@ -1,0 +1,878 @@
+/**
+ * Three musicians for the story (docs/specs/drive-band.md). They stand on the bones of the Robot Mafia
+ * (components/tower/robots.ts); their hands are their own, because each finger has to find its place.
+ *
+ *   const man = musician('solace', env);
+ *   man.play({ t, breath, level, keys });
+ */
+
+import * as THREE from 'three';
+import { body, carve, egg, type P3, rod, type Solid, smooth } from '@/components/dali/solids';
+import { laid, mirror, plain, round, trousers, wool } from '@/components/mafia/made-men';
+import { mesh } from '@/components/pirates/paint';
+import { ring, type Shop, shop, turned } from '@/components/robots/kit';
+import {
+  CHEST,
+  type Frame,
+  HEAD,
+  HIPS,
+  LIMBS,
+  type Reach,
+  TowerRobot,
+} from '@/components/tower/robots';
+import { type Coat, PI, type Smith, V } from '@/components/tower/smith';
+import { electricGuitar, fret, type Guitar, STRINGS, steelGuitar } from './guitars';
+import { Hand, type HandShape } from './hands';
+import { type BandHead, bandHead, type HeadKind } from './heads';
+import { type Horn, PEARLS, saxophone, TIP } from './horn';
+import { B, bandSkin } from './skin';
+
+export type Musician = 'solace' | 'delta' | 'afro';
+export const MUSICIANS: Musician[] = ['solace', 'delta', 'afro'];
+
+/** What he is doing at one moment. */
+export interface Playing {
+  t: number;
+  /** How full his bellows are, 0 to 1. */
+  breath?: number;
+  /** How loud it is now, 0 to 1. */
+  level?: number;
+  /** The horn: left index to ring, right index to ring; 1 is down. */
+  keys?: number[];
+  /** The guitars: which fret the index finger is at, and where the picking hand is, -1 to 1. */
+  fret?: number;
+  strum?: number;
+  /** Lids, 0 open to 1 shut. */
+  lids?: number;
+}
+
+type P2 = [number, number];
+const sides = [1, -1] as const;
+const FRAME: Frame = {
+  scale: 2.35,
+  waist: 0.15,
+  neck: V(0, 0.525, 0.02),
+  arms: sides.map((s) => ({ at: V(s * 0.24, 0.42, 0), upper: 0.33, fore: 0.32 })),
+  hip: V(0.1, -0.04, 0),
+  thigh: 0.46,
+  shin: 0.47,
+  heel: 0,
+};
+const HEAD_AT = V(0, 0.235, 0);
+const HEAD_SIZE = 1.2;
+const PALM = 1.18;
+
+/* ── Clothes ──────────────────────────────────────────────── */
+
+const LEAN = body([
+  [egg([0, 0.29, 0.015], [0.225, 0.24, 0.158]), 0],
+  [rod([-0.19, 0.425, -0.005], [0.19, 0.425, -0.005], 0.072), 0.07],
+  [egg([0, 0.03, 0.01], [0.172, 0.24, 0.134]), 0.09],
+  [egg([0, 0.475, 0.005], [0.12, 0.07, 0.085]), 0.05],
+]);
+const at3 = (y0: number): [P3, P3] => [
+  [-0.36, y0, -0.3],
+  [0.36, 0.62, 0.32],
+];
+
+/** A jacket hanging open: `edge` is how far from the middle its front is at each height, down from the neck. */
+function jacket(m: Smith, h: number, cloth: Coat, hem: number, edge: P2[]) {
+  const worn = body([
+    [(x, y, z) => LEAN(x, y, z) - 0.03, 0],
+    [
+      (x, y, z) => {
+        const u = smooth(0.12, hem, y);
+        const [a, b] = [0.2 + 0.055 * u, 0.158 + 0.055 * u];
+        // Soft folds, more of them lower down.
+        const fold = 0.007 * u * Math.sin(Math.atan2(x, z) * 9 + 1);
+        return Math.max((Math.hypot(x / a, (z - 0.012) / b) - 1) * b - fold, y - 0.12, hem - y);
+      },
+      0.06,
+    ],
+  ]);
+  const wide = (y: number) => {
+    let i = 0;
+    while (i < edge.length - 2 && y < edge[i + 1][1]) i++;
+    const [[x0, y0], [x1, y1]] = [edge[i], edge[i + 1]];
+    return x0 + (x1 - x0) * Math.max(0, Math.min(1.3, (y - y0) / (y1 - y0)));
+  };
+  const f: Solid = (x, y, z) => {
+    const d = worn(x, y, z);
+    const shell = Math.max(d, -d - 0.02, hem - y);
+    const open = Math.max(Math.abs(x) - wide(y), -z);
+    const throat = Math.max(Math.hypot(x, z - 0.012) - 0.09, 0.44 - y);
+    return carve(carve(shell, -open, 0.012), -throat, 0.012);
+  };
+  m.on(CHEST, () => wool(m, f, at3(hem - 0.03), h, cloth, round(0.21)));
+  return { worn };
+}
+
+/** Sleeves down to the wrist, or rolled at the elbow over bare iron. */
+function sleeve(m: Smith, i: number, h: number, cloth: Coat, rolled: boolean, cuff?: Coat) {
+  const s = sides[i];
+  const { upper, fore } = FRAME.arms[i];
+  const bone = LIMBS + i * 3;
+  const end = rolled ? -upper * 0.82 : -upper;
+  m.on(bone, () => {
+    const f = body([
+      [rod([-s * 0.015, 0.005, 0], [0, end, 0], 0.085, 0.07), 0],
+      [egg([0, end * 0.75, -0.004], [0.078, 0.07, 0.078]), 0.04],
+    ]);
+    const folds: Solid = (x, y, z) =>
+      Math.max(
+        f(x, y, z) + 0.004 * Math.sin(y * 60 + x * 30) * smooth(-0.1, -0.3, y),
+        rolled ? end - y : -9,
+      );
+    wool(
+      m,
+      folds,
+      [
+        [-0.13, end - 0.09, -0.13],
+        [0.13, 0.11, 0.13],
+      ],
+      h,
+      cloth,
+      round(0.075),
+    );
+    if (!rolled) return;
+    for (const [y, r] of [
+      [0.012, 0.071],
+      [-0.012, 0.074],
+    ])
+      m.at(V(0, end + y, 0), [PI / 2 + 0.05, 0, 0], () => m.ring(r, 0.0145, cloth));
+    m.bar(V(0, end + 0.03, 0), V(0, -upper, 0), 0.044, 0.036, B.iron, 24);
+  });
+  m.on(bone + 1, () => {
+    if (rolled) {
+      m.at(V(), [0, 0, PI / 2], () =>
+        m.turned(
+          [
+            [0, -0.048],
+            [0.036, -0.045],
+            [0.044, -0.034],
+            [0.044, 0.034],
+            [0.036, 0.045],
+            [0, 0.048],
+          ],
+          B.iron,
+          32,
+        ),
+      );
+      plain(
+        m,
+        body([
+          [rod([0, -0.07, 0], [0, -fore * 0.84, 0], 0.048, 0.034), 0],
+          [egg([0, -fore * 0.36, -0.006], [0.054, 0.095, 0.056]), 0.04],
+        ]),
+        [
+          [-0.09, -fore, -0.09],
+          [0.09, 0, 0.09],
+        ],
+        h * 0.8,
+        B.iron,
+      );
+      for (const y of [0.86, 0.9])
+        m.at(V(0, -fore * y, 0), [PI / 2, 0, 0], () => m.ring(0.034, 0.0055, B.brass));
+    } else {
+      const low = -fore * 0.86;
+      const f = rod([0, 0, 0], [0, -fore, 0], 0.071, 0.054);
+      wool(
+        m,
+        (x, y, z) =>
+          carve(
+            Math.max(
+              f(x, y, z) + 0.004 * Math.sin(y * 70 + z * 40) * smooth(-0.14, -0.02, y),
+              low - y,
+            ),
+            Math.max(-9, 0.04 - Math.hypot(x, z) - 9 * smooth(low + 0.03, low + 0.04, y)),
+            0.004,
+          ),
+        [
+          [-0.1, low - 0.02, -0.1],
+          [0.1, 0.1, 0.1],
+        ],
+        h,
+        cloth,
+        round(0.065),
+      );
+      if (cuff) {
+        m.bar(V(0, low + 0.03, 0), V(0, low - 0.022, 0), 0.05, 0.051, cuff, 28);
+        m.ball(0.008, B.brass, V(s * 0.05, low - 0.01, 0));
+      }
+    }
+    m.bar(V(0, -0.05, 0), V(0, -fore, 0), 0.026, 0.024, B.blued, 18);
+  });
+}
+
+function belt(m: Smith, coat: Coat, buckle: number) {
+  m.on(HIPS, () => {
+    const pts = Array.from({ length: 24 }, (_, i) => {
+      const a = (i / 24) * PI * 2;
+      return V(Math.sin(a) * 0.18, 0.115, 0.004 + Math.cos(a) * 0.145);
+    });
+    m.at(
+      V(0, -0.115 * 1.2, 0),
+      [0, 0, 0],
+      () => m.tube(pts, 0.013, coat, { seg: 90, sides: 8, closed: true }),
+      V(1, 2.2, 1),
+    );
+    m.at(V(0, 0.115, 0.158), [0, 0, 0], () => {
+      m.ring(buckle, buckle * 0.17, B.brass);
+      m.ball(buckle * 0.75, B.brass, V(), V(1, 1, 0.25));
+    });
+  });
+}
+
+const LEGS = { seat: [0.18, 0.15, 0.138] as P3, fork: -0.205 };
+
+function solaceBody(m: Smith) {
+  const h = m.fine > 0.6 ? 0.0068 : 0.016;
+  // A cage of iron, open in front, where his bellows hang.
+  const hole: Solid = (x, y, z) =>
+    Math.max(Math.abs(x) - 0.146, 0.03 - z, Math.abs(y - 0.2) - 0.24);
+  m.on(CHEST, () => {
+    plain(
+      m,
+      (x, y, z) => Math.max(carve(LEAN(x, y, z), -hole(x, y, z), 0.008), -0.08 - y),
+      at3(-0.2),
+      h,
+      B.iron,
+    );
+    m.both((s) =>
+      m.bar(V(s * 0.146, 0.02, 0.085), V(s * 0.146, 0.41, 0.1), 0.0075, 0.0075, B.brass, 14),
+    );
+  });
+  const { worn } = jacket(m, h, B.ivory, -0.36, [
+    [0.098, 0.6],
+    [0.12, 0.36],
+    [0.125, 0.06],
+    [0.15, -0.12],
+    [0.215, -0.36],
+  ]);
+  m.on(CHEST, () => {
+    for (const s of sides) {
+      const edge: P2[] = [
+        [0.095, 0.56],
+        [0.12, 0.36],
+        [0.124, 0.05],
+        [0.135, 0.02],
+        [0.168, 0.16],
+        [0.196, 0.32],
+        [0.188, 0.42],
+        [0.15, 0.56],
+      ];
+      plain(m, laid(worn, mirror(edge, s), 0.012), at3(-0.02), h * 0.72, B.ribbon);
+      // A pocket, and one button that is still there.
+      plain(
+        m,
+        laid(
+          worn,
+          mirror(
+            [
+              [0.15, -0.13],
+              [0.235, -0.115],
+              [0.24, -0.15],
+              [0.155, -0.165],
+            ],
+            s,
+          ),
+          0.012,
+          0.004,
+        ),
+        at3(-0.3),
+        h * 0.8,
+        B.ivory,
+      );
+      // His bow tie is undone and hangs.
+      const end = s > 0 ? 0.28 : 0.235;
+      m.at(
+        V(),
+        [0, 0, 0],
+        () => {
+          const line = [
+            [0.035, 0.53, 0.112],
+            [0.062, 0.47, 0.166],
+            [0.07, 0.38, 0.2],
+            [0.076, end, 0.21],
+          ];
+          m.tube(
+            line.map(([x, y, z]) => V((s * x) / 1.9, y, z / 0.45)),
+            0.0085,
+            B.oxblood,
+            { seg: 30, sides: 10 },
+          );
+        },
+        V(1.9, 1, 0.45),
+      );
+    }
+    m.at(V(0, 0.535, 0.02), [PI / 2 + 0.1, 0, 0], () => m.ring(0.088, 0.013, B.oxblood));
+    const roll = Array.from({ length: 15 }, (_, i) => {
+      const a = PI * 0.36 + (i / 14) * PI * 1.28;
+      return V(Math.sin(a) * 0.118, 0.535 - 0.022 * Math.cos(a), 0.008 + Math.cos(a) * 0.112);
+    });
+    m.tube(roll, 0.022, B.ribbon, { seg: 50, sides: 12 });
+  });
+  sides.forEach((_, i) => {
+    sleeve(m, i, h, B.ivory, false, B.shirt);
+  });
+  trousers(
+    m,
+    FRAME,
+    { wide: [0.1, 0.08, 0.078], ...LEGS, coat: B.black, shoe: 1.2, spats: true },
+    h,
+  );
+}
+
+function deltaBody(m: Smith) {
+  const h = m.fine > 0.6 ? 0.0068 : 0.016;
+  const shirt: Solid = (x, y, z) =>
+    LEAN(x, y, z) - 0.008 + 0.004 * Math.sin(x * 40 + y * 25) * smooth(0.2, -0.1, y);
+  m.on(CHEST, () => {
+    const v: Solid = (x, y, z) =>
+      Math.max(Math.abs(x) - 0.05 * smooth(0.36, 0.52, y), 0.36 - y, -z);
+    plain(m, (x, y, z) => Math.max(LEAN(x, y, z), -0.08 - y), at3(-0.14), h * 1.5, B.iron);
+    plain(
+      m,
+      (x, y, z) =>
+        carve(Math.max(shirt(x, y, z), -shirt(x, y, z) - 0.02, -0.17 - y), -v(x, y, z), 0.006),
+      at3(-0.2),
+      h,
+      B.linen,
+    );
+    for (const s of sides) {
+      plain(
+        m,
+        laid(
+          shirt,
+          mirror(
+            [
+              [0.02, 0.5],
+              [0.06, 0.56],
+              [0.13, 0.52],
+              [0.09, 0.43],
+              [0.045, 0.45],
+            ],
+            s,
+          ),
+          0.012,
+        ),
+        at3(0.35),
+        h * 0.8,
+        B.linen,
+      );
+      // Braces, front and back.
+      const strap = (z: 1 | -1): Solid => {
+        const f = laid(
+          (x, y, q) => shirt(x, y, q * z),
+          mirror(
+            [
+              [0.085, 0.56],
+              [0.112, 0.56],
+              [0.118, 0.1],
+              [0.108, -0.17],
+              [0.08, -0.17],
+              [0.09, 0.1],
+            ],
+            s,
+          ),
+          0.009,
+          0.003,
+        );
+        return (x, y, q) => f(x, y, q * z);
+      };
+      for (const z of sides) plain(m, strap(z), at3(-0.2), h * 0.8, B.strap);
+      m.ball(0.013, B.brass, V(s * 0.104, 0.05, 0.165), V(1, 1, 0.5));
+    }
+    m.tube(
+      [V(0, 0.35, 0.192), V(0, 0.2, 0.186), V(0, 0.05, 0.158), V(0, -0.1, 0.13)],
+      0.003,
+      B.brown,
+      { seg: 20, sides: 6 },
+    );
+  });
+  sides.forEach((_, i) => {
+    sleeve(m, i, h, B.linen, true);
+  });
+  belt(m, B.strap, 0.02);
+  trousers(
+    m,
+    FRAME,
+    { wide: [0.104, 0.088, 0.082], ...LEGS, coat: B.brown, shoe: 1.22, spats: false },
+    h,
+  );
+}
+
+function afroBody(m: Smith) {
+  const h = m.fine > 0.6 ? 0.0068 : 0.016;
+  const shirt: Solid = (x, y, z) => LEAN(x, y, z) - 0.009;
+  m.on(CHEST, () => {
+    plain(m, (x, y, z) => Math.max(LEAN(x, y, z), -0.08 - y), at3(-0.14), h * 1.5, B.iron);
+    // Open far down over bare iron.
+    const v: Solid = (x, y, z) =>
+      Math.max(Math.abs(x) - 0.062 * smooth(0.27, 0.54, y), 0.26 - y, -z);
+    wool(
+      m,
+      (x, y, z) =>
+        carve(Math.max(shirt(x, y, z), -shirt(x, y, z) - 0.02, -0.17 - y), -v(x, y, z), 0.006),
+      at3(-0.2),
+      h,
+      B.flowers,
+      round(0.2),
+    );
+    // A chain with a round piece of a clock on it.
+    m.chain(
+      Array.from({ length: 13 }, (_, i) => {
+        const t = (i / 12) * 2 - 1;
+        return V(t * 0.075, 0.33 + 0.2 * Math.abs(t) ** 1.5, 0.186 - 0.07 * Math.abs(t) ** 2.2);
+      }),
+      0.0075,
+      B.brass,
+    );
+    m.at(V(0, 0.305, 0.196), [0, 0, 0], () => {
+      m.ring(0.021, 0.004, B.gold);
+      m.ball(0.006, B.gold);
+      m.bar(V(0, -0.02, 0), V(0, 0.02, 0), 0.002, 0.002, B.gold, 6);
+      m.bar(V(-0.02, 0, 0), V(0.02, 0, 0), 0.002, 0.002, B.gold, 6);
+    });
+  });
+  const { worn } = jacket(m, h, B.flannel, -0.2, [
+    [0.1, 0.6],
+    [0.135, 0.36],
+    [0.14, 0.06],
+    [0.16, -0.1],
+    [0.18, -0.2],
+  ]);
+  m.on(CHEST, () => {
+    for (const s of sides) {
+      // The shirt's long collar lies over the jacket's.
+      wool(
+        m,
+        laid(
+          worn,
+          mirror(
+            [
+              [0.1, 0.55],
+              [0.118, 0.44],
+              [0.2, 0.35],
+              [0.235, 0.4],
+              [0.16, 0.56],
+            ],
+            s,
+          ),
+          0.012,
+        ),
+        at3(0.28),
+        h * 0.85,
+        B.flannel,
+        (x, y) => x * 0.7 + y * 0.7,
+      );
+      wool(
+        m,
+        laid(
+          worn,
+          mirror(
+            [
+              [0.06, 0.56],
+              [0.085, 0.45],
+              [0.142, 0.36],
+              [0.17, 0.45],
+              [0.12, 0.57],
+            ],
+            s,
+          ),
+          0.021,
+        ),
+        at3(0.28),
+        h * 0.8,
+        B.flowers,
+        (x, y) => x * 0.8 - y * 0.6,
+      );
+      wool(
+        m,
+        laid(
+          worn,
+          mirror(
+            [
+              [0.15, 0.27],
+              [0.232, 0.27],
+              [0.232, 0.2],
+              [0.192, 0.18],
+              [0.15, 0.2],
+            ],
+            s,
+          ),
+          0.01,
+          0.004,
+        ),
+        at3(0.1),
+        h * 0.8,
+        B.flannel,
+        round(0.205),
+      );
+      m.ball(0.007, B.brass, V(s * 0.19, 0.245, 0.166), V(1, 1, 0.6));
+    }
+  });
+  sides.forEach((_, i) => {
+    sleeve(m, i, h, B.flannel, false);
+  });
+  belt(m, B.strap, 0.03);
+  trousers(
+    m,
+    FRAME,
+    { wide: [0.1, 0.082, 0.128], ...LEGS, coat: B.rust, shoe: 1.15, spats: false },
+    h,
+  );
+}
+
+/* ── What moves by itself ─────────────────────────────────── */
+
+/** Leather bellows between two brass plates: they go down and out as he breathes in. */
+function bellows(p: Shop) {
+  const g = new THREE.Group();
+  const s = { p };
+  const lathe = (n: number) => {
+    const line: P2[] = [];
+    for (let i = 0; i <= n * 2; i++) line.push([i % 2 ? 1 : 0.8, -i / (n * 2)]);
+    const geo = new THREE.LatheGeometry(
+      line.map(([r, y]) => new THREE.Vector2(r, y)),
+      p.n(64),
+    ).toNonIndexed();
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const leather = p.pad('#7a1d12').clone();
+  leather.side = THREE.DoubleSide;
+  leather.roughness = 0.5;
+  const skin = mesh(lathe(9), leather, g);
+  const rims = Array.from({ length: 9 }, () => {
+    const o = ring(s, g, 1, 0.022, 0, p.worn('#c08f3c', false, 0.3));
+    o.rotation.x = PI / 2;
+    return o;
+  });
+  const plate = () => {
+    const o = new THREE.Group();
+    g.add(o);
+    const t = turned(
+      s,
+      o,
+      [
+        [0, -0.012],
+        [0.99, -0.012],
+        [1.03, -0.006],
+        [1.03, 0.006],
+        [0.99, 0.012],
+        [0, 0.012],
+      ],
+      p.worn('#b98a52', false, 0.28),
+      56,
+    );
+    t.rotation.x = -PI / 2;
+    return o;
+  };
+  const [top, low] = [plate(), plate()];
+  g.position.set(0, 0.42, 0.052);
+  const set = (b: number) => {
+    const [r, d, long] = [0.128 + 0.008 * b, 0.112 + 0.012 * b, 0.27 + 0.1 * b];
+    skin.scale.set(r, long, d);
+    rims.forEach((o, i) => {
+      o.position.y = -((i * 2 + 1) / 18) * long;
+      o.scale.set(r, d, 0.13);
+    });
+    for (const o of [top, low]) o.scale.set(r * 1.02, 1, d * 1.02);
+    low.position.y = -long;
+  };
+  set(0.4);
+  return { group: g, set };
+}
+
+const shape = (a: number, b: number, c: number): HandShape['fingers'][number] => [a, b, c];
+const basis = (y: THREE.Vector3, z: THREE.Vector3) => {
+  const up = y.clone().normalize();
+  const out = z.clone().addScaledVector(up, -z.dot(up)).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(up.clone().cross(out), up, out),
+  );
+};
+const reach = (at: THREE.Vector3, pole: P3): Reach => ({ at, pole: V(...pole) });
+
+const LOOKS = {
+  solace: {
+    build: solaceBody,
+    head: 'solace',
+    hand: { plate: '#8f6a3c', joint: '#2a211c', tip: '#b98a52' },
+  },
+  delta: {
+    build: deltaBody,
+    head: 'delta',
+    hand: { plate: '#3a322d', joint: '#a87a3c', tip: '#5a4c42' },
+  },
+  afro: {
+    build: afroBody,
+    head: 'afro',
+    hand: { plate: '#4f3826', joint: '#b98a52', tip: '#c08f52' },
+  },
+} as const;
+
+export class Player {
+  readonly group = new THREE.Group();
+  readonly robot: TowerRobot;
+  readonly head: BandHead;
+  readonly hands: [Hand, Hand];
+  readonly horn: Horn | null = null;
+  readonly guitar: Guitar | null = null;
+  private lungs: ReturnType<typeof bellows> | null = null;
+  private tool: THREE.Group;
+  private cord: THREE.Mesh | null = null;
+  /** The parts that are not of its one skin, in the same space as its bones. */
+  private own = new THREE.Group();
+
+  constructor(
+    readonly who: Musician,
+    env: THREE.Texture | null = null,
+    fine = 1,
+    head?: HeadKind,
+  ) {
+    const look = LOOKS[who];
+    const p = shop(env, fine > 0.6);
+    this.robot = new TowerRobot({ frame: FRAME, build: look.build, skin: bandSkin }, env, fine);
+    this.group.add(this.robot.group);
+    this.robot.group.add(this.own);
+    this.head = bandHead(head ?? look.head, env, fine > 0.6);
+    this.head.group.scale.setScalar(HEAD_SIZE);
+    this.head.group.position.copy(HEAD_AT);
+    this.robot.bones[HEAD].add(this.head.group);
+    this.hands = [new Hand(p, 1, look.hand, PALM), new Hand(p, -1, look.hand, PALM)];
+    if (who === 'solace') {
+      this.horn = saxophone(p);
+      this.tool = this.horn.group;
+      this.tool.scale.setScalar(1.12);
+      this.lungs = bellows(p);
+      this.robot.bones[CHEST].add(this.lungs.group);
+    } else {
+      this.guitar = who === 'delta' ? steelGuitar(p) : electricGuitar(p);
+      this.tool = this.guitar.group;
+      this.tool.scale.setScalar(1.12);
+    }
+    if (who === 'delta') {
+      // The neck of a bottle on his little finger.
+      const o = this.hands[0].finger(3, 1);
+      const tube = mesh(
+        new THREE.CylinderGeometry(0.0145, 0.0155, 0.052, 28, 1, true),
+        p.clear().clone(),
+        o,
+      );
+      (tube.material as THREE.MeshPhysicalMaterial).color.set('#7fc79a');
+      (tube.material as THREE.MeshPhysicalMaterial).opacity = 0.45;
+      tube.position.y = 0.02;
+    }
+    this.own.add(this.tool);
+    for (const h of this.hands) this.tool.add(h.group);
+    if (who !== 'delta')
+      this.cord = mesh(
+        new THREE.BufferGeometry(),
+        p.pad(who === 'solace' ? '#15100e' : '#7a3a16'),
+        this.own,
+      );
+    this.own.traverse((o) => {
+      if (o instanceof THREE.Mesh && !(o.material as THREE.Material).transparent)
+        o.castShadow = o.receiveShadow = true;
+    });
+    this.play({ t: 0 });
+  }
+
+  /** The place of a point in a bone's space, in the space the bones are in. */
+  private from(bone: number, at: THREE.Vector3) {
+    const b = this.robot.bones[bone];
+    return at.clone().applyQuaternion(b.quaternion).add(b.position);
+  }
+  /** Moves a hand, as it is, so that the tip of finger `i` is at `at` on the instrument. */
+  private touch(h: Hand, i: number, at: THREE.Vector3) {
+    h.group.position.add(at.clone().sub(h.tip(i)));
+  }
+  private wrists(): [THREE.Vector3, THREE.Vector3] {
+    this.tool.updateMatrix();
+    return [0, 1].map((i) =>
+      this.hands[i].group.position.clone().applyMatrix4(this.tool.matrix),
+    ) as [THREE.Vector3, THREE.Vector3];
+  }
+
+  play(s: Playing) {
+    if (this.who === 'solace') this.blow(s);
+    else this.pick(s);
+    this.head.shine(s.level ?? 0, s.t);
+  }
+
+  private blow({ t, breath = 0.4, level = 0, keys = [1, 1, 0, 0, 0, 0], lids = 0.55 }: Playing) {
+    const sway = Math.sin(t * 0.85);
+    const lean = 0.1 * level;
+    const pose = {
+      hips: V(0.012 * sway, 0.972 - 0.012 * level, 0),
+      turn: [0.03 - lean * 0.35, 0.05 * sway, 0.012 * sway] as P3,
+      chest: [0.05 - lean, 0.03 * Math.sin(t * 0.6 + 1), -0.02 * sway] as P3,
+      head: [0.13 - lean * 0.9, -0.05, 0.05 * Math.sin(t * 0.85 + 0.6)] as P3,
+      hands: [reach(V(0.3, 1.3, 0.3), [0.8, -1, -0.5]), reach(V(-0.3, 1.2, 0.3), [-1, -0.5, -0.6])],
+      feet: [reach(V(0.17, 0.05, 0.1), [0.35, 0, 1]), reach(V(-0.16, 0.05, -0.05), [-0.4, 0, 1])],
+    };
+    this.robot.pose(pose);
+    const tool = this.tool;
+    const mouth = this.from(HEAD, this.head.mouth.clone().multiplyScalar(HEAD_SIZE).add(HEAD_AT));
+    const q = this.robot.bones[HEAD].quaternion.clone();
+    // The horn hangs by his right side; loud, he lifts it.
+    q.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(-lean * 1.5, 0, 0)), 0.5);
+    tool.quaternion
+      .copy(q)
+      .multiply(
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1 - lean * 1.8, 0.1, -0.2, 'YXZ')),
+      );
+    tool.position
+      .copy(mouth)
+      .sub(TIP.clone().multiplyScalar(1.12).applyQuaternion(tool.quaternion));
+    this.horn?.press(keys);
+    if (this.horn) this.horn.glow.value = level;
+    const [left, right] = this.hands;
+    left.group.position.set(0.082, -0.128, -0.082);
+    left.group.quaternion.copy(basis(V(-0.16, 0.05, 1), V(-1, 0, -0.1)));
+    right.group.position.set(-0.088, -0.366, -0.075);
+    right.group.quaternion.copy(basis(V(0.16, 0.03, 1), V(1, 0, -0.1)));
+    for (const h of this.hands) h.group.scale.setScalar(1 / 1.12);
+    const down = (k: number) => shape(0.24 + 0.15 * k, 1.06 + 0.16 * k, 0.62 + 0.14 * k);
+    // Where the hands are is measured with every key down, so that they stay when a finger lifts.
+    const held = {
+      fingers: [1, 1, 1, 1].map(down),
+      thumb: [0.9, 0.55, 0.3] as [number, number, number],
+    };
+    left.shape(held);
+    this.touch(left, 1, PEARLS[1].clone().add(V(0.002, 0, 0.002)));
+    right.shape(held);
+    this.touch(right, 1, PEARLS[4].clone().add(V(-0.002, 0, 0.002)));
+    left.shape({
+      fingers: [down(keys[0]), down(keys[1]), down(keys[2]), shape(0.35, 0.95, 0.6)],
+      thumb: [0.9, 0.55, 0.3],
+    });
+    right.shape({
+      fingers: [down(keys[3]), down(keys[4]), down(keys[5]), shape(0.35, 0.95, 0.6)],
+      thumb: [0.9, 0.55, 0.3],
+    });
+    const [a, b] = this.wrists();
+    pose.hands = [reach(a, [0.75, -1, -0.45]), reach(b, [-1, -0.45, -0.65])];
+    this.robot.pose(pose);
+    this.lungs?.set(breath);
+    this.head.lids(lids);
+    // The cord from his neck to the ring on the horn.
+    const hook = V(0, -0.2, -0.045).applyMatrix4(tool.matrix);
+    this.lace(
+      [
+        this.from(CHEST, V(0.085, 0.54, 0.0)),
+        this.from(CHEST, V(0.09, 0.47, 0.15)),
+        hook,
+        this.from(CHEST, V(-0.09, 0.47, 0.15)),
+        this.from(CHEST, V(-0.085, 0.54, 0.0)),
+      ],
+      0.0048,
+    );
+  }
+
+  private pick({ t, level = 0, fret: at = 5, strum = 0, lids = 0.4 }: Playing) {
+    const sits = this.who === 'delta';
+    const nod = Math.sin(t * 2.1);
+    const sway = Math.sin(t * 1.05);
+    const up = 0.12 * level;
+    const pose = {
+      hips: sits ? V(0, 0.6, -0.12) : V(0.03 * sway, 0.955, 0),
+      turn: (sits ? [0.02, 0.0, 0.01 * sway] : [-0.05 - up * 0.4, -0.12, 0.03 * sway]) as P3,
+      chest: (sits
+        ? [0.14, 0.05, 0.02 * sway]
+        : [-0.02 - up * 0.6, 0.05, 0.05 + 0.02 * sway]) as P3,
+      head: (sits
+        ? [0.02 + 0.05 * nod - up, 0.2, 0.05 * sway]
+        : [0.08 + 0.05 * nod - up * 2, 0.2, -0.08 + 0.06 * sway]) as P3,
+      hands: [reach(V(0.4, 1.3, 0.3), [0.8, -1, -0.3]), reach(V(-0.1, 1.2, 0.3), [-1, 0.1, -0.5])],
+      feet: sits
+        ? [
+            reach(V(0.2, 0.05, 0.36), [0.3, 0.6, 1]),
+            reach(V(-0.19, 0.05 + 0.03 * Math.max(0, nod), 0.3), [-0.35, 0.6, 1]),
+          ]
+        : [reach(V(0.24, 0.05, 0.12), [0.45, 0, 1]), reach(V(-0.2, 0.05, -0.04), [-0.35, 0, 1])],
+    };
+    this.robot.pose(pose);
+    const tool = this.tool;
+    const chest = this.robot.bones[CHEST];
+    tool.position.copy(this.from(CHEST, sits ? V(-0.05, 0.03, 0.29) : V(-0.03, 0.0, 0.27)));
+    tool.quaternion
+      .copy(chest.quaternion)
+      .multiply(
+        new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(sits ? -0.14 : -0.04, -0.2, (sits ? 0.3 : 0.42) + up * 0.8, 'YXZ'),
+        ),
+      );
+    const [left, right] = this.hands;
+    const x = fret(at) + 0.012;
+    // Under and behind the neck, the fingers up over the edge and down on the strings.
+    left.group.position.set(x, -0.118, -0.062);
+    left.group.quaternion.copy(basis(V(0.05, 0.5, 0.86), V(0, 0.86, -0.5)));
+    const shake = 0.05 * Math.sin(t * 34) * level;
+    const press = (k: number) => shape(0.12 + 0.05 * k + shake, 1.25 + 0.2 * k, 1.0 + 0.1 * k);
+    left.shape({
+      fingers: sits
+        ? [press(0.2), press(0.4), press(0), shape(-0.05, 0.75, 0.45)]
+        : [press(1), press(0.2), press(1), press(0)],
+      thumb: [1.15, 0.25, 0.1],
+    });
+    this.touch(left, 1, V(fret(at) - 0.012, sits ? 0.012 : 0.004, STRINGS + 0.007));
+    const y = 0.075 - 0.028 * strum;
+    right.group.position.set(-0.115, y + 0.045, STRINGS + 0.062);
+    right.group.quaternion.copy(basis(V(0.62, -0.75 - 0.12 * strum, -0.12), V(0.05, 0.05, -1)));
+    right.shape({
+      fingers: [
+        shape(0.42, 0.62, 0.3),
+        shape(0.5, 0.7, 0.35),
+        shape(0.55, 0.75, 0.4),
+        shape(0.5, 0.75, 0.4),
+      ],
+      thumb: [0.6, 0.35, 0.2],
+    });
+    this.touch(
+      right,
+      0,
+      V(-0.045, 0.012 - 0.03 * strum, STRINGS + 0.006 + 0.006 * Math.abs(strum)),
+    );
+    for (const h of this.hands) h.group.scale.setScalar(1 / 1.12);
+    const [a, b] = this.wrists();
+    pose.hands = [reach(a, [0.55, -1, -0.25]), reach(b, [-1, 0.0, -0.5])];
+    this.robot.pose(pose);
+    this.head.lids(lids);
+    if (this.cord) {
+      const m = tool.matrix;
+      this.lace(
+        [
+          V(-0.27, 0.0, -0.02).applyMatrix4(m),
+          this.from(CHEST, V(-0.2, 0.1, -0.13)),
+          this.from(CHEST, V(-0.04, 0.36, -0.2)),
+          this.from(CHEST, V(0.13, 0.52, -0.09)),
+          this.from(CHEST, V(0.165, 0.5, 0.07)),
+          this.from(CHEST, V(0.12, 0.3, 0.215)),
+          V(0.24, 0.147, -0.01).applyMatrix4(m),
+        ],
+        0.0095,
+      );
+    }
+  }
+
+  private lace(line: THREE.Vector3[], r: number) {
+    if (!this.cord) return;
+    this.cord.geometry.dispose();
+    this.cord.geometry = new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3(line, false, 'centripetal'),
+      60,
+      r,
+      8,
+    );
+  }
+}
+
+export const musician = (
+  who: Musician,
+  env: THREE.Texture | null = null,
+  fine = 1,
+  head?: HeadKind,
+) => new Player(who, env, fine, head);

@@ -114,6 +114,16 @@ scratch: `1-waking.mp3`, `2-walk-loop.mp3`, `3-wide-view.mp3`, `4-scorpions-loop
 
 ---
 
+## Jazz cellar band (`bars/cellar-band.mp3`)
+
+Written for the game and played with recorded notes from **tonejs-instruments** by Nicholaus P. Brosowsky (saxophone, acoustic guitar, electric guitar, contrabass, piano). The brushes and the bass drum are made in code.
+
+- Source: https://github.com/nbrosowsky/tonejs-instruments (npm `tonejs-instrument-*-mp3`, retrieved 2026-12-29)
+- License of the samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Changes: tuned, bent, layered and mixed into one tune of 86.4 seconds
+
+---
+
 ## Licensing policy for new additions
 
 When adding new sample files to this repo, **only** the following licenses are acceptable:
