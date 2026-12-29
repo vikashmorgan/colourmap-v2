@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TRACKS } from './race-track';
-import { CROWD, fansAt, GROUNDS, PARADE, paradeAt } from './space-race-fans';
+import { CROWD, fansAt, GROUNDS, paradeAt } from './space-race-fans';
 
 const IDS = ['canyon', 'rally'] as const;
 
@@ -39,15 +39,16 @@ describe('the fans at the start of a race on Mars', () => {
   });
 });
 
-describe('the flag bearers', () => {
+const MANY = 6;
+describe('the march with the flags', () => {
   it('march round before the riders, spread out, the way they face', () => {
     for (let t = 0; t < 20; t += 0.7) {
-      const spots = Array.from({ length: PARADE.many }, (_, i) => paradeAt(i, PARADE.many, t).at);
+      const spots = Array.from({ length: MANY }, (_, i) => paradeAt(i, MANY, t).at);
       // The first rider waits 26 m before the line.
       for (const [along] of spots) expect(along).toBeGreaterThan(-20);
       expect(Math.hypot(spots[0][0] - spots[1][0], spots[0][1] - spots[1][1])).toBeGreaterThan(2);
-      const a = paradeAt(2, PARADE.many, t);
-      const b = paradeAt(2, PARADE.many, t + 0.01);
+      const a = paradeAt(2, MANY, t);
+      const b = paradeAt(2, MANY, t + 0.01);
       const way = Math.atan2(b.at[1] - a.at[1], b.at[0] - a.at[0]);
       expect(Math.cos(way - a.turn)).toBeGreaterThan(0.99);
     }

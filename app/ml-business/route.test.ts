@@ -79,4 +79,28 @@ describe('/ml-business class page', () => {
     expect(html).not.toContain('Cheat sheet</b>');
     expect(html).toContain("location.pathname.startsWith('/ml-business')");
   });
+
+  it('opens an Example with small numbers on the cards about splits, metrics and costs', async () => {
+    getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } });
+    const html = await (await GET(request())).text();
+
+    expect(html).toContain('<details class="pill-fold walk ex-fold"><summary>Example</summary>');
+    const source = html.match(
+      /const FRAUD_100 = [\s\S]*?\nconst EXAMPLES = \{\n[\s\S]*?\n\};/,
+    )?.[0];
+    const examples = new Function('tbl', `${source}; return EXAMPLES;`)(
+      (head: string[], rows: string[][]) => [head, ...rows],
+    ) as Record<string, { pic?: () => string[][]; steps: [string, string, boolean?][] }>;
+
+    expect(Object.keys(examples).length).toBeGreaterThan(25);
+    for (const [key, { pic, steps }] of Object.entries(examples)) {
+      expect(html, key).toMatch(new RegExp(`"?id"?: ?['"]${key.split('|')[1]}['"]`));
+      expect(steps.map((x) => x[1]).join(' '), key).toMatch(/\d/);
+      // Every row of a table has as many cells as its heading.
+      const table = pic?.() ?? [];
+      for (const cells of table) expect(cells, key).toHaveLength(table[0].length);
+    }
+    // The confusion matrix itself, with its totals.
+    expect(examples['3|sl3-matrix'].pic?.()).toContainEqual(['fraud', 'TP = 8', 'FN = 2', '10']);
+  });
 });

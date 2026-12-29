@@ -1,8 +1,7 @@
 /**
  * The crowd at the start of a race on Mars, alive (docs/specs/drive-race-start.md): fans who jump
- * and wave close to the riders, red smoke, and a few flag bearers marching round before the grid.
- * At the count the bearers run off to both sides; once the riders are gone everybody goes back to the
- * edges, and whoever a racer comes too near to jumps aside. Who stands where: lib/art/space-race-fans.ts.
+ * and wave close to the riders, red smoke, and the little robots with the flags (race-kids.ts). Once
+ * the riders are gone everybody goes back to the edges, and whoever a racer comes too near to jumps aside. Who stands where: lib/art/space-race-fans.ts.
  * The people are the canyon's own (canyon-crowd.ts).
  */
 
@@ -12,33 +11,32 @@ import { loadFolk } from '@/components/canyon/folk-pack';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import type { RaceTrack } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
-import { type Fan, FLAG_KINDS, fansAt, GROUNDS, PARADE, paradeAt } from '@/lib/art/space-race-fans';
+import { type Fan, fansAt, GROUNDS } from '@/lib/art/space-race-fans';
 import { type Rally, yourRacer } from '@/lib/art/space-rally';
 import { type CrowdView, crowdView, DYES, type Person } from './canyon-crowd';
 import { AIR, AIR_GLSL } from './mars-air';
-import { type Flying, flagsView } from './race-flags';
+import { kidsView } from './race-kids';
 import { redSmoke, type Torch } from './race-smoke';
 
 /** Nearer than this to the start line (m) they are there at all. */
 export const SEEN = 1500;
-/** How fast they go back once the riders are gone, and the bearers run off (m/s). */
-const PACE = { back: 7, run: 11 };
+/** How fast they go back once the riders are gone (m/s). */
+const PACE = 7;
 /** A racer this near makes them jump aside (m). */
 const SCARE = 9;
 
 const CHEERS: FolkName[] = ['ace', 'veteran', 'marshal'];
 const WAVES: FolkName[] = ['ace', 'veteran', 'marshal', 'keeper'];
-const BEARERS: FolkName[] = ['pilgrim', 'drover', 'porter'];
 
 /** Where the raised hand is, before a body and to its left, for each thing they do (m). */
-const HAND = { cheer: [-0.56, 2.75, 0.18], wave: [-0.66, 2.8, 0.12], walk: [-0.65, 0.95, 0.66] };
+const HAND = { cheer: [-0.56, 2.75, 0.18], wave: [-0.66, 2.8, 0.12] };
 
 type Moment = {
   /** The race you are in on this track, or null. */
   rally: Rally | null;
   /** The drone is still filming. */
   film: boolean;
-  /** The bearers clear the way. */
+  /** The film is about to end: the way before the riders belongs to the little ones. */
   clear: boolean;
   t: number;
   dt: number;
@@ -53,7 +51,7 @@ export interface FansView {
 }
 
 interface One {
-  fan: Fan | null;
+  fan: Fan;
   person: Person;
   /** Along and left, now. */
   at: [number, number];
@@ -61,7 +59,6 @@ interface One {
   dodge: number;
   /** Seconds after the go before they walk back. */
   waits: number;
-  flying: Flying | null;
   torch: Torch | null;
 }
 
@@ -69,7 +66,10 @@ const near = (from: number, to: number, k: number) =>
   from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
 /** What they throw on the sand: a long soft shadow away from the sun, one drawing for all. */
-function shadows(many: number): { mesh: THREE.InstancedMesh; put(all: One[]): void } {
+function shadows(many: number): {
+  mesh: THREE.InstancedMesh;
+  put(all: (readonly [number, number, number])[]): void;
+} {
   const flat = Math.hypot(MARS_LIGHT[0], MARS_LIGHT[2]);
   const away = Math.atan2(-MARS_LIGHT[0] / flat, -MARS_LIGHT[2] / flat);
   const g = new THREE.PlaneGeometry(1.5, 5.2).rotateX(-Math.PI / 2).translate(0, 0, 2.1);
@@ -99,8 +99,8 @@ function shadows(many: number): { mesh: THREE.InstancedMesh; put(all: One[]): vo
   return {
     mesh,
     put(all) {
-      all.forEach(({ person }, i) => {
-        o.position.set(person.at[0], person.at[1] + 0.12, person.at[2]);
+      all.forEach(([x, y, z], i) => {
+        o.position.set(x, y + 0.12, z);
         o.updateMatrix();
         mesh.setMatrixAt(i, o.matrix);
       });
@@ -121,48 +121,32 @@ export function fansView(track: RaceTrack, phone = false): FansView {
     return { at: [x, track.floor(x, z), z], yaw: c.yaw };
   };
 
-  const one = (fan: Fan | null, i: number): One => {
-    const at: [number, number] = fan ? [...fan.close] : paradeAt(i, bearers, 0).at;
-    const from = fan ? (fan.mood === 'cheer' ? CHEERS : WAVES) : BEARERS;
-    const look = fan?.look ?? (i * 0.377) % 1;
-    const beat = fan?.beat ?? (i * 0.618) % 1;
+  const one = (fan: Fan): One => {
+    const from = fan.mood === 'cheer' ? CHEERS : WAVES;
+    const { look, beat } = fan;
     const tall = 0.93 + 0.17 * ((look * 7.3) % 1);
-    const spot = place(...at);
-    const flag = fan
-      ? null
-      : { kind: FLAG_KINDS[i % 2 ? 1 : 2 + (i % 3)], size: 5.4, paint: i % 4 };
-    const flying: Flying | null = flag && {
-      at: new THREE.Vector3(),
-      yaw: 0,
-      flag,
-      wild: 0.5,
-      beat,
-    };
+    const spot = place(...fan.close);
     return {
       fan,
       person: {
         name: from[Math.floor(((look * 13.7) % 1) * from.length)],
-        mood: fan?.mood ?? 'walk',
+        mood: fan.mood,
         at: spot.at,
         yaw: spot.yaw,
         size: [tall, tall],
         lit: [1, 1, 0],
         beat,
-        lively: fan ? 3 : -1.2,
+        lively: 3,
         dye: DYES[Math.floor(((look * 17.7) % 1) * DYES.length)],
       },
-      at,
+      at: [...fan.close],
       dodge: 0,
       waits: 3 + 5 * beat,
-      flying,
-      torch: fan?.torch ? { at: new THREE.Vector3(), size: 1 } : null,
+      torch: fan.torch ? { at: new THREE.Vector3(), size: 1 } : null,
     };
   };
-  // In the canyon the soldiers march there instead (race-army.ts).
-  const bearers = track.id === 'canyon' ? 0 : phone ? PARADE.phone : PARADE.many;
-  const fans = fansAt(track.id, phone).map(one);
-  const parade = Array.from({ length: bearers }, (_, i) => one(null, i));
-  const all = [...fans, ...parade];
+  const all = fansAt(track.id, phone).map(one);
+  const kids = kidsView(track, place, phone);
 
   // Pots on the ground between the rows, for the thick of it.
   const pots = [-70, -46, -20, 6].flatMap((along, i) =>
@@ -176,21 +160,17 @@ export function fansView(track: RaceTrack, phone = false): FansView {
   loadFolk()
     .then((shapes) => people.dress(shapes))
     .catch((e) => console.error('The fans did not load', e));
-  const flags = flagsView(all.flatMap((a) => a.flying ?? []));
   const smoke = redSmoke([...all.flatMap((a) => a.torch ?? []), ...potsAt], phone);
-  const dark = shadows(all.length);
+  const dark = shadows(all.length + kids.at.length);
   // Everything but the people counts from the desert floor too.
   const low = new THREE.Group();
   low.position.y = MARS_GROUND;
-  low.add(flags.mesh, smoke.mesh, dark.mesh);
+  low.add(kids.group, smoke.mesh, dark.mesh);
   group.add(people.group, low);
 
   const line = new THREE.Vector3(start.x, MARS_GROUND + track.floor(start.x, start.z), start.z);
   const eye = new THREE.Vector3();
   let race: Rally | null = null;
-  /** Seconds the bearers have marched, and since the way was cleared (-1 while they march). */
-  let marched = 0;
-  let cleared = -1;
   /** 0 close to the riders, 1 back at the edges, for what does not walk by itself. */
   let gone = 0;
   let loud = 0;
@@ -207,12 +187,10 @@ export function fansView(track: RaceTrack, phone = false): FansView {
   };
   /** Everybody close again: a new race begins. */
   const gather = () => {
-    marched = 0;
-    cleared = -1;
     gone = 0;
     for (const a of all) {
       a.dodge = 0;
-      if (a.fan) a.at = [...a.fan.close];
+      a.at = [...a.fan.close];
     }
   };
   /** Hand over the body it belongs to. */
@@ -250,33 +228,14 @@ export function fansView(track: RaceTrack, phone = false): FansView {
       if (!group.visible) return;
       burn += ((racing && time > 14 ? 0.55 : 1) - burn) * Math.min(1, dt * 0.6);
 
-      if (clear || racing) cleared = Math.max(0, cleared) + dt;
-      else marched += dt;
       const back = racing && time > 3 && yourRacer(rally).way > 40;
       gone += ((back ? 1 : 0) - gone) * Math.min(1, dt * 0.35);
 
-      for (const [i, a] of all.entries()) {
+      for (const a of all) {
         const { person, fan } = a;
-        let moving = false;
-        let turn: number | null = null;
         const was = a.at;
-        if (fan) moving = back && time > a.waits && go(a, fan.back, PACE.back, dt);
-        else if (cleared < 0) {
-          const p = paradeAt(i - fans.length, bearers, marched);
-          a.at = p.at;
-          turn = p.turn;
-          moving = true;
-        } else {
-          const side = a.at[1] >= 0 ? 1 : -1;
-          const n = i - fans.length;
-          const out = back && time > a.waits;
-          const to = [
-            PARADE.along - 5 + 3.4 * (n % 5),
-            side * (out ? ground.back : ground.close - 3.2),
-          ] as const;
-          moving = go(a, to, out ? PACE.back : PACE.run, dt);
-        }
-        if (moving && turn === null) turn = Math.atan2(a.at[1] - was[1], a.at[0] - was[0]);
+        const moving = back && time > a.waits && go(a, fan.back, PACE, dt);
+        const turn = moving ? Math.atan2(a.at[1] - was[1], a.at[0] - was[0]) : null;
         const side = a.at[1] >= 0 ? 1 : -1;
         let spot = place(a.at[0], a.at[1] + side * a.dodge);
         // Out of the way of whoever comes too near.
@@ -296,15 +255,7 @@ export function fansView(track: RaceTrack, phone = false): FansView {
             ? spot.yaw - (side * Math.PI) / 2 - side * (0.35 + 0.5 * (person.beat - 0.5))
             : spot.yaw + turn;
         person.yaw = near(person.yaw, face, Math.min(1, dt * 7));
-        if (fan) person.lively = (1.4 + 3.4 * person.beat) * wild + 3 * Math.min(1, a.dodge);
-        else person.lively = moving ? (cleared < 0 ? -1.25 : -1.9) : -0.2;
-        if (a.flying) {
-          hold(person, a.flying.at);
-          // The pole goes through the hand, its foot by the hip.
-          a.flying.at.y -= 0.35;
-          a.flying.yaw = person.yaw;
-          a.flying.wild = cleared < 0 ? 0.32 : 0.75;
-        }
+        person.lively = (1.4 + 3.4 * person.beat) * wild + 3 * Math.min(1, a.dodge);
         if (a.torch) hold(person, a.torch.at, 0.35);
       }
       pots.forEach((p, i) => {
@@ -313,9 +264,9 @@ export function fansView(track: RaceTrack, phone = false): FansView {
         potsAt[i].at.y += 0.4;
       });
       people.update(camera);
-      flags.update();
+      kids.update({ rally, film, clear, back, dt, eye });
       smoke.update(burn);
-      dark.put(all);
+      dark.put([...all.map((a) => a.person.at), ...kids.at]);
     },
   };
 }

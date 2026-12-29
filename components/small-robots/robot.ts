@@ -30,7 +30,8 @@ export interface SmallView {
   pose: Pose;
   /** Its pieces by themselves, for a picture of one: arms and legs are the upper, the lower, the end. */
   pieces: { head: THREE.Group; body: THREE.Group; arms: THREE.Group[][]; legs: THREE.Group[][] };
-  show(m: Moving, floor?: (x: number, z: number) => number): void;
+  /** `hold`: where its hands are when they are full, left and right, whatever its walk does with them. */
+  show(m: Moving, floor?: (x: number, z: number) => number, hold?: [P3, P3]): void;
   dispose(): void;
 }
 
@@ -141,8 +142,10 @@ export function smallRobot(b: SmallBuild, env: THREE.Texture | null, fine = true
       legs: legs.map((l) => [l.upper, l.lower, l.tip]),
     },
     pose: poseOf(gait, { phase: 0, speed: 0, go: 0, t: 0 }),
-    show(m, floor) {
-      const pose = poseOf(gait, m);
+    show(m, floor, hold) {
+      const moved = poseOf(gait, m);
+      const full = hold?.map((p) => ({ p, tilt: 0, down: 0 })) as Pose['hands'] | undefined;
+      const pose = full ? { ...moved, hands: full } : moved;
       view.pose = pose;
       const at = ([px, py, pz]: P3): P3 => [px, py + (floor?.(px, pz) ?? 0), pz];
       // On a slope the body goes with the middle of its feet and hands.
@@ -169,11 +172,12 @@ export function smallRobot(b: SmallBuild, env: THREE.Texture | null, fine = true
         const hand = pose.hands[i];
         // Elbows go back; crawling, up and out, as on a spider.
         const crawl = hand.down;
-        set(l, onBody(b3, [s * BONES.shoulder[0], BONES.shoulder[1], 0]), at(hand.p), [
-          s * (0.35 + 0.9 * crawl),
-          0.7 * crawl,
-          -1 + 0.6 * crawl,
-        ]);
+        set(
+          l,
+          onBody(b3, [s * BONES.shoulder[0], BONES.shoulder[1], 0]),
+          hold ? hand.p : at(hand.p),
+          [s * (0.35 + 0.9 * crawl), 0.7 * crawl, -1 + 0.6 * crawl],
+        );
         flat.setFromEuler(euler.set(hand.tilt, -s * 0.1, 0, 'YXZ'));
         // In the air it goes on where the forearm points.
         free.copy(l.lower.quaternion);

@@ -2258,8 +2258,10 @@ export class SpaceScene {
     // The fire of the start: a thump on each number, and at the go the view is thrown back.
     const off = this.canyonView?.launched ?? this.rallyView?.launched;
     if (!off) return;
-    this.onEvent({ type: 'rally', what: off === 'go' ? 'wall' : 'blast', text: null });
-    this.shake = Math.max(this.shake, off === 'go' ? 1 : 0.3);
+    // Boom, boom, boom: a light comes on with each number.
+    this.onEvent({ type: 'rally', what: 'light', text: null });
+    if (off === 'go') this.onEvent({ type: 'rally', what: 'wall', text: null });
+    this.shake = Math.max(this.shake, off === 'go' ? 1 : 0.45);
     if (off === 'go') this.warpKick = Math.max(this.warpKick, 0.7);
   }
 

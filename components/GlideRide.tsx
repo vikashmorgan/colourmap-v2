@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * Flying low over Mars on the golden megalodon, on the seahorse, or in your ship
- * (docs/specs/drive-free-roam.md). Left thumb steers and gives speed; on the right, hold Climb to go
- * up, and Dash.
+ * Flying over Mars on the golden megalodon, on the seahorse, or in your ship
+ * (docs/specs/drive-free-roam.md). On the animals the left thumb steers and gives speed; on the right,
+ * hold Climb to go up, and Dash. The ship flies by itself, as in the space game: the left thumb turns,
+ * climbs and dives; on the right, hold Boost for as long as you like, and Fire.
  */
 
 import Link from 'next/link';
@@ -13,7 +14,9 @@ import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
 import type { GlideScene, GlideStatus } from '@/components/ride/glide-scene';
+import type { FlyerId } from '@/components/ride/gliders';
 import { landOf } from '@/components/ride/land-of';
+import type { ShipScene, ShipStatus } from '@/components/ride/ship-scene';
 import type { RideWorld } from '@/components/ride/world';
 import { loadSpaceDesign, STICK_REACH, storage } from '@/components/SpaceFlight';
 import { loadMainCape } from '@/components/space/CapePick';
@@ -21,8 +24,7 @@ import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
-import type { GliderId } from '@/lib/art/glide';
-import { glideCue, glideTone } from '@/lib/art/glide-sound';
+import { glideCue, shipCue, shipTone } from '@/lib/art/glide-sound';
 import type { Begin } from '@/lib/art/lizard-land';
 import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
@@ -31,17 +33,26 @@ import { meetRobot } from '@/lib/my-robot';
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
 const SHADE = '0 1px 8px rgba(11,9,7,0.9)';
+/** The button you hold most. */
+const BIG = {
+  border: '1px solid rgba(242,172,58,0.9)',
+  background: 'rgba(120,48,20,0.55)',
+  fontSize: 20,
+} as const;
 const START: GlideStatus = { speed: 0, ready: true, dashing: false };
-const WAIT: Record<GliderId, string> = {
+const START_SHIP: ShipStatus = { speed: 0, height: 0, boosting: false };
+const WAIT: Record<FlyerId, string> = {
   megalodon: 'Waking the megalodon',
   seahorse: 'Calling the seahorse',
   ship: 'Warming up your ship',
 };
 
-export default function GlideRide({ on, begin }: { on: GliderId; begin: Begin }) {
+export default function GlideRide({ on, begin }: { on: FlyerId; begin: Begin }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sceneRef = useRef<GlideScene | null>(null);
-  const [status, setStatus] = useState<GlideStatus>(START);
+  const sceneRef = useRef<GlideScene | ShipScene | null>(null);
+  const ship = on === 'ship';
+  const [glide, setGlide] = useState<GlideStatus>(START);
+  const [flight, setFlight] = useState<ShipStatus>(START_SHIP);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -57,13 +68,14 @@ export default function GlideRide({ on, begin }: { on: GliderId; begin: Begin })
       const s = sceneRef.current;
       if (!s) return;
       const { x, y } = padOf(keys);
-      s.pad = { x, y, climb: keys.has(' ') };
+      if ('dash' in s) s.pad = { x, y, climb: keys.has(' ') };
+      else s.pad = { x, y, fire: keys.has(' '), boost: keys.has('shift') };
     };
     const down = (e: KeyboardEvent) => {
       const s = sceneRef.current;
       const k = e.key.toLowerCase();
       if (!s) return;
-      if (!e.repeat && k === 'shift') s.dash();
+      if (!e.repeat && k === 'shift' && 'dash' in s) s.dash();
       keys.add(k);
       steer();
     };
@@ -78,24 +90,45 @@ export default function GlideRide({ on, begin }: { on: GliderId; begin: Begin })
     };
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    Promise.all([import('@/components/ride/glide-scene'), landOf(true), meetRobot()])
-      .then(async ([{ GlideScene }, land]) => {
-        const kit = {
-          who: loadMainCharacter(),
-          cape: loadMainCape(),
-          design: loadSpaceDesign(),
-          parts: shipParts(loadDesign(storage(), [])),
-        };
-        const make = (world: RideWorld) =>
-          new GlideScene(canvas, { ...kit, on, begin, world, autoplay: false });
+    const open = async () => {
+      const [land] = await Promise.all([landOf(true), meetRobot()]);
+      const kit = {
+        who: loadMainCharacter(),
+        cape: loadMainCape(),
+        design: loadSpaceDesign(),
+        parts: shipParts(loadDesign(storage(), [])),
+        begin,
+        autoplay: false,
+      };
+      if (on === 'ship') {
+        const { ShipScene } = await import('@/components/ride/ship-scene');
+        const make = (world: RideWorld) => new ShipScene(canvas, { ...kit, on, world });
         const scene = await openPlace(land, make, () => gone);
+        if (!scene) return null;
+        scene.onStatus = setFlight;
+        scene.onEvents = (events) => {
+          for (const e of events) {
+            const cue = shipCue(e);
+            if (cue) sound.play(cue);
+          }
+        };
+        scene.onRun = (s) => sound.engine(shipTone(s));
+        return scene;
+      }
+      const { GlideScene } = await import('@/components/ride/glide-scene');
+      const make = (world: RideWorld) => new GlideScene(canvas, { ...kit, on, world });
+      const scene = await openPlace(land, make, () => gone);
+      if (!scene) return null;
+      scene.onStatus = setGlide;
+      scene.onEvents = (events) => {
+        for (const e of events) sound.play(glideCue(e));
+      };
+      return scene;
+    };
+    open()
+      .then((scene) => {
         if (!scene) return;
         sceneRef.current = scene;
-        scene.onStatus = setStatus;
-        scene.onEvents = (events) => {
-          for (const e of events) sound.play(glideCue(e));
-        };
-        if (on === 'ship') scene.onRun = (g) => sound.engine(glideTone(g));
         scene.start();
         setReady(true);
       })
@@ -123,19 +156,30 @@ export default function GlideRide({ on, begin }: { on: GliderId; begin: Begin })
   }, [on, begin]);
 
   const [touch, setTouch] = useState(true);
-  const keyLine = useHintLine('glide');
+  const keyLine = useHintLine(ship ? 'roamShip' : 'glide');
   useEffect(() => {
     setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
   }, []);
-  const climb = (held: boolean) => {
-    if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, climb: held };
+  const hold = (what: 'climb' | 'boost' | 'fire') => {
+    const press = (held: boolean) => {
+      if (sceneRef.current) Object.assign(sceneRef.current.pad, { [what]: held });
+    };
+    return {
+      onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        press(true);
+      },
+      onPointerUp: () => press(false),
+      onPointerCancel: () => press(false),
+      onLostPointerCapture: () => press(false),
+    };
   };
 
   // The thumb stick: put a thumb down anywhere low on the left and roll it.
   const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const push = (x: number, y: number) => {
-    if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, x, y };
+    if (sceneRef.current) Object.assign(sceneRef.current.pad, { x, y });
   };
   const stickDown = (e: PointerEvent<HTMLDivElement>) => {
     if (stickRef.current) return;
@@ -194,7 +238,7 @@ export default function GlideRide({ on, begin }: { on: GliderId; begin: Begin })
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <KeyMap game="glide" />
+      <KeyMap game={ship ? 'roamShip' : 'glide'} />
       <canvas
         ref={canvasRef}
         data-testid="glide-canvas"
@@ -226,7 +270,15 @@ export default function GlideRide({ on, begin }: { on: GliderId; begin: Begin })
           data-testid="speed"
           style={{ fontSize: 14, textShadow: SHADE, fontVariantNumeric: 'tabular-nums' }}
         >
-          <strong style={{ fontSize: 24, fontWeight: 400 }}>{status.speed}</strong> km/h
+          <strong style={{ fontSize: 24, fontWeight: 400 }}>
+            {ship ? flight.speed : glide.speed}
+          </strong>{' '}
+          km/h
+          {ship && (
+            <span data-testid="height" style={{ marginLeft: 16 }}>
+              {flight.height} m up
+            </span>
+          )}
         </span>
         <div style={{ display: 'flex', gap: 8 }}>
           <KeysButton style={pill} />
@@ -293,7 +345,7 @@ export default function GlideRide({ on, begin }: { on: GliderId; begin: Begin })
       )}
       <nav
         aria-label="Controls"
-        // A clicked button would keep the focus, and Space, the climb, would press it again.
+        // A clicked button would keep the focus, and Space, the climb or the guns, would press it again.
         onClickCapture={() => {
           if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         }}
@@ -308,40 +360,64 @@ export default function GlideRide({ on, begin }: { on: GliderId; begin: Begin })
           pointerEvents: 'none',
         }}
       >
-        <button
-          type="button"
-          data-testid="dash"
-          disabled={!status.ready}
-          {...tap(() => sceneRef.current?.dash())}
-          style={{
-            ...round(72),
-            fontSize: 16,
-            ...(status.dashing
-              ? { background: '#f2ac3a', color: '#5C3018' }
-              : !status.ready && { opacity: 0.5 }),
-          }}
-        >
-          Dash
-        </button>
-        <button
-          type="button"
-          data-testid="climb"
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture?.(e.pointerId);
-            climb(true);
-          }}
-          onPointerUp={() => climb(false)}
-          onPointerCancel={() => climb(false)}
-          onLostPointerCapture={() => climb(false)}
-          style={{
-            ...round(96),
-            border: '1px solid rgba(242,172,58,0.9)',
-            background: 'rgba(120,48,20,0.55)',
-            fontSize: 20,
-          }}
-        >
-          Climb
-        </button>
+        {ship ? (
+          <>
+            <button
+              type="button"
+              data-testid="fire"
+              {...hold('fire')}
+              style={{
+                ...round(80),
+                border: '1px solid rgba(224,68,42,0.7)',
+                background: 'rgba(90,30,16,0.55)',
+                fontSize: 16,
+              }}
+            >
+              Fire
+            </button>
+            <button
+              type="button"
+              data-testid="boost"
+              {...hold('boost')}
+              style={{
+                ...round(104),
+                ...BIG,
+                ...(flight.boosting ? { background: '#f2ac3a', color: '#5C3018' } : {}),
+              }}
+            >
+              Boost
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              data-testid="dash"
+              disabled={!glide.ready}
+              {...tap(() => {
+                const s = sceneRef.current;
+                if (s && 'dash' in s) s.dash();
+              })}
+              style={{
+                ...round(72),
+                fontSize: 16,
+                ...(glide.dashing
+                  ? { background: '#f2ac3a', color: '#5C3018' }
+                  : !glide.ready && { opacity: 0.5 }),
+              }}
+            >
+              Dash
+            </button>
+            <button
+              type="button"
+              data-testid="climb"
+              {...hold('climb')}
+              style={{ ...round(96), ...BIG }}
+            >
+              Climb
+            </button>
+          </>
+        )}
       </nav>
     </div>
   );

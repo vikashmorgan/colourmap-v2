@@ -1,6 +1,7 @@
 /**
  * Who comes to the start of a race on Mars (docs/specs/drive-race-start.md): the fans who spill onto
- * the way before the start with their red smoke, and the few flag bearers in front of the riders. Asked
+ * the way before the start with their red smoke, and how the flags march round in front of the riders
+ * (who carries them: space-race-kids.ts). Asked
  * 2026-12-29: "people with flags in front, agitation, crazy fans", and "fans with the red smoke
  * like tifosi on the soccer stadiums". They stand close while everybody waits; once you are gone they
  * go back to the edges, so on the later laps the way is as wide as ever. Pure; drawn by
@@ -88,8 +89,8 @@ export function fansAt(id: RaceTrack['id'], phone = false): Fan[] {
   return out;
 }
 
-/** The flag bearers: round and round in front of the riders, then off to both sides for the count. */
-export const PARADE = { along: -4, long: 6.5, wide: 23, pace: 3, many: 8, phone: 6 };
+/** The march with the flags: round and round in front of the riders. */
+export const PARADE = { along: -4, long: 6.5, wide: 23, pace: 3 };
 
 /** Where bearer `i` of `n` walks after `t` seconds: along, left, and which way (radians to the left of
  * the way itself). */
