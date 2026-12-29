@@ -22,6 +22,14 @@ Names are proposals. Who is who: `components/scavengers/cast.ts`.
 - **Siren**: an air raid siren for a head, a chain with a hook in each hand.
 - **Magpie**: a lorry's grille before two lit eyes, the glass eyes of other robots on a string, rags on poles, a harpoon.
 
+## Skulls and beasts
+
+Asked 2026-12-29 by Vikash: "a few skull-looking heads … more like robot ones, and one that feels like a real one to make them badass. They can float above the neck, without the neck, if needed. And a few like wolf hats that feel like wolf skin … another one that's like a jaguar … a bit of that Viking vibe and that Inca vibe."
+
+- **Skulls** (`skulls.ts`): Grin (bare steel, black glass, jaw on two rods), Furnace (no jaw, a fire inside), Cyclops (one great eye of black glass), Grille (a square skull with a radiator for teeth), and one of real bone with an ember deep in each socket. All but Grille float: no neck, an empty ring below, and they never hang quite still.
+- **Beasts** (`pelts.ts`): a grey, a black and a white wolf, and a jaguar. The beast's face lies on the crown with its teeth over the brow and empty eyes; the rest of the skin lies on the shoulders, the front paws hanging on the chest. Any head of the robot pack, a skull too, looks out from under it.
+- `masked.ts` shows each of the nine on a body. Which are kept is Vikash's choice; the hair on them is an animal's, the robots still have none.
+
 ## Rules
 
 - Under 150,000 triangles each on a phone (`fine` off).

@@ -15,14 +15,14 @@ import { chain, hatch, tyre } from './scrap';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-const SACK = { base: '#6a5238', worn: '#a58a62', deep: '#2a1d12' };
-const COAL = { base: '#3a322b', worn: '#7c6c5a', deep: '#14100d' };
-const BLOOD = { base: '#6a2c22', worn: '#a8644c', deep: '#280e0a' };
+export const SACK = { base: '#6a5238', worn: '#a58a62', deep: '#2a1d12' };
+export const COAL = { base: '#3a322b', worn: '#7c6c5a', deep: '#14100d' };
+export const BLOOD = { base: '#6a2c22', worn: '#a8644c', deep: '#280e0a' };
 
 const on = (b: Fitted, g: THREE.Group): Site => ({ ...b.site, g });
 
 /** Everything he wears and does, in order: the stance first, then what follows from it. */
-const all =
+export const all =
   (...moves: (Moves | undefined)[]): Moves =>
   (t, w) => {
     for (const m of moves) m?.(t, w);
@@ -38,18 +38,15 @@ function shoulderTyre(b: Fitted, i: 0 | 1) {
   tyre(b.site, b.mats, turned, 0.15, 0.062, Math.PI * 1.08);
 }
 
-const scavenger = (
-  name: ScavengerName,
+export const scavenger = (
+  own: NonNullable<RobotChoice['own']>,
   how: Stance,
   wears: (b: Fitted) => Moves,
   more: RobotChoice,
 ): Part => ({
   kind: 'robot-plain',
   choice: {
-    own: {
-      tone: PAINT[name],
-      head: (env, fine) => SCAVENGER_HEADS[name](PAINT[name], env, fine),
-    },
+    own,
     extra: (b) => {
       const bend = stance(b, how);
       return all(bend, wears(b));
@@ -61,10 +58,15 @@ const scavenger = (
   manner: { sway: 1.5, arms: 1.4, lean: 1.8, late: how.late },
 });
 
+const own = (name: ScavengerName) => ({
+  tone: PAINT[name],
+  head: (env: THREE.Texture | null, fine: boolean) => SCAVENGER_HEADS[name](PAINT[name], env, fine),
+});
+
 export const SCAVENGERS: Record<ScavengerName, Part> = {
   /** The fast one, who runs at you first. */
   sawtooth: scavenger(
-    'sawtooth',
+    own('sawtooth'),
     { crouch: 0.34, hunch: 0.34, wide: 0.13, tilt: 0.1, late: 0.4 },
     (b) => {
       shoulderTyre(b, 0);
@@ -83,7 +85,7 @@ export const SCAVENGERS: Record<ScavengerName, Part> = {
   ),
   /** The big one. */
   treads: scavenger(
-    'treads',
+    own('treads'),
     { crouch: 0.22, hunch: 0.26, wide: 0.17, tilt: 0, late: 3.7 },
     (b) => {
       b.root.scale.multiplyScalar(1.17);
@@ -113,7 +115,7 @@ export const SCAVENGERS: Record<ScavengerName, Part> = {
   ),
   /** The one with the shield. */
   hubcap: scavenger(
-    'hubcap',
+    own('hubcap'),
     { crouch: 0.3, hunch: 0.24, wide: 0.15, tilt: -0.16, late: 6.1 },
     (b) => {
       wound(
@@ -153,7 +155,7 @@ export const SCAVENGERS: Record<ScavengerName, Part> = {
   ),
   /** The one who wakes the others up. */
   siren: scavenger(
-    'siren',
+    own('siren'),
     { crouch: 0.2, hunch: 0.12, wide: 0.12, tilt: 0.08, late: 9.3 },
     (b) => {
       const flies = [
@@ -200,7 +202,7 @@ export const SCAVENGERS: Record<ScavengerName, Part> = {
   ),
   /** Who keeps the eyes of the robots they took apart, on a string. */
   magpie: scavenger(
-    'magpie',
+    own('magpie'),
     { crouch: 0.26, hunch: 0.3, wide: 0.13, tilt: 0.2, late: 12.6 },
     (b) => {
       const g = hang(b.chest, V(0, 0, 0));
@@ -249,7 +251,7 @@ export const SCAVENGERS: Record<ScavengerName, Part> = {
 };
 
 /** An arm with nothing in it, out from the body, ready to grab. */
-function free(b: Fitted, i: 0 | 1, [fore, out, elbow]: [number, number, number]): Moves {
+export function free(b: Fitted, i: 0 | 1, [fore, out, elbow]: [number, number, number]): Moves {
   const { group, low } = b.arms[i];
   return (t, w) => {
     group.rotation.x = fore + 0.06 * Math.sin(t * 2.7 + i * 2) + 0.7 * w * group.rotation.x;
