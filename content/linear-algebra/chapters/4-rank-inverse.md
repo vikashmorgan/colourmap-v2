@@ -19,6 +19,16 @@ $$\rk(A) \le \min(m, n)$$
 
 If the columns are linearly dependent, then $\rk(A) < n$: the transformation collapses at least one dimension.
 
+!!! Example: count the independent columns
+$$A = \m{1 & 0 & 1 \\ 0 & 1 & 1 \\ 1 & 1 & 2}$$
+
+- Column 1, $\m{1 \\ 0 \\ 1}$, counts.
+- Column 2, $\m{0 \\ 1 \\ 1}$, is not a multiple of column 1: it counts.
+- Column 3, $\m{1 \\ 1 \\ 2}$, is column 1 plus column 2: nothing new.
+
+Two independent columns, so $\rk(A) = 2$. Three dimensions go in, and only a plane comes out.
+!!!
+
 ## rank-nullity | What is crushed: the kernel
 The **kernel** (or null space) of $A$ is everything that is sent to zero:
 
@@ -29,6 +39,14 @@ $$\ker(A) = \{ v \in \R^n : Av = 0 \}$$
 $$\underbrace{\rk(A)}_{\text{survive}} + \underbrace{\dim \ker(A)}_{\text{crushed}} = n$$
 
 The $n$ input dimensions split cleanly in two. For example, a $3 \times 3$ matrix with $\rk(A) = 2$ squashes 3D space onto a 2D plane, and must collapse a 1D line of inputs to the origin ($3 - 2 = 1$).
+
+!!! Example: find what is crushed
+The same matrix, of rank 2. Column 1 plus column 2 minus column 3 is zero, so take the amounts $1, 1, -1$:
+
+$$\m{1 & 0 & 1 \\ 0 & 1 & 1 \\ 1 & 1 & 2}\m{1 \\ 1 \\ -1} = \m{1 + 0 - 1 \\ 0 + 1 - 1 \\ 1 + 1 - 2} = \m{0 \\ 0 \\ 0}$$
+
+This vector is crushed to zero, and so is every multiple of it: the kernel is one line. Count: $2$ survive, $1$ is crushed, and $2 + 1 = 3$.
+!!!
 
 ## determinant | The determinant: how areas change
 For a **square** matrix, one number summarises the geometry. $|\det(A)|$ is the **volume scaling factor** of $v \mapsto Av$ (area in 2D, volume in 3D). The sign says whether orientation is kept ($+$) or reversed ($-$).
@@ -101,6 +119,16 @@ Geometrically it is natural: $B$ scales volumes by $\det(B)$, then $A$ by $\det(
 The determinant appeared independently in Japan (Seki Takakazu, 1683) and Europe (Gottfried Wilhelm Leibniz, 1693), to test whether linear systems have unique solutions. Pierre-Simon Laplace formulated the expansion in 1772. Jacques Philippe Marie Binet, together with Cauchy, proved the multiplicative rule in 1812.
 +++
 
+!!! Example: check it on two matrices
+$$A = \m{2 & 1 \\ 0 & 3} \qquad B = \m{1 & 2 \\ 1 & 4}$$
+
+$\det(A) = 6 - 0 = 6$ and $\det(B) = 4 - 2 = 2$, so the product is $12$.
+
+Now multiply first:
+
+$$AB = \m{3 & 8 \\ 3 & 12} \qquad \det(AB) = 36 - 24 = 12$$
+!!!
+
 # notes | 4.2 Backward action: inverse and pseudoinverse
 
 ## inverse | The inverse: undoing a matrix
@@ -116,6 +144,22 @@ Invertible matrices preserve all the information: $A^{-1}(Av) = v$. A singular m
 - $(rA)^{-1} = \frac1r A^{-1}$, $\quad (A^T)^{-1} = (A^{-1})^T$
 - $(AB)^{-1} = B^{-1} A^{-1}$ (socks and shoes again)
 
+!!! Example: go forward, then come back
+$$A = \m{2 & 1 \\ 1 & 1} \qquad A^{-1} = \m{1 & -1 \\ -1 & 2}$$
+
+**They undo each other:**
+
+$$AA^{-1} = \m{2 - 1 & -2 + 2 \\ 1 - 1 & -1 + 2} = \m{1 & 0 \\ 0 & 1}$$
+
+**On a vector.** Forward, with $v = \m{3 \\ 1}$:
+
+$$w = Av = \m{6 + 1 \\ 3 + 1} = \m{7 \\ 4}$$
+
+And back:
+
+$$A^{-1}w = \m{7 - 4 \\ -7 + 8} = \m{3 \\ 1} = v$$
+!!!
+
 ## equivalence | Three ways to say "invertible"
 **Theorem 4.14.** For any square matrix $A \in \M{n}{n}$, these three statements are equivalent:
 
@@ -124,6 +168,18 @@ Invertible matrices preserve all the information: $A^{-1}(Av) = v$. A singular m
 3. $\rk(A) = n$ (**full rank**).
 
 Check one, and you know all three.
+
+!!! Example: one matrix that is, one that is not
+$$A = \m{2 & 1 \\ 1 & 1} \qquad B = \m{2 & 4 \\ 1 & 2}$$
+
+| | $A$ | $B$ |
+|---|---|---|
+| Determinant | $2 - 1 = 1$ | $4 - 4 = 0$ |
+| Rank | $2$ | $1$: column 2 is twice column 1 |
+| Invertible | yes | no |
+
+$B$ sends $\m{2 \\ -1}$ to $\m{4 - 4 \\ 2 - 2} = \m{0 \\ 0}$. From zero, nobody can tell where you came from.
+!!!
 
 ## inverse-2x2 | Inverting a 2 × 2 matrix
 **Example 4.16.** Swap the diagonal, negate the other two, divide by the determinant:
@@ -181,6 +237,20 @@ A symmetric idempotent matrix is an **orthogonal projection**: projecting twice 
 Introduced in 1920 by Eliakim Hastings Moore as the "general reciprocal", in a notation that limited its use. In 1955 Roger Penrose (the Penrose of the 2020 Nobel Prize in Physics, for black holes) rediscovered it and showed that the four conditions determine $A^+$ uniquely.
 +++
 
+!!! Example: a matrix that is not square
+$$A = \m{1 & 0 \\ 0 & 2 \\ 0 & 0} \qquad A^+ = \m{1 & 0 & 0 \\ 0 & 1/2 & 0}$$
+
+**From the left it undoes $A$:**
+
+$$A^+A = \m{1 & 0 \\ 0 & 1} = I_2$$
+
+**From the right it is a projection,** not the identity:
+
+$$AA^+ = \m{1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 0}$$
+
+It keeps the first two coordinates and drops the third, the one $A$ can never produce.
+!!!
+
 ## pinv-formulas | Which formula for which shape
 **Theorem 4.21, and the summary table.**
 
@@ -195,6 +265,22 @@ A tall matrix with independent columns has $A^TA$ invertible, and $AA^T$ singula
 
 > **To remember it:** invert the **small** square one. Tall: $A^TA$ is the small one. Wide: $AA^T$ is.
 
+!!! Example: a wide matrix
+$$A = \m{1 & 0 & 1 \\ 0 & 1 & 0}$$
+
+2 rows and 3 columns: wide, so use $A^+ = A^T(AA^T)^{-1}$. The small square one is
+
+$$AA^T = \m{2 & 0 \\ 0 & 1} \qquad (AA^T)^{-1} = \m{1/2 & 0 \\ 0 & 1}$$
+
+$$A^+ = \m{1 & 0 \\ 0 & 1 \\ 1 & 0}\m{1/2 & 0 \\ 0 & 1} = \m{1/2 & 0 \\ 0 & 1 \\ 1/2 & 0}$$
+
+**Check:**
+
+$$AA^+ = \m{1/2 + 1/2 & 0 \\ 0 & 1} = I_2$$
+
+For a tall matrix, see solved exercise 4.
+!!!
+
 # notes | 4.3 Linear systems and least squares
 
 ## system | A system of equations is Ax = b
@@ -206,6 +292,18 @@ is written compactly as
 
 $$Ax = b, \qquad A \in \M{m}{n}, \; x \in \R^n, \; b \in \R^m$$
 
+!!! Example: from two equations to a matrix
+$$\begin{cases} x_1 + 2x_2 = 8 \\ 3x_1 - x_2 = 3 \end{cases}$$
+
+The coefficients go in $A$, the unknowns in $x$, the right-hand sides in $b$:
+
+$$\m{1 & 2 \\ 3 & -1}\m{x_1 \\ x_2} = \m{8 \\ 3}$$
+
+The solution is $x = \m{2 \\ 3}$. Check it by multiplying:
+
+$$\m{1 & 2 \\ 3 & -1}\m{2 \\ 3} = \m{2 + 6 \\ 6 - 3} = \m{8 \\ 3}$$
+!!!
+
 ## rouche | How many solutions? Rouché-Capelli
 $Ax = b$ has a solution exactly when $b$ is a linear combination of the columns of $A$, that is $b \in \im(A)$. Append $b$ as an extra column to get the **augmented matrix** $[A \mid b]$. The rank stays the same precisely when $b$ was already in the column space.
 
@@ -216,6 +314,24 @@ $Ax = b$ has a solution exactly when $b$ is a linear combination of the columns 
 | $r = \rk([A \mid b]) = n$ | exactly **one** (if $A$ is square and invertible, $x = A^{-1}b$) |
 | $r = \rk([A \mid b]) < n$ | **infinitely many**, with $n - r$ free parameters |
 | $\rk(A) < \rk([A \mid b])$ | **none**: the system is inconsistent |
+
+!!! Example: one, infinitely many, none
+**One solution.** $A$ has rank 2:
+
+$$\m{1 & 1 \\ 1 & -1}x = \m{4 \\ 2} \implies x = \m{3 \\ 1}$$
+
+**Infinitely many.** The second equation is twice the first, so it says nothing new:
+
+$$\m{1 & 1 \\ 2 & 2}x = \m{3 \\ 6}$$
+
+Both ranks are 1, and there is $2 - 1 = 1$ free parameter: $x = \m{3 - t \\ t}$ for any $t$.
+
+**None.** The same $A$, another $b$:
+
+$$\m{1 & 1 \\ 2 & 2}x = \m{3 \\ 7}$$
+
+If $x_1 + x_2 = 3$, twice that is $6$, never $7$. The rank of $A$ is 1, the rank of $[A \mid b]$ is 2.
+!!!
 
 ## ols | No exact solution? Least squares
 In machine learning we almost always have far more observations than parameters ($m > n$), with noise in the measurements. Then $b \notin \im(A)$, and no exact solution exists. So we look for the best approximate one.
@@ -233,6 +349,28 @@ Why squares?
 The solution has a closed form:
 
 $$\hat x = A^+ b = (A^TA)^{-1}A^T b$$
+
+!!! Example: the best line through three points
+The points are $(1, 1)$, $(2, 2)$ and $(3, 2)$. The line is $y = x_1 + x_2 t$. One row per point:
+
+$$A = \m{1 & 1 \\ 1 & 2 \\ 1 & 3} \qquad b = \m{1 \\ 2 \\ 2}$$
+
+**1. The two small products:**
+
+$$A^TA = \m{3 & 6 \\ 6 & 14} \qquad A^Tb = \m{5 \\ 11}$$
+
+**2. Invert.** The determinant is $42 - 36 = 6$:
+
+$$\hat x = \frac16 \m{14 & -6 \\ -6 & 3}\m{5 \\ 11} = \frac16 \m{4 \\ 3} = \m{2/3 \\ 1/2}$$
+
+The best line is $y = \frac23 + \frac12 t$.
+
+**3. The errors:**
+
+$$r = b - A\hat x = \m{1 \\ 2 \\ 2} - \m{7/6 \\ 10/6 \\ 13/6} = \m{-1/6 \\ 2/6 \\ -1/6}$$
+
+Their squares add up to $\frac{1 + 4 + 1}{36} = \frac16$. The line $y = t$ passes through two of the points, but misses the third by 1: its squared error is 1, much worse.
+!!!
 
 ## lightbulb | The lightbulb and the floor
 **Remark 4.23.** Why is the residual $r = b - A\hat x$ always perpendicular to every column of $A$? Picture it in 3D, with a $3 \times 2$ matrix $A$:
@@ -252,6 +390,19 @@ This is the celebrated **Normal Equation**. Calculus gives the same condition (H
 +++ Historical note: Gauss, Legendre, and the lost asteroid
 Least squares was first published in 1805 by Adrien-Marie Legendre, though Carl Friedrich Gauss had used it since 1795. In 1801 Gauss used it to predict where the newly discovered dwarf planet **Ceres** would reappear, from a handful of noisy observations.
 +++
+
+!!! Example: check that the wire is perpendicular
+From the best line of the previous card:
+
+$$A = \m{1 & 1 \\ 1 & 2 \\ 1 & 3} \qquad r = \frac16 \m{-1 \\ 2 \\ -1}$$
+
+Each column of $A$ against $r$:
+
+- Column 1: $\frac16(-1 + 2 - 1) = 0$
+- Column 2: $\frac16(-1 + 4 - 3) = 0$
+
+So $A^Tr = 0$: the wire is perpendicular to the floor.
+!!!
 
 # notes | 4.5 Solved exercises
 

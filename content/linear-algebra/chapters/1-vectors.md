@@ -87,6 +87,41 @@ $$\lambda_1 v^{(1)} + \lambda_2 v^{(2)} + \cdots + \lambda_k v^{(k)}$$
 
 > **The notation.** $v^{(2)}$ is "the second vector", not a power. $v_2$ is "the second entry of the vector $v$".
 
+!!! Example: what $v^{(2)}$ and $v_2$ mean
+Put three vectors side by side. They become the columns of a small matrix:
+
+$$A = \m{5 & 1 & 7 \\ 2 & 8 & 3}$$
+
+$$v^{(1)} = \m{5 \\ 2} \quad v^{(2)} = \m{1 \\ 8} \quad v^{(3)} = \m{7 \\ 3}$$
+
+**Up, in brackets: which vector.** $v^{(2)}$ is the second column, the whole vector $\m{1 \\ 8}$. Nothing is multiplied.
+
+**Down: which entry.** Take one vector on its own, $v = \m{5 \\ 2}$. Its first entry is $v_1 = 5$, its second entry is $v_2 = 2$. That is one number.
+
+| You see | You read | Here |
+|---|---|---|
+| $v^{(2)}$ | the second vector | $\m{1 \\ 8}$ |
+| $v^{(2)}_1$ | the second vector, its first entry | $1$ |
+| $v^{(1)}_2$ | the first vector, its second entry | $2$ |
+| $v_2^2$ | a real power: $v_2$ times itself | $2 \times 2 = 4$ |
+
+The brackets decide. **With brackets it is a label, without brackets it is a power.**
+!!!
+
+!!! Example: a linear combination, step by step
+Take $2$ of the first vector, minus $1$ of the second:
+
+$$2v^{(1)} - v^{(2)} = 2\m{5 \\ 2} - \m{1 \\ 8}$$
+
+Stretch first, entry by entry:
+
+$$2\m{5 \\ 2} = \m{2 \times 5 \\ 2 \times 2} = \m{10 \\ 4}$$
+
+Then subtract, entry by entry:
+
+$$\m{10 \\ 4} - \m{1 \\ 8} = \m{10 - 1 \\ 4 - 8} = \m{9 \\ -4}$$
+!!!
+
 ## scaling | What multiplying by a number does
 The geometric meaning of $\lambda v$ depends on the size and the sign of $\lambda$:
 
@@ -132,12 +167,72 @@ The set $\{e^{(1)}, e^{(2)}, \dots, e^{(n)}\}$ is the **standard basis** of $\R^
 
 A space does not have a unique basis: $\R^n$ has infinitely many. In $\R^2$, any pair of non-zero, non-parallel vectors is a basis.
 
+!!! Example: rebuild a vector from the basis
+$$v = \m{4 \\ -1 \\ 2}$$
+
+Each entry says how much of its own axis to take:
+
+$$v = 4\m{1 \\ 0 \\ 0} - 1\m{0 \\ 1 \\ 0} + 2\m{0 \\ 0 \\ 1}$$
+
+$$= \m{4 \\ 0 \\ 0} + \m{0 \\ -1 \\ 0} + \m{0 \\ 0 \\ 2} = \m{4 \\ -1 \\ 2}$$
+
+The three basis vectors, side by side, are the identity matrix.
+!!!
+
 ## independence | Linear independence
 **Definition 1.12.** The vectors $v^{(1)}, \dots, v^{(k)} \in \R^n$ are **linearly independent** if the only linear combination that gives the zero vector is the trivial one:
 
 $$\sum_{i=1}^{k} \lambda_i v^{(i)} = 0 \;\implies\; \lambda_1 = \lambda_2 = \cdots = \lambda_k = 0$$
 
 Equivalently, for every other choice of scalars (not all zero), $\sum_i \lambda_i v^{(i)} \neq 0$: no vector of the set can be written as a linear combination of the others.
+
+!!! Example: two dependent vectors, two independent ones
+**The question in plain words.** Mix the vectors, a bit of one and a bit of the other, and try to land exactly on zero. Taking none of each always works: $0 + 0 = 0$. That is the **trivial** combination, and it says nothing. Is there *another* way?
+
+**First matrix.** Its columns are the two vectors:
+
+$$A = \m{1 & 3 \\ 2 & 6}$$
+
+Take 3 of the first column and $-1$ of the second:
+
+$$3\m{1 \\ 2} - 1\m{3 \\ 6} = \m{3 - 3 \\ 6 - 6} = \m{0 \\ 0}$$
+
+We reached zero with numbers that are not zero, so the columns are **dependent**. The second is only 3 times the first: it brings nothing new.
+
+**Second matrix.**
+
+$$B = \m{1 & 3 \\ 2 & 1}$$
+
+Look for amounts $\lambda_1$ and $\lambda_2$ that give zero:
+
+$$\lambda_1\m{1 \\ 2} + \lambda_2\m{3 \\ 1} = \m{0 \\ 0}$$
+
+- The first row says $\lambda_1 + 3\lambda_2 = 0$, so $\lambda_1 = -3\lambda_2$.
+- Put it in the second row, $2\lambda_1 + \lambda_2 = 0$: it becomes $-6\lambda_2 + \lambda_2 = -5\lambda_2 = 0$.
+- So $\lambda_2 = 0$, and then $\lambda_1 = 0$.
+
+Taking none of each is the only way, so the columns are **independent**.
+!!!
+
+!!! Example: one vector is a mix of the others
+$$A = \m{1 & 0 & 1 \\ 0 & 1 & 1 \\ 1 & 1 & 2}$$
+
+Look at the third column. It is the first plus the second:
+
+$$\m{1 \\ 0 \\ 1} + \m{0 \\ 1 \\ 1} = \m{1 \\ 1 \\ 2}$$
+
+Move it to the other side, and you have a mix that gives zero:
+
+$$1\m{1 \\ 0 \\ 1} + 1\m{0 \\ 1 \\ 1} - 1\m{1 \\ 1 \\ 2} = \m{0 \\ 0 \\ 0}$$
+
+The amounts are $1, 1, -1$, not all zero: the three columns are **dependent**. The two sentences of the definition say the same thing: *a mix gives zero* and *one of them is a mix of the others*.
+
+Now drop the third column. Mixing the two that are left gives
+
+$$\lambda_1\m{1 \\ 0 \\ 1} + \lambda_2\m{0 \\ 1 \\ 1} = \m{\lambda_1 \\ \lambda_2 \\ \lambda_1 + \lambda_2}$$
+
+It is zero only when $\lambda_1 = 0$ and $\lambda_2 = 0$. These two are **independent**.
+!!!
 
 ## basis | When a set of vectors is a basis
 **Theorem 1.13.** The vectors $\{v^{(1)}, \dots, v^{(k)}\} \subset \R^n$ are a basis of $\R^n$ if and only if:
@@ -146,6 +241,37 @@ Equivalently, for every other choice of scalars (not all zero), $\sum_i \lambda_
 2. they **span** $\R^n$: for every $v \in \R^n$ there are scalars $\lambda_1, \dots, \lambda_k$ such that $v = \sum_{i=1}^{k} \lambda_i v^{(i)}$.
 
 In $\R^n$, every basis contains exactly $n$ vectors, and the coordinates $(\lambda_1, \dots, \lambda_n)$ of any vector with respect to a given basis are unique.
+
+!!! Example: what "for every $v$ there are scalars" means
+**Scalars** are ordinary numbers. Here they are the amounts of each vector in the mix. "They span $\R^2$" means: choose any target, and some amounts will reach it.
+
+Take these two vectors, the columns of $B$:
+
+$$v^{(1)} = \m{1 \\ 1} \quad v^{(2)} = \m{1 \\ -1} \quad B = \m{1 & 1 \\ 1 & -1}$$
+
+**One target**, $v = \m{5 \\ 1}$. We need $\lambda_1 + \lambda_2 = 5$ and $\lambda_1 - \lambda_2 = 1$.
+
+- Add the two lines: $2\lambda_1 = 6$, so $\lambda_1 = 3$.
+- Then $\lambda_2 = 5 - 3 = 2$.
+
+$$3\m{1 \\ 1} + 2\m{1 \\ -1} = \m{3 + 2 \\ 3 - 2} = \m{5 \\ 1}$$
+
+**Another target**, $v = \m{0 \\ 4}$, needs other amounts, $\lambda_1 = 2$ and $\lambda_2 = -2$:
+
+$$2\m{1 \\ 1} - 2\m{1 \\ -1} = \m{2 - 2 \\ 2 + 2} = \m{0 \\ 4}$$
+
+**Every target.** For any $\m{a \\ b}$ the same steps give
+
+$$\lambda_1 = \frac{a + b}{2} \qquad \lambda_2 = \frac{a - b}{2}$$
+
+This recipe never fails. That is what "for every $v$" says: the target is free, and the amounts depend on it.
+
+**Two vectors that do not span $\R^2$:** $\m{1 \\ 2}$ and $\m{2 \\ 4}$. Any mix of them is
+
+$$\lambda_1\m{1 \\ 2} + \lambda_2\m{2 \\ 4} = \m{\lambda_1 + 2\lambda_2 \\ 2(\lambda_1 + 2\lambda_2)}$$
+
+The second entry is always twice the first, so the target $\m{5 \\ 1}$ can never be reached.
+!!!
 
 # notes | 1.4 Vector size and direction
 
@@ -163,6 +289,26 @@ With high-dimensional vectors (such as embeddings with hundreds or thousands of 
 
 [[triangle]]
 
+!!! Example: the three axioms with numbers
+Take the usual length $L^2$ and $v = \m{3 \\ -4}$:
+
+$$\norm{v} = \sqrt{3^2 + (-4)^2} = \sqrt{9 + 16} = 5$$
+
+**Positive.** 5 is not negative, even though one entry is.
+
+**Homogeneous.** Multiply by $\lambda = -2$:
+
+$$-2v = \m{-6 \\ 8} \qquad \norm{-2v} = \sqrt{36 + 64} = 10$$
+
+That is $|{-2}| \times 5 = 10$: twice as long, and the minus sign only reverses the arrow.
+
+**Triangle.** Add $w = \m{1 \\ 1}$, whose length is $\sqrt2 \approx 1.41$:
+
+$$v + w = \m{4 \\ -3} \qquad \norm{v + w} = \sqrt{16 + 9} = 5$$
+
+The direct path is 5. Walking $v$, then $w$, is $5 + 1.41 = 6.41$. Indeed $5 \le 6.41$.
+!!!
+
 ## three-norms | The three norms: L1, L2, L∞
 **Definition 1.16.** For any vector $v \in \R^n$:
 
@@ -172,17 +318,88 @@ $$\norm{v}_1 = |v_1| + |v_2| + \cdots + |v_n|$$
 
 It penalises small components linearly, unlike $L^2$, which squares small entries and makes them even smaller. This makes it central in sparse optimisation and Lasso regularisation (Handout 3, section 4.4).
 
+!!! Example: the absolute-value norm on a small matrix
+Each row of $X$ is one vector, one data point. We compute one norm per row.
+
+$$X = \m{3 & -4 & 0 \\ 1 & 2 & -2}$$
+
+The bars $|\;|$ mean "drop the minus sign": $|{-4}| = 4$. Then add.
+
+**Row 1:**
+
+$$|3| + |{-4}| + |0| = 3 + 4 + 0 = 7$$
+
+**Row 2:**
+
+$$|1| + |2| + |{-2}| = 1 + 2 + 2 = 5$$
+
+Think of streets: 3 blocks one way and 4 blocks the other is 7 blocks of walking.
+
+**"It penalises small components linearly".** Compare what one entry costs in $L^1$, and in $L^2$ where it is squared:
+
+| Entry | Cost in $L^1$ | Cost in $L^2$, squared |
+|---|---|---|
+| $3$ | $3$ | $9$ |
+| $1$ | $1$ | $1$ |
+| $0.1$ | $0.1$ | $0.01$ |
+
+For $L^2$ the small $0.1$ is almost free, so nothing pushes it down to zero. For $L^1$ it still costs $0.1$. That is why Lasso, which uses $L^1$, turns many small weights into exact zeros. A vector with many zeros is called **sparse**.
+!!!
+
 **Euclidean norm ($L^2$)**
 
 $$\norm{v}_2 = \sqrt{v_1^2 + v_2^2 + \cdots + v_n^2}$$
 
 The familiar straight-line distance from the origin to the point $v$. Its square $\norm{v}_2^2$ is the foundation of the Mean Squared Error (MSE) and of Ridge regularisation.
 
+!!! Example: the Euclidean norm on the same matrix
+$$X = \m{3 & -4 & 0 \\ 1 & 2 & -2}$$
+
+Square each entry, add, take the square root.
+
+**Row 1:**
+
+$$\sqrt{3^2 + (-4)^2 + 0^2} = \sqrt{9 + 16 + 0} = \sqrt{25} = 5$$
+
+**Row 2:**
+
+$$\sqrt{1^2 + 2^2 + (-2)^2} = \sqrt{1 + 4 + 4} = \sqrt9 = 3$$
+
+The square removes the minus sign: $(-4)^2 = 16$.
+!!!
+
 **Maximum norm ($L^\infty$, or Chebyshev)**
 
 $$\norm{v}_\infty = \max\left(|v_1|, |v_2|, \dots, |v_n|\right)$$
 
 It ignores every component except the largest in absolute value: it measures the worst case (the peak).
+
+!!! Example: the maximum norm on the same matrix
+$$X = \m{3 & -4 & 0 \\ 1 & 2 & -2}$$
+
+Drop the minus signs, then keep only the biggest number. Nothing is added.
+
+**Row 1:**
+
+$$\max(|3|, |{-4}|, |0|) = \max(3, 4, 0) = 4$$
+
+**Row 2:**
+
+$$\max(|1|, |2|, |{-2}|) = \max(1, 2, 2) = 2$$
+
+In row 1 the winner is $-4$: its size counts, not its sign.
+
+**"It ignores every component except the largest".** Change the $3$ of row 1 into a $1$, so that the row is $[1, -4, 0]$. The maximum norm is still 4, while the absolute-value norm drops from 7 to 5.
+
+**"The worst case".** Suppose row 1 is the error of a model on three houses. The maximum norm answers one question: how wrong were we on the worst one? By 4.
+
+**All three together:**
+
+| | $L^1$: add | $L^2$: square, add, root | $L^\infty$: biggest |
+|---|---|---|---|
+| Row 1 | $7$ | $5$ | $4$ |
+| Row 2 | $5$ | $3$ | $2$ |
+!!!
 
 [[norms]]
 
@@ -201,6 +418,20 @@ $$\norm{v}_2 \le \sqrt{n}\, \norm{v}_\infty \qquad \norm{v}_1 \le \sqrt{n}\, \no
 The three norms belong to the family of $L^p$ norms introduced by Hermann Minkowski (1896). $L^2$ extends the geometry of Euclid's *Elements* (c. 300 BCE). $L^1$ is nicknamed the Manhattan or taxicab distance, because it measures how far a cab must drive along a rectangular city grid. $L^\infty$ is named after Pafnuty Chebyshev (1854), who used maximum-error approximation to design mechanical linkages for steam engines.
 +++
 
+!!! Example: the order, with numbers
+Take $v = \m{3 \\ -4 \\ 0}$, so $n = 3$. Its norms are $\norm{v}_\infty = 4$, $\norm{v}_2 = 5$ and $\norm{v}_1 = 7$.
+
+**The order:** $4 \le 5 \le 7$.
+
+**The other direction**, with $\sqrt3 \approx 1.73$:
+
+- $5 \le \sqrt3 \times 4 \approx 6.93$
+- $7 \le \sqrt3 \times 5 \approx 8.66$
+- $8.66 \le 3 \times 4 = 12$
+
+So the three norms can differ, but never by more than these factors.
+!!!
+
 ## unit | Unit vectors and normalisation
 To isolate the direction of a vector and discard its magnitude, we rescale it to have length 1.
 
@@ -216,10 +447,83 @@ So $\hat{v}$ points in exactly the same direction as $v$, and every non-zero vec
 
 $$v = \underbrace{\norm{v}}_{\text{magnitude}} \cdot \underbrace{\hat{v}}_{\text{direction}}$$
 
+!!! Example: normalise one vector
+$$v = \m{3 \\ -4 \\ 0}$$
+
+**1. Its length** (Euclidean norm):
+
+$$\norm{v}_2 = \sqrt{9 + 16 + 0} = 5$$
+
+**2. Divide every entry by 5:**
+
+$$\hat v = \frac15 \m{3 \\ -4 \\ 0} = \m{3/5 \\ -4/5 \\ 0} = \m{0.6 \\ -0.8 \\ 0}$$
+
+**3. Check that the new length is 1:**
+
+$$\sqrt{0.6^2 + 0.8^2} = \sqrt{0.36 + 0.64} = 1$$
+
+**4. Go back:** length times direction gives $v$ again.
+
+$$5 \m{0.6 \\ -0.8 \\ 0} = \m{3 \\ -4 \\ 0}$$
+!!!
+
+!!! Example: normalise a matrix, row by row
+Each row is one data point, so each row has its own length.
+
+$$X = \m{3 & -4 & 0 \\ 1 & 2 & -2}$$
+
+**1. One length per row:**
+
+$$\norm{\text{row 1}}_2 = \sqrt{9 + 16 + 0} = 5$$
+
+$$\norm{\text{row 2}}_2 = \sqrt{1 + 4 + 4} = 3$$
+
+**2. Divide row 1 by 5 and row 2 by 3:**
+
+$$\hat X = \m{3/5 & -4/5 & 0 \\ 1/3 & 2/3 & -2/3}$$
+
+$$\hat X \approx \m{0.6 & -0.8 & 0 \\ 0.33 & 0.67 & -0.67}$$
+
+**3. Check row 2:**
+
+$$\sqrt{\tfrac19 + \tfrac49 + \tfrac49} = \sqrt{\tfrac99} = 1$$
+
+Both rows now have length 1. Only their directions are left to compare.
+
+**The norm you choose changes the result.** Row 1, $[3, -4, 0]$:
+
+| Norm | Divide by | Result |
+|---|---|---|
+| $L^1$ | $7$ | $[3/7, -4/7, 0]$ |
+| $L^2$ | $5$ | $[3/5, -4/5, 0]$ |
+| $L^\infty$ | $4$ | $[3/4, -1, 0]$ |
+
+In NumPy, for the whole matrix at once:
+
+```
+lengths = np.sqrt(np.sum(X ** 2, axis=1, keepdims=True))   # [[5.], [3.]]
+X_unit = X / lengths
+```
+!!!
+
 ## when-direction | When direction matters, when magnitude matters
 **Example 1.20 (Direction: text).** Documents are often encoded as vectors of word frequencies or semantic embeddings. The norm reflects the *length* of the document, the direction its *topic*. A 200-word summary and a 5,000-word article on the same subject have very different norms, but nearly the same unit vector. To compare meaning, normalise and look at direction alone.
 
 **Example 1.21 (Magnitude: customers).** Each customer is a vector of monthly spending on groceries, dining and electronics. Customer A spends $[50, 30, 20]$ euros, customer B $[500, 300, 200]$. Same direction, same proportions (50 %, 30 %, 20 %), identical unit vectors. Yet B's norm is ten times larger: to find high-value clients, magnitude is essential and cannot be discarded.
+
+!!! Example: the two customers as a matrix
+One row per customer: groceries, dining, electronics.
+
+$$X = \m{50 & 30 & 20 \\ 500 & 300 & 200}$$
+
+**Magnitude**, with $L^1$, is the total spent: $50 + 30 + 20 = 100$ euros for A, and $500 + 300 + 200 = 1000$ euros for B. B is ten times larger.
+
+**Direction:** divide each row by its own total.
+
+$$\hat X = \m{0.5 & 0.3 & 0.2 \\ 0.5 & 0.3 & 0.2}$$
+
+The rows are now identical: same habits, 50 %, 30 % and 20 %. Normalising kept the habits and erased who spends more.
+!!!
 
 # notes | 1.6 Solved exercises
 
