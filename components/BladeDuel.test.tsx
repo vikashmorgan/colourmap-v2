@@ -79,6 +79,7 @@ const status = (o: Partial<DuelStatus> = {}): DuelStatus => ({
   theirs: null,
   sand: null,
   prompt: null,
+  special: false,
   lock: 0,
   hung: 0,
   over: 'none',
@@ -257,6 +258,19 @@ describe('the blade fight on screen', () => {
     expect(ring(0)).toBe(1);
     act(() => s.onStatus(status({ prompt: { kind: 'finish', foe: 1 } })));
     expect(screen.queryByTestId('closing')).toBeNull();
+  });
+
+  it('brings up the one special button when there is something to take, and only then', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status()));
+    expect(screen.queryByRole('button', { name: 'Special' })).toBeNull();
+    // A blow on its way does not take it away again.
+    act(() => s.onStatus(status({ special: true, prompt: { kind: 'guard', foe: 1, left: 0.4 } })));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Special' }));
+    expect(s.pressed).toEqual(['special']);
+    expect(keyOf('x')).toBe('special');
+    act(() => s.onStatus(status({ special: true, over: 'won' })));
+    expect(screen.queryByRole('button', { name: 'Special' })).toBeNull();
   });
 
   it('writes the name of a combo as it goes off, then takes it away', async () => {
