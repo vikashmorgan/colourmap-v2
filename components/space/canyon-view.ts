@@ -24,6 +24,7 @@ import { type Racer, type Rally, yourRacer } from '@/lib/art/space-rally';
 import type { FireSound } from '@/lib/art/space-rally-fire';
 import { type CableView, cableView } from './canyon-cable';
 import { capsulesView } from './canyon-capsules';
+import { type CartsView, cartsView } from './canyon-carts';
 import { CanyonCast } from './canyon-cast';
 import { communeView } from './canyon-commune';
 import { type CrowdView, crowdView, TALL, watchers } from './canyon-crowd';
@@ -91,6 +92,7 @@ export class CanyonView {
   private lamps: LampsView | null = null;
   private veins: VeinsView | null = null;
   private miners: MinersView | null = null;
+  private carts: CartsView | null = null;
   private pack: RacePack | null = null;
   private dust: DustView | null = null;
   private gale: GaleView | null = null;
@@ -180,8 +182,13 @@ export class CanyonView {
     lot(passageView);
     lot(capsulesView);
     lot(() => {
+      this.carts = cartsView();
+      return this.carts.group;
+    });
+    lot(() => {
       this.walkers = walkers();
-      const crowd = crowdView([...watchers(), ...this.walkers.people], phone);
+      const pushers = this.carts?.people ?? [];
+      const crowd = crowdView([...watchers(), ...this.walkers.people, ...pushers], phone);
       loadFolk()
         .then((shapes) => {
           crowd.dress(shapes);
@@ -261,7 +268,8 @@ export class CanyonView {
       m.visible = canyon > 0.3 && s > MIRROR.from - 170 && s < MIRROR.to - 45;
     this.mine?.update(rally && rally.phase === 'race' ? yourRacer(rally).next : -1);
     const you = rally ? yourRacer(rally) : null;
-    const place = you ? onCanyon(you.pos[0], you.pos[2]).s : s;
+    const spot = you ? onCanyon(you.pos[0], you.pos[2]) : null;
+    const place = spot ? spot.s : s;
     this.along = canyon > 0.3 ? place : null;
     this.shine(you, canyon, s, place, camera);
     if (this.dark > 0) this.deep?.update(t, dt, you ? place : null);
@@ -281,6 +289,7 @@ export class CanyonView {
     this.blow(you, canyon, s, dt);
     this.cable?.update(dt, you ? place : null);
     this.walkers?.update(dt, you?.pos ?? null);
+    this.carts?.update(dt, spot, s);
     this.crowd?.update(camera);
     this.miners?.update(t, dt, you ? place : null, s);
     this.pack?.update(rally, t, dt, tall, own);

@@ -22,6 +22,8 @@ describe('the people of the canyon', () => {
   it('all have one bar of light for a face, and no discs on their shoulders', () => {
     for (const name of FOLK_NAMES) {
       const choice: RobotChoice = CANYON_FOLK[name].choice;
+      // Those who push the carts wear the old mine's heads, a lamp on each.
+      if (choice.own) continue;
       if (choice.head) expect(choice.head.face).toBe('neonBar');
       else expect(choice.lamp).toMatchObject({ helmet: 'racer' });
       if (choice.biker) expect(choice.discs).toBe(false);
@@ -55,5 +57,16 @@ describe('the people of the canyon', () => {
     const up = high();
     expect(up[0]).toBeGreaterThan(down[0] + 0.3);
     expect(up[1]).toBeGreaterThan(down[1] + 0.3);
+  });
+
+  it('holds both hands low before him to push a cart', () => {
+    const { view, parts, mood } = buildFolk('hauler', null, false);
+    mood('push', false);
+    view.update(0, 0);
+    view.group.updateMatrixWorld(true);
+    const [left, right] = parts.arms.map(middle);
+    expect(left.y).toBeCloseTo(right.y, 1);
+    for (const m of [left, right]) expect(m.z).toBeGreaterThan(0.05);
+    expect([parts.gun.visible, parts.staff.visible]).toEqual([false, false]);
   });
 });

@@ -27,11 +27,13 @@ import { inAir } from './mars-air';
 export const TALL = 3.1;
 /** How tall they are in the file (folk-pack.ts, m). */
 const BAKED = 2.5;
+/** How much bigger than they were made (m to m). */
+export const GROWN = TALL / BAKED;
 /** Up to how far they are drawn at all, and in full (m), and how many at most in full. */
 export const SEEN = { far: 620, near: 46, desk: 14, phone: 5 } as const;
 
 /** Steps a second of whoever walks, and how far forward a leg goes (radians). */
-const STEP = { pace: 5.2, swing: 0.5 };
+const STEP = { pace: 5.2, swing: 0.5, runs: 2.4 };
 
 /** How a crowd moves in its drawing: from `position` and `normal` to `transformed` and `turned`. */
 export interface Way {
@@ -67,7 +69,7 @@ const CROWD: Way = {
         }
         // Whoever walks swings their legs from the hip, as hard as they walk.
         if (aHow.y > 3.5) {
-          float a = (aHow.y > 4.5 ? 1.0 : -1.0) * ${STEP.swing} * max(-aWho.y, 0.0) * sin(uAirT * ${STEP.pace} + aWho.x * 40.0);
+          float a = (aHow.y > 4.5 ? 1.0 : -1.0) * ${STEP.swing} * max(-aWho.y, 0.0) * sin(uAirT * ${STEP.pace} * (aWho.y < -1.2 ? ${STEP.runs} : 1.0) + aWho.x * 40.0);
           float hip = 1.55;
           mat2 r = mat2(cos(a), -sin(a), sin(a), cos(a));
           transformed.yz = r * (transformed.yz - vec2(hip, 0.0)) + vec2(hip, 0.0); turned.yz = r * turned.yz;
@@ -162,7 +164,12 @@ export interface Person {
   size: [number, number];
   lit: [number, number, number];
   beat: number;
-  /** Up to 1 for whoever cheers; for whoever walks, how much they do, as a number below 0. */
+  /** Leaning forward and to the side, on a slope or behind a load (radians). */
+  tilt?: [number, number];
+  /** What else they do in the race: `mood` may change to these. */
+  also?: Mood[];
+  /** Up to 1 for whoever cheers; for whoever walks, how much they do, as a number below 0: past -1.2
+   * they run. */
   lively: number;
   dye: [number, number, number];
 }
@@ -216,9 +223,14 @@ export function crowdView(people: Person[], phone = false): CrowdView {
   const lots = new Map<string, Lot>();
   const kind = (p: Person) => `${p.name} ${p.mood}`;
   const many = new Map<string, number>();
-  for (const p of people) many.set(kind(p), (many.get(kind(p)) ?? 0) + 1);
+  for (const p of people)
+    for (const mood of new Set([p.mood, ...(p.also ?? [])])) {
+      const key = kind({ ...p, mood });
+      many.set(key, (many.get(key) ?? 0) + 1);
+    }
   const most = phone ? SEEN.phone : SEEN.desk;
   const [eye, ahead, o] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Object3D()];
+  o.rotation.order = 'YXZ';
 
   const put = ({ mesh, people: here }: Lot) => {
     const { aLit, aWho, aDye } = mesh.geometry.attributes as Record<
@@ -227,7 +239,7 @@ export function crowdView(people: Person[], phone = false): CrowdView {
     >;
     here.forEach((p, i) => {
       o.position.set(...p.at);
-      o.rotation.set(0, p.yaw, 0);
+      o.rotation.set(p.tilt?.[0] ?? 0, p.yaw, p.tilt?.[1] ?? 0);
       o.scale.set(p.size[0], p.size[1], p.size[1]);
       o.updateMatrix();
       mesh.setMatrixAt(i, o.matrix);
@@ -248,7 +260,7 @@ export function crowdView(people: Person[], phone = false): CrowdView {
         const [name, mood] = key.split(' ') as [FolkName, Mood];
         for (const level of LEVELS) {
           const room = level === 'near' ? Math.min(n, most) : n;
-          const geo = folkShape(shapes, name, mood, level, TALL / BAKED);
+          const geo = folkShape(shapes, name, mood, level, GROWN);
           for (const [a, size] of [
             ['aLit', 3],
             ['aWho', 2],
