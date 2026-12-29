@@ -40,6 +40,7 @@ const { made, FakeScene } = vi.hoisted(() => {
     cover = vi.fn();
     depart = vi.fn((_out?: () => void) => {});
     endRally = vi.fn();
+    endFilm = vi.fn();
     setLockOn = vi.fn((on: boolean) => {
       this.battle.lockOn = on;
     });
@@ -934,6 +935,20 @@ describe('the Mars Rally screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Leave the race' }));
     expect(made[0].endRally).toHaveBeenCalledOnce();
+  });
+
+  it('shows only the film before the count, and a key or a tap goes on', () => {
+    fly();
+    act(() => made[0].onStatus(status({ race: race({ phase: 'grid' }), film: { says: 'race' } })));
+    expect(screen.getByTestId('rally-title').textContent).toBe('Mars Rally');
+    fireEvent.keyDown(window, { code: 'Enter' });
+    expect(made[0].endFilm).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByTestId('rally-film'));
+    expect(made[0].endFilm).toHaveBeenCalledTimes(2);
+    act(() => made[0].onStatus(status({ race: race({ phase: 'grid' }), film: null })));
+    expect(screen.queryByTestId('rally-film')).toBeNull();
+    fireEvent.keyDown(window, { code: 'Enter' });
+    expect(made[0].endFilm).toHaveBeenCalledTimes(2);
   });
 
   it('listens only to the race keys', () => {
