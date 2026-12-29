@@ -8,6 +8,8 @@ import { chance, type Soul, stretch } from './town-people';
 import type { Spot, TownMap, Walker } from './town-walk';
 
 export const NEON_PLACE = { name: 'Neon street', href: '/neon-street' };
+/** The street, coming up the stairs of the jazz cellar. */
+export const FROM_CELLAR_HREF = `${NEON_PLACE.href}?from=cellar`;
 
 /** Chains hang across the street before its two ends (m). */
 export const CHAINS = [ENDS[0] + 5, ENDS[1] - 5] as const;
@@ -17,6 +19,9 @@ export const REACH = Math.max(-ENDS[0], ENDS[1]) + 4;
 export const NEON_START: Walker = { pos: [-1.2, -78], yaw: 0, speed: 0 };
 /** Where you come up from the jazz cellar: before its arch, with your back to it. */
 export const FROM_CELLAR: Walker = { pos: [30, 0], yaw: -Math.PI / 2, speed: 0 };
+
+/** Near enough to the arch at the end of the court to go down to the jazz cellar. */
+export const atArch = ([x, z]: Spot) => x > 28 && Math.abs(z) < 4;
 
 /** Where nobody can stand: in a house, past the chains, or on the stairs at the end of the court. */
 export function shut(x: number, z: number): boolean {

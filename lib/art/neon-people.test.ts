@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  atArch,
   CHAINS,
   FROM_CELLAR,
   NEON_START,
@@ -29,6 +30,12 @@ describe('where you can walk', () => {
     expect(partOfStreet(...FROM_CELLAR.pos)).toBe('The jazz court');
     expect(map.free(...FROM_CELLAR.pos)).toBe(true);
     expect(Math.sin(FROM_CELLAR.yaw)).toBe(-1);
+  });
+
+  it('knows when you stand before the arch, and not from the rest of the court', () => {
+    expect(atArch(FROM_CELLAR.pos)).toBe(true);
+    expect(atArch([20, 0])).toBe(false);
+    expect(atArch(NEON_START.pos)).toBe(false);
   });
 
   it('is the street and the court, not the houses, nor past the chains', () => {

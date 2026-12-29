@@ -2,7 +2,7 @@
 
 /**
  * The jazz cellar under the Mars city (docs/specs/drive-jazz-bars.md): you walk between the tables,
- * stop to listen to the band, and go back up the iron stair.
+ * stop to listen to the band, and go back up the iron stair to the neon street.
  */
 
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react';
@@ -16,6 +16,7 @@ import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { painted } from '@/components/space/first-picture';
 import { Bars, pill, round, Stage, ThumbStick } from '@/components/story/hud';
 import WaitLink from '@/components/WaitLink';
+import { FROM_CELLAR_HREF } from '@/lib/art/neon-people';
 import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
@@ -179,7 +180,7 @@ export default function JazzCellar() {
           <KeyLine game="storyTown" />
           {status.stair ? (
             <WaitLink
-              href={ROAM_HREF}
+              href={FROM_CELLAR_HREF}
               line="Up the stairs"
               style={{ ...pill, position: 'absolute', right: 16, bottom: below }}
             >

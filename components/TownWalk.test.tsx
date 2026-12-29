@@ -8,7 +8,7 @@ class FakeScene {
   side: string;
   who: string;
   pad = { x: 0, y: 0, run: false };
-  onStatus: (s: TownStatus) => void = () => {};
+  onStatus: (s: TownStatus & { arch?: boolean }) => void = () => {};
   turned: [number, number][] = [];
   disposed = false;
   resize = vi.fn();
@@ -105,6 +105,16 @@ describe('walking through a town', () => {
     act(() => scene.onStatus({ ready: true, part: 'The saxophone' }));
     expect(screen.getByTestId('part').textContent).toBe('The saxophone');
     expect(screen.queryByRole('link', { name: 'Build a robot' })).toBeNull();
+  });
+
+  it('goes down to the jazz cellar, but only from its arch', async () => {
+    const { scene } = await mount('neon');
+    act(() => scene.onStatus({ ready: true, part: 'The jazz court', arch: false }));
+    expect(screen.queryByRole('link', { name: 'Down to the jazz cellar' })).toBeNull();
+    act(() => scene.onStatus({ ready: true, part: 'The jazz court', arch: true }));
+    expect(screen.getByRole('link', { name: 'Down to the jazz cellar' }).getAttribute('href')).toBe(
+      '/space-robots/jazz-cellar',
+    );
   });
 
   it('leads from the Rebel town, and only from there, to the robot builder', async () => {
