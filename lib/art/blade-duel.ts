@@ -2247,7 +2247,8 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
       } else if (leaps && over && roll < 0.65) jump(d, f, true);
       else if (roll < (style?.guard ?? (lanced(f) ? 0.62 : 0.45)) + f.taken * 0.15) {
         set(f, 'guard');
-        f.hold = 0.5;
+        // As long as your blow is on its way: some of them take their time.
+        f.hold = Math.max(0.5, MOVES[you.move].hit - you.t + 0.1);
       }
     }
   }
@@ -2274,7 +2275,7 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
     if (lanced(f)) {
       if (dist < LANCER.inside) foeStrike(d, f, 'butt');
       else if (dist < LANCER.strikes) foeStrike(d, f, LANCE_CHAIN[Math.min(2, f.chain - 1)]);
-    } else if (dist < 5) foeStrike(d, f, chainOf(f.round)[Math.min(3, f.chain - 1)]);
+    } else if (dist < 5) foeStrike(d, f, chainOf(f.round, false)[Math.min(3, f.chain - 1)]);
   }
   if (style?.parts && f.act === 'strike' && f.struck && f.string === 0) {
     // The string is over: it may leave behind one last cut.
@@ -2417,6 +2418,7 @@ const HOP: Partial<Record<MoveId, number>> = {
   back: 0,
   flykick: 1.7,
   pounce: 2.6,
+  butterfly: 0.95,
 };
 /** The cuts out of a front flip. */
 const fromAFlip = (id: MoveId) => id === 'wheel' || id === 'comet' || id === 'moonfall';
@@ -2489,6 +2491,11 @@ function stepStrike(d: Duel, f: Fighter, dt: number) {
         const flow = clamp((f.spinRate * m.hit * 0.94) / Math.max(0.5, Math.abs(way)), 0.5, 2.2);
         f.spin = f.spin0 + way * carryOn(over, flow, 0.3);
       } else f.spin = f.spin0 + way * (over * 0.75 + over * over * 0.25);
+    }
+    if (f.move === 'butterfly') {
+      // Its own small jump, out of the crouch and down again with the cut.
+      const up = clamp((u - 0.24) / 0.76, 0, 1);
+      f.y = f.y0 * (1 - u) + (HOP.butterfly ?? 0) * 4 * up * (1 - up);
     }
     if (f.t >= m.hit) {
       f.struck = true;
