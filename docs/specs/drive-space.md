@@ -527,13 +527,13 @@ ship, or the big bridges on top so you can pass through and below", and "domes t
 inside them … connect to bigger domes with bubbles … in the air … tubes going around, connecting
 roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/space/mars-city.ts`.
 
-- **The works** (east of the dish fields): the pulse factory (Round 26, below) round a 90 m wide,
-  120 m high gate you fly through along x, with three cooling towers (210 to 240 m) steaming.
+- **The works** (east of the dish fields): the pulse factory (Round 26, below) round a 100 m wide,
+  165 m high arch (Round 53) you fly through along x, with three cooling towers (210 to 240 m) steaming.
 - **Pipelines**: big pipes on trestle legs, high (120 to 200 m) out to the towers.
 - **Towers in the dust**: the City app's five designs built huge (480 to 720 m): Twist, Setback,
   Tubes, Diagrid and Blade, each with lit bands and a blinking red lamp on top.
 - **Bridges**: a viaduct at 150 m on pillars every 140 m from the works to the towers (fly under
-  between the pillars, or over), from a copper drum at the works into the first tower, and two sky bridges hung between towers at 330 and 470 m.
+  between the pillars, or over), from a copper drum at the works into the first tower, and two sky bridges hung between towers at 330 and 470 m. (Their shapes: Round 53.)
 - **The dome city** (out toward the moon): five domes in full gold, the middle one 220 m in radius, and
   five golden balls floating above them, bobbing gently (they were glass until 2026-12-25; see
   "the golden dome city" below). Glass tubes with lit rings arc between the
@@ -1401,8 +1401,8 @@ cables", so lakes, ore and works read as "a whole ecosystem". The plan is data i
 `lib/art/pulse-works.ts`; the view is `components/space/pulse-works.ts`. It replaces the plain halls
 of the works.
 
-- **The reactor gate.** Two copper legs hold a deck, and on it a copper ball round the pulse. You fly
-  under it, along a glowing crack in the ground.
+- **The reactor gate.** Two copper legs hold a deck, and on it a copper ball round the pulse (a triumphal
+  arch since Round 53). You fly under it, along a glowing crack in the ground.
 - **The halls.** Two long copper vaults with great round-topped windows, and a pump house whose three
   pistons ride up slowly and fall with the beat, one after another. Four tanks, three smoking
   chimneys, three cooling towers and a flare stand round them, joined by pipes, cables and domes.
@@ -1810,13 +1810,13 @@ you can see them, but generally more like shadows. You know, the elephants with 
 then "there's 3 elephants, one behind the other. So they create this atmosphere".
 
 - **Three in a line**, one behind the other, about 500 m tall on legs as thin as reeds. Our own animals:
-  small worn bodies, domed heads, long trunks, and knots in their legs. The first of each three carries
-  a little copper dome with a lamp burning in it.
+  small worn bodies, domed heads, long trunks, and knots in their legs. None of them carries a light
+  (changed 2026-12-29, Round 53).
 - **Four such lines**, one on each side of the map, so there is one to find wherever you look: north
   before the moon, east before the low sun, south behind the race, west past the crystals.
 - **Shadows, mostly.** They are the colour of the sky behind them gone dark, with dust drifting across
   them and their feet lost in it. Once in each crossing the dust opens for about half a minute and you
-  see their hide, their tusks and the gold light on them. Only the lamp always shows.
+  see their hide, their tusks and the gold light on them.
 - **Slow.** A step takes about 14 seconds. A foot that is down never slides. Trunk and ears swing.
   They come out of the dust, cross in about three minutes, go back into it, and later return the other way.
 - **Always far off.** Come nearer than 1300 m and they begin to go; at 650 m there is nothing there. So
@@ -2033,3 +2033,37 @@ What of it fits an open desert:
 
 **Done when** all four finish two laps, both wrecks can be ridden from the ramp to the far end, no pipe over
 the way touches them, and out of the race the dust and the storm are gone.
+
+## Round 53: arriving in the Mars city (built 2026-12-29)
+
+Asked 2026-12-29: "in the city, when you arrive in Mars, can be better because of the bridges. The big
+bridges between buildings can be more original, more interesting. That big door at the start of Mars is very
+interesting, but it's very square now. You can make it a bit of an Arc of Triumph vibes, keeping its spirit.
+And also maybe you start a bit behind … And then I want the shot to continue with the 3 elephants in the
+distance. And there's no need for a light on one of those elephants. What we can do is one elephant with a
+lighthouse that wanders on its own and isn't always there", then "make the arrival epic with a sense of
+perspective and greatness".
+
+- **The triumphal arch.** The reactor gate is 240 m high to its roof now, with the reactor on top: a round
+  vault 100 m wide and 165 m high to fly through, mouldings, a cornice with teeth, and an attic whose
+  shields are round windows. Kept from the old gate: the worn copper, the round windows, the pulse climbing
+  its corners, the cables and the copper ball. Two cloaked robots about 78 m tall stand guard at each end.
+  The tanks, chimneys and the great vault beside it stand 22 m further out to make room.
+- **Three bridges with shapes of their own.** *The Lyre*, the viaduct from the works to the first tower:
+  round arches under the deck, and three lyres over it, each taller than the last, with strings of light.
+  *The Eye*, at 330 m: two long lids and a ring in the middle, 68 m wide and open, to fly through. *The
+  Crescent*, at 470 m: a new moon of copper over a street of little domes, lanterns hung under it.
+- **Solid as they look**: arms, lids, ring, moon, homes and lanterns. The strings and hangers are not.
+- **You start further back.** The gate home over Mars stands 600 m further from the city, about 2.4 km
+  before the arch and pointed at it. As you come out, the camera lets your ship run ahead and rises, holds
+  the wide view, and closes up again within 9 seconds. You fly all the while. (Not in the cockpit view, for
+  races, or from the jungle's door.)
+- **The three elephants come as you arrive.** Their hour is set as you come down from space or from a menu
+  into free flight: the three to the east are shapes in the dust beside the city, under the sun, and stand
+  clear about a dozen seconds later. They go on as in Round 43.
+- **The lighthouse elephant** walks alone: a little bigger than the others, slower, a banded lighthouse on
+  its back with two beams turning once in 15 seconds. It is there a bit less than half of the time, each
+  time in another of four empty places (behind the mesas, the west, before the moon, the south).
+- Code: `lib/art/mars-arrival.ts` (the camera), `lib/art/mars-bridges.ts` and `components/space/sky-bridges.ts`,
+  `components/space/triumph-gate.ts`, `components/space/prism.ts` (walls with a round cut),
+  `lib/art/dust-walkers.ts` (`meetingAt`, `lonerAt`) and `components/space/dust-walkers.ts`.

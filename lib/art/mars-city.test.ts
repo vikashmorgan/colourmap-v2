@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MARS_BRIDGES } from './mars-bridges';
 import {
   DOME_FLOOR,
   GATE_FOOT,
@@ -7,7 +8,6 @@ import {
   insideSolid,
   MARS_ARCH,
   MARS_BLOCKS,
-  MARS_BRIDGES,
   MARS_BUBBLES,
   MARS_COOLERS,
   MARS_DOMES,

@@ -190,6 +190,8 @@ export function marsGate(to: Place): THREE.Group {
 export interface MarsWorldView {
   group: THREE.Group;
   update(t: number, camera?: THREE.Camera): void;
+  /** You come down to Mars at this moment: the three elephants walk out of the dust before you. */
+  arrive(t: number): void;
   /** The colour of the haze where the camera looks, for the ships' own fog. */
   haze(camera: THREE.Camera, out: THREE.Color): void;
 }
@@ -322,6 +324,9 @@ export function marsWorld(): MarsWorldView {
       city?.update(t);
       rail?.update(t, camera);
       for (const d of deep) d.update(t);
+    },
+    arrive(t) {
+      (walkers.userData.meet as (t: number) => void)(t);
     },
     haze(camera, out) {
       skyToward(camera.getWorldDirection(look), camera.position, out);

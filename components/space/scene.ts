@@ -19,6 +19,7 @@ import {
 import type { ShipParts } from '@/lib/art/drive-design';
 import { alongAt, shortAt, TUNNEL_SWAP, TUNNEL_TIME } from '@/lib/art/gate-tunnel';
 import { JUNGLE_LIGHT, JUNGLE_SUN } from '@/lib/art/jungle-land';
+import { ARRIVAL_BACK, ARRIVAL_SHOT, ARRIVAL_UP, arrivalWide } from '@/lib/art/mars-arrival';
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { RALLY_TRACK, type RaceTrack, TRACKS } from '@/lib/art/race-track';
@@ -607,6 +608,8 @@ export class SpaceScene {
   readonly beams = new Rays();
   /** How far the Shockwave has pushed the camera back (0..1). */
   private waveEase = 0;
+  /** Seconds since you came out over Mars (-1: long ago). */
+  private cameOut = -1;
   private repairGlow: THREE.Sprite;
   private raf = 0;
   /** A phone or tablet: drawn lighter. */
@@ -1216,9 +1219,11 @@ export class SpaceScene {
     const lockOn = this.battle.lockOn;
     this.newRound(place);
     arriveAtGate(this.battle, from);
+    this.cameOut = place === 'mars' && from !== 'jungle' && !quiet ? 0 : -1;
     setLockOn(this.battle, lockOn);
     this.buildProps();
     this.buildFighters();
+    if (this.cameOut === 0) this.mars?.arrive(this.t);
     this.trails.clear();
     this.smoke.clear();
     this.debris.clear();
@@ -1413,6 +1418,7 @@ export class SpaceScene {
   }
 
   private toGrid() {
+    this.cameOut = -1;
     if (this.battle.phase !== 'fight' || !playerOf(this.battle).alive) this.reset();
     const b = this.battle;
     b.bolts = [];
@@ -2266,6 +2272,7 @@ export class SpaceScene {
     }
     const c = this.onBike() ? BIKE_CHASE[this.view] : this.view === 'far' ? FAR : CHASE;
     const right = new THREE.Vector3(-Math.cos(you.yaw), 0, Math.sin(you.yaw));
+    const wide = arrivalWide(this.cameOut);
     return {
       pos: p
         .clone()
@@ -2275,10 +2282,11 @@ export class SpaceScene {
             c.back +
             SPRING.boostBack * this.boostEase +
             SPRING.driveBack * this.driveEase +
-            SPRING.waveBack * this.waveEase
+            SPRING.waveBack * this.waveEase +
+            ARRIVAL_BACK * wide
           ),
         )
-        .addScaledVector(up, c.up + SPRING.waveUp * this.waveEase)
+        .addScaledVector(up, c.up + SPRING.waveUp * this.waveEase + ARRIVAL_UP * wide)
         .addScaledVector(right, this.swing),
       look: p.clone().addScaledVector(f, c.ahead),
     };
@@ -2311,6 +2319,10 @@ export class SpaceScene {
       (this.view === 'cockpit' ? 0 : SPRING.boostFov * this.boostEase) +
       SPRING.driveFov * this.driveEase;
     this.camera.updateProjectionMatrix();
+    if (this.cameOut >= 0 && this.tunnelAt < 0) {
+      this.cameOut += dt;
+      if (this.cameOut > ARRIVAL_SHOT) this.cameOut = -1;
+    }
     const { pos, look } = this.target();
     const k = this.view === 'cockpit' ? 1 : 1 - Math.exp(-dt * 6);
     // The camera rides with your ship, then springs toward its spot: no lag at travel speed.

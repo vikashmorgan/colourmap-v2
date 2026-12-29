@@ -24,7 +24,6 @@ import {
   INTAKES,
   type Intake,
   MESA_MOUTHS,
-  PIER,
   PIPELINES,
   type Pipeline,
   PUMPS,
@@ -52,6 +51,7 @@ import { AIR, inAir } from './mars-air';
 import { chance } from './mars-land';
 import type { Stack } from './mars-life';
 import { later } from './slices';
+import { triumphGate } from './triumph-gate';
 
 const TAU = Math.PI * 2;
 const HALF = Math.PI / 2;
@@ -380,59 +380,6 @@ function coolTower(f: Forge, r: number, h: number) {
   f.lamp(0, h - 8, 0, 60, 1.6, lip * 1.7);
 }
 
-/** The gate: two copper legs, a deck between them, and the reactor clasped on top. */
-function reactorGate(f: Forge) {
-  const a = MARS_ARCH;
-  const top = a.high + a.deck;
-  for (const s of [-1, 1])
-    f.at(0, 0, s * (a.half + PIER.deep / 2), 0, () => {
-      f.box([PIER.long + 10, 9, PIER.deep + 6], [0, 0, s * 2], 'iron');
-      f.box([PIER.long, top, PIER.deep], [0, 0, 0], 'burnt', { taper: 0.86, plate: 11 });
-      // Ribs up both ways, round windows in the ends, the pulse climbing the corners.
-      for (const t of [-1, 1]) {
-        for (const k of [-0.5, 0, 0.5])
-          f.bar(
-            V(k * PIER.long * 0.8, 4, (t * PIER.deep) / 2),
-            V(k * PIER.long * 0.68, top, t * PIER.deep * 0.44),
-            4,
-            'copper',
-          );
-        for (let i = 0; i < 5; i++) {
-          const y = 22 + i * 24;
-          const x = (PIER.long / 2) * (1 - (0.14 * y) / top);
-          f.at(t * (x + 0.4), y, 0, t < 0 ? Math.PI : 0, () => porthole(f, 6.4));
-        }
-        f.lamp(t * (PIER.long / 2 + 20), 50, 0, 90, 1.3, 0);
-        glass(
-          f,
-          [
-            V((t * PIER.long) / 2 + t * 5, 2, s * 9),
-            V((t * PIER.long) / 2 - t * 3, top * 0.86, s * 9),
-            V(t * 34, top + 8, s * 2),
-            V(t * 20, top + 14, -s * 26),
-          ],
-          2.6,
-          18,
-        );
-      }
-    });
-  // The deck: a beam with a lit round eye in its belly, and lines of light down the way through.
-  f.box([PIER.long * 0.86, a.deck - 8, a.half * 2 + 8], [0, a.high + 4, 0], 'burnt', { plate: 11 });
-  f.box([PIER.long * 0.92, 4, a.half * 2 + 12], [0, a.high, 0], 'sand');
-  f.box([PIER.long * 0.92, 4, a.half * 2 + PIER.deep * 2], [0, top - 4, 0], 'sand');
-  f.at(0, a.high - 0.4, 0, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI), () => {
-    f.hoop(27, 3.4, 0, 'copper', 0, TAU, 44);
-    f.pane(25, 0.6, 40);
-    f.lamp(0, 14, 0, 130, 2.4, 80);
-  });
-  for (const s of [-1, 1]) {
-    f.box([PIER.long * 0.9, 0.9, 0.9], [0, a.high - 1.4, s * (a.half - 3)], 'neon');
-    f.box([0.9, 0.9, a.half * 2], [s * PIER.long * 0.462, a.high + 1, 0], 'neon');
-    for (const x of [-40, 0, 40]) f.lamp(x, a.high - 8, s * a.half * 0.8, 70, 0.9, 13);
-  }
-  reactor(f, REACTOR.r, REACTOR.y);
-}
-
 /** The reactor: the pulse itself, sweeping up a ball held in copper bands and claws. */
 function reactor(f: Forge, r: number, y: number) {
   const core = new THREE.SphereGeometry(r * 0.93, f.coarse ? 18 : 40, f.coarse ? 10 : 24);
@@ -565,7 +512,10 @@ function overhead(f: Forge) {
 /** Everything of the factory proper, round the gate. */
 function works(f: Forge) {
   const a = MARS_ARCH;
-  f.at(a.x, 0, a.z, 0, () => reactorGate(f));
+  f.at(a.x, 0, a.z, 0, () => {
+    triumphGate(f);
+    reactor(f, REACTOR.r, REACTOR.y);
+  });
   for (const h of MARS_HALLS) {
     const [w, d] = [h.max[0] - h.min[0], h.max[2] - h.min[2]];
     f.at((h.min[0] + h.max[0]) / 2, 0, (h.min[2] + h.max[2]) / 2, 0, () =>
@@ -587,7 +537,7 @@ function works(f: Forge) {
   over(t0, t1);
   over(t1, t3);
   over(t2, t0);
-  tube(f, [V(t0.x, 40, t0.z), V(t0.x, 40, 60)], 6, 'copper', 14);
+  tube(f, [V(t0.x, 40, t0.z), V(t0.x, 40, 88)], 6, 'copper', 14);
   tube(f, [V(t3.x + 20, 30, t3.z), V(1050, 30, t3.z)], 5, 'copper', 12);
   for (const k of [0, 1])
     glass(
@@ -619,8 +569,8 @@ function works(f: Forge) {
   const ends: Vec3[] = [
     ...MARS_COOLERS.map((c): Vec3 => [c.x - waist(c.r, 1), c.h, c.z]),
     ...TANKS.map((t): Vec3 => [t.x, t.h + 4, t.z]),
-    [great.min[0] + 8, great.max[1], -159],
-    [great.max[0] - 8, great.max[1], -159],
+    [great.min[0] + 8, great.max[1], -181],
+    [great.max[0] - 8, great.max[1], -181],
     [long.min[0] + 10, long.max[1], -470],
     [PUMPS.x, 74, -400],
   ];
@@ -789,7 +739,13 @@ export function pulseWorks(): PulseWorksView {
       [c.x, c.h * 0.75, c.z, c.r * 0.6],
     ]),
     ...[...TANKS, VIADUCT_HEAD].map((t): Shade => [t.x, t.h * 0.6, t.z, t.r]),
-    [950, 50, -159, 70],
+    [950, 50, -181, 70],
+    // The arch's own piers, and its attic.
+    ...[-1, 1].flatMap((k): Shade[] => [
+      [950, 40, k * 71, 30],
+      [950, 110, k * 71, 30],
+    ]),
+    [950, 205, 0, 42],
   ];
   const spills: Spill[] = [];
   const site = (build: (f: Forge) => void, dark: Shade[], x: number, z: number, reach: number) =>

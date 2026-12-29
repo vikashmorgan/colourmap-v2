@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   footAt,
   GAIT,
+  HAUNTS,
   HERDS,
   LEGS,
+  LONER,
+  lonerAt,
+  MET,
+  meetingAt,
   opening,
   PACE,
   roundOf,
@@ -12,13 +17,14 @@ import {
   walkersAt,
 } from './dust-walkers';
 import { insideSolid, marsCitySolids } from './mars-city';
+import { MARS_EGGS } from './mars-eggs';
 import { FORMATIONS, reachOf } from './mars-formations';
 
 const LONGEST = Math.max(...HERDS.map(roundOf));
 
 describe('the dust walkers', () => {
   it('go three by three, one behind the other', () => {
-    expect(WALKERS).toBe(HERDS.length * 3);
+    expect(WALKERS).toBe(HERDS.length * 3 + 1);
     for (const h of HERDS) {
       expect(h.walkers).toHaveLength(3);
       for (const [i, w] of h.walkers.entries())
@@ -95,6 +101,66 @@ describe('the dust walkers', () => {
           expect(solids.some((s) => insideSolid(s, [x, y, z], 90))).toBe(false);
         for (const f of FORMATIONS)
           expect(Math.hypot(f.x - x, f.z - z)).toBeGreaterThan(reachOf(f));
+      }
+  });
+
+  it('carry no light, but for the one that walks alone', () => {
+    for (const t of [0, 50, 400]) expect(walkersAt(t).filter((w) => w.light)).toHaveLength(1);
+    expect(walkersAt(0)[WALKERS - 1].light).toBe(true);
+  });
+
+  it('come out of the dust just after you arrive, whenever that is, between you and the low sun', () => {
+    for (const now of [0, 37, 512, 4000]) {
+      const shift = meetingAt(now);
+      const h = HERDS[MET];
+      expect(opening(h, now + shift)).toBeLessThan(0.5);
+      expect(opening(h, now + shift + 13)).toBeGreaterThan(0.95);
+      const three = walkersAt(now + 5, shift).slice(MET * 3, MET * 3 + 3);
+      for (const w of three) {
+        expect(w.there).toBe(1);
+        // North of the city's towers as you see them from the gate, on their way toward it.
+        expect(w.z).toBeLessThan(-800);
+        expect(w.way[1]).toBeGreaterThan(0.9);
+      }
+      // The lone one keeps its own time.
+      expect(walkersAt(now, shift)[WALKERS - 1]).toEqual(lonerAt(now));
+    }
+  });
+
+  it('lets the lighthouse wander: gone about half the time, and somewhere else each time', () => {
+    let seen = 0;
+    const places = new Set<string>();
+    for (let t = 0; t < LONER.round * HAUNTS.length; t++) {
+      const w = lonerAt(t);
+      if (w.there > 0.5) {
+        seen++;
+        places.add(
+          HAUNTS.findIndex((h) => Math.abs(Math.hypot(w.x - h.x, w.z - h.z) - h.r) < 1).toString(),
+        );
+      }
+    }
+    const share = seen / (LONER.round * HAUNTS.length);
+    expect(share).toBeGreaterThan(0.2);
+    expect(share).toBeLessThan(0.6);
+    expect(places.size).toBe(HAUNTS.length);
+    // It looks where it goes.
+    const [a, b] = [lonerAt(40), lonerAt(40.1)];
+    const l = Math.hypot(b.x - a.x, b.z - a.z);
+    expect(l).toBeCloseTo(LONER.pace * 0.1, 3);
+    expect(((b.x - a.x) * a.way[0] + (b.z - a.z) * a.way[1]) / l).toBeCloseTo(1, 3);
+  });
+
+  it('keeps the lighthouse clear of rocks, buildings and golden eggs', () => {
+    const solids = marsCitySolids(0);
+    for (const h of HAUNTS)
+      for (let u = 0; u <= 1; u += 0.02) {
+        const a = h.from + (h.to - h.from) * u;
+        const [x, z] = [h.x + Math.cos(a) * h.r, h.z + Math.sin(a) * h.r];
+        for (const y of [10, 200, 480])
+          expect(solids.some((s) => insideSolid(s, [x, y, z], 90))).toBe(false);
+        for (const f of FORMATIONS)
+          expect(Math.hypot(f.x - x, f.z - z)).toBeGreaterThan(reachOf(f));
+        for (const e of MARS_EGGS) expect(Math.hypot(e[0] - x, e[2] - z)).toBeGreaterThan(150);
       }
   });
 });
