@@ -75,6 +75,11 @@ def blocks(lines):
                 j += 1
             out.append(f'<details class="nb-sol"><summary>{inline(line[4:])}</summary>{blocks(lines[i + 1:j])}</details>')
             i = j + 1
+        elif line.startswith('!!! '):
+            j = next(k for k in range(i + 1, len(lines)) if lines[k].strip() == '!!!')
+            title = line[4:].removeprefix('Example: ')
+            out.append(f'<details class="nb-ex"><summary><span class="ex-pill">Example</span><span>{inline(title[0].upper() + title[1:])}</span></summary>{blocks(lines[i + 1:j])}</details>')
+            i = j + 1
         elif m := re.fullmatch(r'\[\[(\w+)\]\]', line.strip()):
             out.append(figure(m[1]))
             i += 1

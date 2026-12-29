@@ -86,6 +86,38 @@ describe('/linear-algebra class page', () => {
     }
   });
 
+  it('opens a worked example with numbers from a pill, on every card the user marked as unclear', async () => {
+    const { lessons } = built(await (await page()).text());
+    const examples = (n: number, id: string) => {
+      const card = lessons[n - 1].groups.flatMap((g) => g.cards).find((c) => c.id === id);
+      return [...(card?.html ?? '').matchAll(/<details class="nb-ex">([\s\S]*?)<\/details>/g)].map(
+        (m) => m[1],
+      );
+    };
+
+    // The notation, independence, the span and normalisation; one example for each of the three norms.
+    for (const [id, count] of [
+      ['operations', 2],
+      ['independence', 2],
+      ['basis', 1],
+      ['three-norms', 3],
+      ['unit', 2],
+    ] as const) {
+      const found = examples(1, id);
+      expect(found, id).toHaveLength(count);
+      for (const x of found) {
+        expect(x).toMatch(/^<summary><span class="ex-pill">Example<\/span><span>[A-Z$<]/);
+        expect(x, id).toMatch(/\\m\{-?\d/); // a vector or a matrix of numbers, not of letters
+      }
+    }
+    // Every lesson has them, all closed at first.
+    for (const s of lessons) {
+      const html = s.groups.flatMap((g) => g.cards.map((c) => c.html)).join('');
+      expect(html.split('class="nb-ex"').length - 1, s.title).toBeGreaterThan(6);
+      expect(html).not.toMatch(/<details[^>]* open/);
+    }
+  });
+
   it('gives every card its own id, and every link a card to open', async () => {
     const { lessons, cheat } = built(await (await page()).text());
     const ids = lessons.flatMap((s) =>
