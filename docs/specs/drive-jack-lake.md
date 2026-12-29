@@ -35,9 +35,17 @@ Vikash, 2026-12-27:
 
 You walk, run and roll as everywhere else on foot (`drive-mothership.md`, "Your roll"), except while he speaks.
 
+## The song
+
+Asked by Vikash, 2026-12-29: "Do the Barry white song in English. Call it crocodile life. With crocodile lake paradise lyrics. And put it in the game".
+
+- "Crocodile Life" (`public/sounds/lake/crocodile-life.mp3`, 4:20): a slow soul love song, words and music our own, sung by a very deep crocodile with three backing singers, a saxophone and a muted trumpet. No real singer is copied, and nothing in the game names one.
+- It is the music of the party, in place of the story's music. It begins with your first tap, or at once when you come from the story. Quiet at the foot of the jetty, louder the nearer you come, soft while Jack speaks, full when you look round. After 8 s of rest it is sung again.
+- The game's sound switch turns it off. Rules in `components/lake/song.ts`.
+
 ## For the story
 
-`<JackLake who told score onLeave onDone />` (`components/JackLake.tsx`). It saves nothing. In `free` a "Go on" button calls `onDone`; without `onDone` there is no button. Without `onLeave`, Leave goes back to space. A `score` that is handed in plays on when it closes. Alone it is the page `/jacks-lake`.
+`<JackLake who told onLeave onDone />` (`components/JackLake.tsx`). It saves nothing. In `free` a "Go on" button calls `onDone`; without `onDone` there is no button. Without `onLeave`, Leave goes back to space. Alone it is the page `/jacks-lake`.
 
 ## How it is built
 

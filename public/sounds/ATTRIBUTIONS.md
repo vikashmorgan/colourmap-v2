@@ -166,6 +166,17 @@ A tune of our own, written for the game and played with recorded notes from **to
 
 ---
 
+## Crocodile Life, the song at Jack's lake (`lake/crocodile-life.mp3`)
+
+Words and music of our own, made for the game on 2026-12-29 by a script.
+
+- **Voices:** made with **Kokoro-82M** by hexgrad, model and voices [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) (https://huggingface.co/hexgrad/Kokoro-82M; npm `kokoro-q8-shards` and `kokoro-js`, retrieved 2026-12-29). Changes: pitch, length and body of the voice remade into singing. No real singer or actor was copied.
+- **Saxophone:** recorded notes from **tonejs-instruments** by Nicholaus P. Brosowsky (https://github.com/nbrosowsky/tonejs-instruments), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changes: cut, bent, joined and mixed.
+- **Band:** **MuseScore General** (MIT; S. Christian Collins, Frank Wen, Michael Cowgill and others). The notice is `insides/hymn-instruments-licence.txt`.
+- **Commercial use and redistribution:** allowed, with the notices.
+
+---
+
 ## Licensing policy for new additions
 
 When adding new sample files to this repo, **only** the following licenses are acceptable:
