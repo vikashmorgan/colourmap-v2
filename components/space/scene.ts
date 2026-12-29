@@ -1454,7 +1454,9 @@ export class SpaceScene {
     this.snapCamera();
     const { id } = this.track;
     this.film = { shots: shotsFor(id, this.filmed.has(id)), t: 0 };
-    this.sound.score(this.filmed.has(id) ? 'start-short' : 'start');
+    this.sound.score(
+      this.filmed.has(id) ? 'start-short' : id === 'canyon' ? 'start-canyon' : 'start',
+    );
     this.filmed.add(id);
     this.sendStatus(true);
   }
@@ -2107,6 +2109,9 @@ export class SpaceScene {
       dt,
       camera: this.camera,
     });
+    const army = this.canyonView?.army;
+    army?.update({ rally: on('canyon'), film: this.film, dt, camera: this.camera });
+    if (army && army.stamp > 0) this.sound.boots(army.stamp);
     this.rallyView?.fans?.update({
       rally: on('rally'),
       film: film.on,

@@ -166,7 +166,8 @@ export function fansView(track: RaceTrack, phone = false): FansView {
       torch: fan?.torch ? { at: new THREE.Vector3(), size: 1 } : null,
     };
   };
-  const bearers = phone ? PARADE.phone : PARADE.many;
+  // In the canyon the soldiers march there instead (race-army.ts).
+  const bearers = track.id === 'canyon' ? 0 : phone ? PARADE.phone : PARADE.many;
   const fans = fansAt(track.id, phone).map(one);
   const parade = Array.from({ length: bearers }, (_, i) => one(null, i));
   const all = [...fans, ...parade];

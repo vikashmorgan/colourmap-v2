@@ -51,6 +51,7 @@ import { type VeinsView, veinsView } from './canyon-veins';
 import { type Walkers, walkers } from './canyon-walkers';
 import { wreckView } from './canyon-wreck';
 import { AIR, inAir } from './mars-air';
+import { type ArmyView, armyView } from './race-army';
 import { type FansView, fansView } from './race-fans';
 import { DUST, RacePack } from './race-pack';
 import { later } from './slices';
@@ -98,6 +99,8 @@ export class CanyonView {
   private mirrors: THREE.Object3D[] = [];
   /** Who came to the start (race-fans.ts); the scene moves them. */
   fans: FansView | null = null;
+  /** The soldiers who march before the race (race-army.ts); the scene moves them too. */
+  army: ArmyView | null = null;
   private riders = new Map<RivalId, ReturnType<typeof onBike>>();
 
   /** `folk`: with its racers and the robots by the track; without them, `makeFolk` brings them later. */
@@ -177,6 +180,10 @@ export class CanyonView {
     lot(() => {
       this.fans = fansView(CANYON_TRACK, phone);
       return this.fans.group;
+    });
+    lot(() => {
+      this.army = armyView(CANYON_TRACK, phone);
+      return this.army.group;
     });
     if (folk) later(this.makeFolk);
     later(() =>

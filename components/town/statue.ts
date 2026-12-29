@@ -21,8 +21,15 @@ const LEG = /trousers|shin|foot|boot|knee/;
 /**
  * One shape for all of `body`, in its own space, in cells this wide (m). `aLeg` is 1 for its left leg,
  * −1 for its right and 0 elsewhere; `aShine` is how much of a mirror a point is, or GLOWS.
+ *
+ * With `joints`, it can still move: `aJoint` says which two of them a point goes with, and `aShare`
+ * how much of it goes with the first.
  */
-export function statue(body: THREE.Object3D, cell: number): THREE.BufferGeometry {
+export function statue(
+  body: THREE.Object3D,
+  cell: number,
+  joints?: THREE.Object3D[],
+): THREE.BufferGeometry {
   body.updateMatrixWorld(true);
   const home = body.matrixWorld.clone().invert();
   const cells = new Map<string, number>();
@@ -32,6 +39,11 @@ export function statue(body: THREE.Object3D, cell: number): THREE.BufferGeometry
   const [p, c, m] = [new THREE.Vector3(), new THREE.Color(), new THREE.Matrix4()];
   const [e, f, turn] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Matrix3()];
   const normal: THREE.Vector3[] = [];
+  const shares: number[][] = [];
+  /** The joint something hangs from. */
+  const joint = (o: THREE.Object3D | null): number =>
+    o ? (joints?.indexOf(o) ?? 0) + 1 || joint(o.parent) : 1;
+  const [bone, share] = [new THREE.Vector4(), new THREE.Vector4()];
   body.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const g = o.geometry as THREE.BufferGeometry;
@@ -46,6 +58,8 @@ export function statue(body: THREE.Object3D, cell: number): THREE.BufferGeometry
     const open = o.userData.open as ((u: number, v: number) => boolean) | undefined;
     m.multiplyMatrices(home, o.matrixWorld);
     turn.getNormalMatrix(m);
+    const cloth = joints && o instanceof THREE.SkinnedMesh ? o.skeleton.bones.map(joint) : null;
+    const own = joints ? joint(o) : 0;
     const to: number[] = [];
     for (let i = 0; i < position.count; i++) {
       o.getVertexPosition(i, p).applyMatrix4(m);
@@ -54,14 +68,25 @@ export function statue(body: THREE.Object3D, cell: number): THREE.BufferGeometry
       // Paint, metal and cloth stay apart, so a bright chest never shows through a coat; and so do
       // the two legs, which go their own ways.
       const side = leg ? Math.sign(p.x) : 0;
-      const key = [p.x, p.y, p.z].map((x) => Math.round(x / size)).join() + mat.uuid + side;
+      const key =
+        [p.x, p.y, p.z].map((x) => Math.round(x / size)).join() +
+        mat.uuid +
+        side +
+        (cloth ? '' : own);
       let k = cells.get(key);
       if (k === undefined) {
         k = sum.length;
         cells.set(key, k);
         sum.push([0, 0, 0, 0, 0, 0, 0, 0, 0]);
         normal.push(new THREE.Vector3());
+        shares.push(joints ? joints.map(() => 0) : []);
       }
+      if (cloth) {
+        bone.fromBufferAttribute(g.attributes.skinIndex as THREE.BufferAttribute, i);
+        share.fromBufferAttribute(g.attributes.skinWeight as THREE.BufferAttribute, i);
+        for (let j = 0; j < 4; j++)
+          shares[k][cloth[bone.getComponent(j)] - 1] += share.getComponent(j);
+      } else if (joints) shares[k][own - 1] += 1;
       if (color && mat.vertexColors) c.fromBufferAttribute(color, i).multiply(mat.color);
       else c.copy(mat.color);
       const s = sum[k];
@@ -105,6 +130,26 @@ export function statue(body: THREE.Object3D, cell: number): THREE.BufferGeometry
   out.setAttribute('color', part(3, 3));
   out.setAttribute('aLeg', part(6, 1, Math.round));
   out.setAttribute('aShine', part(7, 1));
+  if (joints) {
+    const two = shares.map((all) => {
+      const by = all.map((x, j) => [x, j]).sort((a, b) => b[0] - a[0]);
+      return [by[0][1], by[1][1], by[0][0] / (by[0][0] + by[1][0])];
+    });
+    out.setAttribute(
+      'aJoint',
+      new THREE.Uint8BufferAttribute(
+        two.flatMap(([a, b]) => [a, b]),
+        2,
+      ),
+    );
+    out.setAttribute(
+      'aShare',
+      new THREE.Float32BufferAttribute(
+        two.map((t) => t[2]),
+        1,
+      ),
+    );
+  }
   out.setIndex(index);
   out.setAttribute(
     'normal',

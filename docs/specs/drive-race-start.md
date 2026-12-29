@@ -42,7 +42,9 @@ Then 3, 2, 1, Go, as before. Nobody moves and the clock stands still while it pl
 - **Red smoke**: some hold a torch, and pots burn between the rows. Deep red, never pink; it leans with the
   wind of Mars, and glows from its own fire at night.
 - **Painted banners** for the riders: Forza Seven, Marrow, Latch, Forza Rust, The Ox, Needle, Dust and Glory.
-- **Eight flag bearers** (six on a phone) march round in front of the riders until the count.
+- **Eight flag bearers** (six on a phone) march round in front of the riders until the count, in the Mars
+  Rally. In the canyon the robot soldiers march there (`drive-race-parade.md`), in a shot of their own
+  between the fans and the riders, with drums of their own: that film is 22.5 seconds.
 - **They never block the race.** Who a racer comes near to jumps aside. Three seconds after the go they walk
   back to the edges, and on later laps the way is as wide as ever. Nobody can be hit.
 - They are the canyon's own people (`canyon-crowd.ts`). Smoke, flags and shadows are one drawing each.

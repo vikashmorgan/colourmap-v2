@@ -109,12 +109,12 @@ const LOUD = new Set<CueKind>(['boom', 'bigBoom', 'shockwave', 'hitYou', 'sonic'
 
 /** What only a race on Mars needs, fetched as its film begins: the crowd at the start, and the drums
  * under the drone's views, whole and short (made by our own script, ATTRIBUTIONS.md). */
-export const RACE_SOUNDS = ['crowd', 'start', 'start-short'] as const;
-export type Score = Exclude<(typeof RACE_SOUNDS)[number], 'crowd'>;
+export const RACE_SOUNDS = ['crowd', 'boots', 'start', 'start-canyon', 'start-short'] as const;
+export type Score = Exclude<(typeof RACE_SOUNDS)[number], 'crowd' | 'boots'>;
 /** The crowd's loop, away from the ends of its file (s). */
 const CROWD_LOOP = { from: 0.5, long: 11 };
 /** How loud the crowd at its wildest and the drums are, before the whole mix. */
-const RACE_MIX = { crowd: 0.85, score: 1 };
+const RACE_MIX = { crowd: 0.85, score: 1, boots: 0.9 };
 /** What is left of the soundtrack under the drums. */
 const UNDER_SCORE = 0.15;
 
@@ -421,6 +421,24 @@ export class SpaceSound {
     if (level === this.fans.level) return;
     this.fans.level = level;
     this.fans.gain.gain.setTargetAtTime(level * RACE_MIX.crowd, ctx.currentTime, 0.25);
+  }
+
+  /** All the soldiers' boots come down at once (race-army.ts), `level` 0 to 1. */
+  boots(level: number) {
+    const { ctx, master } = this;
+    if (!ctx || !master || level < 0.02) return;
+    const asked = ctx.currentTime;
+    this.race(ctx, 'boots').then((buffer) => {
+      // On the step or not at all.
+      if (!buffer || this.ctx !== ctx || ctx.currentTime - asked > 0.08) return;
+      const gain = ctx.createGain();
+      gain.gain.value = level * RACE_MIX.boots;
+      gain.connect(master);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gain);
+      source.start();
+    });
   }
 
   /** Plays the drums under the film before a race, the soundtrack low beneath them; null ends them. */
