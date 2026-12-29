@@ -33,6 +33,7 @@ import { Flow } from '@/lib/art/blade-flow';
 import { Gait, type Going, type Manner, type Ride, type WalkStyle } from '@/lib/art/blade-gait';
 import {
   BACKWARD,
+  BLINDED,
   blownPose,
   EASY,
   FLIPS,
@@ -57,6 +58,7 @@ import {
   POWER_HOLD,
   type Pose,
   powerPose,
+  pulsePose,
   pushPose,
   REEL,
   RISE,
@@ -486,7 +488,9 @@ export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead:
     }
     case 'push': {
       const t = f.id === 0 ? f.t : f.struck ? f.t - 0.3 : f.t / 3;
-      return ['push', (a) => pushPose(t + a)];
+      return f.cast === 'pulse'
+        ? ['pulse', (a) => pulsePose(t + a)]
+        : ['push', (a) => pushPose(t + a)];
     }
     case 'reel':
       return ['reel', () => REEL];
@@ -511,6 +515,7 @@ export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead:
       return [`flip ${f.turns}`, () => FLIPS[f.turns - 1] ?? TUCKED];
     default: {
       const { tail, since, swing, clock, power } = m;
+      if (f.blind > 0 && !tail) return ['blinded', () => BLINDED];
       if (f.skid > 0) return ['skid', () => SKID];
       const { gesture } = m;
       if (gesture)
@@ -533,6 +538,7 @@ export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead:
 
 /** The same with a lance in its hands. */
 function lancing(f: Fighter, near: boolean, m: Middle): [string, (ahead: number) => Pose] {
+  if (f.act === 'free' && f.blind > 0 && !m.tail) return ['blinded', () => BLINDED];
   switch (f.act) {
     case 'strike': {
       if (!f.stopped) return movement(f, near, m);
@@ -1299,7 +1305,7 @@ export class DuelBody {
     }
     for (const m of [this.mats.suit, this.mats.plate]) {
       m.emissive.set('#ff7a30');
-      m.emissiveIntensity = k * 0.55;
+      m.emissiveIntensity = k * 0.4;
     }
     this.marks.follow();
   }

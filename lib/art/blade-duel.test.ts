@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BLOCK, JUMP_CALL, SAND } from './blade-craft';
 import {
   AIR,
   BODIES,
@@ -14,6 +15,7 @@ import {
   isLancer,
   LOCK,
   lanced,
+  lands,
   newDuel,
   PAUSE,
   type Pad,
@@ -33,6 +35,7 @@ import {
   wrap,
 } from './blade-duel';
 import { CHAINS, FINISHERS, MOVES, type MoveId } from './blade-moves';
+import { MOUND_HUNT } from './mound-hunt';
 
 const DT = 1 / 60;
 const pad = (o: Partial<Pad> = {}): Pad => ({ ...REST, view: Math.PI, ...o });
@@ -246,6 +249,7 @@ describe('cutting', () => {
     for (let i = 0; i < 700 && moves.length < 16; i++) {
       Object.assign(f, {
         life: 999,
+        poise: 50,
         act: 'free',
         wait: 9,
         pos: [d.you.pos[0], d.you.pos[1] - 1.9],
@@ -967,6 +971,219 @@ describe('the bosses before it', () => {
   });
 });
 
+describe('the craft of it', () => {
+  /** A blow of theirs on its way, and a guard raised `before` it lands. */
+  function answer(before: number, move: MoveId = 'cut1') {
+    const { d, f } = facing('rival', 2.2);
+    d.lockWait = 99;
+    strike(d, f, move, d.you);
+    const seen: DuelEvent[] = [];
+    while (!f.struck && f.act === 'strike' && seen.length < 400)
+      seen.push(...run(d, DT, pad({ guard: lands(f) <= before })));
+    return { d, f, seen };
+  }
+  const turned = (seen: DuelEvent[]) =>
+    seen.some((e) => e.type === 'clash' && e.b === 0 && e.parry);
+
+  it('turns a blow back only when the guard comes up at the last moment', () => {
+    const good = answer(BLOCK.window - 0.05);
+    expect(turned(good.seen)).toBe(true);
+    expect(good.f.poise).toBeLessThan(BODIES.rival.poise);
+    expect(good.d.you.life).toBe(100);
+    const early = answer(BLOCK.window + 0.2);
+    expect(turned(early.seen)).toBe(false);
+    expect(has(early.seen, 'clash')).toBe(true);
+    expect(early.d.you.poise).toBeLessThan(BODIES.you.poise);
+  });
+
+  it('pays a blow turned back in sand, up to three handfuls', () => {
+    expect(answer(0.1).d.sand).toBe(SAND.first + 1);
+    const { d, f } = facing('rival', 2.2);
+    d.sand = SAND.most;
+    d.lockWait = 99;
+    strike(d, f, 'cut1', d.you);
+    for (let i = 0; i < 80; i++) run(d, DT, pad({ guard: lands(f) < 0.1 && !f.struck }));
+    expect(d.sand).toBe(SAND.most);
+  });
+
+  it('warns of every blow, and says which no guard holds', () => {
+    const { d, f } = facing('hask', 2.4);
+    f.wait = 0;
+    d.turn = 0;
+    const tells = run(d, 6).filter((e) => e.type === 'tell');
+    expect(tells.some((e) => e.red)).toBe(true);
+    expect(tells.some((e) => !e.red)).toBe(true);
+    const red = answer(0.1, 'hammer');
+    expect(turned(red.seen)).toBe(false);
+    expect(red.d.you.life).toBeLessThan(100);
+  });
+
+  it('calls Jump for a red blow, and one jumped costs them their balance', () => {
+    const { d, f } = facing('hask', 2.4);
+    strike(d, f, 'hammer', d.you);
+    let jumped = false;
+    const seen: DuelEvent[] = [];
+    for (let i = 0; i < 150 && f.act === 'strike' && !f.struck; i++) {
+      const p = promptOf(d);
+      if (p?.kind === 'jump' && !jumped) {
+        expect(p.left).toBeLessThanOrEqual(JUMP_CALL);
+        jumped = true;
+        press(d, 'jump');
+      }
+      seen.push(...run(d, DT));
+    }
+    expect(seen).toContainEqual({ type: 'dodge', id: 0, red: true });
+    expect(d.you.life).toBe(100);
+    expect(f.poise).toBeLessThan(BODIES.hask.poise);
+  });
+
+  it('gives balance back to whoever is left alone', () => {
+    const { d, f } = facing('rival', 9);
+    f.poise = 40;
+    f.still = 0;
+    run(d, 2);
+    expect(f.poise).toBeGreaterThan(45);
+  });
+
+  const combo = (d: Duel, keys: (Command | 'guard')[]) => {
+    const seen: DuelEvent[] = [];
+    for (const k of keys) {
+      if (k === 'guard') seen.push(...run(d, 0.1, pad({ guard: true })));
+      else seen.push(...tap(d, k, 0.36));
+    }
+    return seen;
+  };
+  it.each([
+    ['cyclone', ['strike', 'strike', 'push'], 'cyclone'],
+    ['quiet', ['strike', 'guard', 'strike'], 'quiet'],
+    ['moonrise', ['strike', 'strike', 'jump', 'strike'], 'moonfall'],
+  ] as const)('knows %s by its presses, and ends it on the great blow', (id, keys, last) => {
+    const { d } = facing('rival', 2.2);
+    d.lockWait = 99;
+    const seen = [...combo(d, [...keys]), ...run(d, 1.6)];
+    expect(seen).toContainEqual({ type: 'combo', combo: id });
+    expect(seen.some((e) => e.type === 'hit' && e.move === last)).toBe(true);
+  });
+
+  it('takes them up with you in Moonrise even out of a guard', () => {
+    const { d, f } = facing('rival', 2.2);
+    d.lockWait = 99;
+    f.act = 'guard';
+    f.hold = 9;
+    combo(d, ['strike', 'strike', 'jump']);
+    expect(f.float).toBeGreaterThan(0);
+    run(d, 0.3);
+    expect(f.y).toBeGreaterThan(0.2);
+  });
+
+  it('forgets a combo you were too slow for', () => {
+    const { d } = facing('rival', 2.2);
+    tap(d, 'strike', 0.36);
+    tap(d, 'strike', 1.3);
+    expect(has(tap(d, 'push', 0.3), 'combo')).toBe(false);
+  });
+
+  it('lets a boss learn: the same combo again at once is turned back', () => {
+    const { d, f } = facing('rival', 2.2);
+    d.lockWait = 99;
+    const again = () => {
+      f.pos = [d.you.pos[0], d.you.pos[1] - 2.2];
+      Object.assign(f, {
+        vel: [0, 0],
+        y: 0,
+        act: 'guard',
+        t: 0,
+        hold: 9,
+        blocked: 0,
+        float: 0,
+        wait: 99,
+        poise: 170,
+      });
+      d.you.pushWait = 0;
+      return [...combo(d, ['strike', 'strike', 'push']), ...run(d, 2)];
+    };
+    const back = (seen: DuelEvent[]) =>
+      seen.some((e) => e.type === 'clash' && e.move === 'cyclone' && e.parry);
+    expect(back(again())).toBe(false);
+    run(d, 0.6);
+    expect(back(again())).toBe(true);
+  });
+
+  it('throws everyone near with the pulse, for one handful', () => {
+    const { d, f } = facing('guard', 3);
+    const from = f.pos[1];
+    expect(has(tap(d, 'pulse', 0.5), 'pulse')).toBe(true);
+    expect(f.pos[1]).toBeLessThan(from - 1);
+    expect(d.sand).toBe(SAND.first - 1);
+    // Nothing left in the hand: nothing happens.
+    expect(has(tap(d, 'pulse', 0.5), 'pulse')).toBe(false);
+  });
+
+  it('blinds whoever is in front with sand in the eyes, and they hit each other', () => {
+    const { d, f } = facing('guard', 3);
+    const other: Fighter = {
+      ...f,
+      id: 77,
+      pos: [0, 7 - 4.6],
+      vel: [0, 0],
+      from: [0, 0],
+      to: [0, 0],
+    };
+    d.foes.push(other);
+    tap(d, 'sand', 0.5);
+    expect(f.blind).toBeGreaterThan(0);
+    const life = other.life;
+    f.pos = [0, 0];
+    other.pos = [0, -1.8];
+    f.yaw = Math.PI;
+    strike(d, f, 'cut1', other);
+    run(d, 0.8);
+    expect(other.life).toBeLessThan(life);
+  });
+
+  it('leaves the sand out of the mounds and the tower', () => {
+    expect(newDuel(0, () => 0.5, undefined, MOUND_HUNT).sand).toBeNull();
+    expect(newDuel(0).sand).toBe(SAND.first);
+  });
+
+  // Somebody who only taps Strike, against somebody who answers what is shown.
+  function plays(blocks: boolean, seed: number) {
+    let s = seed;
+    const rand = () => {
+      s = (s * 16807) % 2147483647;
+      return s / 2147483647;
+    };
+    const d = newDuel(STAGES.length - 1, rand);
+    let next = 0;
+    let up = 0;
+    let leapt = false;
+    for (let t = 0; t < 120 && d.over === 'none'; t += DT) {
+      const f = d.foes.find((o) => o.id === d.target);
+      const p = promptOf(d);
+      if (blocks && p?.kind === 'guard' && (p.left ?? 1) < 0.1) up = t + 0.2;
+      if (blocks && p?.kind === 'jump') {
+        if (!leapt && (p.left ?? 1) < 0.3) press(d, 'jump');
+        leapt ||= (p.left ?? 1) < 0.3;
+      } else leapt = false;
+      const busy = blocks && !d.lock && (p?.kind === 'guard' || p?.kind === 'jump' || t < up);
+      if (t > next && !busy) {
+        next = t + (d.lock ? 0.15 : 0.22 + rand() * 0.12);
+        press(d, 'strike');
+      }
+      const far = f && Math.hypot(f.pos[0] - d.you.pos[0], f.pos[1] - d.you.pos[1]) > 3;
+      const view = f ? Math.atan2(f.pos[0] - d.you.pos[0], f.pos[1] - d.you.pos[1]) : Math.PI;
+      stepDuel(d, pad({ view, y: far ? 1 : 0, guard: t < up }), DT);
+    }
+    return d.over === 'won';
+  }
+  it('beats fast tapping, and falls to somebody who blocks', () => {
+    const wins = (blocks: boolean) =>
+      Array.from({ length: 10 }, (_, i) => plays(blocks, 7919 * (i + 1))).filter(Boolean).length;
+    expect(wins(false)).toBeLessThanOrEqual(4);
+    expect(wins(true)).toBeGreaterThanOrEqual(7);
+  });
+});
+
 describe('the whole fight', () => {
   it('puts you down when your life is gone, and starts again where you fell', () => {
     const { d } = facing('guard');
@@ -994,7 +1211,8 @@ describe('the whole fight', () => {
     };
     const d = newDuel(0, rand);
     let guard = 0;
-    for (let i = 0; i < 60 * 240 && d.over !== 'won'; i++) {
+    // Wild pressing no longer beats the bosses in one go: it gets up again until it does.
+    for (let i = 0; i < 60 * 900 && d.over !== 'won'; i++) {
       if (d.over === 'down') retry(d);
       const p = promptOf(d);
       if (p?.kind === 'guard' && rand() < 0.06) guard = 20;
@@ -1005,8 +1223,8 @@ describe('the whole fight', () => {
       }
       stepDuel(d, pad({ y: 0.5, guard: guard > 0 }), DT);
       for (const f of [d.you, ...d.foes]) {
-        expect(Math.hypot(...f.pos)).toBeLessThanOrEqual(RING + 0.01);
-        expect(Number.isFinite(f.y + f.spin + f.life)).toBe(true);
+        if (Math.hypot(...f.pos) > RING + 0.01 || !Number.isFinite(f.y + f.spin + f.life))
+          expect.fail(`${f.kind} left the ring at ${i}`);
       }
     }
     expect(d.over).toBe('won');

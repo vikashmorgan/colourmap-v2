@@ -30,6 +30,31 @@ describe('what a blade fight sounds like', () => {
     expect(up?.pitch).toBeLessThan(0.8);
   });
 
+  it('has one sound of its own for a blow no guard holds, and none for the others', () => {
+    expect(bladeCue({ type: 'tell', id: 1, red: true }, ear)?.kind).toBe('danger');
+    expect(bladeCue({ type: 'tell', id: 1, red: false }, ear)).toBeNull();
+    expect(bladeCue({ type: 'dodge', id: 0, red: true }, ear)).not.toBeNull();
+  });
+
+  it('climbs with each blow turned back in a row, and stops at the top', () => {
+    const pitch = (streak: number) =>
+      bladeCue(
+        { type: 'clash', move: 'cut1', a: 1, b: 0, pos: [0, 5], y: 1, parry: true, streak },
+        ear,
+      )?.pitch ?? 0;
+    expect(pitch(1)).toBe(1);
+    expect(pitch(3)).toBeGreaterThan(pitch(2));
+    expect(pitch(40)).toBe(pitch(6));
+  });
+
+  it('voices the combos blow by blow, and the sand', () => {
+    expect(bladeCue({ type: 'combo', combo: 'quiet' }, ear)?.kind).toBe('great');
+    const early = (n: number) => bladeCue({ type: 'early', id: 0, move: 'quiet', n }, ear)?.pitch;
+    expect(early(2)).toBeGreaterThan(early(0) ?? 9);
+    expect(bladeCue({ type: 'pulse', pos: [0, 0] }, ear)).not.toBeNull();
+    expect(bladeCue({ type: 'sand', pos: [0, 0], yaw: 0 }, ear)).not.toBeNull();
+  });
+
   it('voices the mounds: a way falling open, something hatching, the roof coming down', () => {
     const open = bladeCue({ type: 'open', stage: 1 }, ear);
     const hatch = bladeCue({ type: 'hatch', bud: 1, pos: [4, 0] }, ear);
