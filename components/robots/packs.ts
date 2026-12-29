@@ -13,7 +13,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { V } from '@/components/dali/solids';
 import { noise } from '@/components/mothership/tailor';
 import { mesh } from '@/components/pirates/paint';
-import { mapCase, minersFrame, radio, rucksack, type Worn } from './army-packs';
+import { airPack, mapCase, minersFrame, radio, rucksack, type Worn } from './army-packs';
 import { bar, bolts, hang, lamp, lens, pipe, ring, type Site, slab, turned } from './kit';
 
 /** `hosed`: with an air hose over the shoulder, which leaves no room for a glass bubble. */
@@ -438,6 +438,7 @@ export const PACKS = {
   radio: strapped(radio),
   miners: strapped(minersFrame),
   mapcase: strapped(mapCase),
+  air: strapped(airPack),
 } satisfies Record<string, Pack>;
 export type PackKind = keyof typeof PACKS;
 export const PACK_KINDS = Object.keys(PACKS) as PackKind[];

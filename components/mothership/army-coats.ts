@@ -61,6 +61,8 @@ export interface ArmyCut {
   long: number;
   /** Padded: in rows down the body, or in rings round it. */
   quilt?: 'down' | 'rings';
+  /** Hoops at the shoulders and the elbows, so a stiff suit can bend. */
+  bellows?: boolean;
   /** The sleeves can be rolled up. */
   rolls: boolean;
   future: boolean;
@@ -195,6 +197,17 @@ export const ARMY = {
     rolls: false,
     future: true,
     fur: { pelt: 'polar', whole: 0.026 },
+  },
+  /** The first ones up there, around 1960: heavy canvas over rubber, laced shut by somebody else. */
+  cosmonaut: {
+    stuff: 'cotton',
+    dye: { base: '#935a3a', worn: '#cda587', deep: '#452616', folds: 1 },
+    closed: true,
+    belted: true,
+    long: 0.09,
+    bellows: true,
+    rolls: false,
+    future: false,
   },
 } satisfies Record<string, ArmyCut>;
 export type ArmyKind = keyof typeof ARMY;
@@ -465,12 +478,15 @@ function sewSleeve(
 ) {
   const { dye, quilt } = cut;
   const stiff = quilt ? 0.5 : 1;
+  // On the upper arm from over the elbow down, on the lower one as far again.
+  let bend = (y: number) => ease(y, -0.17, -0.2);
   const folds = (a: number, y: number) =>
     stiff *
       (0.012 * crease(Math.sin(a) * 1.2 + side * 5, y * 15, Math.cos(a) * 1.2) +
         0.005 * noise(Math.sin(a) * 1.5, y * 9 + side * 4, Math.cos(a) * 1.5)) +
     (quilt === 'rings' ? 0.014 * puff(y / 0.062 + 0.5) : 0) +
-    (quilt === 'down' ? 0.008 * puff((a / TURN) * 9) : 0);
+    (quilt === 'down' ? 0.008 * puff((a / TURN) * 9) : 0) +
+    (cut.bellows ? 0.013 * (puff(y / 0.034) - 0.4) * bend(y) : 0);
   const up = new Cloth(fine);
   const foot: Point[] = rolled
     ? [
@@ -491,7 +507,7 @@ function sewSleeve(
       return [Math.cos(a) * HEAD, Math.sin(a) * HEAD];
     }),
   ]);
-  const detail: Point = quilt === 'down' ? [64, 24] : quilt ? [30, 64] : [32, 36];
+  const detail: Point = quilt === 'down' ? [64, 24] : quilt || cut.bellows ? [30, 64] : [32, 36];
   up.sheet(
     (u, v) => {
       const a = u * TURN;
@@ -537,6 +553,7 @@ function sewSleeve(
   up.into(arm.group, mats, 'sleeve');
 
   const low = new Cloth(fine);
+  bend = (y) => ease(y, -0.12, -0.09);
   const fore = through([
     [0.05, -0.292],
     [0.058, -0.285],
@@ -555,7 +572,7 @@ function sewSleeve(
       const { x, y } = fore(v);
       return lower(u * TURN, y, x);
     },
-    quilt === 'down' ? [64, 24] : quilt ? [30, 60] : [30, 32],
+    quilt === 'down' ? [64, 24] : quilt || cut.bellows ? [30, 60] : [30, 32],
     { ...dye, edges: [0, 0.06, 0] },
     true,
   );
@@ -985,7 +1002,7 @@ const sheetOf = (at: (u: number, v: number) => THREE.Vector3, n: Point, wear: We
 function hose(p: Cloth, way: THREE.Vector3[], r: number, colour: string) {
   const curve = new THREE.CatmullRomCurve3(way);
   const long = curve.getLength();
-  p.add('soft', new THREE.TubeGeometry(curve, 48, r * 0.86, 10), '#1f1915');
+  p.add('soft', new THREE.TubeGeometry(curve, p.n(48), r * 0.86, p.n(10)), '#1f1915');
   const many = p.n(long / (r * 0.62)) | 0;
   for (let i = 0; i <= many; i++) {
     const k = i / many;
@@ -993,7 +1010,12 @@ function hose(p: Cloth, way: THREE.Vector3[], r: number, colour: string) {
     p.add(
       end ? 'metal' : 'soft',
       face(
-        new THREE.TorusGeometry(r * (end ? 1.05 : 0.86), r * (end ? 0.4 : 0.28), 6, 14),
+        new THREE.TorusGeometry(
+          r * (end ? 1.05 : 0.86),
+          r * (end ? 0.4 : 0.28),
+          p.fine ? 6 : 4,
+          p.fine ? 14 : 9,
+        ),
         curve.getPoint(k),
         curve.getTangent(k),
         V(0.3, 0.2, 1),
@@ -2038,7 +2060,293 @@ const TRIM: Record<ArmyKind, { cuff: Cuff; sew: (t: Table) => void }> = {
       for (const side of SIDES) pouch(t, side * 0.72, 0.07, 0.08);
     },
   },
+  cosmonaut: {
+    cuff: 'ring',
+    sew: (t) => {
+      const { dye } = t.cut;
+      const [cream, rubber, bronze] = ['#b9ac8c', '#3a2f28', '#8a6a3e'];
+      // The broad ring the glass sits on, with its bolts, over a roll of padding.
+      const seat: Point[] = [
+        [0.12, 0.566],
+        [0.186, 0.56],
+        [0.2, 0.572],
+        [0.2, 0.592],
+        [0.186, 0.604],
+        [0.178, 0.606],
+        [0.176, 0.624],
+        [0.166, 0.63],
+        [0.15, 0.628],
+        [0.142, 0.6],
+      ];
+      t.high.add(
+        'metal',
+        new THREE.LatheGeometry(
+          seat.map(([x, y]) => new THREE.Vector2(x, y)),
+          t.high.n(72),
+        ),
+        bronze,
+      );
+      const round = (y: number, r: number) => (k: number) =>
+        V(Math.sin(k * TURN) * r, y, Math.cos(k * TURN) * r * 0.97);
+      t.high.add(
+        'soft',
+        cord(line(t.high.n(48), round(0.548, 0.178)).slice(0, -1), 0.024, true, 10, 1),
+        dye.base,
+      );
+      for (let i = 0; i < 16; i++) {
+        const a = ((i + 0.5) / 16) * TURN;
+        const out = V(Math.sin(a), 0, Math.cos(a));
+        t.high.add(
+          'metal',
+          face(
+            new THREE.CylinderGeometry(0.0085, 0.0085, 0.012, 6).rotateX(Math.PI / 2),
+            V(out.x * 0.202, 0.582, out.z * 0.202),
+            out,
+          ),
+          '#5d564d',
+        );
+      }
+      // Laced from the ring to the belt, over a tongue of darker cloth.
+      const tongue = (u: number, v: number) =>
+        t.front(mix(-0.03, 0.03, u), mix(0.54, 0.05, v), 0.004);
+      t.high.sheet(tongue, [8, 30], { ...dye, base: dye.deep });
+      for (const side of SIDES) {
+        const flap = (u: number, v: number) =>
+          t.front(side * mix(0.024, 0.066, u), mix(0.545, 0.05, v), 0.008);
+        t.high.sheet(flap, [6, 30], { ...dye, edges: [0.18, 0, 0] });
+        t.high.edge((k) => flap(0, k), 30, 0.0045, dye.worn);
+      }
+      for (let i = 0; i < 15; i++) {
+        const y = 0.525 - i * 0.032;
+        for (const side of SIDES) {
+          snap(t.high, t.front(side * 0.036, y, 0.011), 0.0058, BRASS);
+          t.high.add(
+            'soft',
+            cord(
+              [
+                t.front(side * 0.036, y, 0.014),
+                t.front(0, y - 0.016, 0.017 + side * 0.001),
+                t.front(-side * 0.036, y - 0.032, 0.014),
+              ],
+              0.0032,
+              false,
+              5,
+              2,
+            ),
+            '#cbbd9a',
+          );
+        }
+      }
+      // Seams that hold it in shape, taped over: down the ribs and across the shoulders.
+      for (const side of SIDES) {
+        for (const x of [0.115, 0.2])
+          t.high.edge((k) => t.front(side * x, mix(0.5, 0.05, k), 0.004), 34, 0.0055, dye.worn);
+        for (const x of [0.06, 0.15])
+          t.high.edge((k) => t.back(side * x, mix(0.52, 0.05, k), 0.004), 34, 0.0055, dye.worn);
+        // Hoops the arm turns in.
+        const pad = t.pad(side);
+        for (let i = 0; i < 4; i++) {
+          const at = line(t.high.n(26), (k) => pad(0.62 + i * 0.12, mix(0.04, 0.96, k), 0.007));
+          t.high.add('soft', cord(at, 0.0135, false, t.high.fine ? 8 : 5, 1), dye.base);
+        }
+      }
+      // What keeps him alive, on his chest: an enamel box, two dials, a tap, a red lamp.
+      const c = t.flat(0, 0.3, 0.062);
+      const out = V(0, 0, 1);
+      const on = (x: number, y: number, z = 0) => V(c.x + x, c.y + y, c.z + z);
+      const block = (x: number, y: number, z: number, w: number, h: number, d: number) =>
+        new RoundedBoxGeometry(w, h, d, t.hard.n(4), 0.014).translate(c.x + x, c.y + y, c.z + z);
+      t.hard.add('metal', block(0, 0, 0, 0.25, 0.165, 0.09), cream);
+      t.high.add('metal', block(0, 0.004, 0.012, 0.262, 0.018, 0.1), '#5d564d');
+      const gauge = (x: number, r: number) => {
+        dial(
+          t.high,
+          on(x, 0.044, 0.045),
+          out,
+          [
+            [r * 0.86, 0.004],
+            [r * 0.9, 0.012],
+            [r * 1.06, 0.012],
+            [r * 1.12, 0.004],
+            [r * 1.12, -0.004],
+          ],
+          bronze,
+        );
+        t.high.add(
+          'soft',
+          face(new THREE.CircleGeometry(r * 0.9, 28), on(x, 0.044, 0.0495), out),
+          '#d8ccaa',
+        );
+        for (let i = 0; i < 9; i++) {
+          const a = mix(-2.2, 2.2, i / 8);
+          t.high.add(
+            'soft',
+            box(0.0022, r * 0.2, 0.001)
+              .translate(0, r * 0.68, 0)
+              .rotateZ(-a)
+              .translate(c.x + x, c.y + 0.044, c.z + 0.0503),
+            '#3a2417',
+          );
+        }
+        t.high.add(
+          'soft',
+          box(0.003, r * 0.72, 0.001)
+            .translate(0, r * 0.28, 0)
+            .rotateZ(x > 0 ? 0.9 : -0.5)
+            .translate(c.x + x, c.y + 0.044, c.z + 0.052),
+          '#8f2018',
+        );
+      };
+      gauge(-0.062, 0.031);
+      gauge(0.02, 0.031);
+      t.high.add(
+        'glow',
+        face(new THREE.SphereGeometry(0.011, 16, 10), on(0.085, 0.05, 0.046), out),
+        HOT,
+        1.4,
+      );
+      star(t.high, on(-0.062, -0.042, 0.046), out, 0.024);
+      const wheel = on(0.05, -0.042, 0.068);
+      t.high.add(
+        'metal',
+        face(new THREE.TorusGeometry(0.027, 0.0055, 8, 28), wheel, out),
+        '#8f2018',
+      );
+      for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3])
+        t.high.add(
+          'metal',
+          box(0.052, 0.006, 0.005).rotateZ(a).translate(wheel.x, wheel.y, wheel.z),
+          '#8f2018',
+        );
+      dial(
+        t.high,
+        on(0.05, -0.042, 0.045),
+        out,
+        [
+          [0.001, 0.026],
+          [0.009, 0.026],
+          [0.009, 0],
+        ],
+        STEEL,
+      );
+      // Two thick hoses to the ring, and two that go round to the bottles behind.
+      for (const side of SIDES) {
+        hose(
+          t.high,
+          [
+            on(side * 0.075, 0.08, 0),
+            on(side * 0.092, 0.135, 0.036),
+            on(side * 0.1, 0.2, 0.024),
+            V(side * 0.092, 0.55, 0.235),
+            V(side * 0.082, 0.594, 0.176),
+          ],
+          0.0185,
+          rubber,
+        );
+        const away = (a: number, y: number, off: number) => t.flat(side * a, y, off);
+        hose(
+          t.high,
+          [
+            on(side * 0.12, -0.03, 0),
+            on(side * 0.165, -0.05, -0.005),
+            away(1.02, 0.17, 0.05),
+            away(1.5, 0.15, 0.052),
+            away(2.1, 0.2, 0.05),
+            away(2.6, 0.25, 0.05),
+          ],
+          0.0175,
+          rubber,
+        );
+      }
+      belt(t, 0.058, STRAP);
+      const b = t.front(0, 0.022, 0.026);
+      t.belt.add('metal', box(0.078, 0.06, 0.013).translate(b.x, b.y, b.z), STEEL);
+      // The line that ties him to the ship, in a coil at his hip.
+      for (let i = 0; i < 5; i++) {
+        const q = t.flat(-0.95, -0.045, 0.034 + i * 0.006);
+        t.belt.add(
+          'soft',
+          face(
+            new THREE.TorusGeometry(0.056 + 0.003 * (i % 2), 0.0065, 8, 30).scale(0.8, 1.15, 1),
+            q,
+            outOf(q),
+          ),
+          i % 2 ? '#b7a57c' : '#a08c62',
+        );
+      }
+      const hook = t.flat(-0.95, 0.022, 0.04);
+      t.belt.add(
+        'metal',
+        face(new THREE.TorusGeometry(0.021, 0.0048, 8, 24).scale(0.8, 1.3, 1), hook, outOf(hook)),
+        BRASS,
+      );
+      pouch(t, 0.95, 0.08, 0.09);
+    },
+  },
 };
+
+/** Heavy boots for somewhere without weight: soft to the ankle, two straps, a steel toe, a sole of lead. */
+export function spaceBoot(leg: HungLimb, side: 1 | -1, mats: Mats, fine = true) {
+  const mine = bikerMats(mats, 'leather');
+  const hide: Wear = { base: '#4a3323', worn: '#9c7350', deep: '#1d120b', folds: 0.8 };
+  const p = new Cloth(fine);
+  const shaft = through([
+    [0.062, -LEG[1] - 0.012],
+    [0.074, -0.4],
+    [0.086, -0.34],
+    [0.1, -0.27],
+    [0.108, -0.235],
+    [0.1, -0.225],
+    [0.086, -0.25],
+  ]);
+  const on = (a: number, v: number, off = 0) => {
+    const { x, y } = shaft(v);
+    const w = x + off + 0.004 * noise(Math.sin(a) * 1.8, y * 9 + side, Math.cos(a) * 1.8);
+    return V(Math.sin(a) * w, y, Math.cos(a) * w * 1.06);
+  };
+  p.sheet((u, v) => on(u * TURN, v), [30, 24], { ...hide, edges: [0, 0, 0.08] }, true);
+  for (const v of [0.24, 0.52]) {
+    p.add(
+      'soft',
+      strap(
+        (k) => on(k * TURN, v, 0.004),
+        (k) => outOf(on(k * TURN, v)),
+        0.03,
+        0.007,
+        p.n(36),
+        STRAP,
+      ),
+    );
+    const c = on(side * 0.9, v, 0.012);
+    p.add('metal', face(box(0.034, 0.04, 0.009), c, outOf(c)), STEEL);
+  }
+  p.into(leg.low, mine, 'shin');
+  riderFoot(leg, mine);
+  // Under it the lead, over its toe the steel.
+  const q = new Cloth(fine);
+  const print = (more: number) =>
+    line(40, (k): Point => {
+      const a = k * TURN;
+      const z = 0.045 - Math.cos(a) * (0.142 + more);
+      return [Math.sin(a) * (0.062 + more) * (1 + 0.12 * ease(z, 0, 0.12)), z];
+    }).slice(1);
+  q.add(
+    'metal',
+    plate(print(0.004), (x, z, off) => V(x, off - 0.088, z), { off: 0, thick: 0.03, fine: 1 }),
+    '#57524c',
+  );
+  const toe = (u: number, v: number) => {
+    const a = mix(-1.45, 1.45, u);
+    const b = mix(0, 1.25, v);
+    return V(
+      Math.sin(a) * 0.064 * Math.cos(b),
+      -0.056 + 0.062 * Math.sin(b),
+      0.1 + Math.cos(a) * 0.087 * Math.cos(b),
+    );
+  };
+  q.add('metal', sheet(toe, [q.n(24), q.n(10)], { base: '#6e665c' }));
+  q.into(leg.tip, mats, 'boot');
+}
 
 const BOOT: Wear = { base: '#1d1713', worn: '#6a584a', deep: '#080605', folds: 0.8 };
 
@@ -2078,6 +2386,8 @@ export function armyBoot(leg: HungLimb, side: 1 | -1, mats: Mats, fine = true) {
 /** Which one, and how it is worn. */
 export interface ArmyWear {
   kind: ArmyKind;
+  /** Another cloth than its own. */
+  dye?: Dye;
   /** Its sleeves rolled up over the elbows, if they can be. */
   rolled?: boolean;
 }
@@ -2096,7 +2406,7 @@ export function armyCoat(
   wear: ArmyWear,
   fine = true,
 ): THREE.Group[] {
-  const cut = armyCut(wear.kind);
+  const cut = { ...armyCut(wear.kind), ...(wear.dye && { dye: wear.dye }) };
   const { cuff, sew } = TRIM[wear.kind];
   const mine = armyMats(mats, cut.stuff);
   const armour = { ...mats, metal: paint };

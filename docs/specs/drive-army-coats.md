@@ -20,8 +20,9 @@ made the same day: "a few communist Russian caps. With star or those Siberian ha
 | `bear` | a whole brown bear to the knees, a belt with a star, a strap across | shut |
 | `wolf` | long black leather with a grey mantle of fur, a chain across, red light along its edge | open |
 | `icebear` | a short white fur in rings with warm wires between, steel clasps | shut |
+| `cosmonaut` | a heavy canvas suit of around 1960, laced up the front, a bronze ring for the glass | shut |
 
-The last four: "Add some robo-communists with big fur jackets as well" (2026-12-29). Their fur is grown by
+The four furs: "Add some robo-communists with big fur jackets as well" (2026-12-29). Their fur is grown by
 `army-furs.ts`, one line for each animal; belts and straps press it flat. None is the pirate captain's
 dark one (`drive-pirates.md`).
 
@@ -49,6 +50,22 @@ armies" (2026-12-29). `MILITIA` in `components/canyon/militia.ts` are the ones b
 pick with a soldier's coat, boots and bags. `comrade` ties a red scarf on anybody. They stand nowhere in
 the game yet.
 
+## Cosmonauts
+
+"Russian communist cosmonauts with the glass dome on their heads and the suits. Very old school vibes"
+(2026-12-29). `COSMONAUTS` in `components/mothership/cosmonauts.ts`: faded orange, bone and army green. The suit
+has bellows at the shoulders, elbows and knees, an enamel box with two dials on the chest, thick rubber
+hoses and a coil of line at the hip. With it go `space` trousers in boots with a steel toe and a lead sole,
+the pack `air` (two steel bottles) and `dome`, the glass bubble of the robot builder. They belong in the
+abandoned space station.
+
+## The painted star
+
+"A painted star on the torso or on the back of the jackets of some of the communist workers. That looks a
+bit faded, like old paint", "big and centered" (2026-12-29). `star: 'chest' | 'back'` on any robot,
+`components/robots/painted-star.ts`. On the chest it is on the bare metal, also under an open jacket, and on the
+cloth of a shut one. It follows every fold, is bleached and chipped, and is never on fur.
+
 ## In the robot builder
 
-All twelve are jackets there; the trousers and the boots are under Legs and Cloth.
+All thirteen are jackets there; the trousers and the boots are under Legs and Cloth. The painted star is under Paint.

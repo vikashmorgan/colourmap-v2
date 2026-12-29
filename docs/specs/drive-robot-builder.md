@@ -139,7 +139,7 @@ All of it is listed in `lib/art/robot-build.ts`; a new part is one line there.
   the shoulders are "not necessary", so there is no choice of them.
 - **Back**: nothing, the first robot's two oxygen bottles, four lighter ones (two slim, one slim,
   two small, one slung across), three tanks, all in the robot's own paint; a twin jetpack, a
-  rocket, a wing pack or a traveller's bundle (a rolled blanket, bags and a pot); four leather bags (`drive-army-coats.md`); or one of eight capes in any of the jacket colours: long, short, over one
+  rocket, a wing pack or a traveller's bundle (a rolled blanket, bags and a pot); four leather bags and old air bottles (`drive-army-coats.md`); or one of eight capes in any of the jacket colours: long, short, over one
   shoulder, two tails, torn, the great cape, with a hood, striped ("the ability to wear different
   capes that work well with the movement"). Each pack sits on whatever covers the back, coat or metal.
   The cape is worked out as real cloth: it blows in the wind while the robot stands, streams when it
@@ -152,10 +152,10 @@ All of it is listed in `lib/art/robot-build.ts`; a new part is one line there.
   sun-bleached denim, keep their own colour; in place of a dye you choose the Dust Riders' sign for the
   back or none, and for the sleeves down to the hands or rolled up. With them go black leather trousers,
   jeans, and tall black boots (`drive-biker-gangs.md`).
-  Twelve Russian army coats, six old and six futuristic, four of them of fur, with their trousers and boots
+  Thirteen Russian army coats, seven old (a cosmonaut's suit among them) and six futuristic, four of them of fur, with their trousers and boots
   (`drive-army-coats.md`).
 - **Paint**: a main and a second paint, from twelve pots or any colour mixed by hand; old chipped paint,
-  bare metal or chrome; the metal parts; the lights.
+  bare metal or chrome; the metal parts; the lights; and a big faded star, none, on the chest or on the back.
 
 Left out: the slanted slots, the cracked face, eyes that look out sideways, and the trumpet ears. A red
 crest is for a leader, so "Surprise me" never gives one.

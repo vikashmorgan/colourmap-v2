@@ -53,6 +53,7 @@ import {
   type RobotBuild,
   SIGNS,
   SIZES,
+  STARS,
   STARTS,
   shuffled,
   TRIMS,
@@ -178,6 +179,11 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
       setBuild(b);
       if (!fightRef.current) setKept(keepRobot(b));
       sceneRef.current?.setRobot(b);
+      // He turns to show the side the star was painted on; a whole new robot is seen whole.
+      if (next.star && !next.head) {
+        focusRef.current = next.star === 'back' ? 'back' : 'chest';
+        setNear(true);
+      }
       look();
     },
     [look],
@@ -329,6 +335,11 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
           { name: 'Finish', choices: boxes('finish', FINISHES) },
           { name: 'Metal', choices: boxes('trim', TRIMS) },
           { name: 'Lights', choices: boxes('light', LIGHTS) },
+          {
+            name: 'Painted star',
+            focus: build.star === 'back' ? ('back' as const) : ('chest' as const),
+            choices: boxes('star', STARS),
+          },
         ];
       case 'place':
         return [{ name: 'Behind him', choices: boxes('place', PLACES) }];

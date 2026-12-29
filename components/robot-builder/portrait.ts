@@ -101,6 +101,10 @@ export function subjectOf(
       return robot({ ...b, coat: 'biker-road' }, env, fine, 0.92);
     case 'sign':
       return { ...robot({ ...b, coat: 'biker-road' }, env, fine, 0.92), turn: Math.PI - 0.3 };
+    case 'star':
+      return id === 'back'
+        ? { ...robot({ ...b, coat: 'army-padded' }, env, fine, 0.92), turn: Math.PI - 0.3 }
+        : robot(b, env, fine, 0.92);
     case 'cut':
     case 'cloth':
     case 'pads': {

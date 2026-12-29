@@ -417,3 +417,59 @@ export function mapCase(s: Site, worn: Worn = anyone(s.g.position.z)) {
   put(gun, 0, 0.055, 0.04, 0.115, 0.09, 0.056, hide, 0.018);
   bar(s, hang(gun, V(0, 0.028, 0.068)), 0.009, 0, 0.006, brass, 18);
 }
+
+/** A cosmonaut's: two steel bottles of air in an enamel frame, a fan behind its grille, one long hose. */
+export function airPack(s: Site, worn: Worn = anyone(s.g.position.z)) {
+  const { p, t } = s;
+  const [cream, dark, iron, steel] = [
+    p.worn('#b9ac8c', true),
+    p.pad(DARK),
+    p.worn(t.dark),
+    p.worn('#8b8478', false, 0.42),
+  ];
+  shoulderStraps(s, worn);
+  const box = (at: THREE.Vector3, size: THREE.Vector3, m: THREE.Material, r = 0.016) => {
+    mesh(new RoundedBoxGeometry(size.x, size.y, size.z, p.n(4), r), m, s.g).position.copy(at);
+  };
+  box(V(0, 0.27, -0.075), V(0.36, 0.5, 0.11), cream, 0.03);
+  for (const x of [-0.092, 0.092]) {
+    const b = hang(s.g, V(x, 0.03, -0.165), V(0, 1, 0));
+    turned(
+      s,
+      b,
+      [
+        [0, 0],
+        [0.05, 0.006],
+        [0.076, 0.035],
+        [0.078, 0.06],
+        [0.078, 0.4],
+        [0.068, 0.445],
+        [0.036, 0.472],
+        [0.022, 0.476],
+        [0.022, 0.5],
+        [0, 0.5],
+      ],
+      steel,
+      44,
+    );
+    // A band of red round each, and the tap on its neck.
+    ring(s, b, 0.0785, 0.006, 0.375, p.worn('#8f2a1e', true));
+    bar(s, b, 0.016, 0.5, 0.53, p.worn('#a07a42'), 20);
+    ring(s, hang(s.g, V(x, 0.575, -0.165), V(0, 1, 0)), 0.03, 0.006, 0, p.worn('#8f2018', true));
+  }
+  for (const y of [0.13, 0.33]) {
+    box(V(0, y, -0.165), V(0.35, 0.034, 0.168), dark, 0.03);
+    box(V(0, y, -0.252), V(0.05, 0.046, 0.012), iron, 0.004);
+  }
+  // The pipe from tap to tap, and a dial for whoever floats behind him.
+  pipe(
+    s,
+    s.g,
+    [V(-0.092, 0.55, -0.165), V(-0.05, 0.59, -0.15), V(0.05, 0.59, -0.15), V(0.092, 0.55, -0.165)],
+    0.008,
+    p.worn('#a07a42'),
+  );
+  const eye = hang(s.g, V(0, 0.565, -0.16), V(0, 0.25, -1));
+  bar(s, eye, 0.034, 0, 0.022, p.worn('#a07a42'), 30);
+  bar(s, eye, 0.028, 0.021, 0.0235, p.pad('#d8ccaa'), 30);
+}

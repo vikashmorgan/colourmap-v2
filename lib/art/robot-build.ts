@@ -175,11 +175,18 @@ export const COATS = options([
   { id: 'army-bear', name: 'Bear coat' },
   { id: 'army-wolf', name: 'Wolf coat' },
   { id: 'army-icebear', name: 'Ice bear jacket' },
+  { id: 'army-cosmonaut', name: 'Cosmonaut suit' },
 ]);
 /** The Dust Riders' sign, on the back of a biker's jacket. */
 export const SIGNS = options([
   { id: 'none', name: 'No sign' },
   { id: 'riders', name: 'Dust Riders' },
+]);
+/** A big red star in old paint: on the robot itself, or on the back of what it wears. */
+export const STARS = options([
+  { id: 'none', name: 'No star' },
+  { id: 'chest', name: 'On the chest' },
+  { id: 'back', name: 'On the back' },
 ]);
 /** The sleeves of a biker's jacket or a field shirt. */
 export const CUFFS = options([
@@ -199,6 +206,7 @@ export const TROUSER_CUTS = options([
   { id: 'boots', name: 'In boots, knee pads' },
   { id: 'biker', name: 'Tall black boots' },
   { id: 'army', name: "Soldier's boots" },
+  { id: 'space', name: 'Space boots' },
   { id: 'thin', name: 'Thin metal legs' },
 ]);
 export const PADS = options([
@@ -218,6 +226,7 @@ export const TROUSER_CLOTHS = options([
   { id: 'officer', name: 'Dark, red stripe' },
   { id: 'canvas', name: 'Pale canvas' },
   { id: 'fieldgrey', name: 'Grey-green' },
+  { id: 'signal', name: 'Faded orange' },
 ]);
 /** The cut of each: CAPES in components/robots/cape.ts. */
 export const CAPE_KINDS = options([
@@ -247,6 +256,7 @@ const GEAR = options([
   { id: 'radio', name: 'Field radio' },
   { id: 'miners', name: "Miner's frame" },
   { id: 'mapcase', name: 'Map case' },
+  { id: 'air', name: 'Old air bottles' },
 ]);
 export const BACKS = options([...GEAR, ...CAPE_KINDS]);
 /** The two places to choose from; a cape and a pack never go together. */
@@ -342,6 +352,7 @@ const LISTS = {
   coat: COATS,
   dye: DYES,
   sign: SIGNS,
+  star: STARS,
   cuffs: CUFFS,
   cut: TROUSER_CUTS,
   cloth: TROUSER_CLOTHS,
@@ -377,6 +388,7 @@ export const DEFAULT_BUILD: RobotBuild = {
   coat: 'none',
   dye: 'burgundy',
   sign: 'none',
+  star: 'none',
   cuffs: 'long',
   cut: 'thin',
   cloth: 'dark',

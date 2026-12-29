@@ -134,6 +134,7 @@ export function choiceOf(b: RobotBuild): RobotChoice {
       ? { kind: b.coat.slice('army-'.length) as ArmyKind, rolled: b.cuffs === 'rolled' }
       : undefined,
     cloak: b.coat === 'poncho' ? { ...dye, holes: PONCHO_HOLES, whole: true } : undefined,
+    star: b.star === 'none' ? undefined : b.star,
     noPack: b.back !== 'none',
     ...(b.cut === 'thin' ? { legs: 'thin' as const } : { cut: b.cut }),
     pads: b.pads === 'none' ? undefined : b.pads,
