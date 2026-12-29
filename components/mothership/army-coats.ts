@@ -425,7 +425,14 @@ function table(cut: ArmyCut, fine: boolean): Table {
     const under = cut.fur ? 0.5 * ease(y, 0.44, 0.56) : 0;
     return Math.asin(clamp(gap / Math.max(0.16, wide(y)))) + 0.16 * ease(y, 0, -0.7) + under;
   };
-  const pads = Object.fromEntries(SIDES.map((s) => [s, shoulder(s, true)]));
+  const pads = Object.fromEntries(
+    SIDES.map((s) => {
+      const pad = shoulder(s, true);
+      // Wide open, it ends under the collar, not at the neck.
+      const end = cut.apart ? 0.74 : 1;
+      return [s, (u: number, v: number, off?: number) => pad(u * end, v, off)];
+    }),
+  );
   const both = () => ({ 1: new Cloth(fine), [-1]: new Cloth(fine) }) as Record<Side, Cloth>;
   return {
     cut,
@@ -2104,19 +2111,19 @@ const TRIM: Record<ArmyKind, { cuff: Cuff; sew: (t: Table) => void }> = {
   sable: {
     cuff: 'plain',
     sew: (t) => {
-      furBody(t, 0.082);
+      furBody(t, 0.066);
       furCollar(t, {
         low: 0.06,
         half: [
-          [0.245, 0.5, 0.17],
-          [0.272, 0.585, 0.03],
-          [0.205, 0.66, -0.085],
-          [0, 0.7, -0.15],
+          [0.24, 0.5, 0.165],
+          [0.262, 0.58, 0.03],
+          [0.198, 0.645, -0.085],
+          [0, 0.675, -0.145],
         ],
-        thin: 0.04,
-        thick: 0.1,
-        hairs: 13000,
-        long: 0.1,
+        thin: 0.042,
+        thick: 0.084,
+        hairs: 21000,
+        long: 0.04,
       });
       furEdges(t, 0.03, 0.075, false);
     },
