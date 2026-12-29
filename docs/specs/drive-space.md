@@ -475,8 +475,8 @@ deep, deep down into the earth, or … into the jungle. Just a feeling of moving
 don't see the spaceship in them." The plan is `lib/art/deep-dive.ts`, the view
 `components/space/deep-dive.ts`.
 
-- **Every gate** leads through it: the Mars gate, the desert and jungle doors, the warp portals, and the
-  way down to the Mars Rally.
+- **Every gate** leads through it: the Mars gate, the desert and jungle doors, and the warp portals. Chosen in
+  a menu, Mars comes without it (`drive-waiting.md`, "Straight to Mars", since 2026-12-28).
 - **You always see your ship.** It flies nose down in front of you from the gate to the far side,
   engines at full, leaning into each bend. (In the cockpit view you sit in it, as always.)
 - **A real shaft.** One ledge winds down its wall like a stair, so turn under turn shows how deep it
@@ -1168,7 +1168,8 @@ then "ideally it should be part of the 3d map. But race able in spaceship drive 
 - **How it rides** since 2026-12-28 (crouch and jump, flow, thrown over by a wall you hit, pipes and high roads):
   `drive-canyon-race.md`, "How it rides" and "Several lines". It is the same in both Mars races.
 - **How you get in**: **Mars Rally** in the launch menu or the Menu, or fly low through the start
-  under your carrier in the middle of the fight. From space you ride the tunnel first.
+  under your carrier in the middle of the fight. From space the menu
+  takes you straight to the grid (`drive-waiting.md`, "Straight to Mars").
 - **The screen**: your place, the lap, the clock and km/h along the top; **Flame** and **Brake** for
   the thumb, the flame left over them. Guns, roll, hull, shield and the mission line are hidden. Keys:
   left and right steer, Shift flame, Space or down brakes, V view, Esc leaves.

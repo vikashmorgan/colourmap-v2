@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { loadFolk } from '@/components/canyon/folk-pack';
-import { CANYON_TRACK } from '@/lib/art/race-track';
+import { CANYON_TRACK, type RivalId } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
 import { BLACK, blackAt } from '@/lib/art/space-canyon-dark';
 import {
@@ -92,8 +92,14 @@ export class CanyonView {
   private cast: CanyonCast | null = null;
   private you = new THREE.Vector3();
   private mirrors: THREE.Object3D[] = [];
+  private riders = new Map<RivalId, ReturnType<typeof onBike>>();
 
-  constructor(env: THREE.Texture | null = null, phone = false) {
+  /** `folk`: with its racers and the robots by the track; without them, `makeFolk` brings them later. */
+  constructor(
+    private env: THREE.Texture | null = null,
+    private phone = false,
+    folk = true,
+  ) {
     this.group.userData.canyon = true;
     const lot = (build: () => THREE.Object3D) =>
       later(() => {
@@ -162,23 +168,34 @@ export class CanyonView {
         .catch((e) => console.error('The people of the canyon did not load', e));
       return crowd.group;
     });
-    lot(() => {
-      this.cast = new CanyonCast(env, phone);
-      return this.cast.group;
-    });
-    lot(() => {
-      const riders = (['seven', 'marrow', 'latch'] as const).map(
-        (id) => [id, onBike(id, env, !phone)] as const,
-      );
-      this.pack = new RacePack(CANYON_TRACK, new Map(riders), phone ? DUST.phone : DUST.desk);
-      return this.pack.group;
-    });
+    if (folk) later(this.makeFolk);
     later(() =>
       this.group.traverse((o) => {
         if (o.userData.mirror) this.mirrors.push(o);
       }),
     );
   }
+
+  /** Its racers and the robots by the track. They take nearly as long to make as the canyon itself, and
+   * nobody sees them from outside. */
+  makeFolk = (): THREE.Object3D[] => {
+    const { env, phone } = this;
+    const folk = new THREE.Group();
+    this.group.add(folk);
+    later(() => {
+      this.cast = new CanyonCast(env, phone);
+      folk.add(this.cast.group);
+    });
+    for (const id of ['seven', 'marrow', 'latch'] as const)
+      later(() => {
+        this.riders.set(id, onBike(id, env, !phone));
+      });
+    later(() => {
+      this.pack = new RacePack(CANYON_TRACK, this.riders, phone ? DUST.phone : DUST.desk);
+      folk.add(this.pack.group);
+    });
+    return [folk];
+  };
 
   /** `rally` is the race you are in when it is this one. */
   update(rally: Rally | null, t: number, dt: number, tall: number, camera: THREE.Camera) {

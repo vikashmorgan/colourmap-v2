@@ -72,7 +72,8 @@ export default function AtomWait({
   screen?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [gone, setGone] = useState(false);
+  // One that has nothing to wait for from the start is never seen.
+  const [gone, setGone] = useState(done);
 
   // Every atom of the page turns by the page's one clock: the one in the menu and the one in the
   // place it opens are the same atom, with no jump between them.
@@ -82,8 +83,10 @@ export default function AtomWait({
   }, []);
 
   useEffect(() => {
-    setGone(false);
-    if (!done) return;
+    if (!done) {
+      setGone(false);
+      return;
+    }
     const id = setTimeout(() => setGone(true), FADE);
     return () => clearTimeout(id);
   }, [done]);

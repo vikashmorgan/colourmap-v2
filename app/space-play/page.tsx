@@ -24,7 +24,7 @@ export default function SpacePlayPage() {
   return (
     <>
       <SpaceOffline />
-      <WaitFor line="Out to space">
+      <WaitFor line="Warming up the engines">
         <SpaceFlight />
       </WaitFor>
     </>
