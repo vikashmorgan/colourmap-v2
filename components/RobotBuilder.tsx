@@ -36,6 +36,7 @@ import {
   HAT_TILTS,
   HEADS,
   hasSleeves,
+  isArmy,
   isBiker,
   isCape,
   isHat,
@@ -303,12 +304,17 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
           { name: 'Knees', choices: boxes('pads', PADS) },
         ];
         const { coat } = build;
+        const sleeves = hasSleeves(coat)
+          ? [{ name: 'Sleeves', choices: boxes('cuffs', CUFFS) }]
+          : [];
         const jacket = isBiker(coat)
           ? [
-              ...(hasSleeves(coat) ? [{ name: 'Sleeves', choices: boxes('cuffs', CUFFS) }] : []),
+              ...sleeves,
               { name: 'Gang sign', focus: 'back' as const, choices: boxes('sign', SIGNS) },
             ]
-          : [{ name: 'Jacket colour', choices: boxes('dye', DYES) }];
+          : isArmy(coat)
+            ? sleeves
+            : [{ name: 'Jacket colour', choices: boxes('dye', DYES) }];
         return [
           { name: 'Jacket', choices: boxes('coat', COATS) },
           ...(coat === 'none' ? [] : jacket),
