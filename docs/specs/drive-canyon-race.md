@@ -5,6 +5,8 @@ launch menu and in the Menu. Rules: `lib/art/space-rally.ts` on `CANYON_TRACK` (
 Layout: `lib/art/space-canyon-land.ts`. Looks: `components/space/canyon-*.ts`; racers of both races:
 `race-pack.ts`. The Mars Rally itself (`drive-space.md`, "Round 25") keeps its ground, cars and times.
 
+The film, the crowd and the flags before the count: `drive-race-start.md`.
+
 ## Why
 
 Asked 2026-12-27: "a second racetrack that's a canyon race with like bridges above, like pirates with
