@@ -12,6 +12,7 @@
  */
 
 import { desertTownSolids } from './desert-town';
+import { loneSolids } from './lone-buildings';
 import { bridgeSolids, MARS_BRIDGES } from './mars-bridges';
 import { eggSolids } from './mars-eggs';
 import { formationSolids } from './mars-formations';
@@ -455,7 +456,7 @@ export function marsCitySolids(ground: number): MarsSolid[] {
   out.push(...formationSolids(ground));
   out.push(...ringSolids(ground));
   out.push(...oasisSolids(ground), ...desertTownSolids(ground));
-  out.push(...railSolids(ground), ...eggSolids(ground));
+  out.push(...railSolids(ground), ...eggSolids(ground), ...loneSolids(ground));
   return out;
 }
 
