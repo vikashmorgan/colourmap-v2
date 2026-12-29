@@ -23,7 +23,7 @@ Vikash, 2026-12-29:
 1. The atom, "Down to the jazz cellar". Then the whole room from under the crown of the vault, and the camera comes down to your shoulder.
 2. You walk, run and roll between the tables as everywhere else on foot. You cannot walk onto the stage, behind the bar or through a table. The camera never leaves the room.
 3. **Listen to the band** (button, Enter or Space): you stop, and see the band as in a film, six slow pictures one after the other. **Get up** lets you walk on.
-4. At the foot of the iron stair the button becomes **Up the stairs**. It leads to the places you can roam, and to the neon street once that is there.
+4. At the foot of the iron stair the button becomes **Up the stairs**. It leads up to the jazz court of the neon street (`drive-neon-street.md`), before its arch.
 
 ## The music
 

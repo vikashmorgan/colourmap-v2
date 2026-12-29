@@ -25,6 +25,7 @@ import { NEON_FOLK } from '@/components/town/neon-folk';
 import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import {
+  atArch,
   FROM_CELLAR,
   NEON_START,
   partOfStreet,
@@ -53,6 +54,8 @@ export interface StreetStatus {
   ready: boolean;
   /** The part of it you stand in. */
   part: string;
+  /** You stand before the arch that goes down to the jazz cellar. */
+  arch: boolean;
 }
 
 /** How long one piece of building may hold a frame (ms), and how many triangles are read at a time. */
@@ -498,12 +501,13 @@ export class NeonScene {
   }
 
   status(): StreetStatus {
-    return { ready: this.seen, part: partOfStreet(...this.walker.pos) };
+    const { pos } = this.walker;
+    return { ready: this.seen, part: partOfStreet(...pos), arch: atArch(pos) };
   }
 
   private tell() {
     const s = this.status();
-    const key = `${s.ready}${s.part}`;
+    const key = `${s.ready}${s.arch}${s.part}`;
     if (key === this.told) return;
     this.told = key;
     this.onStatus(s);

@@ -82,7 +82,7 @@ afterAll(() => {
 describe('the neon street', () => {
   it('shows nothing until it is built, then says where you stand', () => {
     expect(drawnEarly).toBe(false);
-    expect(told[0]).toEqual({ ready: true, part: 'The pipe bridge' });
+    expect(told[0]).toEqual({ ready: true, part: 'The pipe bridge', arch: false });
   });
 
   it('is night there, whatever the hour on Mars', () => {
@@ -169,6 +169,18 @@ describe('the neon street', () => {
     expect(bodies()).toBe(n);
   });
 
+  it('says so when you come to the arch, though the court is the same part of the street', () => {
+    const was = scene.walker.pos;
+    scene.walker.pos = [20, 0];
+    run(0.1);
+    expect(told.at(-1)).toMatchObject({ part: 'The jazz court', arch: false });
+    scene.walker.pos = [30, 0];
+    run(0.1);
+    expect(told.at(-1)).toMatchObject({ part: 'The jazz court', arch: true });
+    scene.walker.pos = was;
+    run(0.1);
+  });
+
   it('has you before the arch, facing the street, when you come up from the cellar', () => {
     const up = new NeonScene(document.createElement('canvas'), {
       who: 'yellow',
@@ -176,7 +188,7 @@ describe('the neon street', () => {
       fromCellar: true,
       autoplay: false,
     });
-    expect(up.status().part).toBe('The jazz court');
+    expect(up.status()).toMatchObject({ part: 'The jazz court', arch: true });
     // The camera is at your shoulder from the start, between you and the arch.
     expect(up.camera.position.x).toBeGreaterThan(up.walker.pos[0] + NEON_STREET.x);
     expect(up.camera.position.x).toBeLessThan(up.walker.pos[0] + NEON_STREET.x + 9);

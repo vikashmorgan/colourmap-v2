@@ -97,7 +97,9 @@ describe('the jazz cellar', () => {
   it('goes up at the stair', async () => {
     const s = await mount();
     show(s, { stair: true });
-    expect(screen.getByRole('link', { name: 'Up the stairs' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Up the stairs' }).getAttribute('href')).toBe(
+      '/neon-street?from=cellar',
+    );
     expect(screen.queryByRole('button', { name: 'Listen to the band' })).toBeNull();
   });
 

@@ -24,12 +24,13 @@ import { CapePick, loadMainCape } from '@/components/space/CapePick';
 import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
 import { painted } from '@/components/space/first-picture';
 import type { TownScene, TownStatus } from '@/components/town/scene';
+import WaitLink from '@/components/WaitLink';
 import { TOWNS, type TownSide } from '@/lib/art/faction-towns';
 import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { NEON_PLACE } from '@/lib/art/neon-people';
 import { helperNow } from '@/lib/art/small-robots';
-import { ROAM_HREF } from '@/lib/art/space-robots';
+import { CELLAR_HREF, ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
 
@@ -86,7 +87,10 @@ export default function TownWalk({
     const scene = sceneRef.current;
     if (scene && 'sit' in scene) scene.sit();
   }, []);
-  const [status, setStatus] = useState<TownStatus>({ ready: false, part: '' });
+  const [status, setStatus] = useState<TownStatus & { arch?: boolean }>({
+    ready: false,
+    part: '',
+  });
   const [who, setWho] = useState<MainCharacter>('yellow');
   const [cape, setCape] = useState<MainCape>('none');
   const [failed, setFailed] = useState(false);
@@ -382,6 +386,20 @@ export default function TownWalk({
         >
           Roll
         </button>
+      )}
+      {status.ready && status.arch && (
+        <WaitLink
+          href={CELLAR_HREF}
+          line="Down to the jazz cellar"
+          style={{
+            ...pill,
+            position: 'absolute',
+            right: 24,
+            bottom: 'calc(136px + env(safe-area-inset-bottom))',
+          }}
+        >
+          Down to the jazz cellar
+        </WaitLink>
       )}
       {!teller?.reads && <KeyLine game="town" />}
       <div
