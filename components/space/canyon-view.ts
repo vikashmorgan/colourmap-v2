@@ -113,18 +113,20 @@ export class CanyonView {
   army: ArmyView | null = null;
   private riders = new Map<RivalId, ReturnType<typeof onBike>>();
 
-  /** `folk`: with its racers and the robots by the track; without them, `makeFolk` brings them later. */
+  /** `folk`: with its racers and the robots by the track; without them, `makeFolk` brings them later.
+   * `rock`: with its walls; without them, `canyonRock` brings them, for whoever sees only those. */
   constructor(
     private env: THREE.Texture | null = null,
     private phone = false,
     folk = true,
+    rock = true,
   ) {
     this.group.userData.canyon = true;
     const lot = (build: () => THREE.Object3D) =>
       later(() => {
         this.group.add(build());
       });
-    lot(() => canyonRock(phone));
+    if (rock) lot(() => canyonRock(phone));
     lot(() => caveGlow(phone));
     lot(() => {
       this.mine = mineView();

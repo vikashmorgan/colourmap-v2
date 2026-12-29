@@ -341,6 +341,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         parts: shipParts(garage),
         design: saved,
         mods: loadMods(),
+        straight: asked !== null,
       });
     } catch {
       setFailed(true);
