@@ -42,6 +42,73 @@ export const BALANCE = {
 /** How much of its pace balance comes back at, with this share of life left. */
 export const recovery = (life: number) => 0.3 + 0.7 * Math.max(0, Math.min(1, life));
 
+/**
+ * Off balance, or with sand in their eyes, they stagger about like drunks. Asked 2026-12-29: "At some
+ * point the enemies can be disoriented and they like move in a drunk fashion. Then you can strike them."
+ * `shock`: how long the break itself holds them still first (s); `pace` (m/s); `veer`: how far the way
+ * they face swings (rad/s). The first seconds of it are the same for nobody: `who` is their number.
+ */
+export const DRUNK = { shock: 0.3, pace: 2.1, veer: 1.7 };
+/** Where a drunk step goes after `t` seconds: to the right and ahead (m/s), and round (rad/s). */
+export function lurch(t: number, who: number): { right: number; ahead: number; turn: number } {
+  const u = t + who * 1.7;
+  // A few quick steps one way, a stop to find its feet, and then the other.
+  const push = 0.35 + 0.65 * Math.abs(Math.sin(u * 1.9));
+  return {
+    right: DRUNK.pace * push * Math.sin(u * 1.55),
+    ahead: DRUNK.pace * push * 0.75 * Math.sin(u * 1.05 + 0.9),
+    turn: DRUNK.veer * Math.sin(u * 2.3 + 0.4),
+  };
+}
+
+/* ── The special button ────────────────────────────────────── */
+
+/**
+ * One button that comes up when there is something to take: they are off balance, you have just stopped
+ * their blow, or you have had them under your blade for a while. Asked 2026-12-29: "a button … that does
+ * like special attacks or kicks or like cool stuff … the button appears when you need it, but not too
+ * fast or else it becomes stressful. It's a bit more relaxing"; "if your enemy is out of balance or …
+ * you blocked his attack … Or if you're attacking him a lot and he weakens."
+ *
+ * `stays`: how long it waits for you, never flickering (s); `rest`: how long until the
+ * next; `blows`: how many of yours in a row, each within `flurry` s of the last, make somebody weak; or
+ * less than `low` of their balance left. `near`: it comes up about nobody farther off than this (m).
+ * `keep`: how long a press still counts while you finish what you are doing (s).
+ */
+export const SPECIAL = { stays: 4, rest: 5, blows: 5, flurry: 2.2, low: 0.4, near: 8, keep: 0.8 };
+export type Why = 'balance' | 'blocked' | 'weak';
+
+/** The special moves, in turn; what each needs: how near and far they may be (m), and a body to kick. */
+export const SPECIALS: { move: MoveId; from: number; to: number; kick: boolean }[] = [
+  { move: 'kick', from: 0, to: 4.6, kick: true },
+  { move: 'roundhouse', from: 0, to: 4.6, kick: true },
+  { move: 'quiet', from: 0, to: 99, kick: false },
+  { move: 'heel', from: 0, to: 4.6, kick: true },
+  { move: 'axe', from: 0, to: 4.6, kick: true },
+  { move: 'cyclone', from: 0, to: 4.6, kick: false },
+  { move: 'flykick', from: 3, to: 99, kick: true },
+];
+/**
+ * What the button does this time: the next in turn that fits, never the one before again. A blow just
+ * stopped is answered with a foot, while the blades are still up.
+ */
+export function specialOf(
+  o: { why: Why; gap: number; kickable: boolean; behind: boolean },
+  turn: number,
+  last: MoveId | null,
+): MoveId {
+  const fits = SPECIALS.map((_, i) => SPECIALS[(turn + i) % SPECIALS.length]).filter(
+    (s) =>
+      s.move !== last &&
+      o.gap >= s.from &&
+      o.gap <= s.to &&
+      (o.kickable || !s.kick) &&
+      (o.behind || s.move !== 'quiet'),
+  );
+  const first = o.why === 'blocked' ? fits.find((s) => s.kick) : undefined;
+  return (first ?? fits[0])?.move ?? 'cyclone';
+}
+
 /** A boss turns your chain back once it has stopped this many of your cuts in a row. */
 export const PATIENCE = 2;
 
