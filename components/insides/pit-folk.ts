@@ -240,7 +240,8 @@ export function pitMen(): Man[] {
         ...SALUTE,
         hands: [
           [0.27, 0.86, 0.04],
-          [-0.3, 1.74, 0.24],
+          // His fingers stop at the glass over his head.
+          [-0.38, 1.78, 0.12],
         ],
         look: [-0.12, 0, 0],
       },

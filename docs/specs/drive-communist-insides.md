@@ -12,12 +12,14 @@ Vikash, 2026-12-29:
 - "keep that wall going like that with the illustration made of little pieces." "Desk boards bigger". "I want Saturn as a hologram instead of the fire." "the radio operator and the chess game Cosmonauts". "the scientist needs to have like a document where he's like noting things and pointing things with his finger".
 - "at the factory, a much bigger painting of mosaic painting", "happy workers". "the factory should be for spaceship parts or for space racer parts, not for robot parts". "that glass micro windows above are a bit too much information. We need to simplify that."
 - "Put all new ideas live"
+- "make sure the hand they bring up is in the right sense. I feel like it's inverted, or it looks inverted. Or maybe the fingers are bent wrong."
 
 ## The rooms
 
 - **The generals' hall.** Under a black dome: a red carpet between dark pillars, a stuffed brown bear on each side of the way in, one with a tray. Six soldiers salute. Three colonels with their medals, miners who show what they found, two scientists. Four steps up, under a great red star of glass, the general sits on a red leather sofa with his cigar.
 - **The factory.** Reactors and rocket noses come down a belt, exhausts and fins hang from a rail, a finished racer stands on its blocks. A furnace, presses, lathes, tea. The whole far wall is one mosaic of happy workers. The roof is round and plain, with one strip of glass.
 - **The old launch station.** The pit under a rocket that never flew. Its engines hang over a hologram of Saturn. One mosaic goes all round the wall: the way there. Four radio operators sit below their radars, two old cosmonauts play chess, one scientist points and one writes.
+- A salute: the right hand flat, the palm down, the fingers straight and together at the edge of the cap, the thumb behind.
 - The red star is the only sign. No letters. Every person has a gesture of their own.
 
 ## What happens
