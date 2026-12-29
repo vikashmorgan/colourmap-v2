@@ -126,6 +126,36 @@ life); "a passage section of darkness"; "and some flashing ones like old broken 
   through, an old siren wails far down a side tunnel, and a few seconds later a blast rolls through
   the rock and shakes you a little.
 
+## Carts in the way
+
+Asked 2026-12-29: "And more people with cartwheels, more robots pushing cartwheels out of the way. They
+really give the mining vibes."
+
+- **Some thirty robots push carts of ore** along the way, in twos and threes: most in the old mine, a few
+  by the town, before the round gates and after the way out. None by the start, which has its own show,
+  none in the yellow hall, the dark passage, on a ramp, in the water or in the bright stream.
+- **Three carts**: a mine cart on four small wheels with a lantern in front, a hand cart of planks on two
+  great spoked wheels, and a wheelbarrow. Each is heaped with rock and a few yellow crystals.
+- **They work in the middle** and hurry aside when you are 115 metres away: out past you, or in toward
+  the middle when you ride high on their side. So they never cross before you, and nobody is ever run
+  over. Aside they let go, throw both arms up and wave; then they go back to work.
+- They are robots of the canyon's own people, two new ones: bare arms, a miner's steel hat or an old
+  lamp for a head (`hauler` and `carter` in `components/canyon/folk.ts`). A quarter bigger than whoever
+  watches, so you see them from the saddle.
+- Where they are and what they do: `space-canyon-carts.ts`. The carts: `canyon-carts.ts`.
+
+## Over the water
+
+Asked 2026-12-29: "a better view of the moment when you ride above the water on the crystal cave." The
+yellow hall itself stays as it is; only how you see it changes.
+
+- **The camera** falls back, sinks lower, moves a little to the side and opens wider as you come out over
+  the still water, so the crystals above and their mirror below fill the picture and you see your whole
+  bike. It eases in and out over some 80 metres, and you steer as before. Seen from the cockpit nothing
+  changes (`space-canyon-shot.ts`).
+- **You are mirrored too**: your bike or ship lies upside down in the water under you, pulled about by the
+  ripples (`water-twin.ts`).
+
 ## The way out
 
 Asked 2026-12-28, with a picture of a huge round tunnel mouth: "a place in another part on the exit of

@@ -30,6 +30,8 @@ export const FOLK_POSES: Record<FolkName, { mood: Mood; armed: boolean }[]> = {
   keeper: free('lean', 'wave'),
   watch: armed('guard', 'lean', 'cheer'),
   sentry: armed('guard', 'lean', 'cheer'),
+  hauler: free('push', 'wave'),
+  carter: free('push', 'wave'),
 };
 
 export interface FolkShape {

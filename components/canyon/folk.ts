@@ -15,8 +15,9 @@ import type { Fitted, RobotChoice } from '@/components/mothership/rebel-robot';
 import { buildRebel, type RebelView, type RobotKind } from '@/components/mothership/rebels';
 import type { Wear } from '@/components/mothership/tailor';
 import { rayRifle } from '@/components/pirates/rifle';
-import { hang, pipe, ring, type Site, type Tone, turned } from '@/components/robots/kit';
+import { bead, hang, pipe, ring, type Site, type Tone, turned } from '@/components/robots/kit';
 import type { Mood } from '@/lib/art/space-canyon-land';
+import { MINE, type MineHead, mineHead } from './mine-heads';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -62,6 +63,21 @@ interface Someone {
   choice: RobotChoice;
 }
 const someone = (choice: RobotChoice): Someone => ({ kind: 'robot-tall', choice });
+
+/** Sooty, bare armed, under one of the old mine's own heads, lamp and all. */
+const hauler = (head: MineHead, metal: string, second: string, more: RobotChoice): Someone => ({
+  kind: 'robot-plain',
+  choice: {
+    own: {
+      tone: { ...MINE, plate: metal, second },
+      head: (env, fine) => mineHead(head, env, fine),
+    },
+    hands: 'two paints',
+    bare: true,
+    look: { metal, second },
+    ...more,
+  },
+});
 
 export const CANYON_FOLK = {
   /** On foot, hooded, with everything they own on their back. */
@@ -203,6 +219,10 @@ export const CANYON_FOLK = {
     cloth: 'dark',
     seed: 6.1,
   }),
+  /** Pushes carts of ore, under a miner's steel hat. */
+  hauler: hauler('hardhat', '#8a6430', '#3f342c', { torso: 'motor', cut: 'boots', cloth: 'dark' }),
+  /** The same, a miner's lamp for a head. */
+  carter: hauler('lamp', '#6e5a48', '#7a4326', { torso: 'drum', cut: 'boots', cloth: 'sand' }),
 } satisfies Record<string, Someone>;
 export type FolkName = keyof typeof CANYON_FOLK;
 export const FOLK_NAMES = Object.keys(CANYON_FOLK) as FolkName[];
@@ -309,6 +329,11 @@ export const MOODS: Record<Mood, (t: number, armed: boolean) => Hold> = {
       elbows: [OUT(1, -0.2, 0.1), OUT(-1, -0.2, 0.1)],
     };
   },
+  // Both hands low on a cart's grips.
+  push: () => ({
+    hands: [V(0.3, 0.1, 0.44), V(-0.3, 0.1, 0.44)],
+    elbows: [OUT(1, -0.6, -0.8), OUT(-1, -0.6, -0.8)],
+  }),
   walk: (t) => ({
     hands: [V(0.36, -0.08, 0.08 - 0.12 * Math.sin(t * 5)), V(-0.43, 0.06, 0.4)],
     elbows: [OUT(1, -0.2, -0.6), OUT(-1, -0.4)],
@@ -339,6 +364,13 @@ export function buildFolk(name: FolkName, env: THREE.Texture | null, fine = true
     gun.userData.part = 'rifle';
     stick.userData.part = 'staff';
     b.chest.add(gun, stick);
+    // The lamp on a miner's hat, or in his lamp of a head, big enough to see from far.
+    const lamps: Partial<Record<FolkName, [number, THREE.Vector3]>> = {
+      hauler: [0.036, V(0, 0.115, 0.155)],
+      carter: [0.05, V(0, 0.01, 0.07)],
+    };
+    const lamp = lamps[name];
+    if (lamp) bead(b.site, b.head, ...lamp, b.site.p.glow(LIGHT, 2.4));
     parts = { head: b.head, arms: b.arms.map((a) => a.group), gun, staff: stick };
     return (t: number) => {
       const hold = MOODS[now.mood](t, now.armed);

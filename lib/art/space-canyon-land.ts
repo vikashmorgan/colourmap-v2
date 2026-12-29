@@ -1073,7 +1073,7 @@ export function standAt(p: Stand, u: number, out: number): Spot3 {
   ];
 }
 
-export type Mood = 'guard' | 'cheer' | 'lean' | 'wave' | 'walk';
+export type Mood = 'guard' | 'cheer' | 'lean' | 'wave' | 'walk' | 'push';
 export interface Watcher {
   at: Spot3;
   /** The way they look. */

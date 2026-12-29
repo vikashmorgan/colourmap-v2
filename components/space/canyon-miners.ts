@@ -75,8 +75,8 @@ function arms(f: Forge, job: MinerJob) {
 
 let skin: THREE.MeshLambertMaterial | null = null;
 /** Everything of one piece, as instances for `n` of them. */
-function many(build: (f: Forge) => void, n: number): THREE.InstancedMesh[] {
-  const f = new Forge(false, WORN);
+export function many(build: (f: Forge) => void, n: number, tones = WORN): THREE.InstancedMesh[] {
+  const f = new Forge(false, tones);
   build(f);
   skin ??= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const g = f.finish(V(0, 1, 0), [], [], skin);
