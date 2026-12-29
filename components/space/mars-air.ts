@@ -288,6 +288,14 @@ const WORLD_POS = `
   #endif
   vAirP = (modelMatrix * airP).xyz;`;
 
+/** A short name for a surface's own words: the same words, the same number. */
+const spoken = new Map<string, number>();
+const numberOf = (words: string) => {
+  const n = spoken.get(words) ?? spoken.size + 1;
+  spoken.set(words, n);
+  return n;
+};
+
 /**
  * Puts a three.js material in the Mars air instead of the scene's plain fog. `extra` may add its
  * own GLSL: to the surface's colour (diffuseColor), its own light (totalEmissiveRadiance), or the
@@ -316,7 +324,14 @@ export function inAir<M extends THREE.Material>(
     mat instanceof THREE.MeshLambertMaterial || mat instanceof THREE.MeshStandardMaterial;
   // Glass stays clean, and rock carries sand of its own.
   const sandy = shaded && !extra.ownSand && !mat.transparent && !ownKey.includes('rock');
-  mat.customProgramCacheKey = () => `mars-air-${extra.key ?? ''}${ownKey}${sandy ? '-sand' : ''}`;
+  // Two surfaces with the same words share one shader, whatever they are called: each one more is
+  // work for the graphics card before anything shows. Only a patch that has no name of its own needs
+  // the name it is given here.
+  const named = !own || Object.hasOwn(mat, 'customProgramCacheKey');
+  const words = [extra.pars, extra.colour, extra.emissive, extra.light].map((w) => w ?? '');
+  const said = `${named ? '' : (extra.key ?? '')}${words.some(Boolean) ? numberOf(words.join('|')) : ''}`;
+  mat.customProgramCacheKey = () =>
+    `mars-air-${said}${extra.flat ? '-flat' : ''}${ownKey}${sandy ? '-sand' : ''}`;
   mat.onBeforeCompile = (s, renderer) => {
     own?.(s, renderer);
     Object.assign(s.uniforms, AIR, extra.uniforms);

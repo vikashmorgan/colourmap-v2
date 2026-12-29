@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_SHIP_LOOK,
@@ -49,9 +49,18 @@ describe('your ship’s look', () => {
       throw new Error('no WebGL');
     });
     show();
-    await act(async () => {});
+    await waitFor(() => expect(ballSheet).toHaveBeenCalledTimes(2));
     expect((ball() as HTMLElement).style.backgroundImage).not.toContain('sheet');
     expect(pressed('Rust')).toBe('true');
+  });
+
+  it('draws no balls for a menu that is gone again at once', async () => {
+    vi.useFakeTimers();
+    show();
+    cleanup();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(ballSheet).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it('chooses the ball that a swipe leaves in the middle, once the row lies still', () => {

@@ -22,7 +22,10 @@ const fake = () => {
     setViewport: (x: number | THREE.Vector4, _y?: number, w?: number) => {
       wide = typeof x === 'number' ? (w as number) : x.z;
     },
-    compile: (o: THREE.Object3D) => compiled.push(o.name),
+    compile: (o: THREE.Object3D) =>
+      o.traverse((m) => {
+        if (m instanceof THREE.Mesh) compiled.push(m.name);
+      }),
     render: (scene: THREE.Scene) => {
       const names: string[] = [];
       scene.traverseVisible((o) => {
@@ -57,8 +60,8 @@ describe('a far place on its way', () => {
     });
     let turns = 0;
     while (!a.work(0, f.r, scene, camera) && turns < 100) turns++;
-    expect(turns).toBeGreaterThan(6);
-    expect(f.compiled).toEqual(['sand', 'dome', 'tower']);
+    expect(turns).toBeGreaterThan(4);
+    expect(f.compiled.slice(-3)).toEqual(['sand', 'dome', 'tower']);
     expect(f.drawn).toEqual([
       { wide: 1, names: ['sun', 'sand'] },
       { wide: 1, names: ['sun', 'dome'] },
@@ -70,6 +73,38 @@ describe('a far place on its way', () => {
     expect(f.wide()).toBe(400);
     expect(a.work(0, f.r, scene, camera)).toBe(true);
     expect(f.drawn).toHaveLength(3);
+  });
+
+  it('asks for the shaders of what is there while the rest is still built', () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    try {
+      const { scene, group } = place();
+      const f = fake();
+      const a = new Arrival(() => {
+        for (const name of ['sand', 'dome', 'tower'])
+          later(() => {
+            vi.advanceTimersByTime(300);
+            group.add(mesh(name));
+          });
+        return [group];
+      });
+      const asked: string[][] = [];
+      while (group.children.length < 3) {
+        a.make(0, f.r, scene, camera);
+        asked.push(f.compiled.splice(0));
+      }
+      expect(asked).toEqual([[], ['sand'], ['dome'], ['tower']]);
+      // Nothing is taken from where it stands for it, and nothing drawn before all is there.
+      expect(group.children.every((c) => c.parent === group)).toBe(true);
+      expect(f.drawn).toHaveLength(0);
+      // Whole, all are asked for once more: some were not finished the first time.
+      while (!a.make(0, f.r, scene, camera));
+      expect(f.compiled).toEqual(['sand', 'dome', 'tower']);
+      expect(a.draw(1000, f.r, scene, camera)).toBe(true);
+      expect(f.drawn).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('waits for the graphics card without stopping, but not for ever', () => {

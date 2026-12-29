@@ -100,11 +100,11 @@ import {
   setupOf,
 } from './scene';
 
-function make() {
+function make(opts: { straight?: boolean } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = 400;
   canvas.height = 800;
-  const scene = new SpaceScene(canvas, { autoplay: false });
+  const scene = new SpaceScene(canvas, { autoplay: false, ...opts });
   const statuses: SpaceStatus[] = [];
   const marks: LockMark[] = [];
   scene.onStatus = (s) => statuses.push(s);
@@ -1345,11 +1345,17 @@ describe('the Mars Rally in the scene', () => {
 
   it('makes Mars behind the choice of your ride, and draws nothing of the fight meanwhile', () => {
     const { scene } = make();
-    const view = scene as unknown as { drawTunnel(): void; marsReady: boolean };
+    const view = scene as unknown as {
+      drawTunnel(): void;
+      marsReady: boolean;
+      readyFor(which: 'rally', ms: number): boolean;
+    };
     const draw = vi.spyOn(view, 'drawTunnel');
     scene.cover('rally');
-    for (let i = 0; !view.marsReady && i < 9000; i++) scene.frame(1 / 30);
-    expect(view.marsReady).toBe(true);
+    for (let i = 0; !view.readyFor('rally', 0) && i < 9000; i++) scene.frame(1 / 30);
+    expect(view.readyFor('rally', 0)).toBe(true);
+    // Only what the rally shows: the rest of Mars is for whoever flies there.
+    expect(view.marsReady).toBe(false);
     expect(scene.place).toBe('space');
     expect(draw).not.toHaveBeenCalled();
     // Changed your mind: the fight goes on.
@@ -1357,11 +1363,13 @@ describe('the Mars Rally in the scene', () => {
     scene.frame(1 / 30);
     expect(draw).toHaveBeenCalled();
     // The rally does not wait for the robots of the canyon, the fight over Mars neither.
-    const folk = () => (scene as unknown as { folk: { here: boolean } | null }).folk?.here ?? false;
+    const folk = () =>
+      (scene as unknown as { lots: { folk?: { here: boolean } } }).lots.folk?.here ?? false;
     const said: BattleEvent[] = [];
     scene.onEvent = (e) => said.push(e);
     scene.flyMars();
-    scene.frame(1 / 30);
+    for (let i = 0; scene.status().landing && i < 9000; i++) scene.frame(1 / 30);
+    expect(view.marsReady).toBe(true);
     expect(scene.place).toBe('mars');
     expect(scene.rally).toBeNull();
     expect(said.filter((e) => e.type === 'radio')).toHaveLength(1);
@@ -1374,6 +1382,40 @@ describe('the Mars Rally in the scene', () => {
     expect(folk()).toBe(true);
     expect(scene.status().race?.name).toBe('Canyon Race');
   });
+
+  it('sent straight to a race, makes only what it shows, and the rest of Mars once you leave it', () => {
+    const { scene } = make({ straight: true });
+    const inside = scene as unknown as {
+      station?: THREE.Group;
+      rallyView: object | null;
+      lots: Record<string, { here: boolean } | undefined>;
+    };
+    const here = () => Object.keys(inside.lots).filter((id) => inside.lots[id]?.here);
+    // Nothing of the fight in space.
+    expect(inside.station).toBeUndefined();
+    scene.cover('canyon');
+    scene.frame(1 / 30);
+    scene.startRally('ship', 'canyon');
+    for (let i = 0; scene.status().landing && i < 20000; i++) scene.frame(1 / 30);
+    expect(scene.status().race?.name).toBe('Canyon Race');
+    expect(here().sort()).toEqual(['canyon', 'canyonLand', 'folk', 'ground', 'walls']);
+    expect(inside.rallyView).toBeNull();
+    // While you race, nothing is made: it would make the driving stutter.
+    scene.endFilm();
+    run(scene, GRID_TIME + 1);
+    expect(here()).toHaveLength(5);
+    expect(inside.lots.wide).toBeUndefined();
+    scene.endRally();
+    // Out of it you can fly anywhere: the atom is over it until all is there.
+    scene.frame(1 / 30);
+    expect(scene.status().landing).toBe(true);
+    for (let i = 0; scene.status().landing && i < 20000; i++) scene.frame(1 / 30);
+    expect(here()).toHaveLength(8);
+    expect(scene.place).toBe('mars');
+    expect(scene.rally).toBeNull();
+    expect(inside.station).toBeDefined();
+    scene.dispose();
+  }, 120_000);
 
   it('races in the canyon too, and leaves you over its rim', () => {
     const scene = overMars();
