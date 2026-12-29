@@ -169,6 +169,8 @@ rock arches … make them pipes."
 - Pipelines run along the feet of the walls on stands, with patches of other paint.
 - Bowls of fire stand in pairs before some of the gates and go up one after another ahead of you, as
   in the Mars Rally, with its sound.
+  The fire looks as it does on the Golden Track (asked 2026-12-29): soft balls of burning gas shot out of the
+  bowl, white, then orange, then red (`rally-fire.ts`; "What the fire looks like" in drive-space.md).
 - **Fire and lights that run ahead of you.** Asked 2026-12-28: "rows of fires that shoot as you pass in
   front of you forward, like one after the other, tack, tack, tack … some orange lights as well … create
   the racetrack feeling." On three stretches only: out of the town, into the mine, and the last straight

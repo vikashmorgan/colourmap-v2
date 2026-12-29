@@ -61,6 +61,22 @@ describe('the canyon in the scene', () => {
     expect(downIn(new THREE.Vector3(0, 0, 0)).canyon).toBe(0);
   });
 
+  it('keeps the dust steady as you cross the last straight, open to the desert on one side', () => {
+    const across = (s: number, off: number) => {
+      const [x, z] = besideCanyon(s, off);
+      return downIn(new THREE.Vector3(x, MARS_GROUND + canyonProfile(s, off) + 6, z)).canyon;
+    };
+    for (let s = 6300; s < 6660; s += 10) {
+      let last = across(s, -30);
+      for (let off = -28; off <= 30; off += 2) {
+        const now = across(s, off);
+        expect(Math.abs(now - last)).toBeLessThan(0.2);
+        last = now;
+      }
+      expect(across(s, 0)).toBe(1);
+    }
+  });
+
   it('brings its dusty air and the dark of the mine only where they are', () => {
     look(new THREE.Vector3(0, 0, 0));
     expect([AIR.uCanyon.value, v.dark]).toEqual([0, 0]);

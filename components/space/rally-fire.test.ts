@@ -4,7 +4,7 @@ import { newRally, yourRacer } from '@/lib/art/space-rally';
 import { AVENUES, MOUTHS } from '@/lib/art/space-rally-fire';
 import { courseAt, GATES } from '@/lib/art/space-rally-land';
 import { RALLY_PACE } from '@/lib/art/space-rally-ship';
-import { type FireView, fireView, mouthsCopper, PEEL } from './rally-fire';
+import { blasts, type FireView, fireView, MOUTH, mouthsCopper, PEEL } from './rally-fire';
 
 const meshes = (g: THREE.Object3D) => {
   const out: THREE.Mesh[] = [];
@@ -38,6 +38,39 @@ describe('the fire of the rally, drawn', () => {
     expect(meshes(desk.group)).toHaveLength(4);
     expect(cards(phone)).toBeLessThan(cards(desk) * 0.75);
     expect(meshes(desk.group).find((m) => m.userData.mouths)?.userData.mouths).toBe(MOUTHS.length);
+  });
+
+  it('shoots each blast as many balls of gas, one after another, never as one sheet', () => {
+    const jets = blasts({ value: 0 }, false, MOUTHS.slice(0, 3));
+    const look = jets.mesh.geometry.getAttribute('aLook');
+    const shot = Array.from({ length: look.count / 3 }, (_, i) => i).filter(
+      (i) => look.getX(i) === 3,
+    );
+    expect(shot.length).toBeGreaterThanOrEqual(30);
+    // Their places in the stream are spread evenly over the blast.
+    const places = shot.map((i) => look.getY(i));
+    expect(new Set(places).size).toBe(shot.length);
+    expect(Math.max(...places)).toBeGreaterThan(0.9);
+  });
+
+  it('sets off one mouth and leaves the others alone', () => {
+    const jets = blasts({ value: 0 }, true, MOUTHS.slice(0, 3));
+    jets.set(1, 5, 0.8);
+    const lit = jets.mesh.geometry.getAttribute('aLit');
+    const each = lit.count / 3;
+    const when = Array.from({ length: lit.count }, (_, i) => lit.getX(i));
+    expect(when.slice(each, 2 * each).every((t) => t === 5)).toBe(true);
+    expect(when.filter((t) => t === 5)).toHaveLength(each);
+    expect(MOUTH.life).toBeLessThan(2.6);
+  });
+
+  it('adds its light to what is behind it, and hides a little of it', () => {
+    for (const m of meshes(fireView().group).slice(0, 3)) {
+      const mat = m.material as THREE.ShaderMaterial;
+      expect(mat.blending).toBe(THREE.CustomBlending);
+      expect(mat.blendDst).toBe(THREE.OneMinusSrcAlphaFactor);
+      expect(mat.depthWrite).toBe(false);
+    }
   });
 
   it('stands the mouths in copper, a drawing or two for each run', () => {

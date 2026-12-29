@@ -63,8 +63,12 @@ const smooth = (a: number, b: number, v: number) => {
 export function downIn(p: THREE.Vector3): { canyon: number; cave: number } {
   const { s, off } = onCanyon(p.x, p.z);
   const high = p.y - MARS_GROUND;
-  const wall = wallHigh(s, off > 0 ? 1 : -1);
-  const side = smooth(canyonHalf(s) + SCREE + 90, canyonHalf(s) + SCREE, Math.abs(off));
+  // From one wall to the other across the floor: on the last straight one side is open to the desert,
+  // and the dust must not come and go as you cross the middle.
+  const half = canyonHalf(s);
+  const [left, right] = [wallHigh(s, 1), wallHigh(s, -1)];
+  const wall = right + (left - right) * smooth(-half * 0.5, half + SCREE, off);
+  const side = smooth(half + SCREE + 90, half + SCREE, Math.abs(off));
   return { canyon: side * smooth(wall * 1.9, wall * 0.9, high), cave: inCave(s) };
 }
 
