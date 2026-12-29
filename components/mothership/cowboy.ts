@@ -119,13 +119,14 @@ export function bones(leg = LEG): Omit<Dressed, 'sway' | 'fist'> {
   return { root, hips, chest, head, legs, arms };
 }
 
-/** Puts a gloved hand on an arm; gives back the middle of what it holds. */
+/** Puts a gloved hand on an arm, half closed or `flat`; gives back the middle of what it holds. */
 export function gloves(
   arm: HungLimb,
   side: 1 | -1,
   mats: Mats,
   glove: string,
   knuckles: string,
+  flat = false,
 ): THREE.Object3D {
   const piece = new Piece();
   // The back of the hand faces out, the fingers hang half closed, the thumb is in front.
@@ -147,13 +148,21 @@ export function gloves(
     const z = 0.032 - i * 0.0205;
     const long = [0.03, 0.034, 0.031, 0.024][i];
     const y = -0.084 + Math.abs(i - 1.2) * 0.004;
-    piece.add('soft', bone(0.0112, long, at(0.001, y - long * 0.4, z), 0.28), glove);
+    piece.add('soft', bone(0.0112, long, at(0.001, y - long * 0.4, z), flat ? 0 : 0.28), glove);
     piece.add(
       'soft',
-      bone(0.0102, long * 0.75, at(-0.018, y - long * 1.25, z * 0.96), 0.95),
+      flat
+        ? bone(0.0102, long * 0.75, at(0.001, y - long * 1.35, z * 0.96), 0)
+        : bone(0.0102, long * 0.75, at(-0.018, y - long * 1.25, z * 0.96), 0.95),
       glove,
     );
-    piece.add('soft', bone(0.0095, long * 0.5, at(-0.041, y - long * 1.28, z * 0.94), 1.9), glove);
+    piece.add(
+      'soft',
+      flat
+        ? bone(0.0095, long * 0.5, at(0.001, y - long * 2.1, z * 0.94), 0)
+        : bone(0.0095, long * 0.5, at(-0.041, y - long * 1.28, z * 0.94), 1.9),
+      glove,
+    );
     piece.add(
       'metal',
       put(
@@ -165,8 +174,13 @@ export function gloves(
       knuckles,
     );
   }
-  piece.add('soft', bone(0.0125, 0.034, at(-0.012, -0.05, 0.044), 0.35, -0.5), glove);
-  piece.add('soft', bone(0.0112, 0.026, at(-0.022, -0.082, 0.056), 0.45, -0.1), glove);
+  if (flat) {
+    piece.add('soft', bone(0.0125, 0.034, at(-0.008, -0.05, 0.042), 0, -0.2), glove);
+    piece.add('soft', bone(0.0112, 0.026, at(-0.008, -0.088, 0.047), 0), glove);
+  } else {
+    piece.add('soft', bone(0.0125, 0.034, at(-0.012, -0.05, 0.044), 0.35, -0.5), glove);
+    piece.add('soft', bone(0.0112, 0.026, at(-0.022, -0.082, 0.056), 0.45, -0.1), glove);
+  }
   // A hard piece over the back of the hand.
   piece.add(
     'metal',

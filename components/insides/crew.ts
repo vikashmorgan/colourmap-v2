@@ -7,6 +7,7 @@ import { box } from '@/components/jazz/furniture';
 import { Kit, place, skin, tube, V } from '@/components/lake/kit';
 import type { ArmyKind } from '@/components/mothership/army-coats';
 import { COMRADES } from '@/components/mothership/comrades';
+import type { Dressed } from '@/components/mothership/cowboy';
 import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
 import { inFewPieces } from '@/components/space/lounge-robots';
 import { later } from '@/components/space/slices';
@@ -209,7 +210,7 @@ export const SALUTE: Pose = {
   seat: null,
   hands: [
     [0.27, 0.86, 0.04],
-    [-0.24, 1.78, 0.13],
+    [-0.29, 1.775, 0.12],
   ],
   elbows: [
     [0.6, -0.3, -0.6],
@@ -229,6 +230,24 @@ export const ATTENTION: Pose = {
   elbows: undefined,
 };
 
+/**
+ * Turns the right hand of a salute: in one line with the forearm, the palm down, the
+ * thumb at the back. Its fingers must be flat (`flat` of his choice).
+ */
+export function palmDown(body: Pick<Dressed, 'root' | 'arms'>) {
+  const { low, tip } = body.arms[1];
+  body.root.updateMatrixWorld(true);
+  const turn = body.root.getWorldQuaternion(new THREE.Quaternion()).invert();
+  turn.multiply(low.getWorldQuaternion(new THREE.Quaternion()));
+  // The hand hangs down its own y, its palm looks along its x.
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);
+  const palm = new THREE.Vector3(0, -1, 0.12);
+  palm.addScaledVector(up, -palm.dot(up)).normalize();
+  const thumb = new THREE.Vector3().crossVectors(palm, up);
+  const hand = new THREE.Matrix4().makeBasis(palm, up, thumb);
+  tip.quaternion.copy(turn.invert()).multiply(new THREE.Quaternion().setFromRotationMatrix(hand));
+}
+
 export class Crew {
   readonly group = new THREE.Group();
   /** Each of them, to hide who stands in the way of the camera. */
@@ -238,11 +257,14 @@ export class Crew {
   constructor(men: readonly Man[], env: THREE.Texture | null, fine = true) {
     const things = skin(env, fine);
     const one = (m: Man, nr: number) => {
-      const body = rebelRobot('plain', env, m.choice, fine && !m.far);
+      const salutes = m.pose.elbows === SALUTE.elbows;
+      const choice = salutes ? { ...m.choice, flat: true } : m.choice;
+      const body = rebelRobot('plain', env, choice, fine && !m.far);
       const own = new THREE.Group();
       if (m.empty) body.head.visible = false;
       own.add(body.root);
       posed(body, m.pose);
+      if (salutes) palmDown(body);
       if (m.held) {
         const k = new Kit(fine);
         m.held(k);

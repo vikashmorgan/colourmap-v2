@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { gloves } from './cowboy';
+import { frameHand } from './rebel-hands';
 import { buildRebel } from './rebels';
 
 const parts = (hands: boolean) => {
@@ -27,6 +29,24 @@ describe('bare hands and forearms', () => {
       expect(middle(h).y).toBeLessThan(middle(f).y);
       // They meet at the wrist.
       expect(h.max.y).toBeGreaterThan(f.min.y);
+    }
+  });
+
+  it('are flat for a salute: longer and thinner than half closed', () => {
+    const size = (closed: number, glove = false) => {
+      const tip = new THREE.Group();
+      const arm = { group: new THREE.Group(), low: new THREE.Group(), tip };
+      const m = new THREE.MeshBasicMaterial();
+      const mats = new Proxy({}, { get: () => m }) as Parameters<typeof frameHand>[2];
+      if (glove) gloves(arm, -1, mats, '#222222', '#888888', closed === 0);
+      else frameHand(arm, -1, mats, '#888888', closed);
+      return new THREE.Box3().setFromObject(tip, true).getSize(new THREE.Vector3());
+    };
+    for (const glove of [false, true]) {
+      const [flat, half] = [size(0, glove), size(0.35, glove)];
+      expect(flat.y).toBeGreaterThan(half.y);
+      expect(flat.x).toBeLessThan(half.x);
+      expect(flat.z).toBeLessThan(half.z);
     }
   });
 
