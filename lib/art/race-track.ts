@@ -45,7 +45,7 @@ export interface TrackGate {
   half: number;
 }
 
-export type RivalId = 'rust' | 'ox' | 'needle' | 'marrow' | 'seven' | 'latch';
+export type RivalId = 'rust' | 'ox' | 'needle' | 'marrow' | 'seven' | 'latch' | 'skink' | 'ram';
 
 export interface RaceTrack {
   id: 'rally' | 'canyon';
@@ -59,8 +59,9 @@ export interface RaceTrack {
   length: number;
   gates: TrackGate[];
   rivals: RivalId[];
-  /** Where the grid stands beside the loop's middle, you last, and how far a rival wanders. */
-  lanes: [number, number, number, number];
+  /** Where the grid stands beside the loop's middle: three rivals and you behind them, then any more
+   * beside the first and beside you. And how far a rival wanders. */
+  lanes: number[];
   sway: number;
   at(s: number): { x: number; z: number; yaw: number };
   on(x: number, z: number): { s: number; off: number };
@@ -138,8 +139,8 @@ export const CANYON_TRACK: RaceTrack = {
   last: 'Last lap. The wind rises',
   length: CANYON_LENGTH,
   gates: CANYON_GATE_LIST,
-  rivals: ['seven', 'marrow', 'latch'],
-  lanes: [-20, 8, -6, 22],
+  rivals: ['seven', 'marrow', 'latch', 'skink', 'ram'],
+  lanes: [-20, 8, -6, 22, 18, -22],
   sway: 9,
   // "Racing is too fast in canyon race" (2026-12-28): between walls everything goes by closer.
   pace: CANYON_PACE,

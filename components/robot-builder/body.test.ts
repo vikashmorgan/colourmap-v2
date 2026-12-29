@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { YELLOW_ROBOTS } from '@/components/mothership/rebel-cast';
 import {
   BACKS,
@@ -21,8 +21,28 @@ const size = (b: Partial<RobotBuild>) => {
   r.dispose();
   return box;
 };
+/** How far its back reaches between the hips and the neck: the hem of a long coat flares out further. */
+const backOf = (b: Partial<RobotBuild>) => {
+  const r = built(b);
+  const p = new THREE.Vector3();
+  let far = 0;
+  r.group.updateWorldMatrix(true, true);
+  r.group.traverse((o) => {
+    const at = o instanceof THREE.Mesh && o.geometry.getAttribute('position');
+    if (!at) return;
+    for (let i = 0; i < at.count; i++) {
+      p.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld);
+      if (p.y > 1.1 && p.y < 1.5) far = Math.min(far, p.z);
+    }
+  });
+  r.dispose();
+  return far;
+};
 
 describe('a robot from the choices', () => {
+  // A breath between robots, or the machine keeps every one of them until the last: 8 GB.
+  afterEach(() => new Promise((done) => setTimeout(done, 0)));
+
   it.each(
     STARTS.map((s) => [s.name, s.build] as const),
   )('%s stands on its feet, man high', (_, b) => {
@@ -42,14 +62,17 @@ describe('a robot from the choices', () => {
   });
 
   // One robot at a time: building one is slow on the test machine.
-  const packs = BACKS.map((b) => b.id).filter((id) => id !== 'none' && !isCape(id));
+  // The map case hangs at the hip, not behind: army-packs.test.ts looks after it.
+  const packs = BACKS.map((b) => b.id).filter(
+    (id) => id !== 'none' && id !== 'mapcase' && !isCape(id),
+  );
   describe.each(COATS.map((c) => c.id))('over the coat "%s"', (coat) => {
     let without = 0;
     beforeAll(() => {
-      without = size({ coat }).min.z;
+      without = backOf({ coat });
     });
     it.each(packs)('hangs the pack "%s" behind it', (back) => {
-      expect(size({ coat, back }).min.z).toBeLessThan(without - 0.03);
+      expect(backOf({ coat, back })).toBeLessThan(without - 0.03);
     });
   });
 

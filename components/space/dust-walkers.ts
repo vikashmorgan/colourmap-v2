@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GAIT, LEGS, WALKER, WALKERS, walkersAt } from '@/lib/art/dust-walkers';
+import { GAIT, LEGS, meetingAt, WALKER, WALKERS, walkersAt } from '@/lib/art/dust-walkers';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { MARS_GROUND } from '@/lib/art/space';
 import { type Field, surfaceNet } from '@/lib/art/surface-net';
@@ -84,7 +84,7 @@ export function openness(p: V3, n: V3): number {
 /**
  * What each point needs to walk. aLeg: its leg's x and z, when that leg lands, how far up the leg
  * it is (0 foot, 1 hip); off the legs its last number is how open to the sky it is. aBone: 1 on a leg; how loosely it hangs (trunk, ears, tail); and what it
- * carries: 0 skin, 1 ivory, 2 copper, 3 lamplight.
+ * carries: 0 skin, 1 ivory, 2 copper, 3 lamplight, 4 the lighthouse's painted wall.
  */
 function dress(
   g: THREE.BufferGeometry,
@@ -135,9 +135,12 @@ function tube(pts: V3[], r: number, kind: number, hang: (y: number) => number) {
   return dress(new THREE.TubeGeometry(curve, 8, r, 5), NO_LEG, (_x, y) => [0, hang(y), kind]);
 }
 
+/** The lighthouse on the lone one's back: where it stands, and how high its lamp burns. */
+const TOWER = { x: -0.15, lamp: 14.56 };
+
 /** The whole animal, 13 high at the shoulder, its feet at 0. */
 export function walkerBody(): THREE.BufferGeometry {
-  const net = surfaceNet(body, [-2.1, 5.9, -1.5], [3.8, 10.5, 1.5], 0.11);
+  const net = surfaceNet(body, [-2.1, 5.9, -1.5], [3.8, 10.5, 1.5], 0.112);
   const skin = new THREE.BufferGeometry();
   skin.setAttribute('position', new THREE.BufferAttribute(net.position, 3));
   skin.setIndex(new THREE.BufferAttribute(net.index, 1));
@@ -181,14 +184,16 @@ export function walkerBody(): THREE.BufferGeometry {
       (y) => (9 - y) * 0.3,
     ),
   );
-  // What some carry: a little copper dome with a lamp burning under it.
+  // What the lone one carries: a lighthouse, on a copper saddle.
   const carried = (g: THREE.BufferGeometry, y: number, kind: number) =>
-    dress(g.translate(-0.15, y, 0), NO_LEG, () => [0, 0, kind]);
+    dress(g.translate(TOWER.x, y, 0), NO_LEG, () => [0, 0, kind]);
   parts.push(
-    carried(new THREE.CylinderGeometry(0.62, 0.7, 0.16, 14), 9.72, 2),
-    carried(new THREE.CylinderGeometry(0.42, 0.42, 0.5, 12), 10.02, 3),
-    carried(new THREE.SphereGeometry(0.6, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), 10.24, 2),
-    carried(new THREE.ConeGeometry(0.07, 0.6, 6), 11.1, 2),
+    carried(new THREE.CylinderGeometry(0.95, 1.05, 0.34, 12), 9.7, 2),
+    carried(new THREE.CylinderGeometry(0.42, 0.68, 4.2, 14, 1), 11.95, 4),
+    carried(new THREE.CylinderGeometry(0.7, 0.6, 0.16, 12), 14.1, 2),
+    carried(new THREE.CylinderGeometry(0.34, 0.34, 0.8, 8), TOWER.lamp, 3),
+    carried(new THREE.SphereGeometry(0.52, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2), 14.96, 2),
+    carried(new THREE.ConeGeometry(0.07, 0.7, 6), 15.7, 2),
   );
   for (const g of parts) g.translate(0, LIFT, 0);
   parts.push(...legs());
@@ -208,7 +213,7 @@ const WALK = `
   uniform float uAirT; uniform float uNarrow;
   varying vec3 vN; varying vec3 vW; varying vec3 vP; varying vec3 vSee; varying float vKind; varying vec2 vForm;
   vec3 walked(out vec3 n){
-    // aSee: there, clear, steps, carries a lamp. aSelf: metres per unit, its own number.
+    // aSee: there, clear, steps, carries the lighthouse. aSelf: metres per unit, its own number.
     float turn = 6.2832 * aSee.z;
     n = normal;
     // The barrel sways once a step and dips twice.
@@ -287,6 +292,12 @@ const BODY_FRAGMENT = `varying vec3 vN; varying vec3 vW; varying vec3 vP; varyin
     // In the clear: gold where the low sun lies on it.
     if (vKind > 0.5) hide = vec3(0.86, 0.72, 0.52);
     if (vKind > 1.5) hide = vec3(0.66, 0.34, 0.17);
+    if (vKind > 3.5) {
+      // Limewash and rust in broad bands, a few lit windows up its side.
+      float up5 = (vP.y - ${f(9.85 + LIFT)}) / 4.2;
+      hide = mix(vec3(0.80, 0.66, 0.50), vec3(0.50, 0.17, 0.09), step(0.5, fract(up5 * 2.5)));
+      shade = mix(shade, hide * back * 0.85 + 0.12 * hide, 0.7);
+    }
     float sun = max(dot(n, ${v3(MARS_LIGHT)}), 0.0);
     vec3 lit = hide * (vec3(0.42, 0.29, 0.25) * (0.35 + 1.15 * up * up) * mix(0.35, 1.0, open)
       + vec3(1.75, 1.18, 0.70) * sun * mix(0.5, 1.0, open));
@@ -307,7 +318,7 @@ const BODY_FRAGMENT = `varying vec3 vN; varying vec3 vW; varying vec3 vP; varyin
     float a = mix((0.62 + 0.30 * drift) * mix(0.12, 1.0, foot), mix(0.35, 1.0, foot), clear);
     a *= vSee.x * (1.0 - 0.75 * stormHere());
     // The lamp burns through any dust.
-    if (vKind > 2.5) { c = vec3(1.0, 0.74, 0.38); a = max(a, vSee.x * 0.95); }
+    if (vKind > 2.5 && vKind < 3.5) { c = vec3(1.0, 0.80, 0.46); a = max(a, vSee.x * 0.95); }
     gl_FragColor = vec4(c, a);
   }`;
 
@@ -343,6 +354,112 @@ const SHADE_FRAGMENT = `varying vec3 vW; varying vec3 vSee; varying float vKind;
     // It fades out through the sand's own hue, or the thin parts would turn green.
     gl_FragColor = vec4(mix(vec3(1.05, 0.60, 0.34), dark, a), 1.0);
   }`;
+
+/* ── The lighthouse's beam ─────────────────────────────────── */
+
+/** How far its light is seen to reach (walker units), how wide it ends, and seconds a turn takes. */
+const BEAM = { long: 24, wide: 1.5, turn: 15 };
+
+const BEAM_VERTEX = `
+  attribute float aAlong; uniform float uThere;
+  varying float vAlong; varying float vSide; varying float vShow;
+  void main(){
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vec3 n = normalize(mat3(modelMatrix) * normal);
+    vAlong = aAlong;
+    vSide = abs(dot(n, normalize(w.xyz - cameraPosition)));
+    vShow = uThere * smoothstep(${f(WALKER_NEAR[0])}, ${f(WALKER_NEAR[1])}, distance(modelMatrix[3].xyz, cameraPosition));
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }`;
+const BEAM_FRAGMENT = `
+  varying float vAlong; varying float vSide; varying float vShow;
+  void main(){
+    float a = pow(1.0 - vAlong, 1.7) * vSide * vSide * vShow;
+    gl_FragColor = vec4(vec3(1.0, 0.72, 0.40) * a * 0.62, 1.0);
+  }`;
+const GLOW_VERTEX = `
+  uniform float uThere; uniform float uFlash; varying vec2 vAt; varying float vShow;
+  void main(){
+    vec4 mid = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    vShow = uThere * smoothstep(${f(WALKER_NEAR[0])}, ${f(WALKER_NEAR[1])}, distance(mid.xyz, cameraPosition));
+    vAt = position.xy;
+    vec4 v = viewMatrix * mid;
+    v.xy += position.xy * length(modelMatrix[0].xyz) * (1.5 + 3.2 * uFlash);
+    gl_Position = projectionMatrix * v;
+  }`;
+const GLOW_FRAGMENT = `
+  uniform float uFlash; varying vec2 vAt; varying float vShow;
+  void main(){
+    float d = max(0.0, 1.0 - length(vAt));
+    gl_FragColor = vec4(vec3(1.0, 0.76, 0.44) * d * d * (0.55 + 0.9 * uFlash) * vShow, 1.0);
+  }`;
+
+/** Two beams from one lamp, turning, and the lamp's own glow, which flares as a beam sweeps by you. */
+function lighthouse(): { group: THREE.Group; tick(t: number, there: number): void } {
+  const group = new THREE.Group();
+  const uThere = { value: 0 };
+  const uFlash = { value: 0 };
+  const look = {
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+    blending: THREE.AdditiveBlending,
+  } as const;
+  const cones = [0, Math.PI].map((turn) => {
+    const g = new THREE.CylinderGeometry(BEAM.wide, 0.14, BEAM.long, 18, 8, true);
+    const along = Float32Array.from(
+      { length: g.attributes.position.count },
+      (_, i) => g.attributes.position.getY(i) / BEAM.long + 0.5,
+    );
+    g.setAttribute('aAlong', new THREE.BufferAttribute(along, 1));
+    // Out along +x, and a little down, so it brushes the sand far off.
+    return g
+      .translate(0, BEAM.long / 2, 0)
+      .rotateZ(-Math.PI / 2 - 0.05)
+      .rotateY(turn);
+  });
+  const beam = new THREE.Mesh(
+    mergeGeometries(cones) as THREE.BufferGeometry,
+    new THREE.ShaderMaterial({
+      ...look,
+      uniforms: { uThere },
+      vertexShader: BEAM_VERTEX,
+      fragmentShader: BEAM_FRAGMENT,
+      side: THREE.DoubleSide,
+    }),
+  );
+  for (const g of cones) g.dispose();
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      ...look,
+      uniforms: { uThere, uFlash },
+      vertexShader: GLOW_VERTEX,
+      fragmentShader: GLOW_FRAGMENT,
+    }),
+  );
+  for (const m of [beam, glow]) {
+    m.frustumCulled = false;
+    m.renderOrder = -0.6;
+    group.add(m);
+  }
+  beam.userData.beam = true;
+  // Which way you look at it from, for the flare.
+  beam.onBeforeRender = (_r, _s, camera) => {
+    const [x, z] = [camera.position.x - group.position.x, camera.position.z - group.position.z];
+    const off = Math.atan2(-z, x) - beam.rotation.y;
+    uFlash.value = Math.abs(Math.cos(off)) ** 60;
+  };
+  return {
+    group,
+    tick(t, there) {
+      group.visible = there > 0.004;
+      uThere.value = there;
+      beam.rotation.y = ((t / BEAM.turn) % 1) * Math.PI * 2;
+    },
+  };
+}
 
 export function dustWalkers(): THREE.Group {
   const group = new THREE.Group();
@@ -382,16 +499,28 @@ export function dustWalkers(): THREE.Group {
     group.add(m);
     return m;
   });
+  const light = lighthouse();
+  group.add(light.group);
   const o = new THREE.Object3D();
+  // Set as you come down to Mars, so that the three walk out of the dust before you.
+  let shift = 0;
+  group.userData.meet = (t: number) => {
+    shift = meetingAt(t);
+  };
   group.userData.dustWalkers = WALKERS;
   group.userData.tick = (t: number) => {
-    walkersAt(t).forEach((w, i) => {
+    walkersAt(t, shift).forEach((w, i) => {
       o.position.set(w.x, MARS_GROUND, w.z);
       o.rotation.y = Math.atan2(-w.way[1], w.way[0]);
       o.scale.setScalar(w.size);
       o.updateMatrix();
       for (const m of herd) m.setMatrixAt(i, o.matrix);
-      see.setXYZW(i, w.there, w.clear, w.step, w.lamp ? 1 : 0);
+      see.setXYZW(i, w.there, w.clear, w.step, w.light ? 1 : 0);
+      if (w.light) {
+        light.group.position.set(0, TOWER.lamp + LIFT, 0).applyMatrix4(o.matrix);
+        light.group.scale.setScalar(w.size);
+        light.tick(t, w.there);
+      }
     });
     for (const m of herd) m.instanceMatrix.needsUpdate = true;
     see.needsUpdate = true;

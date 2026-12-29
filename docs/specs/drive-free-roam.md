@@ -20,7 +20,8 @@ use any ride really at this first phase."
 1. **Choose your ride.** Hover bikes, Petit Vélo, Lizard, Megalodon, Space snail, Seahorse, Your ship,
    On foot. One picture each, taken in the game.
 2. **Choose where you start.** The Dunes, Golden Oasis, The Towers, Dome City, Capsule Wall, The
-   Tabletops, Race Track, Clay Town. The ride you chose stays in sight, with "Change ride" beside it.
+   Tabletops, Race Track, Clay Town, and three buildings that stand alone (`drive-lone-buildings.md`): Sky
+   Post, Red Lamp Station, Scrap Tower. The ride you chose stays in sight, with "Change ride" beside it.
 
 **Every ride goes to every spot.** The spot is only where you begin: from each, all of Mars is open.
 Four to a row on a wide screen, two on an upright phone, where the short line under each name is left out

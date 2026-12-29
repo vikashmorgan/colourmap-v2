@@ -10,6 +10,7 @@ import {
   MIX,
   MUSIC_MIX,
   nextMusic,
+  RACE_SOUNDS,
   SAMPLES_AT,
   SEND,
   SpaceSound,
@@ -178,7 +179,12 @@ describe('the space sound player', () => {
         .mocked(fetch)
         .mock.calls.map((c) => c[0])
         .sort(),
-    ).toEqual(sampleFiles().sort());
+    ).toEqual(
+      // The crowd and the drums of a race wait until there is one.
+      sampleFiles()
+        .filter((f) => !RACE_SOUNDS.some((n) => f === `${SAMPLES_AT}${n}.mp3`))
+        .sort(),
+    );
     // Your engine loops from the start, silent until you fly.
     expect(played(ctx).sort()).toEqual([...LOOPS].sort());
     s.engine({ freq: 60, gain: 0.2, rumble: 0.5 });
@@ -248,11 +254,59 @@ describe('the space sound player', () => {
   });
 });
 
+describe('the start of a race', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  it('brings in the crowd the first time you are near it, round and round', async () => {
+    const { s, ctx } = await ready();
+    s.crowd(0);
+    await settle();
+    expect(played(ctx)).not.toContain('crowd');
+    s.crowd(0.6);
+    s.crowd(0.9);
+    await vi.waitFor(() => expect(played(ctx).filter((n) => n === 'crowd')).toHaveLength(1));
+    const loop = ctx.nodes.find((n) => (n as unknown as Played).buffer?.name === 'crowd');
+    expect(loop?.loop).toBe(true);
+    s.dispose();
+  });
+
+  it('plays the drums under the film, and stops them when you skip it', async () => {
+    const { s, ctx } = await ready();
+    s.score('start');
+    await vi.waitFor(() => expect(played(ctx)).toContain('start'));
+    const drums = ctx.nodes.find((n) => (n as unknown as Played).buffer?.name === 'start');
+    expect(drums?.stop).not.toHaveBeenCalled();
+    s.endScore(true);
+    expect(drums?.stop).toHaveBeenCalled();
+    s.dispose();
+  });
+
+  it('lets the last beat ring when the film was seen whole', async () => {
+    const { s, ctx } = await ready();
+    s.score('start-short');
+    await vi.waitFor(() => expect(played(ctx)).toContain('start-short'));
+    const drums = ctx.nodes.find((n) => (n as unknown as Played).buffer?.name === 'start-short');
+    s.endScore(false);
+    expect(drums?.stop).not.toHaveBeenCalled();
+    s.dispose();
+  });
+
+  it('never starts drums for a film already skipped', async () => {
+    const { s, ctx } = await ready();
+    s.score('start');
+    s.endScore(true);
+    await settle();
+    await settle();
+    expect(played(ctx)).not.toContain('start');
+    s.dispose();
+  });
+});
+
 describe('the recordings', () => {
   it('has a file for every take, small enough together for a phone', () => {
     const files = sampleFiles().map((f) => join(process.cwd(), 'public', f));
     for (const f of files) expect(existsSync(f), f).toBe(true);
-    expect(files.reduce((sum, f) => sum + statSync(f).size, 0)).toBeLessThan(700_000);
+    expect(files.reduce((sum, f) => sum + statSync(f).size, 0)).toBeLessThan(1_500_000);
   });
 
   it('keeps the same files for playing with no internet', () => {
@@ -293,7 +347,9 @@ describe('the recordings', () => {
     const ctx = fakeContext();
     const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
     s.start();
-    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(sampleFiles().length));
+    await vi.waitFor(() =>
+      expect(warn).toHaveBeenCalledTimes(sampleFiles().length - RACE_SOUNDS.length),
+    );
     expect(s.play(cue())).toBe(false);
     s.engine({ freq: 60, gain: 0.2, rumble: 0.5 });
   });

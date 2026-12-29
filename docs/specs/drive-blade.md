@@ -87,9 +87,22 @@ and red, taller than you, a wide hammer of a head on a bellows neck with one lin
 throws its own hung light at one third. Between rounds you mend a little. If you fall you get up in
 the same round.
 
-- **Strike.** Toward whoever you face, or with nobody there, the way you push the stick. Four cuts in a chain, the fourth a full turn. Four chains take turns: down, down, level,
-  round; down, back up the same line, down, round; down, down, level, and a turnabout (the back to them, the blade
-  out of nowhere); down, down, a lunge, and a low sweep at the legs. With the stick forward and a gap, a dash.
+- **Strike.** Toward whoever you face, or with nobody there, the way you push the stick. Four cuts in a chain, the fourth long
+  and heavy. Asked 2026-12-29: "a few simple buttons, but a very aesthetic, varied fighting experience … the fighting
+  is simple, but the moves are really elaborate and cool and flow well and natural". So you press the same button, and
+  six chains take turns:
+  1. down, down, level, and a full turn;
+  2. down, a level cut with the **back turned** on the way, a **rising cut** with a hand on the floor that ends pointing at
+     the sky, and the **falling petal**: round on one leg, then down on one knee;
+  3. the **flourish** (one hand, the other behind the back, the blade wheels up through them on one side and the
+     other), down, down, and the **butterfly**: flat in the air, turning, the blade round twice;
+  4. down, down, level, and a turnabout (the back to them, the blade out of nowhere);
+  5. the rising cut, down, the back turned, the butterfly;
+  6. down, back up the same line, down, round.
+
+  Each begins where the one before it ends. The guards and robots keep the four chains they had, so that you can learn
+  to read them: 1, 4, 6, and down, down, a lunge and a low sweep. Some of your new cuts take their time, so whoever
+  raises a guard keeps it up until the cut has come. With the stick forward and a gap, a dash.
 - **Strike, out of something else.** No new buttons. Out of a guard: a lunge, point first. Just after a push, with
   3 m or more between you: the blade is thrown, turns its way to them and comes back to the hand. With the stick
   away from them: a parting cut, struck as you leap back. With the stick to the side as a chain begins: a step

@@ -11,7 +11,6 @@
 import * as THREE from 'three';
 import {
   MARS_BLOCKS,
-  MARS_BRIDGES,
   MARS_BUBBLES,
   MARS_DOMES,
   MARS_SKYWAYS,
@@ -32,6 +31,7 @@ import { type Lamp, lampField, plumes, searchlights, traffic } from './mars-life
 import { skin } from './mars-skin';
 import { pulseWorks } from './pulse-works';
 import { rockHouse } from './rock-house';
+import { skyBridges } from './sky-bridges';
 
 export interface MarsCityView {
   group: THREE.Group;
@@ -324,63 +324,8 @@ export function marsCity(ground: number): MarsCityView {
 
   // The pulse factory: its gate and reactor, vaults, pumps, cooling towers and pipelines.
   const works = pulseWorks();
-  // The towers in the dust, and the bridges between them.
+  // The towers in the dust; the bridges between them are sky-bridges.ts.
   for (const t of MARS_TOWERS) group.add(tower(t, k, lamps));
-  for (const b of MARS_BRIDGES) {
-    const from = new THREE.Vector3(b.from[0], b.y, b.from[1]);
-    const to = new THREE.Vector3(b.to[0], b.y, b.to[1]);
-    const d = beam(from, to, b.half * 2, b.thick, k.iron);
-    d.userData.bridge = true;
-    group.add(d);
-    // Side rails and a lamp line down it.
-    const side = new THREE.Vector3(to.z - from.z, 0, from.x - to.x).normalize();
-    for (const s of [-1, 1]) {
-      const off = side.clone().multiplyScalar(s * b.half);
-      group.add(
-        beam(
-          from
-            .clone()
-            .add(off)
-            .setY(b.y + b.thick / 2 + 2),
-          to
-            .clone()
-            .add(off)
-            .setY(b.y + b.thick / 2 + 2),
-          1,
-          4,
-          k.rust,
-        ),
-      );
-      group.add(
-        beam(
-          from
-            .clone()
-            .add(off)
-            .setY(b.y - b.thick / 2 - 0.3),
-          to
-            .clone()
-            .add(off)
-            .setY(b.y - b.thick / 2 - 0.3),
-          0.8,
-          0.8,
-          k.lit,
-        ),
-      );
-    }
-    const l = from.distanceTo(to);
-    for (let s = 20; s < l; s += 40) {
-      const p = from.clone().lerp(to, s / l);
-      lamps.push({ at: [p.x, b.y + b.thick / 2 + 5, p.z], colour: AMBER.edge, size: 13 });
-    }
-    if (b.every > 0) {
-      for (let s = b.every; s < l - 1; s += b.every) {
-        const at = from.clone().lerp(to, s / l);
-        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(7, 9, b.y, 10), k.concrete);
-        pillar.position.set(at.x, b.y / 2, at.z);
-        group.add(pillar);
-      }
-    }
-  }
 
   // The city grown: glass skyways between towers, neon in the streets, the red rock outcrop.
   grown(group, k, tubeGlass, lamps);
@@ -515,6 +460,7 @@ export function marsCity(ground: number): MarsCityView {
     traffic(),
     beams,
     rockHouse(),
+    skyBridges(),
     works.group,
     gold.group,
   );

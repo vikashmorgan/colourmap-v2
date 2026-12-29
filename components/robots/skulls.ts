@@ -582,12 +582,19 @@ export function shorten(k: Skull): Skull {
     low,
   };
 }
+/** How something worn on a head leans (rad): up on its left (+x), and up in front. */
+export interface Lean {
+  side: number;
+  back: number;
+}
+
 /** The same skull cut flat over its eyes, for a glass dome to stand on. */
-export function cropped(k: Skull): Skull {
+export function cropped(k: Skull, lean: Lean = { side: 0, back: 0 }): Skull {
   const high = k.eye + 0.054 * k.size;
+  const [side, back] = [Math.tan(lean.side), Math.tan(lean.back)];
   return {
     ...k,
-    whole: (x, y, z) => edge(k.whole(x, y, z), y - high, 0.006),
+    whole: (x, y, z) => edge(k.whole(x, y, z), y - high - side * x - back * z, 0.006),
     more: undefined,
     high,
   };

@@ -254,7 +254,7 @@ describe('the people with a place of their own', () => {
       const p = POSTS.find((q) => q.who === who);
       return p ? onCanyon(p.at[0], p.at[2]).s : Number.NaN;
     };
-    for (const who of ['cinder', 'bucket', 'hardhat', 'canary', 'lamp', 'candle', 'box'])
+    for (const who of ['cinder', 'bucket', 'hardhat', 'canary', 'lamp', 'candle', 'box', 'stoker'])
       expect(inCave(s(who))).toBeGreaterThan(0);
     for (const who of ['halo', 'ingot', 'semaphore'])
       expect(Math.abs(s(who) - CANYON_START)).toBeLessThan(240);

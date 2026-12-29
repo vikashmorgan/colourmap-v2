@@ -25,11 +25,12 @@ const rod = (a: V3, b: V3, r0: number, r1: number, soft = 0.03): Lump => ({
 });
 const egg = (a: V3, r3: V3, soft = 0.03): Lump => ({ bone: 0, a, r0: 0, r3, soft });
 
-const EYE: V3 = [0.067, 0.239, 0.1];
+export const EYE: V3 = [0.067, 0.239, 0.1];
 /** Where the jaw hangs. */
 const HINGE: V3 = [0, 0.155, -0.01];
 
-function skull(kind: ScaleKind): Lump[] {
+/** Its shape without the jaw: what is worn on the head is laid on this. */
+export function skull(kind: ScaleKind): Lump[] {
   const w = kind === 'hunter' ? 1 : 0.86;
   const long = kind === 'hunter' ? 0.27 : 0.295;
   return [
@@ -151,6 +152,8 @@ function sail(): { skin: THREE.BufferGeometry; spines: THREE.BufferGeometry[] } 
 }
 
 const horns = (kind: ScaleKind): THREE.BufferGeometry[] => {
+  // "No horns in lizard racer" (2026-12-29): a smooth head.
+  if (kind === 'racer') return [];
   const out: THREE.BufferGeometry[] = [];
   for (const s of [1, -1]) {
     if (kind === 'hunter') {

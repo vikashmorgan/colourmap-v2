@@ -4,11 +4,12 @@
  * with a little bit of a different shape … And the third one with crocodile teeth all around … And also
  * an army hat, you know, those American Vietnam army hats". The army one comes soft and as a steel helmet.
  *
- * A hat is made round 0, 0, 0, the middle of its opening, looking along +z; the opening is RIM wide and
- * deep to each side. `putHat` sizes it to the skull, which head.ts cuts flat inside it.
+ * What they are made with is in felt.ts, the caps and the fur hats in caps.ts. `putHat` sizes it to the skull, which head.ts cuts flat inside it.
  */
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { furMaterial, furOn } from '@/components/dali/fur';
 import { V } from '@/components/dali/solids';
 import {
   cord,
@@ -21,61 +22,20 @@ import {
   put,
   type Stuff,
   sheet,
-  strap,
-  through,
   type Wear,
 } from '@/components/mothership/tailor';
+import {
+  budenovka,
+  minerHelmet,
+  type Pelt,
+  peakedCap,
+  siberianHat,
+  sideCap,
+  ushanka,
+} from './caps';
+import { around, band, brimOf, crownOf, facing, felt, type On, RIM, TURN } from './felt';
 import { ahead, beside, meet } from './kit';
-import type { Skull } from './skulls';
-
-const TURN = Math.PI * 2;
-/** Half the opening: across, and from front to back. */
-const RIM = [0.118, 0.146] as const;
-const DEEP = RIM[1] / RIM[0];
-
-/** Where a crown or a brim is: `u` round it from the front, `v` from the band outward or up. */
-type On = (u: number, v: number) => THREE.Vector3;
-const around = (u: number) => [Math.sin(u * TURN), Math.cos(u * TURN)] as const;
-
-/** The way a crown faces at a point of it. */
-function facing(on: On, u: number, v: number) {
-  const e = 0.004;
-  const [a, b] = [
-    on(u + e, v).sub(on(u - e, v)),
-    on(u, Math.min(1, v + e)).sub(on(u, Math.max(0, v - e))),
-  ];
-  const n = a.cross(b).normalize();
-  const [s, c] = around(u);
-  return n.x * s + n.z * c < 0 ? n.negate() : n;
-}
-
-/** A crown on its brim, the brim's underside, and its edge. */
-function felt(p: Piece, wear: Wear, crown: On, brim: On, edge: string, stuff: Stuff = 'soft') {
-  p.add(stuff, sheet(crown, [48, 24], wear, true));
-  const rubbed: Wear = { ...wear, edges: [0, 0, 0.1] };
-  p.add(stuff, sheet(brim, [72, 14], rubbed, true));
-  const under: On = (u, v) => brim(u, v).setY(brim(u, v).y - 0.007 + 0.003 * v);
-  p.add(stuff, sheet(under, [72, 8], { ...rubbed, base: wear.deep ?? wear.base }, true));
-  const line = Array.from({ length: 72 }, (_, i) =>
-    brim(i / 72, 1).setY(brim(i / 72, 1).y - 0.002),
-  );
-  p.add(stuff, cord(line, 0.005, true, 6, 1), edge);
-}
-
-/** Something wound round a crown at the height `v`, `wide` metres of it. */
-function band(p: Piece, crown: On, v: number, wide: number, wear: Wear, stuff: Stuff = 'soft') {
-  p.add(
-    stuff,
-    strap(
-      (t) => crown(t, v),
-      (t) => facing(crown, t % 1, v).setY(0),
-      wide,
-      0.006,
-      56,
-      wear,
-    ),
-  );
-}
+import type { Lean, Skull } from './skulls';
 
 /** A square buckle on the left of a band. */
 function buckle(p: Piece, crown: On, v: number, size: number, colour: string) {
@@ -89,41 +49,6 @@ function buckle(p: Piece, crown: On, v: number, size: number, colour: string) {
     colour,
   );
 }
-
-/** Felt that has been sat on: a little uneven everywhere. */
-const worn = (q: THREE.Vector3, k = 0.004) => k * noise(q.x * 26, q.y * 26, q.z * 26);
-
-/**
- * A crown from its outline [out from the middle, height], as part of the opening; `shape` dents it.
- */
-const crownOf = (line: Point[], shape: (q: THREE.Vector3, u: number, v: number) => void): On => {
-  const at = through(line);
-  return (u, v) => {
-    const { x: r, y } = at(v);
-    const [s, c] = around(u);
-    const q = V(s * r, y, c * r * DEEP);
-    shape(q, u, v);
-    q.y += worn(q) * ease(v, 0, 0.3);
-    return q;
-  };
-};
-
-/** A brim: how far it reaches, how it curls (`lift` metres at the sides, `dip` in front and behind). */
-const brimOf =
-  (reach: { side: number; front: number }, lift: number, dip: number, sharp = 1.4): On =>
-  (u, v) => {
-    const [s, c] = around(u);
-    const side = s * s;
-    const far = 0.008 * noise(s * 1.7 + 4, c * 1.7) * v;
-    const [x, z] = [mix(RIM[0] - 0.01, reach.side, v), mix(RIM[1] - 0.012, reach.front, v)];
-    return V(
-      s * (x + far),
-      lift * v ** 2.2 * side ** sharp -
-        dip * v ** 1.7 * (1 - side) +
-        0.01 * v * noise(s * 1.5, c * 1.5 + 3, 1),
-      c * (z + far),
-    );
-  };
 
 /** Two round smoked glasses in copper on a leather strap, pushed up on the crown. */
 function goggles(p: Piece, crown: On, v: number) {
@@ -436,31 +361,70 @@ export const HATS = {
   teeth: teethHat,
   jungle: jungleHat,
   steel: steelHelmet,
-} satisfies Record<string, (p: Piece) => void>;
+  miner: minerHelmet,
+  peaked: peakedCap,
+  side: sideCap,
+  budenovka,
+  ushanka,
+  siberian: siberianHat,
+} satisfies Record<string, (p: Piece) => unknown>;
 export type HatKind = keyof typeof HATS;
+/** With flaps down over the sides of the head. */
+export const COVERS_EARS: readonly HatKind[] = ['siberian'];
 export const HAT_KINDS = Object.keys(HATS) as HatKind[];
 
-/** A hat on a skull that is cut flat at `k.high` (skulls.ts `cropped`), as wide and as long as it is. */
+/** The ways a hat is worn, asked 2026-12-29: "a bit more tilted, to be a bit more loose and stylish". Never
+ * further down over the eyes. */
+export const TILTS = {
+  straight: { side: 0, back: 0 },
+  loose: { side: -0.12, back: 0.06 },
+  left: { side: 0.25, back: 0.02 },
+  right: { side: -0.25, back: 0.02 },
+  back: { side: 0, back: 0.24 },
+} satisfies Record<string, Lean>;
+export type TiltKind = keyof typeof TILTS;
+
+/** A hat by itself, made round 0, 0, 0; fur is a mesh of its own. */
+export function buildHat(kind: HatKind, mats: Record<Stuff, THREE.Material>, fine = true) {
+  const hat = new THREE.Group();
+  const p = new Piece();
+  const grown = HATS[kind](p);
+  const pelts: Pelt[] = Array.isArray(grown) ? grown : [];
+  p.into(hat, mats, 'hat');
+  if (pelts.length) {
+    const env = (mats.soft as THREE.MeshStandardMaterial).envMap;
+    const fur = new THREE.Mesh(
+      mergeGeometries(pelts.map(({ skin, coat }) => furOn(skin, coat, fine))),
+      furMaterial(env),
+    );
+    fur.userData.part = 'hat fur';
+    fur.castShadow = true;
+    hat.add(fur);
+  }
+  return hat;
+}
+
+/** A hat on a skull that is cut flat at `k.high` (skulls.ts `cropped`, with the same `lean`), as wide and as
+ * long as it is. */
 export function putHat(
   g: THREE.Object3D,
   k: Skull,
   kind: HatKind,
   mats: Record<Stuff, THREE.Material>,
+  fine = true,
+  lean: Lean = TILTS.straight,
 ) {
   const y = (k.high ?? k.eye + 0.054) - 0.008;
   const front = ahead(k.whole, 0, y);
   const rear = meet(k.whole, V(0, y, -0.24), V(0, 0, 1), 0.3)?.z ?? -front;
   const snug = (half: number, rim: number) => THREE.MathUtils.clamp((half + 0.006) / rim, 0.8, 1.3);
   const [x, z] = [snug(beside(k.whole, 1, y, -0.012), RIM[0]), snug((front - rear) / 2, RIM[1])];
-  const hat = new THREE.Group();
-  const p = new Piece();
-  HATS[kind](p);
-  p.into(hat, mats, 'hat');
+  const hat = buildHat(kind, mats, fine);
   // A long head has a long hat, but never one that is only long.
   hat.scale.set(Math.max(x, z * 0.86), (x + z) / 2, Math.max(z, x * 0.86));
   hat.position.set(0, y, (front + rear) / 2);
   // Pushed back a little, so the eyes look out from under it.
-  hat.rotation.x = -0.09;
+  hat.rotation.set(-0.09 - lean.back, 0, lean.side);
   g.add(hat);
   return hat;
 }

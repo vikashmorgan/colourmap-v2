@@ -37,6 +37,19 @@ it('is another bike once you painted it or swapped a part', () => {
   window.localStorage.clear();
 });
 
+it('is another once you race as somebody else, who has your lights too', () => {
+  const b = new RallyBike('vintage', null, false, 'buzzard');
+  expect(b.is('vintage', 'buzzard')).toBe(true);
+  expect(b.is('vintage')).toBe(false);
+  let lights = 0;
+  b.group.traverse((o) => {
+    if (o instanceof THREE.Light) lights++;
+  });
+  expect(lights).toBeGreaterThan(0);
+  b.update(yourRacer(newRally()), 1, 1 / 30, 0.4, false);
+  b.dispose();
+});
+
 it('lights the way for you alone: a rival brings no more lights', () => {
   const lamps = (b: RallyBike) => {
     let n = 0;
@@ -46,7 +59,10 @@ it('lights the way for you alone: a rival brings no more lights', () => {
     return n;
   };
   const you = new RallyBike('nomad', null, false);
-  const other = new RallyBike('nomad', null, false, OWN_COAT, rebelRobot('fin', null, {}, false));
+  const other = new RallyBike('nomad', null, false, {
+    rider: rebelRobot('fin', null, {}, false),
+    coat: OWN_COAT,
+  });
   expect(lamps(you)).toBeGreaterThan(0);
   expect(lamps(other)).toBe(0);
   you.dispose();

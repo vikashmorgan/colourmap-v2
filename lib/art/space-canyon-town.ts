@@ -6,6 +6,7 @@
  * Heights over the dirt; pure data.
  */
 
+import { COMMUNE, type CommuneSite } from './space-canyon-commune';
 import {
   besideCanyon,
   canyonAt,
@@ -33,28 +34,19 @@ export interface Home {
 }
 
 export const HOMES: Home[] = [
-  // The first yards, one across from the other.
+  // The first yard, across from the communists' headquarters (space-canyon-commune.ts).
   { kind: 'spire', s: 1128, side: 1, out: 16, r: 6, seed: 3 },
   { kind: 'terraces', s: 1160, side: 1, out: 16, r: 24, seed: 11 },
   { kind: 'works', s: 1207, side: 1, out: 8, r: 20, seed: 12 },
   { kind: 'terraces', s: 1254, side: 1, out: 18, r: 20, seed: 13 },
   { kind: 'cliff', s: 1183, side: 1, out: 44, r: 13, seed: 14 },
   { kind: 'cliff', s: 1232, side: 1, out: 58, r: 11, seed: 15 },
-  { kind: 'works', s: 1140, side: -1, out: 9, r: 17, seed: 21 },
-  { kind: 'terraces', s: 1190, side: -1, out: 16, r: 26, seed: 22 },
-  { kind: 'spire', s: 1222, side: -1, out: 20, r: 7, seed: 4 },
-  { kind: 'terraces', s: 1252, side: -1, out: 20, r: 18, seed: 23 },
-  { kind: 'cliff', s: 1163, side: -1, out: 50, r: 12, seed: 24 },
-  { kind: 'cliff', s: 1224, side: -1, out: 40, r: 13, seed: 25 },
-  // Past the bridge, the long yard across from the high road.
+  // Past the bridge the workers' own, before their factory and the launch stand.
   { kind: 'terraces', s: 1428, side: 1, out: 17, r: 22, seed: 31 },
   { kind: 'spire', s: 1456, side: 1, out: 22, r: 6, seed: 5 },
   { kind: 'terraces', s: 1490, side: 1, out: 16, r: 28, seed: 32 },
-  { kind: 'works', s: 1545, side: 1, out: 7, r: 22, seed: 33 },
-  { kind: 'terraces', s: 1600, side: 1, out: 18, r: 21, seed: 34 },
   { kind: 'cliff', s: 1452, side: 1, out: 46, r: 13, seed: 35 },
   { kind: 'cliff', s: 1520, side: 1, out: 60, r: 12, seed: 36 },
-  { kind: 'cliff', s: 1575, side: 1, out: 42, r: 14, seed: 37 },
 ];
 
 /** How far from the loop's middle a home on the ground stands. */
@@ -125,7 +117,23 @@ export interface Pitch {
   turn: number;
   seed: number;
 }
-export const PITCHES: Pitch[] = HOMES.filter((h) => h.kind === 'terraces').flatMap((h) =>
+/** The camp under the headquarters' step, on both sides of its stairs: how far along from them. */
+const HQ = COMMUNE.find((c) => c.kind === 'hq') as CommuneSite;
+const HQ_CAMP = [-64, -53, -42, -31, -21, 22, 33, 43, 54, 65];
+const CAMP_WHAT = [
+  'tent',
+  'van',
+  'tent',
+  'tent',
+  'stall',
+  'stall',
+  'tent',
+  'shed',
+  'tent',
+  'van',
+] as const;
+
+const homePitches: Pitch[] = HOMES.filter((h) => h.kind === 'terraces').flatMap((h) =>
   Array.from({ length: 7 }, (_, i): Pitch => {
     const s = h.s + h.r * (-1.02 + 0.34 * i);
     const what = (['tent', 'stall', 'van', 'tent', 'shed', 'tent', 'van'] as const)[
@@ -143,3 +151,19 @@ export const PITCHES: Pitch[] = HOMES.filter((h) => h.kind === 'terraces').flatM
     };
   }),
 );
+export const PITCHES: Pitch[] = [
+  ...homePitches,
+  ...HQ_CAMP.map((ahead, i): Pitch => {
+    const what = CAMP_WHAT[i];
+    const s = HQ.s + ahead;
+    const clear = what === 'tent' ? 10.5 : what === 'van' ? 9.5 : 6.5;
+    return {
+      what,
+      s,
+      side: HQ.side,
+      off: HQ.side * (canyonEdge(s) + clear + 1.5 * hash(7, i)),
+      turn: 0.6 * (hash(8, i) - 0.5),
+      seed: 410 + i,
+    };
+  }),
+];

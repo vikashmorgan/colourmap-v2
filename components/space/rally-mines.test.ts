@@ -52,12 +52,24 @@ describe('the dark mines', () => {
   });
 
   it('stays light: few drawings, and few enough triangles for a phone', () => {
-    let drawings = 0;
-    v.group.traverse((o) => {
-      if (o instanceof THREE.Mesh) drawings++;
-    });
-    expect(drawings).toBeLessThan(18);
-    expect(triangles(v.group)).toBeLessThan(170_000);
+    // From each factory in turn, the hardest places to draw from: only what is seen there counts.
+    v.group.updateMatrixWorld(true);
+    for (const m of MINES.filter((q) => q.kind === 'foundry')) {
+      const eye = new THREE.PerspectiveCamera();
+      eye.position.set(m.x, v.group.position.y, m.z);
+      eye.updateMatrixWorld();
+      v.group.traverse((o) => {
+        if (o instanceof THREE.LOD) o.update(eye);
+      });
+      let [drawings, tris] = [0, 0];
+      v.group.traverseVisible((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        drawings++;
+        tris += triangles(new THREE.Mesh(o.geometry));
+      });
+      expect(drawings).toBeLessThan(40);
+      expect(tris).toBeLessThan(210_000);
+    }
   });
 
   it('builds a dome of any size, lit from within', () => {

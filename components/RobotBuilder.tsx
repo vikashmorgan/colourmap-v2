@@ -33,10 +33,13 @@ import {
   EYES,
   FINISHES,
   FOREARMS,
+  HAT_TILTS,
   HEADS,
   hasSleeves,
+  isArmy,
   isBiker,
   isCape,
+  isGroovy,
   isHat,
   isHelmet,
   isLamp,
@@ -51,6 +54,7 @@ import {
   type RobotBuild,
   SIGNS,
   SIZES,
+  STARS,
   STARTS,
   shuffled,
   TRIMS,
@@ -176,6 +180,11 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
       setBuild(b);
       if (!fightRef.current) setKept(keepRobot(b));
       sceneRef.current?.setRobot(b);
+      // He turns to show the side the star was painted on; a whole new robot is seen whole.
+      if (next.star && !next.head) {
+        focusRef.current = next.star === 'back' ? 'back' : 'chest';
+        setNear(true);
+      }
       look();
     },
     [look],
@@ -264,6 +273,7 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
         return [
           { name: 'Shape', choices: boxes('head', HEADS) },
           { name: 'Hats', choices: boxes('bubble', wornOver(build.head)) },
+          ...(isHat(build.bubble) ? [{ name: 'Hat tilt', choices: boxes('tilt', HAT_TILTS) }] : []),
           // A lamp is all there is to a head.
           ...(isLamp(build.head) ? [] : [{ name: 'Eyes', choices: boxes('eyes', EYES) }]),
           ...(takesMouth(build) ? [{ name: 'Mouth', choices: boxes('mouth', MOUTHS) }] : []),
@@ -301,12 +311,19 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
           { name: 'Knees', choices: boxes('pads', PADS) },
         ];
         const { coat } = build;
+        const sleeves = hasSleeves(coat)
+          ? [{ name: 'Sleeves', choices: boxes('cuffs', CUFFS) }]
+          : [];
         const jacket = isBiker(coat)
           ? [
-              ...(hasSleeves(coat) ? [{ name: 'Sleeves', choices: boxes('cuffs', CUFFS) }] : []),
+              ...sleeves,
               { name: 'Gang sign', focus: 'back' as const, choices: boxes('sign', SIGNS) },
             ]
-          : [{ name: 'Jacket colour', choices: boxes('dye', DYES) }];
+          : isArmy(coat)
+            ? sleeves
+            : isGroovy(coat)
+              ? []
+              : [{ name: 'Jacket colour', choices: boxes('dye', DYES) }];
         return [
           { name: 'Jacket', choices: boxes('coat', COATS) },
           ...(coat === 'none' ? [] : jacket),
@@ -321,6 +338,11 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
           { name: 'Finish', choices: boxes('finish', FINISHES) },
           { name: 'Metal', choices: boxes('trim', TRIMS) },
           { name: 'Lights', choices: boxes('light', LIGHTS) },
+          {
+            name: 'Painted star',
+            focus: build.star === 'back' ? ('back' as const) : ('chest' as const),
+            choices: boxes('star', STARS),
+          },
         ];
       case 'place':
         return [{ name: 'Behind him', choices: boxes('place', PLACES) }];

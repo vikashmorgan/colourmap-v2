@@ -22,6 +22,16 @@ Asked 2026-12-27: "We need miner helmets, miner head for the robots in the mines
 
 All six are whole robots (`miners.ts`), kept as they are by Vikash ("all of it is excellent and very good"). The bucket and the box lean on the pickaxe, the hardhat and the candle have it on the shoulder, the canary and the lamp let it hang low. They wear a sack full of holes, a leather apron or a torn cloth. The three ways to carry it are `carryPick` in `pickaxe.ts`. Cinder lives there too.
 
+## Stoker, the steam robot
+
+Asked 2026-12-28 with a picture of another artist's robot: "This guy is a mine robot." "In the mines I mean." Ours is in its spirit, not a copy. The name is a proposal. He is not on the Rebels' bones, for he has no head: he is a walking boiler (`components/canyon/stoker.ts`, `stoker-parts.ts`, `steam.ts`).
+
+- A dented, sooty drum with one round lamp for an eye behind two bars, which lights the dust before him; a fire that glows through the slots of a door in his belly; a pressure gauge, a water glass and a whistle.
+- A green, rusty miner's lid with a crooked chimney through it. It steams all the time, and its loose cap lifts with every puff.
+- Bird's legs with springs, three toes before and one behind; thin arms; a red wrench as long as his arms are wide; a copper bottle and a scuttle of coal on his back.
+- Standing, he breathes, turns his whole body after you, and every eleven seconds raps three times on his own lid: the chimney blows out a cloud and the fire flares.
+- In the race's old mine there are three of him (one on a phone), each walking a beat of 9 m along the wall and back (`lib/art/stoker-beat.ts`). His feet never slide.
+
 ## Rules
 
 - One strong idea for each head. No slanted eyes, no brows, no badges.

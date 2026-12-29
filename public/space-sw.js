@@ -22,6 +22,7 @@ const SOUNDS = [
   'boom-1',
   'boom-2',
   'boom-3',
+  'boots',
   'bump-1',
   'cannon-1',
   'cannon-2',
@@ -31,6 +32,7 @@ const SOUNDS = [
   'chime-1',
   'creak-1',
   'creak-2',
+  'crowd',
   'drip-1',
   'drip-2',
   'echo-1',
@@ -66,6 +68,9 @@ const SOUNDS = [
   'spread-1',
   'spread-2',
   'spread-3',
+  'start',
+  'start-canyon',
+  'start-short',
   'thrust',
   'warp-1',
 ].map((name) => `/sounds/space/${name}.mp3`);
@@ -74,6 +79,8 @@ const SOUNDS = [
 const DETECTIVE = '/models/detective.bin';
 /** The people along the Canyon Race (components/canyon/folk-pack.ts). */
 const FOLK = '/models/canyon-folk.bin';
+/** The soldiers at its start (components/canyon/army-pack.ts). */
+const ARMY = '/models/canyon-army.bin';
 
 /** The built files a page's HTML names. */
 function assetsIn(html) {
@@ -89,7 +96,7 @@ async function keepPage() {
   await cache.put(PAGE, res.clone());
   const html = await res.text();
   await Promise.all(
-    [...assetsIn(html), DETECTIVE, FOLK, ...SOUNDS].map((url) =>
+    [...assetsIn(html), DETECTIVE, FOLK, ARMY, ...SOUNDS].map((url) =>
       fetch(url)
         .then((r) => (r.ok ? cache.put(url, r) : undefined))
         // A file that fails now is fetched and kept the first time the game asks for it.

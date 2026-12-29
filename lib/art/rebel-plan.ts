@@ -60,6 +60,10 @@ export const LOUNGE = { deg: 134, rad: 84, r: 18 } as const;
  * far round that no sand lies (docs/specs/drive-biker-bar.md). */
 export const BIKER_BAR = { deg: 110, rad: 95, r: 9 } as const;
 
+/** Where the fortune teller has her tent (fortune.ts), on level sand `r` round it: a quiet corner of the
+ * second ring, across the lane from the last house. */
+export const TELLER_TENT = { deg: 149.5, rad: 74, r: 9 } as const;
+
 /** Sand the wind has blown over the town (asked 2026-12-27: "a little bit buried in sand"): hills under
  * the two domes, a bank up against the wall outside, less of it within, and low drifts in the lane.
  * How high it lies at a place in the plan (m). */
@@ -89,5 +93,7 @@ export function drift(x: number, z: number): number {
   high *= ease(LOUNGE.r, LOUNGE.r + 9, Math.hypot(x - lx, z - lz));
   const [bx, bz] = ringAt(BIKER_BAR.rad, BIKER_BAR.deg);
   high *= ease(BIKER_BAR.r, BIKER_BAR.r + 5, Math.hypot(x - bx, z - bz));
+  const [tx, tz] = ringAt(TELLER_TENT.rad, TELLER_TENT.deg);
+  high *= ease(TELLER_TENT.r, TELLER_TENT.r + 6, Math.hypot(x - tx, z - tz));
   return high < 0.02 ? 0 : high;
 }
