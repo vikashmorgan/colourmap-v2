@@ -362,6 +362,12 @@ Mars has a night (`drive-space.md`, "Round 48"). The canyon goes dark with it: s
 the cave turn to moonlight, while the lamps, the sign, the liquid and the clear crystals burn on, and
 the bikes light the way.
 
+## The little ones at play
+
+Asked 2026-12-28: "They play with stuff on the road. Gathering objects and run out when u approach. (Small ones)". Small
+robots play at four places on the way and run up the scree before you are there (`drive-small-robots.md`, "On the road").
+They stay clear of the fires, the low pipes, the travellers and the yellow hall, and nobody can be hit.
+
 ## Rules that must hold
 
 - Nothing over the way hangs level: every bridge has one end higher and bows or sags.

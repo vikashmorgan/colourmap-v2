@@ -13,7 +13,10 @@ class FakeScene {
   disposed = false;
   resize = vi.fn();
   roll = vi.fn();
-  constructor(_c: HTMLCanvasElement, opts: { side: string; who: string }) {
+  constructor(
+    _c: HTMLCanvasElement,
+    readonly opts: { side: string; who: string; helper?: unknown },
+  ) {
     if (FakeScene.broken) throw new Error('no WebGL');
     this.side = opts.side;
     this.who = opts.who;
@@ -32,6 +35,7 @@ class FakeScene {
 vi.mock('@/components/town/scene', () => ({ TownScene: FakeScene }));
 vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 
+import { clearMine, DEFAULT_SMALL } from '@/lib/art/small-robots';
 import TownWalk from './TownWalk';
 
 async function mount(side: 'rebel' | 'pirate' = 'rebel') {
@@ -63,6 +67,16 @@ describe('walking through a town', () => {
     fireEvent.keyDown(window, { key: 'r' });
     fireEvent.keyDown(window, { key: 'r', repeat: true });
     expect(scene.roll).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes your small robot along once a mine is cleared', async () => {
+    window.localStorage.removeItem('drive.smallRobot');
+    expect((await mount()).scene.opts.helper).toBeNull();
+    cleanup();
+    FakeScene.made = [];
+    clearMine();
+    expect((await mount()).scene.opts.helper).toEqual(DEFAULT_SMALL);
+    window.localStorage.removeItem('drive.smallRobot');
   });
 
   it('leads to the other town and to Space', async () => {
