@@ -45,7 +45,7 @@ type P2 = [number, number];
 /* ── Cutting cloth ────────────────────────────────────────── */
 
 /** How far (x, y) is outside a flat outline; under 0 is inside. */
-function outline(pts: P2[]) {
+export function outline(pts: P2[]) {
   return (x: number, y: number) => {
     let d = Infinity;
     let inside = false;
@@ -60,17 +60,17 @@ function outline(pts: P2[]) {
     return inside ? -d : d;
   };
 }
-const mirror = (pts: P2[], s: number): P2[] => pts.map(([x, y]) => [x * s, y]);
+export const mirror = (pts: P2[], s: number): P2[] => pts.map(([x, y]) => [x * s, y]);
 
 /** A piece of cloth laid on the front of a body: cut to an outline, `thick` proud of it. */
-const laid = (on: Solid, pts: P2[], thick: number, soft = 0.006): Solid => {
+export const laid = (on: Solid, pts: P2[], thick: number, soft = 0.006): Solid => {
   const o = outline(pts);
   return (x, y, z) =>
     carve(Math.max(on(x, y, z) - thick, 0.02 - z, -0.05 - on(x, y, z)), o(x, y), soft);
 };
 
 /** Striped wool: every point is told how far round the cloth it lies. */
-function wool(
+export function wool(
   m: Smith,
   f: Solid,
   [lo, hi]: [P3, P3],
@@ -86,23 +86,23 @@ function wool(
     new Float32Array(p.count).map((_, i) => across(p.getX(i), p.getY(i), p.getZ(i))),
   );
 }
-const round =
+export const round =
   (r: number) =>
   (x: number, _: number, z: number): number =>
     Math.abs(Math.atan2(x, z)) * r;
 /** On a lapel the stripe runs with its edge. */
-const along =
+export const along =
   (dx: number, dy: number) =>
   (x: number, y: number): number =>
     1 + Math.abs(x) * dy - y * dx;
 
-const plain = (m: Smith, f: Solid, [lo, hi]: [P3, P3], h: number, coat: Coat) =>
+export const plain = (m: Smith, f: Solid, [lo, hi]: [P3, P3], h: number, coat: Coat) =>
   m.add(skinOf(f, lo, hi, h), coat);
 
-const front = (f: Solid, x: number, y: number, out = 0) =>
+export const front = (f: Solid, x: number, y: number, out = 0) =>
   leaves(f, V(x, y, 0), V(0, 0, 1), 0.7).add(V(0, 0, out));
 
-function button(m: Smith, f: Solid, x: number, y: number, r: number, coat: Coat) {
+export function button(m: Smith, f: Solid, x: number, y: number, r: number, coat: Coat) {
   const at = front(f, x, y);
   const way = V(at.x * 1.3, 0, at.z).normalize();
   m.at(at, [0, Math.atan2(way.x, way.z), 0], () => {
@@ -193,7 +193,7 @@ const gunAt = (k: number, g: number) => V(0, 0, REACH * k).addScaledVector(GRIP,
 
 /* ── From the belt down ───────────────────────────────────── */
 
-interface Legs {
+export interface Legs {
   /** Trouser half-widths: hip, knee, hem. */
   wide: [number, number, number];
   seat: P3;
@@ -240,7 +240,7 @@ export function pull(x: number, y: number, z: number, fork: number): [number, nu
   return x > 0 ? [own, other] : [other, own];
 }
 
-function trousers(m: Smith, F: Frame, L: Legs, h: number) {
+export function trousers(m: Smith, F: Frame, L: Legs, h: number) {
   const [w0, w1, w2] = L.wide;
   /** A pressed crease, ahead and behind. */
   const pressed =

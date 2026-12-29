@@ -1,0 +1,30 @@
+# Drive: the three musicians
+
+Three robots who play: a saxophonist, an old Delta blues man and an electric guitarist. The saxophonist is the lost genius the story looks for.
+
+## Asked
+
+Vikash, 2026-12-29:
+
+- "I think the whole story should be about a genius who's a musician. … He's like this genius musician who broke down and once destroyed his life. … And he plays the saxophone, so we need to see shots of how you make a robot play the saxophone, what kind of head he would have, and how we make him very unique and recognizable. Like an old school jazz man, beats generation, cool guy."
+- "He still plays."
+- A "badass blues dude playing guitar", a "hippie electric guitar dude purple flannel jacket flower shirt" with an afro. "Two different ones 1 acoustic blues Delta guy  1 Jimi guy."
+
+## Who they are
+
+- **Solace** (the name is a proposal). Blue paint, chipped. Sleepy round glass eyes in brass rings, with lids that shut when he plays. A black pork pie hat with a cream band. No mouth: a brass socket that the horn plugs into. His chest is open iron, and in it hang red leather bellows, so he is the robot that breathes. A ruined white dinner jacket with black lapels, a dark red bow tie undone, two-tone shoes. His old tenor horn has lost its lacquer and glows inside when it is loud. Three other heads exist to choose from: `beret`, `valve`, `hammer`.
+- **The Delta man.** A tan tin head whose lid opens over a line of light when he sings. A road hat bleached by the sun, a linen shirt with braces, sleeves rolled over iron arms. He sits. A steel guitar with a round resonator, the neck of a bottle on his little finger.
+- **The electric man.** A bronze head with a black glass face; six lines of light in it shake like strings. An afro of copper wire springs (robots have no hair), an orange cloth round it, a purple check flannel jacket, a flower shirt open over a chain, rust flared trousers, a white guitar of its own shape.
+- All faces are plainly machines: no nose, no lips, no teeth. Nobody is a copy of a real musician.
+
+## How they are built
+
+- `components/band/`: `players.ts` (clothes, bellows, how they play), `heads.ts`, `horn.ts`, `guitars.ts`, `hands.ts`, `skin.ts` (their cloth).
+- They stand on the bones of the Robot Mafia (`components/tower/robots.ts`). Their hands hang on the instrument and the arms follow, so a finger never leaves its key.
+- `musician(who, env, fine, head?)`: `fine` 1 for a portrait, 0.4 for a phone. Facing +z, feet at y 0, about 4.4 high.
+- `man.play({ t, breath, level, keys, fret, strum, lids })` sets one moment. The bellows sink as he blows and fill when he rests; six keys go down one by one; loud, he leans back and lifts the horn. The guitarists' hands move along the neck and over the strings.
+- The Delta man needs a seat about 1.02 high, 1.3 wide, 1 deep, its middle 0.35 behind him.
+
+## Not yet
+
+Not in the game. No page shows them.
