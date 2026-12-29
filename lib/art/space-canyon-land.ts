@@ -1157,6 +1157,18 @@ export const POSTS: Post[] = [
     const s = CAVE.from + 22 + d;
     return beSide(who, s, side * (canyonHalf(s) - 3), phone);
   }),
+  // The steam robots: further in, each on a beat of his own (lib/art/stoker-beat.ts), where the
+  // floor is even for their thin legs.
+  ...(
+    [
+      [245, -1, true],
+      [485, -1, false],
+      [1065, -1, false],
+    ] as const
+  ).map(([d, side, phone]) => {
+    const s = CAVE.from + d;
+    return beSide('stoker', s, side * (canyonHalf(s) - 9), phone);
+  }),
 ];
 
 /** Everybody on the bridges and the stands. On the bridges most stand guard with their rifles; the
