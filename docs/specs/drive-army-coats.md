@@ -72,7 +72,9 @@ abandoned space station.
 - `colonelGreen`, `colonelGrey`, `colonelBlue`: officer jackets with `medals`, and no strap across them.
 
 The medals (`army-medals.ts`) are made up for this world: a star, a gear, a planet, a rocket and the miners'
-picks. None is a real decoration. Chess board, clipboard and gestures belong to the rooms, not to the people.
+picks. None is a real decoration. They hang on one side only, on the right as you look at
+him: three rows, with ribbons over them, and a star at the throat (asked 2026-12-29: "they don't need all those
+medals on the left and that extra row at the bottom on the right when I look"). Chess board, clipboard and gestures belong to the rooms, not to the people.
 
 ## The painted star
 

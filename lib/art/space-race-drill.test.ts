@@ -160,3 +160,13 @@ describe('who marches', () => {
         if (a !== b) expect(Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1])).toBeGreaterThan(2);
   });
 });
+
+describe('the generals', () => {
+  it.each([false, true])('stand behind the first rank, two on each side (phone: %s)', (phone) => {
+    const all = soldiers(phone);
+    const generals = all.filter((m) => m.general);
+    const first = Math.min(...all.filter((m) => !m.officer).map((m) => m.at[0]));
+    expect(generals.map((m) => m.side).sort()).toEqual([-1, -1, 1, 1]);
+    for (const m of generals) expect(m.at[0]).toBeCloseTo(first + BLOCK.deep, 5);
+  });
+});

@@ -75,11 +75,11 @@ export class Dust {
           float n = airNoise(gl_PointCoord * 3.2 + vSeed * 31.0 + vU) * 0.65 + airNoise(gl_PointCoord * 8.0 + vSeed * 17.0) * 0.35;
           // Thin at its foot, so the ground never cuts it in a straight line.
           float body = smoothstep(1.0, 0.1, r + (n - 0.5) * 0.75) * smoothstep(0.34, -0.05, q.y);
-          float a = body * (1.0 - vU) * smoothstep(0.0, mix(0.07, 0.12, uTrail), vU) * mix(0.6, 0.5, max(vKind, uTrail));
+          float a = body * (1.0 - vU) * smoothstep(0.0, mix(0.07, 0.03, uTrail), vU) * mix(0.6, 0.5, vKind);
           // Lit from above and from the sun's side, brown in its own shade.
           float lit = clamp(0.62 - q.y * 0.8 + (n - 0.5) * 0.7, 0.0, 1.0);
           vec3 dust = mix(vec3(0.60, 0.33, 0.18), vec3(1.0, 0.72, 0.45), lit);
-          dust = mix(dust, vec3(1.0, 0.82, 0.60) * (0.78 + 0.3 * lit), 0.75 * uTrail);
+          dust = mix(dust, vec3(1.0, 0.82, 0.60) * (0.78 + 0.3 * lit), 0.4 * uTrail);
           vec3 spray = mix(vec3(0.55, 0.37, 0.25), vec3(0.98, 0.87, 0.72), lit);
           gl_FragColor = vec4(marsAir(marsLit(mix(dust, spray, vKind)), vP), a);
         }`,

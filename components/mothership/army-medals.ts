@@ -111,7 +111,8 @@ const RIBBONS = [
   ['#8a8272', '#7f221b'],
 ] as const;
 
-/** Pins them on: rows of ribbons and medals on his left, a few great stars on his right. */
+/** Pins them on: ribbons over three rows of medals on his left, and one at the throat. His right side stays
+ * bare: "they don't need all those medals on the left and that extra row at the bottom on the right". */
 export function pinMedals(p: Cloth, front: Front) {
   /** Lets a piece made flat at 0, 0 lie on the coat at `x`, `y`, moved by `dx`, `dy`. */
   const pin = (x: number, y: number, off: number) => {
@@ -153,9 +154,8 @@ export function pinMedals(p: Cloth, front: Front) {
         0,
         i + row * 3 + 1,
       );
-  for (let row = 0; row < 4; row++) {
-    const many = row < 3 ? 4 : 2;
-    for (let i = 0; i < many; i++) {
+  for (let row = 0; row < 3; row++) {
+    for (let i = 0; i < 4; i++) {
       const k = row * 4 + i;
       // Each a little out of line, as things that hang are.
       const add = pin(
@@ -169,17 +169,6 @@ export function pinMedals(p: Cloth, front: Front) {
       MEDALS[MEDAL_KINDS[(k * 2 + row) % MEDAL_KINDS.length]](hung, 0.0195, metals[(k + row) % 3]);
     }
   }
-  // The great ones have no ribbon.
-  const great: [number, number, Medal, number, string][] = [
-    [-0.165, 0.455, 'star', 0.047, GOLD],
-    [-0.232, 0.385, 'gear', 0.034, SILVER],
-    [-0.148, 0.355, 'planet', 0.036, GOLD],
-    [-0.222, 0.305, 'rocket', 0.033, GOLD],
-    [-0.145, 0.268, 'picks', 0.033, BRONZE],
-    [-0.215, 0.228, 'star', 0.031, SILVER],
-    [-0.14, 0.19, 'gear', 0.029, GOLD],
-  ];
-  for (const [x, y, kind, r, metal] of great) MEDALS[kind](pin(x, y, 0.015), r, metal);
   // One at the throat, on a ribbon that goes under the collar.
   const throat = pin(0, 0.52, 0.02);
   ribbon(throat, 0.02, 0.05, 0.034, 0);

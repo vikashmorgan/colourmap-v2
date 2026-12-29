@@ -8,10 +8,20 @@
 import type * as THREE from 'three';
 import { statue } from '@/components/town/statue';
 import { attention } from '@/lib/art/space-race-drill';
-import { ARMY_NAMES, type ArmyName, type Bones, buildSoldier, jointsOf, pose } from './army';
+import {
+  ARMY_NAMES,
+  type ArmyName,
+  BODY_OF,
+  type Bones,
+  buildSoldier,
+  jointsOf,
+  pose,
+} from './army';
 import { hung } from './army-pack';
 import { type FolkShape, LEVELS, type Level, packFolk } from './folk-pack';
 
+/** Medals are small: from near they are drawn finer than the coat they hang on (m). */
+const PIN = 0.0085;
 /** How wide a cell is (m). */
 const CELL: Record<Level, { body: number; head: number }> = {
   near: { body: 0.03, head: 0.0125 },
@@ -49,6 +59,15 @@ function without(b: Bones, drop: THREE.Object3D[], cell: number) {
   return g;
 }
 
+/** Only the medals on his chest. */
+function alone(b: Bones, pins: THREE.Object3D[]) {
+  const rest: THREE.Object3D[] = [];
+  b.root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && !pins.includes(o)) rest.push(o);
+  });
+  return without(b, rest, PIN);
+}
+
 /** One of them: a head, and a body unless he wears the same as the first. */
 export function bakeSoldier(name: ArmyName, levels: readonly Level[] = LEVELS): FolkShape[] {
   const b = buildSoldier(name, null, false);
@@ -57,10 +76,20 @@ export function bakeSoldier(name: ArmyName, levels: readonly Level[] = LEVELS): 
     ...b.hips.children.filter((o) => o !== b.chest),
     ...b.chest.children.filter((o) => o !== b.head),
   ];
-  const own = name === 'officer' || name === 'first';
+  const own = BODY_OF[name] === name;
+  const pins = b.chest.children.filter((o) => String(o.userData.part).startsWith('army medals'));
+  const bare = [...b.head.children];
   return levels.flatMap((level) => [
     ...(own
-      ? [shape(`${name} body ${level}`, without(b, [...b.head.children], CELL[level].body))]
+      ? [
+          shape(
+            `${name} body ${level}`,
+            without(b, level === 'near' ? [...bare, ...pins] : bare, CELL[level].body),
+          ),
+        ]
+      : []),
+    ...(own && pins.length && level === 'near'
+      ? [shape(`${name} medals near`, alone(b, pins))]
       : []),
     shape(`${name} head ${level}`, without(b, body, CELL[level].head)),
   ]);

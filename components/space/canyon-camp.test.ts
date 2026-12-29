@@ -21,7 +21,7 @@ describe('what people put up in the canyon', () => {
   it.each([
     ['a tent', (f: CampForge) => tent(f, 3.6, 5, 2)],
     ['a shed', (f: CampForge) => shed(f, 6, 3)],
-    ['a shop', (f: CampForge) => shop(f, 9, 'SOUP', 'beige', 4)],
+    ['a shop', (f: CampForge) => shop(f, 9, 'СУП', 'beige', 4)],
   ])('%s is taller than a person and has a lamp in it', (_, build) => {
     const { lamps, size } = made(build);
     expect(lamps.length).toBeGreaterThan(0);
@@ -36,7 +36,7 @@ describe('what people put up in the canyon', () => {
 
   it('writes a longer name on a wider board', () => {
     const wide = (sign: string) => made((f) => shop(f, 6, sign, 'beige', 4)).size.z;
-    expect(wide('OLD RADIOS')).toBeGreaterThan(wide('TEA') + 3);
+    expect(wide('СТАРОЕ РАДИО')).toBeGreaterThan(wide('ЧАЙ') + 3);
   });
 
   it('parks a bike longer than it is wide, without a lamp of its own', () => {

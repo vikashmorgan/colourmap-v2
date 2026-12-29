@@ -21,7 +21,7 @@ describe('drawing the soldiers for the file', () => {
     }
   });
 
-  it('is under a megabyte', () => {
-    expect(raw.length).toBeLessThan(1_000_000);
+  it('is under a megabyte and a half and a bit, generals and all', () => {
+    expect(raw.length).toBeLessThan(1_600_000);
   });
 });
