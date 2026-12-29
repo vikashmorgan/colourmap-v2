@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { YELLOW_ROBOTS } from '@/components/mothership/rebel-cast';
 import {
   BACKS,
@@ -40,6 +40,9 @@ const backOf = (b: Partial<RobotBuild>) => {
 };
 
 describe('a robot from the choices', () => {
+  // A breath between robots, or the machine keeps every one of them until the last: 8 GB.
+  afterEach(() => new Promise((done) => setTimeout(done, 0)));
+
   it.each(
     STARTS.map((s) => [s.name, s.build] as const),
   )('%s stands on its feet, man high', (_, b) => {
@@ -59,7 +62,10 @@ describe('a robot from the choices', () => {
   });
 
   // One robot at a time: building one is slow on the test machine.
-  const packs = BACKS.map((b) => b.id).filter((id) => id !== 'none' && !isCape(id));
+  // The map case hangs at the hip, not behind: army-packs.test.ts looks after it.
+  const packs = BACKS.map((b) => b.id).filter(
+    (id) => id !== 'none' && id !== 'mapcase' && !isCape(id),
+  );
   describe.each(COATS.map((c) => c.id))('over the coat "%s"', (coat) => {
     let without = 0;
     beforeAll(() => {

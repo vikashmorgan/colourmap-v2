@@ -133,13 +133,14 @@ All of it is listed in `lib/art/robot-build.ts`; a new part is one line there.
 - **Caps**, among the hats, asked 2026-12-29: "do a few communist Russian caps. With star … for robots these",
   and on the pictures "the others for the robots". A miner's helmet with a lit lamp, an officer's peaked cap, a
   soldier's side cap, a pointed felt cap with a big star, and a grey fur hat with its flaps tied up. The only
-  sign on them is the star, in old red enamel. The Siberian hat belongs to the lizard (`drive-bike-racers.md`).
+  sign on them is the star, in old red enamel; on the officer's cap two brass pickaxes cross behind it, because
+  the generals of the robo-communists came up out of the mines. The Siberian hat belongs to the lizard (`drive-bike-racers.md`).
 - **Body**: the chest, one of seven or one of the nine simple torsos of `components/robots/torsos.ts`
   ("not too complex and nice from behind"); the arms; painted or bare forearms; slim, classic or big. Cables from the head to
   the shoulders are "not necessary", so there is no choice of them.
 - **Back**: nothing, the first robot's two oxygen bottles, four lighter ones (two slim, one slim,
   two small, one slung across), three tanks, all in the robot's own paint; a twin jetpack, a
-  rocket, a wing pack or a traveller's bundle (a rolled blanket, bags and a pot); or one of eight capes in any of the jacket colours: long, short, over one
+  rocket, a wing pack or a traveller's bundle (a rolled blanket, bags and a pot); four leather bags and old air bottles (`drive-army-coats.md`); or one of eight capes in any of the jacket colours: long, short, over one
   shoulder, two tails, torn, the great cape, with a hood, striped ("the ability to wear different
   capes that work well with the movement"). Each pack sits on whatever covers the back, coat or metal.
   The cape is worked out as real cloth: it blows in the wind while the robot stands, streams when it
@@ -152,10 +153,10 @@ All of it is listed in `lib/art/robot-build.ts`; a new part is one line there.
   sun-bleached denim, keep their own colour; in place of a dye you choose the Dust Riders' sign for the
   back or none, and for the sleeves down to the hands or rolled up. With them go black leather trousers,
   jeans, and tall black boots (`drive-biker-gangs.md`).
-  Eight Russian army coats, four old and four futuristic, with their trousers and boots
+  Thirteen Russian army coats, seven old (a cosmonaut's suit among them) and six futuristic, four of them of fur, with their trousers and boots
   (`drive-army-coats.md`).
 - **Paint**: a main and a second paint, from twelve pots or any colour mixed by hand; old chipped paint,
-  bare metal or chrome; the metal parts; the lights.
+  bare metal or chrome; the metal parts; the lights; and a big faded star, none, on the chest or on the back.
 
 Left out: the slanted slots, the cracked face, eyes that look out sideways, and the trumpet ears. A red
 crest is for a leader, so "Surprise me" never gives one.

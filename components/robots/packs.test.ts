@@ -14,7 +14,9 @@ const boxOf = (kind: (typeof PACK_KINDS)[number]) => {
 };
 
 describe('what a robot carries on its back', () => {
-  it.each(PACK_KINDS)('%s stands off the back, over the belt, as big as a pack', (kind) => {
+  // The map case hangs at the hip: army-packs.test.ts.
+  const packs = PACK_KINDS.filter((kind) => kind !== 'mapcase');
+  it.each(packs)('%s stands off the back, over the belt, as big as a pack', (kind) => {
     const box = boxOf(kind);
     expect(box.min.z).toBeLessThan(-0.1);
     expect(box.min.z).toBeGreaterThan(-0.45);

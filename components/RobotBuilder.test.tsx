@@ -246,6 +246,21 @@ describe('the robot builder', () => {
     expect(parts()).toEqual(['Build']);
   });
 
+  it('turns round to show a star painted on the back, and stays far off for a whole new robot', async () => {
+    await open();
+    tab('Paint', 'Painted star');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('chest');
+    tap('On the back');
+    expect(saved().star).toBe('back');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('back');
+    tap('On the chest');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('chest');
+    tab('Start');
+    tap('Biker');
+    expect(saved().star).toBe('none');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('whole');
+  });
+
   it('zooms in on what you are choosing, or on the head, and back out to the whole body', async () => {
     await open();
     tap('Zoom in');
