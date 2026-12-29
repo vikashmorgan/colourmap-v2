@@ -13,6 +13,9 @@ import type { BikeCoat } from '@/lib/art/bikes';
 import type { RobotBuild } from '@/lib/art/robot-build';
 import { type BikeView, fan, finish, nozzle, pane, type Stuff, stuff, V } from '../bike-kit';
 import { Hull, type Section } from '../plating';
+import { extra } from './custom-parts';
+import { exhausts } from './pipes';
+import { reactor } from './reactors';
 
 const { PI } = Math;
 const SEAT = V(0, 0.68, -0.5);
@@ -335,33 +338,35 @@ function tail(m: Stuff, g: THREE.Group) {
   mesh(hull.plate([0.06, 0.88], [-0.07, 0.07], 0.03, 30, 6), m.second, g);
   // The third jet, hung under it.
   const [y, z] = REAR;
-  const can = hang(g, V(0, y, z));
-  turned(
-    s,
-    can,
-    [
-      [0, 0.98],
-      [0.07, 0.97],
-      [0.15, 0.9],
-      [0.19, 0.76],
-      [0.2, 0.34],
-      [0.17, 0.3],
-    ],
-    m.dark,
-  );
-  turned(
-    s,
-    can,
-    [
-      [0.203, 0.72],
-      [0.212, 0.7],
-      [0.212, 0.46],
-      [0.203, 0.44],
-    ],
-    m.steel,
-  );
-  for (const q of [0.76, 0.4]) ring(s, can, 0.205, 0.01, q, m.trim);
-  nozzle(m, can, 0.165);
+  if (m.rear === 'own') {
+    const can = hang(g, V(0, y, z));
+    turned(
+      s,
+      can,
+      [
+        [0, 0.98],
+        [0.07, 0.97],
+        [0.15, 0.9],
+        [0.19, 0.76],
+        [0.2, 0.34],
+        [0.17, 0.3],
+      ],
+      m.dark,
+    );
+    turned(
+      s,
+      can,
+      [
+        [0.203, 0.72],
+        [0.212, 0.7],
+        [0.212, 0.46],
+        [0.203, 0.44],
+      ],
+      m.steel,
+    );
+    for (const q of [0.76, 0.4]) ring(s, can, 0.205, 0.01, q, m.trim);
+    nozzle(m, can, 0.165);
+  }
   for (const x of [-0.1, 0.1]) {
     pipe(s, g, [V(x, 1.24, -1.5), V(x * 1.2, 1.08, -1.6)], 0.03, m.steel);
     pipe(s, g, [V(x, 1.22, -2.0), V(x * 1.2, 1.08, -2.0)], 0.024, m.steel);
@@ -432,15 +437,27 @@ export function racer(
   );
   const fans = [1, -1].map((side) => jet(m, m.g, side));
   for (const part of [nose, works, seatAndSpine, tail]) part(m, m.g);
+  const pipes = exhausts(m, {
+    from: V(0.33, 0.66, -0.3),
+    end: V(0.42, 0.72, -1.55),
+    foot: V(0.36, 0.62, -1.05),
+    size: 1.1,
+  });
+  const rockets = extra(m, [V(0, m.nose === 'borer' ? 0.29 : 0.33, 2.75)], 1.25, 0.13);
+  const rear = reactor(m, { at: V(0, REAR[0], REAR[1]), r: 0.17, long: 0.9 }, () => [
+    { at: V(0, REAR[0], REAR[1] - 0.01), r: 0.145, core: 0.145 },
+  ]);
   return finish(m, {
     fit: { seat: SEAT, grip: GRIP, peg: PEG, back: -0.12 },
     wheel: bars(m),
-    fans,
+    fans: [...fans, ...rockets.fans],
     glass: [pane(m, { wide: 0.33, low: 1.1, high: 0.33, front: 0.86, back: 0.42 })],
     jets: [
       { at: V(JET_X, JET_Y + 0.02, -1.2 * SHORT), r: 0.09 },
       { at: V(-JET_X, JET_Y + 0.02, -1.2 * SHORT), r: 0.09 },
-      { at: V(0, REAR[0], REAR[1] - 0.01), r: 0.145 },
+      ...rear,
+      ...pipes,
+      ...rockets.jets,
     ],
     lamps: [{ at: V(0, 0.722, 2.585), r: 0.105 }],
     tails: [{ at: V(0, 1.235, -2.52), wide: 0.24 }],
