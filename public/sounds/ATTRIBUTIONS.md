@@ -124,6 +124,16 @@ Written for the game and played with recorded notes from **tonejs-instruments** 
 
 ---
 
+## Kitchen waltz of the mafia restaurant (`bars/kitchen-waltz.mp3`)
+
+A tune of our own, written for the game and played with recorded notes from **tonejs-instruments** by Nicholaus P. Brosowsky (acoustic guitar, harmonium, contrabass). The mandolin is the guitar in quick double strokes, the accordion the harmonium. The hiss, the room and the old radio are made in code.
+
+- Source: https://github.com/nbrosowsky/tonejs-instruments (npm `tonejs-instrument-*-mp3`, retrieved 2026-12-29)
+- License of the samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Changes: tuned, layered, filtered and mixed into one tune of 94.4 seconds
+
+---
+
 ## Licensing policy for new additions
 
 When adding new sample files to this repo, **only** the following licenses are acceptable:

@@ -7,6 +7,8 @@ export const MENU_HREF = '/space-robots';
 export const ROAM_HREF = '/space-robots/roam';
 /** The jazz bar under the Mars city (docs/specs/drive-jazz-bars.md). */
 export const CELLAR_HREF = `${MENU_HREF}/jazz-cellar`;
+/** Where the Robot Mafia eats (docs/specs/drive-mafia-restaurant.md). */
+export const RESTAURANT_HREF = `${MENU_HREF}/mafia-restaurant`;
 /** Straight into the story, without its own first page. */
 export const STORY_HREF = '/story?play=1';
 
@@ -107,6 +109,12 @@ export const PLACES: Place[] = [
     name: 'Jazz cellar',
     line: 'Under the city, a band plays',
     picture: picture('jazz-cellar'),
+  },
+  {
+    href: RESTAURANT_HREF,
+    name: 'Mafia restaurant',
+    line: 'A plate of pasta across from the Boss',
+    picture: picture('mafia-restaurant'),
   },
 ];
 
