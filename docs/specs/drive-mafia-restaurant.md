@@ -40,6 +40,10 @@ Vikash, 2026-12-29:
 5. After five mouthfuls the plate is clean and the button says **Another plate**. **Get up** lets you walk on; the next time a full plate waits.
 6. At the door the button becomes **Back to the street**. It puts you on the neon street, in the road before the door, with your back to it.
 
+## The bodyguards
+
+A big one in a black suit stands where you come in, two fingers on his earpiece; on a computer a second one stands by the arch, in place of the man with nothing in his hands (`drive-bodyguards.md`).
+
 ## The music
 
 - One slow waltz of our own in A minor, 48 bars, for mandolin and accordion, as from an old radio in the kitchen. Quiet, louder near the kitchen door, silent if you turned the sound off.

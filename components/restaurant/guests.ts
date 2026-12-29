@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { P3 } from '@/components/dali/solids';
 import { Kit, place, skin } from '@/components/lake/kit';
+import { Bodyguard, type Guard } from '@/components/mafia/bodyguards';
 import { type Diner, diner, handOf, TALL } from '@/components/mafia/family';
 import { GUNMAN_HAND, madeMan, REACH } from '@/components/mafia/made-men';
 import { later } from '@/components/space/slices';
@@ -12,10 +13,10 @@ import {
   away,
   BOOKS,
   COUNTER,
-  HALL,
   HIS,
   LEDGER,
   noteAt,
+  STANDING,
   TABLE_HIGH,
   TABLES,
   type Table,
@@ -261,20 +262,18 @@ export const GUESTS: Guest[] = [
     ],
     grips: [null, [0.3, -0.2, 0.9]],
   },
-  // By the arch, a man with nothing in his hands.
-  {
-    who: 'jacket',
-    spare: true,
-    at: [2.62, HALL.from + 0.55],
-    yaw: -0.25,
-    seat: null,
-    head: [0.05, -0.1, 0],
-    hands: [
-      [0.07, 0.96, 0.24],
-      [-0.09, 0.98, 0.21],
-    ],
-    grips: [null, [0.95, -0.25, 0.25]],
-  },
+];
+
+/** The Boss's bodyguards: the big one where you come in, the other by the arch to the kitchen. */
+export const WATCH: {
+  who: Guard;
+  at: [number, number];
+  yaw: number;
+  from: number;
+  spare?: boolean;
+}[] = [
+  { who: 'broad', at: STANDING[3], yaw: -1.75, from: 7 },
+  { who: 'agent', at: STANDING[1], yaw: -0.25, from: 1.5, spare: true },
 ];
 
 function prop(has: Prop, k: Kit) {
@@ -292,6 +291,7 @@ export class Family {
   readonly seats: THREE.Object3D[] = [];
   private heads: { bone: THREE.Bone; at: THREE.Quaternion; nr: number }[] = [];
 
+  private watch: Bodyguard[] = [];
   private books: { r: TowerRobot; pencil: THREE.Object3D } | null = null;
   private first = new Map<Diner, TowerRobot>();
 
@@ -332,8 +332,18 @@ export class Family {
     later(() => {
       const r = madeMan('gunman', env, fine);
       r.group.scale.setScalar(1.04);
-      this.seat(r, [-2.72, HALL.from + 0.62], 0.3, 20);
+      this.seat(r, STANDING[2], 0.3, 20);
     });
+    for (const w of WATCH.filter((g) => company === 'all' || !g.spare))
+      later(() => {
+        const g = new Bodyguard(w.who, env, fine, w.from);
+        g.group.scale.setScalar(1.04);
+        g.group.position.set(w.at[0], 0, w.at[1]);
+        g.group.rotation.y = w.yaw;
+        this.group.add(g.group);
+        this.seats.push(g.group);
+        this.watch.push(g);
+      });
   }
 
   private seat(r: TowerRobot, [x, z]: [number, number], yaw: number, nr: number) {
@@ -360,6 +370,7 @@ export class Family {
     const turn = new THREE.Quaternion();
     const e = new THREE.Euler();
     this.write(t);
+    for (const g of this.watch) g.update(t);
     for (const { bone, at, nr } of this.heads) {
       // The bookkeeper's eyes follow his pencil.
       if (bone === this.books?.r.bones[HEAD]) continue;

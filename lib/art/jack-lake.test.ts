@@ -3,9 +3,11 @@ import {
   answer,
   BEFORE_JACK,
   BOATS,
+  BODYGUARDS,
   boatAt,
   COMES_IN,
   closedAt,
+  company,
   DECK,
   DESK,
   GUESTS,
@@ -109,6 +111,26 @@ describe('the party', () => {
         const ahead = Math.sin(p.yaw) * (q.x - p.x) + Math.cos(p.yaw) * (q.z - p.z);
         expect(ahead).toBeGreaterThan(0);
       }
+  });
+
+  it('has his bodyguards behind him, clear of the columns and of where you stand', () => {
+    for (const g of BODYGUARDS) {
+      expect(Math.hypot(g.x, g.z)).toBeLessThan(DECK.r - 1);
+      const ahead = Math.sin(JACK.yaw) * (g.x - JACK.x) + Math.cos(JACK.yaw) * (g.z - JACK.z);
+      expect(ahead).toBeLessThan(0);
+      expect(Math.hypot(g.x - JACK.x, g.z - JACK.z)).toBeGreaterThan(2);
+      expect(Math.hypot(g.x - BEFORE_JACK[0], g.z - BEFORE_JACK[1])).toBeGreaterThan(4);
+      const others = solids().filter(([x, z]) => x !== g.x || z !== g.z);
+      for (const [x, z, r] of others) expect(Math.hypot(g.x - x, g.z - z)).toBeGreaterThan(r + 0.3);
+      expect(solids()).toContainEqual([g.x, g.z, 0.8]);
+    }
+  });
+
+  it('draws fewer on a phone, and lets you walk where they would be', () => {
+    const few = company(true);
+    expect(few.guards.map((g) => g.who)).toEqual(['crocodile']);
+    expect(few.guests).toHaveLength(GUESTS.length - 1);
+    expect(solids(few)).toHaveLength(solids().length - 2);
   });
 
   it('stops you at every column, guest and at Jack', () => {

@@ -85,6 +85,9 @@ export class Smith {
   private here = new THREE.Matrix4();
   private seed = 0;
 
+  /** While set, every coat is made in what this gives for it: the same cut in other cloth. */
+  dye: ((coat: Coat) => Coat) | null = null;
+
   /** Everything `build` makes belongs to this bone. */
   on(bone: number, build: () => void) {
     this.bone = bone;
@@ -160,17 +163,18 @@ export class Smith {
     const n = g.attributes.position.count;
     for (const k of Object.keys(g.attributes))
       if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-    const { colour, paint } = typeof coat === 'string' ? COATS[coat] : coat;
+    const own = typeof coat === 'string' ? COATS[coat] : coat;
+    const { colour, paint } = this.dye ? this.dye(own) : own;
     const c = new THREE.Color(colour).multiplyScalar(glow);
     const look = new Float32Array(n * 3);
     const col = tint ?? new Float32Array(n * 3);
     const si = new Uint16Array(n * 4);
     const sw = new Float32Array(n * 4);
     this.seed = (this.seed + 0.618) % 1;
-    const own = this.seed;
+    const nr = this.seed;
     for (let i = 0; i < n; i++) {
       if (!tint) col.set([c.r, c.g, c.b], i * 3);
-      look.set([paint, rim ? rim[i] : 0.35, own], i * 3);
+      look.set([paint, rim ? rim[i] : 0.35, nr], i * 3);
       si[i * 4] = this.bone;
       sw[i * 4] = 1;
     }

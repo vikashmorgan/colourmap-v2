@@ -18,6 +18,7 @@ Vikash, 2026-12-29:
 ## The rooms
 
 - **The generals' hall.** Under a black dome: a red carpet between dark pillars, a stuffed brown bear on each side of the way in, one with a tray. Six soldiers salute. Three colonels with their medals, miners who show what they found, two scientists. Four steps up, under a great red star of glass, the general sits on a red leather sofa with his cigar.
+- Two of the secret service in the generals' hall, with a coiled wire at the ear: one in black leather beside the general, one in a grey coat and fur hat where the rows begin (`drive-bodyguards.md`). On a phone only the first.
 - **The factory.** Reactors and rocket noses come down a belt, exhausts and fins hang from a rail, a finished racer stands on its blocks. A furnace, presses, lathes, tea. The whole far wall is one mosaic of happy workers. The roof is round and plain, with one strip of glass.
 - **The old launch station.** The pit under a rocket that never flew. Its engines hang over a hologram of Saturn. One mosaic goes all round the wall: the way there. Four radio operators sit below their radars, two old cosmonauts play chess, one scientist points and one writes.
 - A salute: the right hand flat, the palm down, the fingers straight and together at the edge of the cap, the thumb behind.
