@@ -14,6 +14,7 @@ import { RALLY_HULLS, RALLY_LAND, RALLY_LIGHTS } from '@/lib/art/space-rally-shi
 import { rowsView } from './canyon-rows';
 import { shipView } from './canyon-ship';
 import { type CrystalField, crystalField } from './crystal-land';
+import { type FansView, fansView } from './race-fans';
 import { DUST, inCar, RacePack } from './race-pack';
 import { CARS } from './rally-cars';
 import { type RallyDust, rallyDust } from './rally-dust';
@@ -43,6 +44,8 @@ export class RallyView {
   /** The rows of orange lamps, the dust and the last lap's storm. */
   private rows = rowsView(RALLY_LAND, RALLY_LIGHTS);
   private dust: RallyDust;
+  /** Who came to the start (race-fans.ts); the scene moves them. */
+  fans: FansView | null = null;
   /** What you hear of the fires this step. */
   heard: FireSound[] = [];
   /** The copper crystals, a field for each colony, so far ones are drawn the light way. */
@@ -75,6 +78,10 @@ export class RallyView {
       () => shipView(RALLY_HULLS),
     ])
       later(() => this.group.add(make()));
+    later(() => {
+      this.fans = fansView(RALLY_TRACK, phone);
+      this.group.add(this.fans.group);
+    });
     this.mines = minesView(this.time);
     this.group.add(this.way.group, this.fire.group, this.works.group, this.smoke.points);
     this.dust = rallyDust(phone);

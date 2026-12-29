@@ -152,7 +152,7 @@ export function beside(
 /* ── The sign ──────────────────────────────────────────────── */
 
 /** Letters as strokes on a board one wide and 1.5 high, each with small feet, as on old signs. */
-const LETTERS: Record<string, [number, number, number, number][]> = {
+export const LETTERS: Record<string, [number, number, number, number][]> = {
   A: [
     [0, 0, 0.5, 1.5],
     [0.5, 1.5, 1, 0],

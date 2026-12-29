@@ -50,6 +50,7 @@ import { type VeinsView, veinsView } from './canyon-veins';
 import { type Walkers, walkers } from './canyon-walkers';
 import { wreckView } from './canyon-wreck';
 import { AIR } from './mars-air';
+import { type FansView, fansView } from './race-fans';
 import { DUST, RacePack } from './race-pack';
 import { later } from './slices';
 
@@ -92,6 +93,8 @@ export class CanyonView {
   private cast: CanyonCast | null = null;
   private you = new THREE.Vector3();
   private mirrors: THREE.Object3D[] = [];
+  /** Who came to the start (race-fans.ts); the scene moves them. */
+  fans: FansView | null = null;
   private riders = new Map<RivalId, ReturnType<typeof onBike>>();
 
   /** `folk`: with its racers and the robots by the track; without them, `makeFolk` brings them later. */
@@ -167,6 +170,10 @@ export class CanyonView {
         })
         .catch((e) => console.error('The people of the canyon did not load', e));
       return crowd.group;
+    });
+    lot(() => {
+      this.fans = fansView(CANYON_TRACK, phone);
+      return this.fans.group;
     });
     if (folk) later(this.makeFolk);
     later(() =>
