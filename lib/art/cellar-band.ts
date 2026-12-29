@@ -165,6 +165,30 @@ export interface Hands {
   fret?: number;
   strum?: number;
   lids?: number;
+  /** How long a beat is (s), for their feet. */
+  beat: number;
+  /** The horn out of his mouth while the others play, 0 to 1. */
+  rest?: number;
+  /** The picking arm thrown up before a long note, 0 to 1. */
+  swing?: number;
+}
+const smooth = (a: number, b: number, v: number) => {
+  const k = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+/** How far he has taken the horn from his mouth: only in a long pause, and back in good time. */
+function resting(t: number): number {
+  const next = SAX.find((n) => n[0] > t)?.[0] ?? TUNE.loop;
+  const { last } = sounding(SAX, t);
+  if (!last || next - last[0] < 8) return 0;
+  return smooth(0.8, 2.2, t - last[0] - last[1]) * smooth(0.5, 2, next - t);
+}
+/** His arm goes up before a note that will ring, and is down again on it. */
+function throwing(part: readonly Note[], t: number): number {
+  const next = part.find((n) => n[0] > t);
+  if (!next || next[1] < 1.4) return 0;
+  const to = next[0] - t;
+  return smooth(0.55, 0.3, to) * smooth(0, 0.16, to);
 }
 const swell = (n: Note, t: number) => Math.min(1, (t - n[0]) / 0.06, (n[0] + n[1] - t) / 0.1);
 
@@ -173,13 +197,14 @@ export function bandAt(seconds: number): Record<'solace' | 'delta' | 'afro', Han
   const t = ((seconds % TUNE.loop) + TUNE.loop) % TUNE.loop;
   const blows = sounding(SAX, t);
   const solo = blows.last && t - blows.last[0] < 3;
-  const beat = t / TUNE.beat;
+  const { beat } = TUNE;
+  const beats = t / beat;
   const guitar = (part: readonly Note[], open: number): Hands => {
     const { note, last } = sounding(part, t);
     // Between his own notes he keeps time, softly, on the second and the fourth.
-    const time = 0.5 * Math.sin(Math.PI * beat);
+    const time = 0.5 * Math.sin(Math.PI * beats);
     if (!last || t - last[0] > 2.5)
-      return { t: seconds, level: 0.2, fret: 5, strum: time, lids: 0.5 };
+      return { t: seconds, level: 0.2, fret: 5, strum: time, lids: 0.5, beat };
     const since = t - last[0];
     return {
       t: seconds,
@@ -187,17 +212,20 @@ export function bandAt(seconds: number): Record<'solace' | 'delta' | 'afro', Han
       fret: Math.max(1, Math.min(14, last[2] - open)),
       strum: Math.exp(-since * 9) * 1.8 - 0.8 + 0.2 * time,
       lids: note ? 0.75 : 0.5,
+      beat,
     };
   };
   return {
     solace: {
       t: seconds,
       level: blows.note ? 0.9 * Math.max(0, swell(blows.note, t)) : 0,
-      breath: 0.5 + 0.4 * Math.cos((beat * Math.PI) / 4),
+      breath: 0.5 + 0.4 * Math.cos((beats * Math.PI) / 4),
       keys: keysOf(blows.last?.[2] ?? 62),
       lids: solo ? 0.92 : 0.6,
+      beat,
+      rest: resting(t),
     },
     delta: guitar(STEEL, 62),
-    afro: guitar(ELECTRIC, 62),
+    afro: { ...guitar(ELECTRIC, 62), swing: throwing(ELECTRIC, t) },
   };
 }

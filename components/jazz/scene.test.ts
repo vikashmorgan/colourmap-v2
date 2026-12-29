@@ -33,7 +33,6 @@ vi.mock('./skins', async (importOriginal) => ({
 vi.setConfig({ testTimeout: 60_000 });
 
 import * as THREE from 'three';
-import { TUNE } from '@/lib/art/cellar-band';
 import { COMES_IN, closedAt, ROOM, SIZE, STAGE, STAIR, vaultAt } from '@/lib/art/jazz-cellar';
 import { CellarScene, type CellarStatus } from './scene';
 
@@ -162,7 +161,6 @@ describe('the scene in the jazz cellar', () => {
     s.heard = () => null;
     s.frame(1 / 30);
     expect(s.tuneAt()).toBeCloseTo(12.5 + 1 / 30);
-    expect(s.tuneAt()).toBeLessThan(TUNE.loop);
   });
 
   it('offers the way up at the foot of the stair, and lets you roll', () => {

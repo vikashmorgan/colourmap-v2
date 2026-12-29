@@ -238,7 +238,7 @@ export class CellarScene {
     }
     this.clock += dt;
     // The sound leads; without it they keep their own time.
-    this.tune = this.heard() ?? (this.tune + dt) % TUNE.loop;
+    this.tune = this.heard() ?? this.tune + dt;
     if (this.drawn) {
       if (this.listens !== null) this.listens += dt;
       else stepWalker(this.walker, this.pad, this.map, dt);
