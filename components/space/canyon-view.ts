@@ -22,8 +22,10 @@ import {
 import { CANYON_PLAY, galeAt } from '@/lib/art/space-canyon-sights';
 import { type Racer, type Rally, yourRacer } from '@/lib/art/space-rally';
 import type { FireSound } from '@/lib/art/space-rally-fire';
+import { type CableView, cableView } from './canyon-cable';
 import { capsulesView } from './canyon-capsules';
 import { CanyonCast } from './canyon-cast';
+import { communeView } from './canyon-commune';
 import { type CrowdView, crowdView, TALL, watchers } from './canyon-crowd';
 import { type DeepView, deepView } from './canyon-deep';
 import { type DustView, dustView } from './canyon-dust';
@@ -96,6 +98,7 @@ export class CanyonView {
   private crowd: CrowdView | null = null;
   private pipes: PipesView | null = null;
   private rows: ReturnType<typeof rowsView> | null = null;
+  private cable: CableView | null = null;
   private cast: CanyonCast | null = null;
   /** The little robots who play on the way. */
   band: RoadBand | null = null;
@@ -166,6 +169,11 @@ export class CanyonView {
     lot(glassView);
     lot(linesView);
     lot(townView);
+    lot(communeView);
+    lot(() => {
+      this.cable = cableView();
+      return this.cable.group;
+    });
     lot(startView);
     lot(exitView);
     lot(passageView);
@@ -262,6 +270,7 @@ export class CanyonView {
       this.dust.update(you);
     }
     this.blow(you, canyon, s, dt);
+    this.cable?.update(dt, you ? place : null);
     this.walkers?.update(dt, you?.pos ?? null);
     this.crowd?.update(camera);
     this.miners?.update(t, dt, you ? place : null, s);
