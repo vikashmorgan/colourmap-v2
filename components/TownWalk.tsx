@@ -166,7 +166,7 @@ export default function TownWalk({
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [side, fromTrail, fromCellar]);
+  }, [side, fromTrail, fromCellar, sitDown]);
 
   // The thumb stick: put a thumb down anywhere low on the left and roll it.
   const stickRef = useRef<Hold | null>(null);
