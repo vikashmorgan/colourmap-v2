@@ -11,22 +11,29 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { picture } from '@/components/robot-builder/Drawing';
 import { Box, Choices, MixPot, Pot, Workshop } from '@/components/robot-builder/Workshop';
 import {
+  BIKE_CORES,
   BIKE_FINISHES,
+  BIKE_FORKS,
   BIKE_LAMPS,
   BIKE_LIGHTS,
   BIKE_NOSES,
+  BIKE_PIPES,
+  BIKE_PROWS,
+  BIKE_REARS,
+  BIKE_TAILS,
   BIKE_TANKS,
   BIKES,
   type BikeCoat,
   type BikeFeel,
   type BikeId,
-  type BikeKind,
   bikeOf,
+  hasForks,
+  hasProw,
+  isRoadBike,
   keepBike,
   keepCoat,
   loadCoat,
   OWN_COAT,
-  swaps,
 } from '@/lib/art/bikes';
 import { PAINTS, PLACES, type RobotBuild } from '@/lib/art/robot-build';
 import { loadRobot, meetRobot } from '@/lib/my-robot';
@@ -74,7 +81,6 @@ const CSS = `
   .garage-fitting h2 { font-size: 24px }
   .garage-fitting p { font-size: 16px }
   .garage-tools { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px 8px; background: #1a120d }
-  .garage-note { margin: 0; padding: 12px 16px; font-size: 14px; line-height: 1.5 }
   @media (max-width: 760px) {
     .rb-panel { height: 58%; max-height: none }
     .garage { bottom: calc(8px + env(safe-area-inset-bottom)); width: calc(100% - 16px); padding: 12px }
@@ -132,17 +138,6 @@ const list = <Id extends string>(
   </Choices>
 );
 
-/** The bikes on their shelves; `The` is left off, so the names are big enough to read. */
-const bikes = (some: readonly BikeKind[], now: BikeId, pick: (id: BikeId) => void) => (
-  <Choices>
-    {some.map((b) => (
-      <Box key={b.id} pic={shelf(b.id)} on={b.id === now} onPick={() => pick(b.id)}>
-        {b.name.replace('The ', '')}
-      </Box>
-    ))}
-  </Choices>
-);
-
 /** The bike before or after this one. */
 function Step({ to, onStep }: { to: 'Previous' | 'Next'; onStep: () => void }) {
   return (
@@ -161,6 +156,21 @@ function Step({ to, onStep }: { to: 'Previous' | 'Next'; onStep: () => void }) {
     </button>
   );
 }
+
+/** How it turns to show each part you swap (radians; 0 looks at you). */
+const SEEN: Record<string, number> = {
+  'Rear reactor': 2.75,
+  'Reactor light': 2.95,
+  Exhausts: 2.05,
+  'Front rocket': 0.85,
+  Nose: 0.45,
+  'Front bars': 1.35,
+  Tank: 1.2,
+  Tail: 2.3,
+};
+
+/** How a bike stands when you choose it. */
+const FRONT = 0.42;
 
 const one = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
@@ -202,6 +212,11 @@ export default function BikeGarage({
     show({ coat: all });
   };
 
+  /** Puts the machine away, and turns the bike to the front again. */
+  const done = () => {
+    setFitting(false);
+    scene.current?.face(FRONT);
+  };
   const mount = (id: BikeId) => show({ bike: id, coat: loadCoat(id) });
   const at = BIKES.findIndex((b) => b.id === bike);
   const step = (by: number) => mount(BIKES[(at + by + BIKES.length) % BIKES.length].id);
@@ -254,7 +269,6 @@ export default function BikeGarage({
       />
     </Choices>
   );
-  const can = swaps(bike);
   const parts = {
     paint: [
       { name: 'Colour 1', choices: pots('main') },
@@ -265,39 +279,47 @@ export default function BikeGarage({
       },
     ],
     parts: [
-      ...(can.nose
+      {
+        name: 'Rear reactor',
+        choices: list(BIKE_REARS, coat.rear, (rear) => paint({ rear }), 'rear'),
+      },
+      {
+        name: 'Reactor light',
+        choices: list(BIKE_CORES, coat.core, (core) => paint({ core }), 'core'),
+      },
+      {
+        name: 'Exhausts',
+        choices: list(BIKE_PIPES, coat.pipes, (pipes) => paint({ pipes }), 'pipes'),
+      },
+      hasProw(bike)
+        ? {
+            name: 'Nose',
+            choices: list(BIKE_PROWS, coat.prow, (prow) => paint({ prow }), 'nose'),
+          }
+        : {
+            name: 'Front rocket',
+            choices: list(BIKE_NOSES, coat.nose, (nose) => paint({ nose }), 'rocket'),
+          },
+      ...(hasForks(bike)
         ? [
             {
-              name: 'Front rocket',
-              choices: list(BIKE_NOSES, coat.nose, (nose) => paint({ nose }), 'rocket'),
+              name: 'Front bars',
+              choices: list(BIKE_FORKS, coat.fork, (fork) => paint({ fork }), 'fork'),
             },
           ]
         : []),
-      ...(can.tank
+      ...(isRoadBike(bike)
         ? [
             {
               name: 'Tank',
               choices: list(BIKE_TANKS, coat.tank, (tank) => paint({ tank }), 'tank'),
             },
+            {
+              name: 'Tail',
+              choices: list(BIKE_TAILS, coat.tail, (tail) => paint({ tail }), 'tail'),
+            },
           ]
         : []),
-      ...(can.nose
-        ? []
-        : [
-            {
-              name: 'Bikes with parts',
-              choices: (
-                <>
-                  <p className="garage-note">{name} has no parts to swap yet. These bikes do:</p>
-                  {bikes(
-                    BIKES.filter((b) => swaps(b.id).nose),
-                    bike,
-                    mount,
-                  )}
-                </>
-              ),
-            },
-          ]),
     ],
     lights: [
       { name: 'Colour', choices: list(BIKE_LIGHTS, coat.light, (light) => paint({ light })) },
@@ -324,6 +346,10 @@ export default function BikeGarage({
       },
     ],
   }[area];
+  const shown = (parts.find((p) => p.name === part) ?? parts[0]).name;
+  useEffect(() => {
+    if (fitting && SEEN[shown] !== undefined) scene.current?.face(SEEN[shown]);
+  }, [fitting, shown]);
 
   return (
     <Workshop
@@ -335,7 +361,7 @@ export default function BikeGarage({
       areas={AREAS}
       area={area}
       parts={parts}
-      part={(parts.find((p) => p.name === part) ?? parts[0]).name}
+      part={shown}
       onOpen={(id, name) => {
         setArea(id as Area);
         if (name) setPart(name);
@@ -343,7 +369,7 @@ export default function BikeGarage({
       open={open}
       actions={leave}
       note={
-        (area === 'paint' || area === 'lights' || (area === 'parts' && can.nose)) && (
+        area !== 'place' && (
           <div className="garage-tools">
             <button
               type="button"
@@ -357,6 +383,12 @@ export default function BikeGarage({
                   light: one(BIKE_LIGHTS).id,
                   tank: one(BIKE_TANKS).id,
                   nose: one(BIKE_NOSES).id,
+                  pipes: one(BIKE_PIPES).id,
+                  fork: one(BIKE_FORKS).id,
+                  prow: one(BIKE_PROWS).id,
+                  rear: one(BIKE_REARS).id,
+                  core: one(BIKE_CORES).id,
+                  tail: one(BIKE_TAILS).id,
                 })
               }
             >
@@ -384,7 +416,7 @@ export default function BikeGarage({
           {!fitting && <Step to="Next" onStep={() => step(1)} />}
         </div>
         {fitting ? (
-          <button type="button" className="garage-go" onClick={() => setFitting(false)}>
+          <button type="button" className="garage-go" onClick={done}>
             Done
           </button>
         ) : (
