@@ -30,8 +30,9 @@ import {
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** `straight` ones fall loose to the ankle and are turned up, over metal feet; `boots` blouse into the
- * bucket boots of rebel-robot.ts; `biker` ones are narrow and go into tall boots (biker-jackets.ts). */
-export type TrouserCut = 'straight' | 'boots' | 'biker';
+ * bucket boots of rebel-robot.ts; `biker` ones are narrow and go into tall boots (biker-jackets.ts);
+ * `flared` ones are narrow to the knee and wide over the foot (drive-groovy-clothes.md). */
+export type TrouserCut = 'straight' | 'boots' | 'biker' | 'flared';
 
 /** How wide each cut is round the leg (m) at each height under the waist. */
 const LINE: Record<TrouserCut, Point[]> = {
@@ -73,6 +74,22 @@ const LINE: Record<TrouserCut, Point[]> = {
     [0.092, -0.5],
     [0.09, -0.58],
     [0.084, -0.66],
+  ],
+  flared: [
+    [0.112, 0.052],
+    [0.112, -0.05],
+    [0.113, -0.13],
+    [0.114, -0.19],
+    [0.113, -0.225],
+    [0.107, -0.3],
+    [0.094, -0.42],
+    [0.087, -0.53],
+    [0.093, -0.64],
+    [0.112, -0.75],
+    [0.138, -0.86],
+    [0.158, -0.945],
+    [0.161, -0.962],
+    [0.154, -0.95],
   ],
 };
 
@@ -273,5 +290,8 @@ export const TROUSERS = {
   /** The two the bikers wear, each of its own stuff (biker-jackets.ts). */
   leather: plain('#131011', '#4d4440', '#040303'),
   jeans: { ...plain('#5b7a95', '#b3c2c9', '#2f465c'), folds: 0.55 },
+  /** Corduroy, for the flared ones (groovy.ts). */
+  tobacco: plain('#80502c', '#bd8a58', '#3d2212'),
+  plum: plain('#5a3540', '#97707a', '#291620'),
 } satisfies Record<string, Wear>;
 export type TrouserCloth = keyof typeof TROUSERS;

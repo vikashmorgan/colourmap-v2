@@ -141,7 +141,9 @@ All of it is listed in `lib/art/robot-build.ts`; a new part is one line there.
   ("Poncho can be improved cause it cuts robot"). Six biker jackets and gilets, in black leather or
   sun-bleached denim, keep their own colour; in place of a dye you choose the Dust Riders' sign for the
   back or none, and for the sleeves down to the hands or rolled up. With them go black leather trousers,
-  jeans, and tall black boots (`drive-biker-gangs.md`).
+  jeans, and tall black boots (`drive-biker-gangs.md`). Four calm shirts of the late sixties, a
+  fringed suede jacket and a sheepskin gilet keep their own colour too, with bell bottoms and corduroy to go
+  with them (`drive-groovy-clothes.md`).
 - **Paint**: a main and a second paint, from twelve pots or any colour mixed by hand; old chipped paint,
   bare metal or chrome; the metal parts; the lights.
 

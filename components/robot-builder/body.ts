@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { BikerKind } from '@/components/mothership/biker-jackets';
 import type { Dressed } from '@/components/mothership/cowboy';
+import type { GroovyKind } from '@/components/mothership/groovy';
 import { ARM, HIP_JOINT, LEG, SOLE } from '@/components/mothership/lantern-suit';
 import type { PonchoCloth } from '@/components/mothership/rebel-poncho';
 import { type Look, type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
@@ -27,6 +28,7 @@ import {
   isBiker,
   isCape,
   isDome,
+  isGroovy,
   isHat,
   isHelmet,
   isLamp,
@@ -126,6 +128,7 @@ export function choiceOf(b: RobotBuild): RobotChoice {
           rolled: b.cuffs === 'rolled',
         }
       : undefined,
+    groovy: isGroovy(b.coat) ? (b.coat.slice('groovy-'.length) as GroovyKind) : undefined,
     cloak: b.coat === 'poncho' ? { ...dye, holes: PONCHO_HOLES, whole: true } : undefined,
     noPack: b.back !== 'none',
     ...(b.cut === 'thin' ? { legs: 'thin' as const } : { cut: b.cut }),

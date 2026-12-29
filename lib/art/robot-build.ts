@@ -163,6 +163,12 @@ export const COATS = options([
   { id: 'biker-studded', name: 'Studded gilet' },
   { id: 'biker-denim', name: 'Denim jacket' },
   { id: 'biker-cutoff', name: 'Denim cut-off' },
+  { id: 'groovy-daisy', name: 'Daisy shirt' },
+  { id: 'groovy-swirl', name: 'Tie-dye shirt' },
+  { id: 'groovy-waves', name: 'Wave shirt' },
+  { id: 'groovy-vine', name: 'Stitched shirt' },
+  { id: 'groovy-suede', name: 'Fringed suede' },
+  { id: 'groovy-sheepskin', name: 'Sheepskin gilet' },
 ]);
 /** The Dust Riders' sign, on the back of a biker's jacket. */
 export const SIGNS = options([
@@ -186,6 +192,7 @@ export const TROUSER_CUTS = options([
   { id: 'straight', name: 'Loose' },
   { id: 'boots', name: 'In boots, knee pads' },
   { id: 'biker', name: 'Tall black boots' },
+  { id: 'flared', name: 'Bell bottoms' },
   { id: 'thin', name: 'Thin metal legs' },
 ]);
 export const PADS = options([
@@ -201,6 +208,8 @@ export const TROUSER_CLOTHS = options([
   { id: 'leader', name: 'Burgundy' },
   { id: 'leather', name: 'Black leather' },
   { id: 'jeans', name: 'Jeans' },
+  { id: 'tobacco', name: 'Tobacco corduroy' },
+  { id: 'plum', name: 'Plum corduroy' },
 ]);
 /** The cut of each: CAPES in components/robots/cape.ts. */
 export const CAPE_KINDS = options([
@@ -563,6 +572,20 @@ export const STARTS: { id: string; name: string; build: Omit<RobotBuild, 'place'
       trim: 'steel',
     },
   },
+  // A guest of the jazz bars (asked 2026-12-29).
+  {
+    id: 'groovy',
+    name: 'Groovy',
+    build: {
+      ...PLAIN,
+      build: 'classic',
+      arms: 'shield',
+      coat: 'groovy-suede',
+      cut: 'flared',
+      cloth: 'jeans',
+      bubble: 'drover',
+    },
+  },
 ];
 
 /** What is on top is a glass dome, in place of the top of the head. */
@@ -591,6 +614,10 @@ export const takesMouth = (b: Pick<RobotBuild, 'head' | 'size'>) =>
 type BikerCoat = Extract<RobotBuild['coat'], `biker-${string}`>;
 /** Leather or denim of its own colour, that takes no dye. */
 export const isBiker = (coat: RobotBuild['coat']): coat is BikerCoat => coat.startsWith('biker-');
+type GroovyCoat = Extract<RobotBuild['coat'], `groovy-${string}`>;
+/** What the guests of the jazz bars wear, in colours of its own too. */
+export const isGroovy = (coat: RobotBuild['coat']): coat is GroovyCoat =>
+  coat.startsWith('groovy-');
 /** Whether it has sleeves to roll up. */
 export const hasSleeves = (coat: BikerCoat) =>
   coat === 'biker-road' || coat === 'biker-racer' || coat === 'biker-denim';
