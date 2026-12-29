@@ -164,96 +164,113 @@ function miner(f: CampForge, k: number) {
   });
 }
 
-/** A stuffed bear on its stone, standing up with its paws out, a little moth-eaten: `k` times a man's
- * size. Asked 2026-12-29: "a few stuffed bears could be cool on the entry". */
+/** A stuffed bear on its stone, heavy and brown, standing up with its paws before it: `k` times a
+ * man's size. Asked 2026-12-29: "a few stuffed bears could be cool on the entry". */
 export function bear(f: CampForge, k: number, seed: number) {
   const c = chance(seed * 13);
-  const FUR = '#4a2d1a';
   const m = (x: number, y: number, z: number) => V(x * k, y * k, z * k);
-  f.box([1.9 * k, 0.7 * k, 1.9 * k], [0, 0, 0], 'burnt', { taper: 0.9, plate: 1.4 });
-  // A lump of him: an egg with its fur in short tufts, all of them hanging down.
-  const lump = (at: [number, number, number], [r, h]: [number, number], tufts: number, tilt = 0) =>
-    f.at(
-      at[0] * k,
-      at[1] * k,
-      at[2] * k,
-      new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), tilt),
-      () => {
-        const run = (y: number) => r * k * Math.sin(Math.PI * y) ** 0.62;
+  f.box([2.3 * k, 0.5 * k, 2.3 * k], [0, 0, 0], 'burnt', { taper: 0.94, plate: 1.4 });
+  const fur = new THREE.Vector3();
+  /** One round part of him between two places, `r` thick at each end, in short fur lying downward. */
+  const part = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, deep = 1) => {
+    const long = a.distanceTo(b);
+    const turn = new THREE.Quaternion().setFromUnitVectors(
+      V(0, 1, 0),
+      b.clone().sub(a).normalize(),
+    );
+    const [p, q] = [r0 * k, r1 * k];
+    const run: [number, number][] = [];
+    for (let i = 0; i <= 4; i++) {
+      const w = (i / 4) * HALF;
+      run.push([Math.max(0.01, Math.sin(w) * p), -Math.cos(w) * p * deep]);
+    }
+    for (let i = 0; i <= 4; i++) {
+      const w = (i / 4) * HALF;
+      run.push([Math.max(0.01, Math.cos(w) * q), long + Math.sin(w) * q * deep]);
+    }
+    f.at(a.x, a.y, a.z, turn, () => {
+      f.turned(run, [0, 0, 0], 'sand', { seg: 18, plate: 40 });
+      const low = V(0, -1, 0).applyQuaternion(turn.clone().invert());
+      const from = -p * deep;
+      const all = long + q * deep - from;
+      const n = Math.round((TAU * Math.max(p, q) * all) / (0.024 * k * k));
+      for (let i = 0; i < n; i++) {
+        // Evenly over him, never in rows.
+        const y = from + all * (0.04 + 0.92 * ((i + 0.5) / n));
+        const at = run.findIndex(([, h]) => h >= y);
+        const [r, h] = run[at];
+        const [r9, h9] = run[at - 1];
+        const thick = r9 + ((r - r9) * (y - h9)) / Math.max(0.001, h - h9);
+        const w = i * 2.39996;
+        const [cx, cz] = [Math.cos(w), Math.sin(w)];
+        fur
+          .set(cx * 0.13, 0, cz * 0.13)
+          .add(low)
+          .normalize();
+        f.at(
+          cx * thick * 0.985,
+          y,
+          cz * thick * 0.985,
+          new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), fur),
+          () =>
+            f.turned(
+              [
+                [0.062 * k, 0],
+                [0.003, (0.17 + 0.08 * c()) * k],
+              ],
+              [0, 0, 0],
+              'sand',
+              { seg: 3, plate: 40 },
+            ),
+        );
+      }
+    });
+  };
+  f.at(0, 0.5 * k, 0, 0, () => {
+    f.dyed('#5a3a24', () => {
+      // Short thick legs, a round belly, great shoulders, hardly a neck.
+      for (const z of [-0.46, 0.46]) {
+        part(m(-0.02, 0.3, z), m(0.02, 0.85, z * 0.95), 0.32, 0.46);
+        part(m(-0.32, 0.12, z), m(-0.05, 0.14, z), 0.17, 0.19);
+      }
+      part(m(-0.04, 1.15, 0), m(0.02, 1.85, 0), 0.84, 0.8);
+      part(m(0.04, 2.1, -0.36), m(0.04, 2.1, 0.36), 0.6, 0.6, 0.9);
+      part(m(-0.02, 2.4, 0), m(-0.12, 2.72, 0), 0.52, 0.45);
+      // Arms hanging heavy, the paws held out before the belly.
+      for (const z of [-1, 1]) {
+        part(m(0, 2.1, z * 0.82), m(-0.2, 1.5, z * 1.0), 0.34, 0.27);
+        part(m(-0.2, 1.5, z * 1.0), m(-0.86, 1.52, z * 0.72), 0.26, 0.2);
+      }
+      for (const z of [-0.31, 0.31]) part(m(-0.04, 3.07, z), m(-0.04, 3.11, z), 0.12, 0.12);
+    });
+    // A short broad snout, a dark nose, small eyes, claws.
+    f.dyed('#8a6647', () =>
+      f.at(-0.42 * k, 2.72 * k, 0, new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), 1.62), () =>
         f.turned(
-          Array.from({ length: 9 }, (_, i): [number, number] => [
-            Math.max(0.01, run(i / 8)),
-            (i / 8) * h * k,
-          ]),
+          [
+            [0.24 * k, 0],
+            [0.19 * k, 0.2 * k],
+            [0.13 * k, 0.36 * k],
+            [0.01, 0.41 * k],
+          ],
           [0, 0, 0],
           'sand',
-          { seg: 14 },
-        );
-        // Row over row, the upper hanging over the lower, as hair does.
-        const rows = Math.max(3, Math.round(Math.sqrt(tufts * 1.6)));
-        const down = new THREE.Vector3();
-        for (let j = 0; j < rows; j++) {
-          const u = 0.12 + (0.84 * j) / (rows - 1);
-          const q = run(u);
-          const n = Math.max(5, Math.round((TAU * q) / (0.17 * k)));
-          for (let i = 0; i < n; i++) {
-            const a = ((i + (j % 2) / 2 + 0.5 * c()) * TAU) / n;
-            const long = (0.24 + 0.14 * c()) * k;
-            down.set(Math.cos(a) * 0.3, -1, Math.sin(a) * 0.3).normalize();
-            const q4 = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), down);
-            f.at(Math.cos(a) * q * 0.95, u * h * k, Math.sin(a) * q * 0.95, q4, () =>
-              f.turned(
-                [
-                  [0.12 * k, 0],
-                  [0.09 * k, long * 0.5],
-                  [0.004, long],
-                ],
-                [0, 0, 0],
-                c() < 0.3 ? 'copper' : 'sand',
-                { seg: 3 },
-              ),
-            );
-          }
-        }
-      },
+          { seg: 16, plate: 40 },
+        ),
+      ),
     );
-  f.at(0, 0.7 * k, 0, 0, () => {
-    f.dyed(FUR, () => {
-      for (const z of [-0.42, 0.42]) {
-        lump([0, -0.05, z], [0.36, 1.25], 34);
-        f.box([0.75 * k, 0.2 * k, 0.4 * k], [-0.16 * k, 0, z * k], 'sand');
-      }
-      lump([0, 0.75, 0], [0.78, 1.75], 120, 0.06);
-      lump([-0.08, 1.5, 0], [0.62, 1.15], 70, 0.1);
-      // The arms, up and out toward whoever comes in.
-      for (const z of [-1, 1]) {
-        lump([-0.1, 1.62, z * 0.74], [0.27, 1.1], 36, 1.02);
-        lump([-0.92, 2.04, z * 0.74], [0.23, 0.4], 12, 0.4);
-      }
-      lump([-0.24, 2.4, 0], [0.47, 0.95], 50);
-      for (const z of [-0.3, 0.3]) lump([-0.2, 3.14, z], [0.15, 0.28], 5);
-    });
-    f.dyed('#7a5636', () => f.bar(m(-0.5, 2.86, 0), m(-0.98, 2.76, 0), 0.19 * k, 'sand', 9));
-    f.box([0.1 * k, 0.12 * k, 0.17 * k], [-1.0 * k, 2.79 * k, 0], 'iron');
-    // The open mouth, its teeth, glass eyes, claws.
-    f.box([0.36 * k, 0.06 * k, 0.24 * k], [-0.78 * k, 2.5 * k, 0], 'iron');
+    f.shaft([0.09 * k, 0.07 * k, 0.1 * k], [-0.79 * k, 2.74 * k, 0], 'iron', { seg: 10 });
+    f.box([0.24 * k, 0.03 * k, 0.2 * k], [-0.72 * k, 2.6 * k, 0], 'iron');
+    for (const z of [-0.18, 0.18])
+      f.shaft([0.045 * k, 0.045 * k, 0.08 * k], [-0.54 * k, 2.88 * k, z * k], 'iron', { seg: 8 });
     f.dyed('#d8c49a', () => {
-      for (const z of [-0.07, 0.07])
-        f.bar(m(-0.93, 2.66, z), m(-0.94, 2.54, z), 0.035 * k, 'copper', 4);
       for (const z of [-1, 1])
-        for (let i = -1; i <= 1; i++)
-          f.bar(
-            m(-1.2, 2.3, z * 0.74 + i * 0.1),
-            m(-1.38, 2.14, z * 0.74 + i * 0.1),
-            0.04 * k,
-            'copper',
-            4,
-          );
+        for (let i = -1.5; i <= 1.5; i++) {
+          const [paw, foot] = [z * 0.72 + i * 0.09, z * 0.46 + i * 0.09];
+          f.bar(m(-1.0, 1.54, paw), m(-1.2, 1.4, paw), 0.045 * k, 'copper', 4);
+          f.bar(m(-0.44, 0.12, foot), m(-0.62, 0.02, foot), 0.045 * k, 'copper', 4);
+        }
     });
-    for (const z of [-0.17, 0.17])
-      f.glowing('#ffb052', () =>
-        f.box([0.05 * k, 0.07 * k, 0.07 * k], [-0.72 * k, 3.0 * k, z * k], 'neon'),
-      );
   });
 }
 
@@ -361,7 +378,7 @@ export function headquarters(f: CampForge, seed: number) {
       });
     });
     f.at(-22.5, 0, 32, 0.25, () => miner(f, 2.5));
-    for (const k of [-1, 1]) f.at(-27.6, 0, k * 11.6, 0, () => bear(f, 1.9, 5 + k));
+    for (const k of [-1, 1]) f.at(-27.6, 0, k * 11.6, 0, () => bear(f, 1.75, 5 + k));
     for (const [x, z] of [
       [-29, -20],
       [-29, 20],

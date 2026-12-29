@@ -60,9 +60,11 @@ describe("the communists' ground", () => {
     const box = new THREE.Box3().setFromObject(
       f.finish(new THREE.Vector3(0, 1, 0), [], [], new THREE.MeshBasicMaterial()),
     );
-    expect(box.max.y).toBeGreaterThan(7);
+    expect(box.max.y).toBeGreaterThan(6.5);
     expect(box.max.y).toBeLessThan(9);
-    expect(-box.min.x).toBeGreaterThan(box.max.x * 1.2);
+    expect(-box.min.x).toBeGreaterThan(box.max.x);
+    // Heavy: more than half as wide as he is tall.
+    expect(box.max.z - box.min.z).toBeGreaterThan(box.max.y / 2);
   });
 
   it('turns the hollow of its dishes up and toward the way', () => {
