@@ -14,7 +14,7 @@ to the center". "Like Abandoned Mines vibes."
 
 ## Getting there
 
-- **The button.** Choose your ride (your ship or a hover bike), then through the tunnel to the grid.
+- **The button.** Choose your ride (your ship or a hover bike), then straight to the grid (`drive-waiting.md`, "Straight to Mars").
 - **The passage** is clear of sand from wall to wall, and at its end a ramp goes up to the canyon's
   floor, so that in free roam any ride goes in there too (`drive-free-roam.md`). In the fight over Mars, fly low (under 190 m) into the passage of the capsule wall.
 - **Leaving** sets you down over the canyon's rim, with sky all round, back in the fight.
@@ -47,10 +47,11 @@ moved with their bridges, so the two that span a long stretch are farther apart.
 
 ## How fast
 
-Asked 2026-12-28: "Racing is too fast in canyon race." Everybody, you and the rivals, goes a third slower
-there than in the Mars Rally: about 275 km/h, 425 at most with the flame. What a wall gives back and how
+Asked 2026-12-28: "Racing is too fast in canyon race." Everybody, you and the rivals, goes at 0.65 of
+what they can do there: about 275 km/h, 425 at most with the flame. What a wall gives back and how
 high the fires burn are measured by that pace too, and you fall more softly, so every jump and the gap
-after the mine still carry you as far as they should (`CANYON_PACE`). The Mars Rally is as it was.
+after the mine still carry you as far as they should (`CANYON_PACE`). The Mars Rally was made
+calmer after it, to 0.8 (`drive-space.md`, "The rally learns from the canyon").
 
 ## The race in the mine
 

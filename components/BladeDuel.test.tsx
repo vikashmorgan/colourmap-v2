@@ -19,6 +19,7 @@ class FakeScene {
   onEvents: (e: unknown[], ear: unknown) => void = () => {};
   onHum = () => {};
   onPrompt: (at: { x: number; y: number } | null) => void = () => {};
+  onFoe: (at: { x: number; y: number } | null) => void = () => {};
   constructor(
     _c: HTMLCanvasElement,
     readonly opts: { stage: number; you?: RobotBuild; place?: (r: unknown) => unknown },
@@ -75,6 +76,9 @@ const status = (o: Partial<DuelStatus> = {}): DuelStatus => ({
   stage: 0,
   rival: null,
   boss: null,
+  balance: 1,
+  theirs: null,
+  sand: null,
   prompt: null,
   lock: 0,
   hung: 0,
@@ -216,6 +220,61 @@ describe('the blade fight on screen', () => {
     expect((screen.getByRole('meter', { name: 'Your life' }) as HTMLMeterElement).value).toBe(0.4);
     expect((screen.getByRole('meter', { name: 'Eclipse' }) as HTMLMeterElement).value).toBe(0.7);
     expect(screen.getByRole('button', { name: 'Force, Weightless ready' })).toBeDefined();
+  });
+
+  it('shows balance: yours, a boss’s under its life, and anyone else’s over their head', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ balance: 0.6, theirs: 0.3 })));
+    const meter = (name: string) => screen.getByRole('meter', { name }) as HTMLMeterElement;
+    expect(meter('Your balance').value).toBe(0.6);
+    const over = screen.getByTestId('foe-balance');
+    act(() => s.onFoe({ x: 0.25, y: 0.4 }));
+    expect(over.style.left).toBe('25%');
+    act(() => s.onFoe(null));
+    expect(over.style.visibility).toBe('hidden');
+    act(() => s.onStatus(status({ rival: 1, boss: 'hask', theirs: 0.3 })));
+    expect(meter('Balance of Captain Hask').value).toBe(0.3);
+    expect(screen.queryByTestId('foe-balance')).toBeNull();
+  });
+
+  it('has the two sand powers where there is sand, and says how much you hold', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status()));
+    expect(screen.queryByRole('button', { name: /handfuls/ })).toBeNull();
+    act(() => s.onStatus(status({ sand: 2 })));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Pulse, 2 of 3 handfuls' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Sand, 2 of 3 handfuls' }));
+    expect(s.pressed).toEqual(['pulse', 'sand']);
+    expect([keyOf('q'), keyOf('R')]).toEqual(['pulse', 'sand']);
+  });
+
+  it('closes a ring round the call as the blow comes nearer', async () => {
+    const s = await mount();
+    const ring = (left: number) => {
+      act(() => s.onStatus(status({ prompt: { kind: 'guard', foe: 1, left } })));
+      return Number(/scale\((.+)\)/.exec(screen.getByTestId('closing').style.transform)?.[1]);
+    };
+    expect(ring(0.5)).toBeGreaterThan(ring(0.2));
+    expect(ring(0)).toBe(1);
+    act(() => s.onStatus(status({ prompt: { kind: 'finish', foe: 1 } })));
+    expect(screen.queryByTestId('closing')).toBeNull();
+  });
+
+  it('writes the name of a combo as it goes off, then takes it away', async () => {
+    const s = await mount();
+    vi.useFakeTimers();
+    act(() => s.onEvents([{ type: 'combo', combo: 'moonrise' }], { pos: [0, 0], view: 0 }));
+    expect(screen.getByTestId('combo').textContent).toContain('Moonrise');
+    act(() => vi.advanceTimersByTime(1600));
+    expect(screen.queryByTestId('combo')).toBeNull();
+  });
+
+  it('opens the combos to learn and goes back to the fight', async () => {
+    await mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Combos' }));
+    expect(screen.getByRole('dialog', { name: 'Combos' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the fight' }));
+    expect(screen.queryByRole('dialog', { name: 'Combos' })).toBeNull();
   });
 
   it('names who comes, then takes the name away', async () => {

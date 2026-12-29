@@ -3,7 +3,8 @@
 /**
  * The garage: choose your hover bike and its paint (docs/specs/drive-bike.md, "The garage"). Asked
  * 2026-12-27: "a cool dynamic menu, just like a robot creator for the bike selector, where we can choose
- * the color". It is the robot builder's own menu, with a bike on the plate.
+ * the color". One big bike at a time (2026-12-28: "One bike at a time large view"); its paint and parts
+ * are in the robot builder's own menu, which you take out for it.
  */
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -32,7 +33,6 @@ import { loadRobot, meetRobot } from '@/lib/my-robot';
 import type { GarageScene } from './garage-scene';
 
 const AREAS = [
-  { id: 'bike', name: 'Bikes', lamp: '#e3b45a' },
   { id: 'paint', name: 'Paint', lamp: 'var(--paint)' },
   { id: 'parts', name: 'Parts', lamp: '#c8743a' },
   { id: 'lights', name: 'Lights', lamp: '#ff8a3a' },
@@ -54,34 +54,56 @@ const share = (of: (f: BikeFeel) => number, f: BikeFeel) =>
 const CSS = `
   .rb-area { flex: 1 1 0; width: auto; min-width: 0 }
   .rb-box > span { font-size: 14px }
-  .rb-box { scroll-margin: 16px 0 }
   .rb-choices { box-sizing: border-box; padding-bottom: 16px }
-  .garage { position: absolute; left: 16px; right: 440px; bottom: 16px; z-index: 1; box-sizing: border-box; display: grid; grid-template-columns: 1fr minmax(104px, 28%); gap: 12px; padding: 12px; border: 1px solid rgba(245,236,220,.35); border-radius: 16px; background: rgba(28,18,12,.82) }
-  .garage p { margin: 0 }
-  .garage-pick { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 4px; text-align: center }
-  .garage h2 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; white-space: nowrap }
-  .garage-best { font-size: 16px; line-height: 1.2; color: #ffc27a }
+  .garage { position: absolute; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 1; box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(560px, calc(100% - 32px)); margin: 0 auto; padding: 16px; border: 1px solid rgba(245,236,220,.35); border-radius: 16px; background: rgba(28,18,12,.82) }
+  .garage-name { grid-column: 1 / -1; text-align: center }
+  .garage h2 { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.2; white-space: nowrap }
+  .garage p { margin: 0; font-size: 20px; line-height: 1.2; color: #ffc27a }
   .garage dl { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0; font-size: 14px; line-height: 1.2; text-align: center }
   .garage dl > div { display: grid; gap: 4px }
   .garage dd { margin: 0; height: 8px; border-radius: 4px; background: rgba(245,236,220,.2) }
   .garage dd i { display: block; height: 100%; border-radius: 4px; background: #f2ac3a; transition: width .5s cubic-bezier(.2,.8,.2,1) }
-  .garage button { min-height: 48px; padding: 0; border: 1px solid rgba(245,236,220,.35); border-radius: 8px; background: #35291f; color: #F5ECDC; font: inherit; cursor: pointer }
-  .garage button svg { display: block; margin: 0 auto }
-  .garage .garage-go { min-height: 56px; border-color: #150e09; background: #f2ac3a; color: #3d1e0d; font-size: 24px; font-weight: 700; line-height: 1.2; box-shadow: 0 4px 0 #150e09 }
+  .garage button { min-height: 56px; padding: 0; border: 1px solid rgba(245,236,220,.35); border-radius: 8px; background: #35291f; color: #F5ECDC; font: inherit; font-size: 16px; cursor: pointer }
+  .garage .garage-go { border-color: #150e09; background: #f2ac3a; color: #3d1e0d; font-size: 24px; font-weight: 700; line-height: 1.2; box-shadow: 0 4px 0 #150e09 }
   .garage button:active { transform: translateY(2px); box-shadow: none }
+  .garage .garage-step { position: fixed; top: 40%; z-index: 1; display: grid; place-items: center; width: 72px; height: 96px; border-radius: 16px; background: rgba(28,18,12,.82) }
+  .garage-previous { left: 16px }
+  .garage-next { right: 16px }
+  .garage-fitting { right: 424px; width: auto; margin: 0 16px; grid-template-columns: 1fr 160px; align-items: center }
+  .garage-fitting .garage-name { grid-column: auto; text-align: left }
+  .garage-fitting h2 { font-size: 24px }
+  .garage-fitting p { font-size: 16px }
   .garage-tools { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px 8px; background: #1a120d }
   .garage-note { margin: 0; padding: 12px 16px; font-size: 14px; line-height: 1.5 }
   @media (max-width: 760px) {
     .rb-panel { height: 58%; max-height: none }
-    .garage { left: 8px; right: 8px; bottom: calc(max(340px, 58%) + 4px); grid-template-columns: 1fr 104px; gap: 8px; padding: 8px }
-    .garage h2 { font-size: 20px }
-    .garage-best { font-size: 14px }
-    .garage dl { font-size: 13px }
+    .garage { bottom: calc(8px + env(safe-area-inset-bottom)); width: calc(100% - 16px); padding: 12px }
+    .garage dl { gap: 4px; font-size: 13px }
+    .garage:not(.garage-fitting) .garage-name { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center }
+    .garage .garage-step { position: static; width: 64px; height: 64px; background: #35291f }
+    .garage h2 { font-size: 24px }
+    .garage p { font-size: 16px }
+    .garage-fitting { right: 0; bottom: calc(max(340px, 58%) + 4px); width: auto; margin: 0 8px; padding: 8px; grid-template-columns: 1fr 104px }
+    .garage-fitting h2 { font-size: 20px }
+    .garage-fitting p { font-size: 14px }
   }
-  @media (max-width: 380px) { .garage { grid-template-columns: 1fr 88px } .garage-pick { grid-template-columns: 44px 1fr 44px } .garage h2 { font-size: 18px } .rb-box > span { font-size: 13px } }
-  @media (max-height: 700px) { .garage dl { display: none } }
+  @media (max-width: 380px) { .rb-box > span { font-size: 13px } }
   @media (max-height: 700px) { .garage-tools { position: static } }
-  @media (min-width: 761px) and (max-width: 960px) { .garage { padding: 8px; gap: 8px } .garage h2 { font-size: 18px } .garage-best { font-size: 14px } }
+  @media (min-width: 961px) {
+    .garage:not(.garage-fitting) { width: min(1120px, calc(100% - 32px)); grid-template-columns: auto 1fr 168px 200px; gap: 24px; align-items: center }
+    .garage:not(.garage-fitting) .garage-name, .garage dl { grid-column: auto }
+    .garage h2 { font-size: 24px }
+    .garage p { font-size: 16px }
+    .garage-name { min-width: 192px }
+  }
+  @media (max-height: 520px) {
+    .garage dl { display: none }
+    .garage { bottom: 8px; padding: 8px }
+    .garage:not(.garage-fitting) { width: min(640px, calc(100% - 32px)); grid-template-columns: 1fr 1fr 1fr; align-items: center }
+    .garage:not(.garage-fitting) .garage-name { grid-column: auto }
+    .garage h2 { font-size: 20px }
+    .garage p { font-size: 14px }
+  }
   @media (prefers-reduced-motion: reduce) { .garage dd i { transition: none } }
 `;
 
@@ -124,8 +146,13 @@ const bikes = (some: readonly BikeKind[], now: BikeId, pick: (id: BikeId) => voi
 /** The bike before or after this one. */
 function Step({ to, onStep }: { to: 'Previous' | 'Next'; onStep: () => void }) {
   return (
-    <button type="button" aria-label={`${to} bike`} onClick={onStep}>
-      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20">
+    <button
+      type="button"
+      className={`garage-step garage-${to.toLowerCase()}`}
+      aria-label={`${to} bike`}
+      onClick={onStep}
+    >
+      <svg aria-hidden="true" width="32" height="32" viewBox="0 0 20 20">
         <path
           d={to === 'Next' ? 'M5 2 L17 10 L5 18 Z' : 'M15 2 L3 10 L15 18 Z'}
           fill="currentColor"
@@ -154,7 +181,9 @@ export default function BikeGarage({
   const [bike, setBike] = useState(first);
   const [coat, setCoat] = useState<BikeCoat>(() => loadCoat(first));
   const [place, setPlace] = useState<RobotBuild['place']>('mars');
-  const [area, setArea] = useState<Area>('bike');
+  const [area, setArea] = useState<Area>('paint');
+  /** At work on its paint and parts, rather than choosing it. */
+  const [fitting, setFitting] = useState(false);
   const [part, setPart] = useState('Colour 1');
   const scene = useRef<GarageScene | null>(null);
   const now = useRef({ bike, coat, place });
@@ -177,14 +206,6 @@ export default function BikeGarage({
   const at = BIKES.findIndex((b) => b.id === bike);
   const step = (by: number) => mount(BIKES[(at + by + BIKES.length) % BIKES.length].id);
 
-  // The one on the plate is always in sight on its shelf.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: when another bike is chosen.
-  useEffect(() => {
-    document
-      .querySelector('#rb-tray [aria-pressed="true"]')
-      ?.scrollIntoView?.({ block: 'nearest' });
-  }, [bike]);
-
   // three.js is loaded only here, in the browser.
   const open = useCallback(async () => {
     const [{ GarageScene }] = await Promise.all([import('./garage-scene'), meetRobot()]);
@@ -194,11 +215,19 @@ export default function BikeGarage({
     };
   }, []);
 
-  // While you choose, no key reaches the game behind. React has heard it by then.
+  // While you choose, no key reaches the game behind. React has heard it by then: the arrow keys turn the
+  // bike when you are on it, and else bring the one before or after.
+  const flick = useRef(step);
+  flick.current = fitting ? () => {} : step;
   useEffect(() => {
-    const stop = (e: KeyboardEvent) => e.stopPropagation();
-    document.addEventListener('keydown', stop);
-    return () => document.removeEventListener('keydown', stop);
+    const key = (e: KeyboardEvent) => {
+      e.stopPropagation();
+      if (e.defaultPrevented) return;
+      if (e.key === 'ArrowLeft') flick.current(-1);
+      if (e.key === 'ArrowRight') flick.current(1);
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
   }, []);
 
   const { name, best, line, feel } = bikeOf(bike);
@@ -227,12 +256,6 @@ export default function BikeGarage({
   );
   const can = swaps(bike);
   const parts = {
-    bike: [
-      {
-        name: 'All nine',
-        choices: bikes(BIKES, bike, mount),
-      },
-    ],
     paint: [
       { name: 'Colour 1', choices: pots('main') },
       { name: 'Colour 2', choices: pots('second') },
@@ -304,7 +327,8 @@ export default function BikeGarage({
 
   return (
     <Workshop
-      title="Choose your bike"
+      title={fitting ? 'Paint and parts' : 'Choose your bike'}
+      away={!fitting}
       label={`${name}, your robot on it. ${line} Drag to turn it.`}
       loading="Rolling out your bike"
       paint={coat.main ?? own}
@@ -346,35 +370,50 @@ export default function BikeGarage({
       }
     >
       <style>{CSS}</style>
-      <section className="garage" aria-label={name} data-over="foot">
-        <div className="garage-pick">
-          <Step to="Previous" onStep={() => step(-1)} />
+      <section
+        className={fitting ? 'garage garage-fitting' : 'garage'}
+        aria-label={name}
+        data-over="foot"
+      >
+        <div className="garage-name">
+          {!fitting && <Step to="Previous" onStep={() => step(-1)} />}
           <div aria-live="polite">
             <h2>{name}</h2>
-            <p className="garage-best">{best}</p>
+            <p>{best}</p>
           </div>
-          <Step to="Next" onStep={() => step(1)} />
+          {!fitting && <Step to="Next" onStep={() => step(1)} />}
         </div>
-        <button
-          type="button"
-          className="garage-go"
-          onClick={() => {
-            keepBike(bike);
-            onGo(bike);
-          }}
-        >
-          {go}
-        </button>
-        <dl>
-          {GAUGES.map((g) => (
-            <div key={g.name}>
-              <dt>{g.name}</dt>
-              <dd role="img" aria-label={`${share(g.of, feel)} of 100`}>
-                <i style={{ width: `${share(g.of, feel)}%` }} />
-              </dd>
-            </div>
-          ))}
-        </dl>
+        {fitting ? (
+          <button type="button" className="garage-go" onClick={() => setFitting(false)}>
+            Done
+          </button>
+        ) : (
+          <>
+            <dl>
+              {GAUGES.map((g) => (
+                <div key={g.name}>
+                  <dt>{g.name}</dt>
+                  <dd role="img" aria-label={`${share(g.of, feel)} of 100`}>
+                    <i style={{ width: `${share(g.of, feel)}%` }} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <button type="button" className="garage-fit" onClick={() => setFitting(true)}>
+              Paint and parts
+            </button>
+            <button
+              type="button"
+              className="garage-go"
+              onClick={() => {
+                keepBike(bike);
+                onGo(bike);
+              }}
+            >
+              {go}
+            </button>
+          </>
+        )}
       </section>
     </Workshop>
   );

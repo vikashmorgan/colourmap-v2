@@ -27,7 +27,9 @@ export type BladeSound =
   | 'clock'
   | 'dark'
   | 'blaze'
-  | 'storm';
+  | 'storm'
+  | 'danger'
+  | 'great';
 
 /** What each place's power sounds like; the recording runs from the call, its warning included. */
 export const CALLS: Record<string, BladeSound> = {
@@ -59,7 +61,22 @@ export function sideOf(ear: { pos: Vec2; view: number }, at: Vec2): number {
 }
 
 /** The great swings sound deeper. */
-const LONG = new Set<MoveId>(['whirl', 'comet', 'spin', 'reap', 'throw', 'hammer', 'scythe']);
+const LONG = new Set<MoveId>([
+  'whirl',
+  'comet',
+  'spin',
+  'reap',
+  'throw',
+  'hammer',
+  'scythe',
+  'moonfall',
+  'cyclone',
+  'quiet',
+]);
+
+/** Up the five-note scale, one step for each blow turned back in a row. */
+const STEPS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2];
+const climb = (streak: number) => STEPS[Math.max(0, Math.min(STEPS.length, streak) - 1)];
 
 export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeCue | null {
   const own = (kind: BladeSound, gain: number, pitch = 1): BladeCue => ({
@@ -76,7 +93,11 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
     }
     case 'clash':
       if (e.air) return { ...own('parry', 1, 0.7), pan: sideOf(ear, e.pos) };
-      return { ...own(e.parry ? 'parry' : 'clash', e.parry ? 0.9 : 0.75), pan: sideOf(ear, e.pos) };
+      // Blows turned back one after the other climb, a step of the scale each.
+      return {
+        ...own(e.parry ? 'parry' : 'clash', e.parry ? 0.9 : 0.75, climb(e.streak ?? 1)),
+        pan: sideOf(ear, e.pos),
+      };
     case 'hit':
       return {
         ...own('hit', e.heavy ? 0.9 : 0.6, e.heavy ? 0.85 : 1.05),
@@ -118,6 +139,19 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
       return { ...own('slam', 0.4, 1.5), pan: sideOf(ear, e.pos) };
     case 'power':
       return own(CALLS[e.name] ?? 'wake', 1);
+    // Only what no guard holds has this sound: you know it without looking.
+    case 'tell':
+      return e.red ? own('danger', 0.85) : null;
+    case 'dodge':
+      return e.red ? own('swing', 0.6, 0.6) : null;
+    case 'combo':
+      return own('great', 0.9);
+    case 'early':
+      return own('swing', 0.55, 0.9 + e.n * 0.12);
+    case 'pulse':
+      return own('slam', 1, 0.8);
+    case 'sand':
+      return own('push', 0.7, 1.5);
     default:
       return null;
   }

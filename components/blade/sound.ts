@@ -30,6 +30,8 @@ export const BLADE_TAKES: Record<BladeSound, string[]> = {
   dark: ['dark'],
   blaze: ['blaze'],
   storm: ['storm'],
+  danger: ['danger'],
+  great: ['great'],
 };
 /** These run beside something seen: never stretched. */
 const TIMED = new Set<BladeSound>([
@@ -42,6 +44,7 @@ const TIMED = new Set<BladeSound>([
   'dark',
   'blaze',
   'storm',
+  'danger',
 ]);
 const HUM = 'hum';
 const HUM_FROM = 0.5;

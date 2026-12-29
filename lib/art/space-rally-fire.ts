@@ -20,6 +20,7 @@ import {
   rallyFloor,
   WAY_HALF,
 } from './space-rally-land';
+import { RALLY_PACE } from './space-rally-ship';
 
 export interface Mouth {
   x: number;
@@ -37,24 +38,33 @@ export interface Mouth {
 export const AVENUES = [0, 1, 3, 5, 7, 9];
 /** How far before its gate each pair stands (m), the last one nearest. */
 export const PAIRS = [240, 200, 160, 120, 80, 40];
+/** Before these gates the pairs stand close together, and smaller, and go off in a quick beat (asked
+ * 2026-12-28 for the canyon, and then for here: "one after the other, tack, tack, tack"). */
+export const BEATS = [0, 5, 9];
+export const ROW = { pairs: 10, every: 24, high: 0.62 };
 /** Metres from the middle of the track: past the lamps, before the pipeline. */
 export const MOUTH_OFF = WAY_HALF + 9;
 
 const round = (s: number) => ((s % COURSE_LENGTH) + COURSE_LENGTH) % COURSE_LENGTH;
 
 /** Every mouth, in the order you pass them, out of the lake and the magma. */
-export const MOUTHS: Mouth[] = AVENUES.flatMap((k) =>
-  PAIRS.flatMap((back) =>
+export const MOUTHS: Mouth[] = AVENUES.flatMap((k) => {
+  const row = BEATS.includes(k);
+  const pairs = row
+    ? Array.from({ length: ROW.pairs }, (_, i) => (ROW.pairs - i) * ROW.every)
+    : PAIRS;
+  return pairs.flatMap((back) =>
     ([-1, 1] as const).flatMap((side): Mouth[] => {
       const s = round(GATES[k].s - back);
       const c = courseAt(s);
       const x = c.x + Math.cos(c.yaw) * side * MOUTH_OFF;
       const z = c.z - Math.sin(c.yaw) * side * MOUTH_OFF;
       if (hotAt(s, side * MOUTH_OFF) < 6 || lakeAt(x, z) > 0) return [];
-      return [{ x, y: rallyFloor(x, z), z, yaw: c.yaw, s, side }];
+      const at: Mouth = { x, y: rallyFloor(x, z), z, yaw: c.yaw, s, side };
+      return [row ? { ...at, row: ROW.high } : at];
     }),
-  ),
-);
+  );
+});
 
 /** Slower than `from` a mouth only coughs; at `full` metres a second it blasts its highest. */
 export const HEAT = { from: 60, full: 160 };
@@ -105,6 +115,7 @@ export const RALLY_FIRES: FireCourse = {
   length: COURSE_LENGTH,
   half: WAY_HALF,
   on: onCourse,
+  pace: RALLY_PACE,
   gates: GATES,
 };
 

@@ -19,6 +19,7 @@ import {
   newFires,
 } from '@/lib/art/space-rally-fire';
 import { GATES, gateFeet } from '@/lib/art/space-rally-land';
+import { RALLY_PACE } from '@/lib/art/space-rally-ship';
 import { copperSkin, Forge } from './copper';
 import { AIR, AIR_GLSL } from './mars-air';
 import { chance } from './mars-land';
@@ -479,7 +480,7 @@ export function fireView(phone = false): FireView {
       }
 
       const you = rally && on ? yourRacer(rally) : null;
-      const hot = you ? smooth(PEEL.from, PEEL.full, you.speed) : 0;
+      const hot = you ? smooth(PEEL.from, PEEL.full, you.speed / RALLY_PACE) : 0;
       heat += (hot - heat) * Math.min(1, dt * 3);
       nose.visible = past.visible = !!you && heat > 0.02;
       if (you && nose.visible) {

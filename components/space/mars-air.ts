@@ -41,6 +41,8 @@ export const AIR = {
    * day's wind), so nothing jumps while it rises. */
   uGale: { value: 0 },
   uBlown: { value: 0 },
+  /** 1 while you race the Mars Rally: a little dust hangs over its plain, and uGale blows there too. */
+  uRally: { value: 0 },
   /** 1 while the mine's dark passage can be seen: it lets no light through but yours. */
   uBlack: { value: 0 },
   /** Your lamp in there: where it is and how strongly it burns, and which way it shines. */
@@ -150,7 +152,7 @@ const BLACK_GLSL = `
 /** Colours here are the screen's own (after tone mapping), so sky and haze always meet. */
 export const AIR_GLSL = `
   uniform vec3 uSun; uniform float uStorm; uniform float uAirT; uniform float uFront;
-  uniform float uNight; uniform float uSunset; uniform float uGreen; uniform float uMoon; uniform float uDusk; uniform float uGloom; uniform float uLate; uniform float uCanyon; uniform float uMine; uniform float uGale; uniform float uBlown; uniform float uBlack; uniform vec4 uLamp; uniform vec3 uLampTo;
+  uniform float uNight; uniform float uSunset; uniform float uGreen; uniform float uMoon; uniform float uDusk; uniform float uGloom; uniform float uLate; uniform float uCanyon; uniform float uMine; uniform float uGale; uniform float uRally; uniform float uBlown; uniform float uBlack; uniform vec4 uLamp; uniform vec3 uLampTo;
   ${BLACK_GLSL}
   // A colour painted for the day, as this hour leaves it. Lamps and fire do not need it.
   vec3 marsLit(vec3 c){ return c * mix(mix(vec3(1.0), ${glsl(DIM.night)}, uNight), ${glsl(DIM.dusk)}, uSunset) * mix(vec3(1.0), ${glsl(DIM.green)}, uGreen); }
@@ -211,6 +213,8 @@ export const AIR_GLSL = `
       // At night only a little of it shows, and the stars come through.
       c = mix(c, marsLit(dust), uCanyon * 0.92 * (1.0 - 0.5 * uLate) * (1.0 - 0.75 * max(uNight, uGreen)));
     }
+    // The rally's last lap: the open sky goes brown from the ground up.
+    if (uRally * uGale > 0.0) c = mix(c, marsLit(mix(vec3(0.52, 0.32, 0.19), vec3(0.90, 0.60, 0.33), az)), uRally * uGale * 0.95 * exp(-h * 0.7));
     // The towns' own skies cost nothing out in the open desert.
     if (uDusk + uGloom <= 0.0) return c;
     // Evening over the Rebels: embers along the horizon, and plum dark coming down from above.
@@ -238,7 +242,7 @@ export const AIR_GLSL = `
     // Clear for the first few hundred metres, so what is near stays crisp; then it builds.
     float far = l * l / (l + 700.0);
     float st = stormHere();
-    float od = uCanyon * (0.0019 + 0.021 * uGale) * far + far * (0.00024 + 0.00016 * st) + 0.0007 * (1.0 + 1.6 * st) * exp(-y0 / H) * pool * far / max(l, 1.0);
+    float od = uCanyon * (0.0019 + 0.021 * uGale) * far + far * (0.00024 + 0.00016 * st + uRally * (0.00022 + 0.016 * uGale)) + 0.0007 * (1.0 + 1.6 * st) * exp(-y0 / H) * pool * far / max(l, 1.0);
     return 1.0 - exp(-od);
   }
   vec3 marsAir(vec3 col, vec3 wp){

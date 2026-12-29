@@ -5,7 +5,7 @@
  * before the building starts, and goes once the game's picture runs smoothly.
  */
 
-import { type ReactNode, useEffect, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { painted } from '@/components/space/first-picture';
 import { rushing } from '@/components/space/LaunchRush';
@@ -16,11 +16,18 @@ const LONG = 120;
 /** A slow device is not kept waiting for ever (ms). */
 const MOST = 6000;
 
+const Here = createContext(() => {});
+/** For the game inside: call it when it has something to show before its own picture runs, as a choice
+ * to make or an atom of its own. */
+export const useHere = () => useContext(Here);
+
 export default function WaitFor({ line, children }: { line: string; children: ReactNode }) {
   // Flying out of the mothership, the light of the launch covers it already.
   const [at, setAt] = useState<'atom' | 'building' | 'running'>(() =>
     rushing() ? 'running' : 'atom',
   );
+
+  const here = useCallback(() => setAt('running'), []);
 
   useEffect(() => {
     if (at !== 'atom') return;
@@ -52,7 +59,7 @@ export default function WaitFor({ line, children }: { line: string; children: Re
 
   return (
     <>
-      {at !== 'atom' && children}
+      <Here.Provider value={here}>{at !== 'atom' && children}</Here.Provider>
       <AtomWait screen line={line} done={at === 'running'} />
     </>
   );

@@ -25,7 +25,7 @@ const TILT = 0.14;
 
 export class GarageScene extends BuilderScene<Parked> {
   protected viewOf(focus: Focus) {
-    return focus === 'whole' ? { y: 1.15, high: 3.1, wide: 5.3 } : { y: 1.1, high: 2.4, wide: 3.2 };
+    return focus === 'whole' ? { y: 1.2, high: 2.5, wide: 4.9 } : { y: 1.1, high: 2.4, wide: 3.2 };
   }
   protected plate() {
     return 2.7;

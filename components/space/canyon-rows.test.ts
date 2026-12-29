@@ -5,6 +5,7 @@ import { MARS_GROUND } from '@/lib/art/space';
 import { onCanyon } from '@/lib/art/space-canyon-land';
 import { ROW_LIGHTS } from '@/lib/art/space-canyon-rows';
 import { newRally, yourRacer } from '@/lib/art/space-rally';
+import { RALLY_LAND, RALLY_LIGHTS } from '@/lib/art/space-rally-ship';
 import { rowsView } from './canyon-rows';
 
 it('runs its light ahead of you in the race, and only burns low without one', () => {
@@ -30,4 +31,20 @@ it('runs its light ahead of you in the race, and only burns low without one', ()
   v.update(r);
   expect(uniforms.uSpeed.value).toBe(120);
   expect(uniforms.uS.value).toBeCloseTo(onCanyon(you.pos[0], you.pos[2]).s);
+});
+
+it('stands along the Mars Rally too, and runs along its own loop', () => {
+  const v = rowsView(RALLY_LAND, RALLY_LIGHTS);
+  let glow: THREE.Mesh | undefined;
+  v.group.traverse((o) => {
+    if (o.userData.lights) glow = o as THREE.Mesh;
+  });
+  expect(glow?.userData.lights).toBe(RALLY_LIGHTS.length);
+  const r = newRally();
+  r.phase = 'race';
+  const you = yourRacer(r);
+  v.update(r);
+  const { uniforms, vertexShader } = glow?.material as THREE.ShaderMaterial;
+  expect(uniforms.uS.value).toBeCloseTo(RALLY_LAND.on(you.pos[0], you.pos[2]).s);
+  expect(vertexShader).toContain(RALLY_LAND.length.toFixed(1));
 });

@@ -21,7 +21,46 @@ const areas = [
 ] as const;
 
 describe('a menu made like the robot builder', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('puts the machine away, and gives the scene the whole screen', async () => {
+    const menu = (away: boolean) => (
+      <Workshop
+        title="Hover bikes"
+        paint="#ab7426"
+        label="Your bike"
+        loading="Rolling it out…"
+        areas={areas}
+        area="bikes"
+        parts={[{ name: 'All', choices: null }]}
+        part="All"
+        onOpen={vi.fn()}
+        open={async () => () => scene}
+        away={away}
+      />
+    );
+    const { rerender } = render(menu(false));
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    const machine = screen.getByLabelText('Choose the parts');
+    Object.defineProperty(machine, 'offsetTop', { value: -300 });
+    fireEvent(window, new Event('resize'));
+    const under = (bottom: number) =>
+      expect(scene.resize).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ bottom }),
+      );
+    under(300);
+    rerender(menu(true));
+    expect(machine.hasAttribute('inert')).toBe(true);
+    under(0);
+    rerender(menu(false));
+    expect(machine.hasAttribute('inert')).toBe(false);
+    under(300);
+  });
 
   it('shows any areas and choices round any scene, and says what was opened', async () => {
     const [onOpen, onPick, onPaint] = [vi.fn(), vi.fn(), vi.fn()];
