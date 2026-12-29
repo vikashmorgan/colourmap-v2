@@ -222,6 +222,20 @@ describe('the robot builder', () => {
     expect(parts()).toContain('On top');
   });
 
+  it('asks how a hat is worn only when there is one, a bit loose until you choose', async () => {
+    await open();
+    tab('Head', 'Hats');
+    expect(parts()).not.toContain('Hat tilt');
+    tap('Officer cap');
+    expect(saved()).toMatchObject({ bubble: 'peaked', tilt: 'loose' });
+    tab('Head', 'Hat tilt');
+    tap('Pushed back');
+    expect(saved()).toMatchObject({ bubble: 'peaked', tilt: 'back' });
+    tab('Head', 'Hats');
+    tap('Hood');
+    expect(parts()).not.toContain('Hat tilt');
+  });
+
   it("gives the rider's suit in ochre, in place of chest, arms and legs", async () => {
     await open();
     tab('Clothes');

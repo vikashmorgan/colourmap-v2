@@ -125,6 +125,15 @@ All of it is listed in `lib/art/robot-build.ts`; a new part is one line there.
     gives your head back.
   - The bubble makes itself big enough for all of the head.
   - No antenna is ever drawn under a hat, a helmet or the bubble, neither those of the ears nor those on top.
+- **Hat tilt**, in Head, only with a hat on. Asked 2026-12-29: "you can play with the tilt when you're defining
+  your robot … a bit more tilted, to be a bit more loose and stylish". Loose (a little to one side and back, how
+  every hat sits until you choose), to the left, to the right, pushed back, or straight. None comes further down
+  over the eyes. The head goes up into the hat at the same angle, so no gap shows; an ear under the low side makes
+  room.
+- **Caps**, among the hats, asked 2026-12-29: "do a few communist Russian caps. With star … for robots these",
+  and on the pictures "the others for the robots". A miner's helmet with a lit lamp, an officer's peaked cap, a
+  soldier's side cap, a pointed felt cap with a big star, and a grey fur hat with its flaps tied up. The only
+  sign on them is the star, in old red enamel. The Siberian hat belongs to the lizard (`drive-bike-racers.md`).
 - **Body**: the chest, one of seven or one of the nine simple torsos of `components/robots/torsos.ts`
   ("not too complex and nice from behind"); the arms; painted or bare forearms; slim, classic or big. Cables from the head to
   the shoulders are "not necessary", so there is no choice of them.
@@ -143,6 +152,8 @@ All of it is listed in `lib/art/robot-build.ts`; a new part is one line there.
   sun-bleached denim, keep their own colour; in place of a dye you choose the Dust Riders' sign for the
   back or none, and for the sleeves down to the hands or rolled up. With them go black leather trousers,
   jeans, and tall black boots (`drive-biker-gangs.md`).
+  Eight Russian army coats, four old and four futuristic, with their trousers and boots
+  (`drive-army-coats.md`).
 - **Paint**: a main and a second paint, from twelve pots or any colour mixed by hand; old chipped paint,
   bare metal or chrome; the metal parts; the lights.
 

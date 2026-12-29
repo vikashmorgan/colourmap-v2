@@ -5,6 +5,8 @@ launch menu and in the Menu. Rules: `lib/art/space-rally.ts` on `CANYON_TRACK` (
 Layout: `lib/art/space-canyon-land.ts`. Looks: `components/space/canyon-*.ts`; racers of both races:
 `race-pack.ts`. The Mars Rally itself (`drive-space.md`, "Round 25") keeps its ground, cars and times.
 
+The film, the crowd and the flags before the count: `drive-race-start.md`.
+
 ## Why
 
 Asked 2026-12-27: "a second racetrack that's a canyon race with like bridges above, like pirates with
@@ -317,9 +319,10 @@ six in the Mars Rally.
 - Under them and beside them the way is free. Only you ride them; the rivals stay on the sand.
 - In free roam they are there to look at, not yet to ride on.
 
-## The three you race
+## The five you race
 
 Number Seven, the racer with the long fin and one black eye, on a speeder (fast), Marrow on a bagger (heavy), Latch on a nomad made of scrap (turns best).
+Since 2026-12-29 two of the new riders race too (`drive-bike-racers.md`): Skink the lizard on the Bobber, quick in the bends, and Ram on the Cruiser, who shoves. Race as one of them yourself and that one is not there twice.
 They lean into their turns as you do and go round what stands in the way.
 
 ## Everybody who watches

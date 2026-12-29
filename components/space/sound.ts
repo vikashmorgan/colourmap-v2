@@ -107,6 +107,17 @@ function makeContext(): Ctx | null {
 /** Sounds that still play when the cap is reached. */
 const LOUD = new Set<CueKind>(['boom', 'bigBoom', 'shockwave', 'hitYou', 'sonic', 'blast']);
 
+/** What only a race on Mars needs, fetched as its film begins: the crowd at the start, and the drums
+ * under the drone's views, whole and short (made by our own script, ATTRIBUTIONS.md). */
+export const RACE_SOUNDS = ['crowd', 'boots', 'start', 'start-canyon', 'start-short'] as const;
+export type Score = Exclude<(typeof RACE_SOUNDS)[number], 'crowd' | 'boots'>;
+/** The crowd's loop, away from the ends of its file (s). */
+const CROWD_LOOP = { from: 0.5, long: 11 };
+/** How loud the crowd at its wildest and the drums are, before the whole mix. */
+const RACE_MIX = { crowd: 0.85, score: 1, boots: 0.9 };
+/** What is left of the soundtrack under the drums. */
+const UNDER_SCORE = 0.15;
+
 /** Where the recordings are. */
 export const SAMPLES_AT = '/sounds/space/';
 
@@ -146,7 +157,7 @@ export const LOOPS = ['engine', 'thrust'] as const;
 
 /** Every recording's file. The offline worker keeps the same list (public/space-sw.js). */
 export const sampleFiles = (): string[] =>
-  [...Object.values(TAKES).flat(), ...LOOPS].map((n) => `${SAMPLES_AT}${n}.mp3`);
+  [...Object.values(TAKES).flat(), ...LOOPS, ...RACE_SOUNDS].map((n) => `${SAMPLES_AT}${n}.mp3`);
 
 /** A loop repeats this stretch of its file (s): away from the ends, where an mp3 has silence. */
 const LOOP_FROM = 0.4;
@@ -266,6 +277,11 @@ export class SpaceSound {
   /** The soundtrack, on its own bus so its switch never touches the effects, and theirs never it. */
   private musicBus: GainNode | null = null;
   private song: SpaceMusic | null = null;
+  private fans: { gain: GainNode; level: number } | null = null;
+  private playingScore: { name: Score; source: AudioBufferSourceNode; gain: GainNode } | null =
+    null;
+  private wanted: Score | null = null;
+  private fetched = new Map<string, Promise<AudioBuffer | null>>();
   muted: boolean;
   musicChoice: MusicChoice;
 
@@ -373,6 +389,99 @@ export class SpaceSound {
     this.roar?.gain.setTargetAtTime(0.7 * deep, t, 0.25);
   }
 
+  private race(ctx: Ctx, name: (typeof RACE_SOUNDS)[number]) {
+    const had = this.fetched.get(name) ?? fetchSample(ctx, name);
+    this.fetched.set(name, had);
+    return had;
+  }
+
+  /** How loud the crowd at a race's start is where you are, 0 to 1, every frame. */
+  crowd(level: number) {
+    const { ctx, master } = this;
+    if (!ctx || !master) return;
+    if (!this.fans) {
+      if (level < 0.02) return;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(master);
+      this.fans = { gain, level: 0 };
+      this.race(ctx, 'crowd').then((buffer) => {
+        if (!buffer || this.ctx !== ctx) return;
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.loopStart = CROWD_LOOP.from;
+        source.loopEnd = CROWD_LOOP.from + CROWD_LOOP.long;
+        source.connect(gain);
+        source.start();
+        this.space.push(source);
+      });
+    }
+    if (Math.abs(level - this.fans.level) < 0.02 && level > 0) return;
+    if (level === this.fans.level) return;
+    this.fans.level = level;
+    this.fans.gain.gain.setTargetAtTime(level * RACE_MIX.crowd, ctx.currentTime, 0.25);
+  }
+
+  /** All the soldiers' boots come down at once (race-army.ts), `level` 0 to 1. */
+  boots(level: number) {
+    const { ctx, master } = this;
+    if (!ctx || !master || level < 0.02) return;
+    const asked = ctx.currentTime;
+    this.race(ctx, 'boots').then((buffer) => {
+      // On the step or not at all.
+      if (!buffer || this.ctx !== ctx || ctx.currentTime - asked > 0.08) return;
+      const gain = ctx.createGain();
+      gain.gain.value = level * RACE_MIX.boots;
+      gain.connect(master);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gain);
+      source.start();
+    });
+  }
+
+  /** Plays the drums under the film before a race, the soundtrack low beneath them; null ends them. */
+  score(name: Score | null) {
+    const { ctx, master } = this;
+    this.wanted = name;
+    if (!ctx || !master) return;
+    const now = this.playingScore;
+    if (now) {
+      now.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
+      now.source.stop(ctx.currentTime + 1.5);
+      this.playingScore = null;
+    }
+    const music = this.musicChoice === 'off' ? 0 : MUSIC_MIX;
+    this.musicBus?.gain.setTargetAtTime(name ? music * UNDER_SCORE : music, ctx.currentTime, 0.5);
+    if (!name) return;
+    const asked = ctx.currentTime;
+    this.race(ctx, name).then((buffer) => {
+      // Skipped, or another race began, while it was on its way.
+      if (!buffer || this.ctx !== ctx || this.wanted !== name || this.playingScore) return;
+      const late = ctx.currentTime - asked;
+      if (late > buffer.duration) return;
+      const gain = ctx.createGain();
+      gain.gain.value = RACE_MIX.score;
+      gain.connect(master);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gain);
+      // On the beat of the pictures, however long it took.
+      source.start(ctx.currentTime, late);
+      this.playingScore = { name, source, gain };
+    });
+  }
+
+  /** The film is over: the soundtrack comes back, and the drums ring out or are cut short. */
+  endScore(cut: boolean) {
+    if (cut || !this.playingScore) return this.score(null);
+    this.wanted = null;
+    this.playingScore = null;
+    const music = this.musicChoice === 'off' ? 0 : MUSIC_MIX;
+    if (this.ctx) this.musicBus?.gain.setTargetAtTime(music, this.ctx.currentTime, 1.5);
+  }
+
   /** Plays one cue. Returns whether it played (not before its recording has loaded). */
   play(cue: Cue): boolean {
     const ctx = this.ctx;
@@ -447,6 +556,9 @@ export class SpaceSound {
     this.roar = null;
     this.musicBus = null;
     this.song = null;
+    this.fans = null;
+    this.playingScore = null;
+    this.fetched.clear();
   }
 
   /* ── The recordings ──────────────────────────────────────── */

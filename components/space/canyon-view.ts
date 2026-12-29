@@ -41,7 +41,7 @@ import { type MineView, mineView } from './canyon-mine';
 import { type MinersView, minersView } from './canyon-miners';
 import { passageView } from './canyon-passage';
 import { type PipesView, pipesView } from './canyon-pipes';
-import { onBike } from './canyon-riders';
+import { onBike, RIDER_IDS } from './canyon-riders';
 import { rowsView } from './canyon-rows';
 import { shipView } from './canyon-ship';
 import { type SightsView, sightsView } from './canyon-sights';
@@ -51,6 +51,8 @@ import { type VeinsView, veinsView } from './canyon-veins';
 import { type Walkers, walkers } from './canyon-walkers';
 import { wreckView } from './canyon-wreck';
 import { AIR, inAir } from './mars-air';
+import { type ArmyView, armyView } from './race-army';
+import { type FansView, fansView } from './race-fans';
 import { DUST, RacePack } from './race-pack';
 import { later } from './slices';
 
@@ -99,6 +101,10 @@ export class CanyonView {
   band: RoadBand | null = null;
   private you = new THREE.Vector3();
   private mirrors: THREE.Object3D[] = [];
+  /** Who came to the start (race-fans.ts); the scene moves them. */
+  fans: FansView | null = null;
+  /** The soldiers who march before the race (race-army.ts); the scene moves them too. */
+  army: ArmyView | null = null;
   private riders = new Map<RivalId, ReturnType<typeof onBike>>();
 
   /** `folk`: with its racers and the robots by the track; without them, `makeFolk` brings them later. */
@@ -175,6 +181,14 @@ export class CanyonView {
         .catch((e) => console.error('The people of the canyon did not load', e));
       return crowd.group;
     });
+    lot(() => {
+      this.fans = fansView(CANYON_TRACK, phone);
+      return this.fans.group;
+    });
+    lot(() => {
+      this.army = armyView(CANYON_TRACK, phone);
+      return this.army.group;
+    });
     if (folk) later(this.makeFolk);
     later(() =>
       this.group.traverse((o) => {
@@ -207,7 +221,7 @@ export class CanyonView {
       });
       folk.add(this.band.group);
     });
-    for (const id of ['seven', 'marrow', 'latch'] as const)
+    for (const id of RIDER_IDS)
       later(() => {
         this.riders.set(id, onBike(id, env, !phone));
       });

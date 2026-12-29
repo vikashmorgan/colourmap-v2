@@ -75,7 +75,7 @@ All sample files shipped in `public/sounds/` must be commercially redistributabl
 
 ---
 
-## Space game — `public/sounds/space/` (54 files, ~670 KB)
+## Space game — `public/sounds/space/` (57 files, ~1.2 MB)
 
 Our own mixes for the space game: recorded layers from the two CC0 sets below, layered with sounds
 we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 kbps MP3.
@@ -93,6 +93,8 @@ we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 
   and siren recordings from [OpenGameArt](https://opengameart.org) authors
   - **License:** CC0 1.0 (as the package's README states)
   - **Retrieved from:** npm package `game-sound-effects` 0.2.6
+- **The start of a race** (`crowd`, `boots`, `start`, `start-canyon`, `start-short`; 2026-12-29): made by our own
+  scripts. The crowd, boots, drums and air horns are made from scratch; the strings and horns are the CC0 orchestra in this folder.
 - **Retrieval date:** 2026-12-24
 - **Attribution required:** no (CC0); credited as good practice
 

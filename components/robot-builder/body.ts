@@ -5,6 +5,7 @@
  */
 
 import * as THREE from 'three';
+import type { ArmyKind } from '@/components/mothership/army-coats';
 import type { BikerKind } from '@/components/mothership/biker-jackets';
 import type { Dressed } from '@/components/mothership/cowboy';
 import { ARM, HIP_JOINT, LEG, SOLE } from '@/components/mothership/lantern-suit';
@@ -24,6 +25,7 @@ import { Walker } from '@/components/space/walker';
 import {
   DYES,
   hexOf,
+  isArmy,
   isBiker,
   isCape,
   isDome,
@@ -79,6 +81,7 @@ function headOf(b: RobotBuild, tone: Tone): Pick<RobotChoice, 'head' | 'lamp'> {
     glass: isDome(b.top) ? b.top : undefined,
     tops: b.top === 'none' || isDome(b.top) ? [] : [b.top],
     hat: isHat(b.bubble) ? b.bubble : undefined,
+    tilt: b.tilt,
     covered: b.bubble === 'glass' || b.bubble === 'hood',
     neck,
     tone,
@@ -125,6 +128,9 @@ export function choiceOf(b: RobotBuild): RobotChoice {
           sign: b.sign === 'riders',
           rolled: b.cuffs === 'rolled',
         }
+      : undefined,
+    army: isArmy(b.coat)
+      ? { kind: b.coat.slice('army-'.length) as ArmyKind, rolled: b.cuffs === 'rolled' }
       : undefined,
     cloak: b.coat === 'poncho' ? { ...dye, holes: PONCHO_HOLES, whole: true } : undefined,
     noPack: b.back !== 'none',

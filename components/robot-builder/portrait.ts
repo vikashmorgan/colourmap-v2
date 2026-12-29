@@ -76,6 +76,8 @@ export function subjectOf(
     case 'top':
     case 'bubble':
       return headOf(b, env, fine);
+    case 'tilt':
+      return headOf({ ...b, bubble: 'flat' }, env, fine);
     case 'chest':
     case 'finish': {
       const d = bodyOf(b, env, fine);

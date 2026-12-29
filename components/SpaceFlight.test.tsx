@@ -40,6 +40,7 @@ const { made, FakeScene } = vi.hoisted(() => {
     cover = vi.fn();
     depart = vi.fn((_out?: () => void) => {});
     endRally = vi.fn();
+    endFilm = vi.fn();
     setLockOn = vi.fn((on: boolean) => {
       this.battle.lockOn = on;
     });
@@ -835,15 +836,32 @@ describe('the Mars Rally screen', () => {
     expect(made[0].startRally).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Your spaceship/ }));
     expect(screen.queryByTestId('launch-menu')).toBeNull();
-    expect(made[0].startRally).toHaveBeenLastCalledWith('ship', 'rally');
+    expect(made[0].startRally).toHaveBeenLastCalledWith('ship', 'rally', 'you');
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mars Rally' }));
     fireEvent.click(screen.getByRole('button', { name: /A hover bike/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change bike' }));
     flickTo('The Vintage');
     fireEvent.click(screen.getByRole('button', { name: 'Race' }));
     expect(screen.queryByRole('button', { name: 'Race' })).toBeNull();
     expect(made[0].startRally).toHaveBeenCalledTimes(2);
-    expect(made[0].startRally).toHaveBeenLastCalledWith('vintage', 'rally');
+    expect(made[0].startRally).toHaveBeenLastCalledWith('vintage', 'rally', 'you');
+  });
+
+  it('asks who you race as, and takes you straight to the grid as them on their own bike', () => {
+    render(<SpaceFlight />);
+    fireEvent.click(screen.getByRole('button', { name: 'CANYON RACE' }));
+    fireEvent.click(screen.getByRole('button', { name: /A hover bike/ }));
+    expect(screen.getByRole('heading', { name: 'Your robot' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Next racer' }));
+    // To the garage with them, and back to them.
+    fireEvent.click(screen.getByRole('button', { name: 'Change bike' }));
+    expect(screen.getByRole('heading', { name: 'The Bobber' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('heading', { name: 'Skink' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Race' }));
+    expect(made[0].startRally).toHaveBeenLastCalledWith('bobber', 'canyon', 'skink');
+    window.localStorage.removeItem('ride.racer');
   });
 
   it('makes Mars ready behind the choice, for the race you asked for', () => {
@@ -883,7 +901,7 @@ describe('the Mars Rally screen', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Back' }));
       expect(push).toHaveBeenCalledWith('/space-robots/roam?show=races');
       fireEvent.click(screen.getByRole('button', { name: /Your spaceship/ }));
-      expect(made[0].startRally).toHaveBeenLastCalledWith('ship', 'canyon');
+      expect(made[0].startRally).toHaveBeenLastCalledWith('ship', 'canyon', 'you');
     });
 
     it('goes down to the fight without asking anything', () => {
@@ -899,13 +917,14 @@ describe('the Mars Rally screen', () => {
     render(<SpaceFlight />);
     fireEvent.click(screen.getByRole('button', { name: 'CANYON RACE' }));
     fireEvent.click(screen.getByRole('button', { name: /A hover bike/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change bike' }));
     flickTo('The Nomad');
     fireEvent.click(screen.getByRole('button', { name: 'Race' }));
-    expect(made[0].startRally).toHaveBeenLastCalledWith('nomad', 'canyon');
+    expect(made[0].startRally).toHaveBeenLastCalledWith('nomad', 'canyon', 'you');
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Canyon Race' }));
     fireEvent.click(screen.getByRole('button', { name: /Your spaceship/ }));
-    expect(made[0].startRally).toHaveBeenLastCalledWith('ship', 'canyon');
+    expect(made[0].startRally).toHaveBeenLastCalledWith('ship', 'canyon', 'you');
   });
 
   it('lets go of the flame when you cross the line with a thumb still on it', () => {
@@ -934,6 +953,20 @@ describe('the Mars Rally screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Leave the race' }));
     expect(made[0].endRally).toHaveBeenCalledOnce();
+  });
+
+  it('shows only the film before the count, and a key or a tap goes on', () => {
+    fly();
+    act(() => made[0].onStatus(status({ race: race({ phase: 'grid' }), film: { says: 'race' } })));
+    expect(screen.getByTestId('rally-title').textContent).toBe('Mars Rally');
+    fireEvent.keyDown(window, { code: 'Enter' });
+    expect(made[0].endFilm).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByTestId('rally-film'));
+    expect(made[0].endFilm).toHaveBeenCalledTimes(2);
+    act(() => made[0].onStatus(status({ race: race({ phase: 'grid' }), film: null })));
+    expect(screen.queryByTestId('rally-film')).toBeNull();
+    fireEvent.keyDown(window, { code: 'Enter' });
+    expect(made[0].endFilm).toHaveBeenCalledTimes(2);
   });
 
   it('listens only to the race keys', () => {
