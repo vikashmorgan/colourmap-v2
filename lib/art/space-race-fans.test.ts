@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { TRACKS } from './race-track';
-import { BANNERS, CROWD, fansAt, GROUNDS, PARADE, paradeAt } from './space-race-fans';
+import { CROWD, fansAt, GROUNDS, PARADE, paradeAt } from './space-race-fans';
 
 const IDS = ['canyon', 'rally'] as const;
 
 describe('the fans at the start of a race on Mars', () => {
-  it('are a crowd on both sides, with flags and red smoke, fewer on a phone', () => {
+  it('are a crowd on both sides, with red smoke, fewer on a phone', () => {
     for (const id of IDS) {
       const all = fansAt(id);
       expect(all.length).toBeGreaterThan(150);
       for (const side of [1, -1]) {
         const here = all.filter((f) => Math.sign(f.close[1]) === side);
         expect(here.length).toBeGreaterThan(70);
-        expect(here.filter((f) => f.flag).length).toBeGreaterThan(8);
         expect(here.filter((f) => f.torch).length).toBeGreaterThan(4);
       }
       expect(fansAt(id, true).length).toBeLessThan(all.length / 2);
@@ -37,10 +36,6 @@ describe('the fans at the start of a race on Mars', () => {
           expect(Math.hypot(f.close[0] - s, f.close[1] - o)).toBeGreaterThanOrEqual(r);
       }
     }
-  });
-
-  it('puts banners on both sides, for a rider of that race too', () => {
-    for (const id of IDS) expect(new Set(BANNERS[id].map((b) => b.side))).toEqual(new Set([1, -1]));
   });
 });
 
