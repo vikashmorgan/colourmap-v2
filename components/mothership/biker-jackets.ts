@@ -198,7 +198,7 @@ const fall = through([
   [0.236, -0.05],
 ]);
 const HEM = -0.05;
-const DEEP = 0.84;
+export const DEEP = 0.84;
 export const wideAt = (y: number) => {
   let [lo, hi] = [0, 1];
   for (let i = 0; i < 16; i++) {
@@ -348,7 +348,7 @@ function sewSign(p: Cloth, hide: Hide) {
 
 /** Where an arm hangs, and how round the head of its sleeve is. */
 const ARMHOLE = V(SHOULDER[0], SHOULDER[1], 0);
-const HEAD = 0.1;
+export const HEAD = 0.1;
 /**
  * The shoulder: one straight line from the collar to the arm, a little padded. It is round the same
  * middle as the head of the sleeve under it, so it fits however the arm swings. `u` runs from the

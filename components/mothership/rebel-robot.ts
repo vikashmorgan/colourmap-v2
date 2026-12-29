@@ -35,6 +35,13 @@ import {
   gloves,
   layBack,
 } from '@/components/mothership/cowboy';
+import {
+  corduroyMats,
+  forearmsShow,
+  type GroovyKind,
+  groovyClothes,
+  groovyCut,
+} from '@/components/mothership/groovy';
 import { type HungLimb, LEG, SOLE } from '@/components/mothership/lantern-suit';
 import { BRONZE, DARK, type Mats, STEEL } from '@/components/mothership/metals';
 import { type BodyKind, robotArm, robotChest } from '@/components/mothership/rebel-body';
@@ -641,6 +648,8 @@ export interface RobotChoice extends HeadChoice {
   biker?: BikerWear;
   /** Russian army clothes in place of any coat (army-coats.ts). */
   army?: ArmyWear;
+  /** A shirt or a jacket of the jazz bars' guests, over the chest it has. */
+  groovy?: GroovyKind;
   /** How far the tails of a long coat hang (m). */
   long?: number;
   /** Open jointed hands and shelled forearms, bare to the elbow: bronze, in the robot's own
@@ -732,14 +741,14 @@ export function rebelRobot(
   const { suit } = choice;
   const thin = !suit && choice.legs === 'thin';
   const b = bones(thin ? THIN_LEG : LEG);
-  const { body, biker, army } = choice;
+  const { body, biker, army, groovy } = choice;
   // In a vest the arms are as bare as with nothing on.
-  const vest = !!biker && !cutOf(biker.kind).sleeves;
-  const bare = vest || (!biker && !army && !!choice.bare);
+  const vest = biker ? !cutOf(biker.kind).sleeves : !!groovy && !groovyCut(groovy).sleeves;
+  const dressed = !!biker || !!groovy || !!army;
+  const bare = vest || (!dressed && !!choice.bare);
   // Buttoned up, there is only cloth.
   const shut = !!army && armyCut(army.kind).closed;
-  const cloak =
-    biker || army ? undefined : (choice.cloak ?? (choice.poncho && PONCHOS[choice.poncho]));
+  const cloak = dressed ? undefined : (choice.cloak ?? (choice.poncho && PONCHOS[choice.poncho]));
   const paints = tone ?? { ...TONES.rebel, plate: look.metal, second: look.second, painted: false };
   if (suit) riderSuit(b, mats, suit);
   else if (!shut && choice.torso) b.chest.add(robotTorso(choice.torso, { p, t: paints }));
@@ -755,11 +764,14 @@ export function rebelRobot(
   // Sleeves are rolled up wherever there is an arm to show, but never an officer's.
   const rolled = biker
     ? armsShow(biker)
-    : army
-      ? armyRolled(army)
-      : !suit && !choice.coat && (!!body || !!crate || !!choice.torso || !!hands);
+    : groovy
+      ? forearmsShow(groovy)
+      : army
+        ? armyRolled(army)
+        : !suit && !choice.coat && (!!body || !!crate || !!choice.torso || !!hands);
   if (suit) tails = [];
   else if (biker) bikerJacket(b.chest, b.arms, mats, biker, fine);
+  else if (groovy) groovyClothes(b.chest, b.arms, b.legs, mats, groovy, fine);
   else if (army) tails = armyCoat(b.chest, b.arms, mats, p.skin(true), army, fine);
   else if (cloak) poncho(b.chest, b.arms, mats, cloak, choice.seed ?? 0, fine);
   else if (!bare && lining)
@@ -773,7 +785,12 @@ export function rebelRobot(
   if (thin) thinLegs(site, b);
   else if (!suit) {
     const own = STUFF[look.cloth];
-    const cloths = own ? { ...mats, weave: bikerMats(mats, own).soft } : mats;
+    const ribbed = look.cloth === 'tobacco' || look.cloth === 'plum';
+    const cloths = ribbed
+      ? corduroyMats(mats)
+      : own
+        ? { ...mats, weave: bikerMats(mats, own).soft }
+        : mats;
     trousers(b.hips, b.legs, cloths, look.cut, TROUSERS[look.cloth]);
   }
   if (slim) takeIn(b);
@@ -809,7 +826,7 @@ export function rebelRobot(
     }
     const own = { ...look, second: hands === 'paint' ? look.metal : look.second };
     const [skinned, arms] = typeof hands === 'string' ? [painted, own] : [mats, bronze];
-    if (hands && !choice.coat && ((!biker && !army) || rolled))
+    if (hands && !choice.coat && (!dressed || rolled))
       shellForearm(b.arms[i], skinned, arms.metal, arms.second);
     if (hands)
       close = () =>

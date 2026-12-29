@@ -39,6 +39,7 @@ import {
   isArmy,
   isBiker,
   isCape,
+  isGroovy,
   isHat,
   isHelmet,
   isLamp,
@@ -320,7 +321,9 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
             ]
           : isArmy(coat)
             ? sleeves
-            : [{ name: 'Jacket colour', choices: boxes('dye', DYES) }];
+            : isGroovy(coat)
+              ? []
+              : [{ name: 'Jacket colour', choices: boxes('dye', DYES) }];
         return [
           { name: 'Jacket', choices: boxes('coat', COATS) },
           ...(coat === 'none' ? [] : jacket),

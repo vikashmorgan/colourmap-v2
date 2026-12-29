@@ -10,6 +10,7 @@ import {
   isArmy,
   isBiker,
   isCape,
+  isGroovy,
   isHat,
   isLamp,
   LIGHTS,
@@ -138,6 +139,20 @@ describe('the army clothes on offer', () => {
       coat: 'army-iron',
       cut: 'army',
       cloth: 'khaki',
+    });
+  });
+});
+
+describe('the clothes of the jazz bar guests on offer', () => {
+  it('are told from the other coats, and can be kept', () => {
+    const groovy = COATS.map((c) => c.id).filter(isGroovy);
+    expect(groovy).toHaveLength(6);
+    expect(groovy.some(isBiker)).toBe(false);
+    expect(isGroovy('poncho')).toBe(false);
+    expect(toBuild({ coat: 'groovy-suede', cut: 'flared', cloth: 'plum' })).toMatchObject({
+      coat: 'groovy-suede',
+      cut: 'flared',
+      cloth: 'plum',
     });
   });
 });

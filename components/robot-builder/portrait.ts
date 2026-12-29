@@ -108,7 +108,9 @@ export function subjectOf(
     case 'cut':
     case 'cloth':
     case 'pads': {
-      const cut = key === 'cloth' ? 'boots' : key === 'pads' ? 'straight' : b.cut;
+      const ribbed = id === 'tobacco' || id === 'plum';
+      const cut =
+        key === 'cloth' ? (ribbed ? 'flared' : 'boots') : key === 'pads' ? 'straight' : b.cut;
       const d = bodyOf({ ...b, cut, pads: key === 'pads' ? b.pads : 'none' }, env, fine);
       d.chest.removeFromParent();
       return { what: d.root, high: 1.0, turn: -0.35 };
