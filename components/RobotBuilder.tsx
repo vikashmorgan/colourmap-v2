@@ -33,8 +33,10 @@ import {
   EYES,
   FINISHES,
   FOREARMS,
+  HAT_TILTS,
   HEADS,
   hasSleeves,
+  isArmy,
   isBiker,
   isCape,
   isHat,
@@ -264,6 +266,7 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
         return [
           { name: 'Shape', choices: boxes('head', HEADS) },
           { name: 'Hats', choices: boxes('bubble', wornOver(build.head)) },
+          ...(isHat(build.bubble) ? [{ name: 'Hat tilt', choices: boxes('tilt', HAT_TILTS) }] : []),
           // A lamp is all there is to a head.
           ...(isLamp(build.head) ? [] : [{ name: 'Eyes', choices: boxes('eyes', EYES) }]),
           ...(takesMouth(build) ? [{ name: 'Mouth', choices: boxes('mouth', MOUTHS) }] : []),
@@ -301,12 +304,17 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
           { name: 'Knees', choices: boxes('pads', PADS) },
         ];
         const { coat } = build;
+        const sleeves = hasSleeves(coat)
+          ? [{ name: 'Sleeves', choices: boxes('cuffs', CUFFS) }]
+          : [];
         const jacket = isBiker(coat)
           ? [
-              ...(hasSleeves(coat) ? [{ name: 'Sleeves', choices: boxes('cuffs', CUFFS) }] : []),
+              ...sleeves,
               { name: 'Gang sign', focus: 'back' as const, choices: boxes('sign', SIGNS) },
             ]
-          : [{ name: 'Jacket colour', choices: boxes('dye', DYES) }];
+          : isArmy(coat)
+            ? sleeves
+            : [{ name: 'Jacket colour', choices: boxes('dye', DYES) }];
         return [
           { name: 'Jacket', choices: boxes('coat', COATS) },
           ...(coat === 'none' ? [] : jacket),

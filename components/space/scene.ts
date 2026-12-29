@@ -22,6 +22,7 @@ import { JUNGLE_LIGHT, JUNGLE_SUN } from '@/lib/art/jungle-land';
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { RALLY_TRACK, type RaceTrack, TRACKS } from '@/lib/art/race-track';
+import type { RacerId } from '@/lib/art/racers';
 import { tumbled } from '@/lib/art/ride-flow';
 import { CAMERA_LEAN } from '@/lib/art/ship-feel';
 import { dragStand, faceStand, newStand, releaseStand, stepStand } from '@/lib/art/ship-stand';
@@ -545,6 +546,7 @@ export class SpaceScene {
   private track: RaceTrack = RALLY_TRACK;
   /** What you race on, and the hover bike once you chose one. */
   private rallyRide: RallyRide = 'ship';
+  private rallyAs: RacerId = 'you';
   private rallyBike: RallyBike | null = null;
   private rallyRest = 0;
   /** Leaving your mothership: seconds since the launch tunnel showed (-1 when not), pictures still to
@@ -1376,11 +1378,16 @@ export class SpaceScene {
 
   /**
    * Down to the sand for a race, straight there when the fight is somewhere else. `ride` is what you
-   * race on and `which` the race; left out, the ones you had.
+   * race on, `which` the race and `as` who you are on a bike; left out, the ones you had.
    */
-  startRally(ride: RallyRide = this.rallyRide, which: RaceTrack['id'] = this.track.id) {
+  startRally(
+    ride: RallyRide = this.rallyRide,
+    which: RaceTrack['id'] = this.track.id,
+    as: RacerId = this.rallyAs,
+  ) {
     if (this.tunnelAt >= 0 || this.landing || (this.rally && this.rally.phase !== 'done')) return;
     this.rallyRide = ride;
+    this.rallyAs = as;
     this.track = TRACKS[which];
     this.showing = null;
     if (this.place !== 'mars' || (which === 'canyon' && !this.folk?.here)) {
@@ -1431,13 +1438,13 @@ export class SpaceScene {
     b.lock = null;
     b.chasers = 0;
     b.repairing = false;
-    if (this.rallyRide !== 'ship' && !this.rallyBike?.is(this.rallyRide)) {
+    if (this.rallyRide !== 'ship' && !this.rallyBike?.is(this.rallyRide, this.rallyAs)) {
       if (this.rallyBike) this.scene.remove(this.rallyBike.group);
       this.rallyBike?.dispose();
-      this.rallyBike = new RallyBike(this.rallyRide, this.env, !this.phone);
+      this.rallyBike = new RallyBike(this.rallyRide, this.env, !this.phone, this.rallyAs);
       this.scene.add(this.rallyBike.group);
     }
-    this.rally = newRally(this.track);
+    this.rally = newRally(this.track, this.rallyRide === 'ship' ? '' : this.rallyAs);
     shipFollows(playerOf(b), yourRacer(this.rally));
     this.trails.clear();
     this.smoke.clear();

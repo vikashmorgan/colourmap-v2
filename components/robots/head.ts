@@ -14,7 +14,7 @@ import { join, mesh } from '@/components/pirates/paint';
 import { type DomeKind, putDome } from './domes';
 import { EARS, type EarKind } from './ears';
 import { FACES, type FaceKind } from './faces';
-import { type HatKind, putHat } from './hats';
+import { COVERS_EARS, type HatKind, putHat, TILTS, type TiltKind } from './hats';
 import { HELMETS, type HelmetKind } from './helmets';
 import { JAW_WINS, JAWS, type JawKind } from './jaws';
 import { beside, hang, type Shop, type Site, shop, type Tone } from './kit';
@@ -40,6 +40,8 @@ export interface Recipe {
   tops?: TopKind[];
   /** A hat on it, in place of its dome and whatever stands on top. */
   hat?: HatKind;
+  /** How the hat is worn; straight when it is left out. */
+  tilt?: TiltKind;
   /** Inside something, like the glass bubble: no aerial anywhere on it. */
   covered?: boolean;
   tone: ToneKind | Tone;
@@ -106,7 +108,8 @@ export function robotHead(
     HELMETS[r.helmet]({ p, g, t });
     return finish(g);
   }
-  const full = r.glass || r.hat ? cropped(SKULLS[r.skull]) : SKULLS[r.skull];
+  const lean = TILTS[(r.hat && r.tilt) || 'straight'];
+  const full = r.glass || r.hat ? cropped(SKULLS[r.skull], lean) : SKULLS[r.skull];
   const k = r.short ? shorten(full) : full;
   // A short head sits lower, so that it stands on the same neck.
   const top = hang(g, V(0, r.short ? Math.min(under(full), -0.1) - under(k) : 0, 0));
@@ -128,14 +131,19 @@ export function robotHead(
   [r.ears].flat().length &&
     [-1, 1].forEach((side, i) => {
       const kind = Array.isArray(r.ears) ? r.ears[i] : r.ears;
-      if (!kind) return;
+      // The flaps of the fur hat hang where the ears are.
+      if (!kind || (r.hat && COVERS_EARS.includes(r.hat))) return;
       const x = beside(k.whole, side, y, z) - 0.001;
       const ear = putEar(s, kind, side, V(side * x, y, z), r.earSize ?? 1);
-      if (r.hat) underBrim(ear, kind, side, (k.high ?? 0) - y);
+      if (r.hat) {
+        // On the side where the hat hangs lower there is less room.
+        const low = Math.min(0, Math.sin(lean.side) * side) * 0.1;
+        underBrim(ear, kind, side, (k.high ?? 0) - y + low);
+      }
     });
   const head = finish(g);
   // After the rest is joined: a hat's leather is laid by its own metres.
-  if (r.hat) putHat(g, k, r.hat, stuffs(env)).position.add(top.position);
+  if (r.hat) putHat(g, k, r.hat, stuffs(env), fine, lean).position.add(top.position);
   return head;
 }
 

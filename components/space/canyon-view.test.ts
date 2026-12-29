@@ -153,12 +153,18 @@ describe('the canyon in the scene', () => {
     expect(mirrors()).toEqual([false, false]);
   });
 
-  it('has three riders on the grid who set off with you', () => {
+  it('has five riders on the grid who set off with you', () => {
     const riders: THREE.Object3D[] = [];
     v.group.traverse((o) => {
       if (o.userData.rider) riders.push(o);
     });
-    expect(riders.map((r) => r.userData.rider)).toEqual(['seven', 'marrow', 'latch']);
+    expect(riders.map((r) => r.userData.rider)).toEqual([
+      'seven',
+      'marrow',
+      'latch',
+      'skink',
+      'ram',
+    ]);
     const r = newRally(CANYON_TRACK);
     const was = riders.map((o) => o.position.clone());
     for (let t = 0; t < 5; t += 0.03) {

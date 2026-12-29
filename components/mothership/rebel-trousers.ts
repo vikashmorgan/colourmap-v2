@@ -30,8 +30,9 @@ import {
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** `straight` ones fall loose to the ankle and are turned up, over metal feet; `boots` blouse into the
- * bucket boots of rebel-robot.ts; `biker` ones are narrow and go into tall boots (biker-jackets.ts). */
-export type TrouserCut = 'straight' | 'boots' | 'biker';
+ * bucket boots of rebel-robot.ts; `biker` ones are narrow and go into tall boots (biker-jackets.ts);
+ * `army` ones are fuller at the thigh and go into a soldier's boots (army-coats.ts). */
+export type TrouserCut = 'straight' | 'boots' | 'biker' | 'army';
 
 /** How wide each cut is round the leg (m) at each height under the waist. */
 const LINE: Record<TrouserCut, Point[]> = {
@@ -72,6 +73,18 @@ const LINE: Record<TrouserCut, Point[]> = {
     [0.097, -0.42],
     [0.092, -0.5],
     [0.09, -0.58],
+    [0.084, -0.66],
+  ],
+  army: [
+    [0.114, 0.052],
+    [0.114, -0.05],
+    [0.116, -0.13],
+    [0.12, -0.19],
+    [0.122, -0.225],
+    [0.122, -0.3],
+    [0.108, -0.42],
+    [0.097, -0.5],
+    [0.092, -0.58],
     [0.084, -0.66],
   ],
 };
@@ -270,6 +283,15 @@ export const TROUSERS = {
     ...plain('#4a3a30', '#8d7152', '#1f1712'),
     dye: (u: number) => (Math.abs(((u * 9) % 1) - 0.5) < 0.13 ? DYE.burgundy : '#4a3a30'),
   },
+  /** For the army (army-coats.ts): washed khaki, an officer's dark blue with a red stripe, and the canvas of a pressure suit, and grey-green. */
+  khaki: { ...plain('#77704a', '#b0a679', '#36321f'), folds: 0.7 },
+  officer: {
+    ...plain('#2c333b', '#5f676c', '#12161b'),
+    folds: 0.6,
+    dye: (u: number) => (Math.abs(u - OUTER / 2) < 0.03 ? '#8f2018' : '#2c333b'),
+  },
+  canvas: { ...plain('#a39d80', '#d8d0ae', '#4a4433'), folds: 0.8 },
+  fieldgrey: { ...plain('#45463a', '#7b7a63', '#1b1b16'), folds: 0.7 },
   /** The two the bikers wear, each of its own stuff (biker-jackets.ts). */
   leather: plain('#131011', '#4d4440', '#040303'),
   jeans: { ...plain('#5b7a95', '#b3c2c9', '#2f465c'), folds: 0.55 },

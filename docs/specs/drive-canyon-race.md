@@ -312,9 +312,10 @@ six in the Mars Rally.
 - Under them and beside them the way is free. Only you ride them; the rivals stay on the sand.
 - In free roam they are there to look at, not yet to ride on.
 
-## The three you race
+## The five you race
 
 Number Seven, the racer with the long fin and one black eye, on a speeder (fast), Marrow on a bagger (heavy), Latch on a nomad made of scrap (turns best).
+Since 2026-12-29 two of the new riders race too (`drive-bike-racers.md`): Skink the lizard on the Bobber, quick in the bends, and Ram on the Cruiser, who shoves. Race as one of them yourself and that one is not there twice.
 They lean into their turns as you do and go round what stands in the way.
 
 ## Everybody who watches

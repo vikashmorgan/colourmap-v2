@@ -41,7 +41,7 @@ import { type MineView, mineView } from './canyon-mine';
 import { type MinersView, minersView } from './canyon-miners';
 import { passageView } from './canyon-passage';
 import { type PipesView, pipesView } from './canyon-pipes';
-import { onBike } from './canyon-riders';
+import { onBike, RIDER_IDS } from './canyon-riders';
 import { rowsView } from './canyon-rows';
 import { shipView } from './canyon-ship';
 import { type SightsView, sightsView } from './canyon-sights';
@@ -210,7 +210,7 @@ export class CanyonView {
       });
       folk.add(this.band.group);
     });
-    for (const id of ['seven', 'marrow', 'latch'] as const)
+    for (const id of RIDER_IDS)
       later(() => {
         this.riders.set(id, onBike(id, env, !phone));
       });

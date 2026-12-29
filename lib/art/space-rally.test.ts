@@ -8,6 +8,7 @@ import {
   MOUTH,
   PASSAGE,
   PASSAGE_WALL,
+  roundCanyon,
   STREAM,
   streamAt,
 } from './space-canyon-land';
@@ -704,5 +705,33 @@ describe('how it rides', () => {
     while (c.deck) stepRally(r, IDLE_PAD, DT);
     expect(c.air).toBe(true);
     expect(c.pos[1] - MARS_GROUND - CANYON_TRACK.floor(c.pos[0], c.pos[2])).toBeGreaterThan(5);
+  });
+});
+
+describe('the grid of the Canyon Race', () => {
+  const grid = (as?: string) => newRally(CANYON_TRACK, as).racers;
+  const back = (c: { pos: number[] }) => {
+    const { s } = CANYON_TRACK.on(c.pos[0], c.pos[2]);
+    return roundCanyon(CANYON_TRACK.gates[0].s - s);
+  };
+
+  it('has room for all six, nobody at the flags, and you last on the right', () => {
+    const all = grid();
+    expect(all).toHaveLength(6);
+    expect(all.at(-1)?.id).toBe('you');
+    for (const a of all) {
+      expect(back(a)).toBeGreaterThan(20);
+      expect(back(a)).toBeLessThan(70);
+      expect(Math.abs(CANYON_TRACK.on(a.pos[0], a.pos[2]).off)).toBeLessThan(30);
+      for (const b of all)
+        if (a !== b)
+          expect(Math.hypot(a.pos[0] - b.pos[0], a.pos[2] - b.pos[2])).toBeGreaterThan(12);
+    }
+  });
+
+  it('does not have you there twice when you race as one of them', () => {
+    expect(grid('skink').map((c) => c.id)).not.toContain('skink');
+    expect(grid('skink')).toHaveLength(5);
+    expect(grid('buzzard')).toHaveLength(6);
   });
 });

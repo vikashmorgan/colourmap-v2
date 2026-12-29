@@ -38,6 +38,15 @@ describe('the racers and what they throw up', () => {
     expect(born()).toBe(0);
   });
 
+  it('leaves out whoever you race as, and has them back for the next race', () => {
+    const r = newRally(RALLY_TRACK, 'ox');
+    pack.update(r, 0, 0.03, 800);
+    expect(cars.get('ox')?.group.visible).toBe(false);
+    expect(cars.get('rust')?.group.visible).toBe(true);
+    pack.update(null, 1, 0.03, 800);
+    expect(cars.get('ox')?.group.visible).toBe(true);
+  });
+
   it('gives the truck the heaviest dust', () => {
     expect(cars.get('ox')?.dust.heavy).toBeGreaterThan(cars.get('needle')?.dust.heavy ?? 9);
   });
