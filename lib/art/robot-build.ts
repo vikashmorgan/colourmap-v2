@@ -238,6 +238,11 @@ const HATS = options([
   { id: 'teeth', name: 'Crocodile hat' },
   { id: 'jungle', name: 'Jungle hat' },
   { id: 'steel', name: 'Army helmet' },
+  { id: 'miner', name: 'Miner helmet' },
+  { id: 'peaked', name: 'Officer cap' },
+  { id: 'side', name: 'Soldier cap' },
+  { id: 'budenovka', name: 'Star cap' },
+  { id: 'ushanka', name: 'Fur hat' },
 ]);
 /** What he wears over his head: one thing at a time, so nothing ever goes through a hat. */
 export const BUBBLES = options([
@@ -248,6 +253,14 @@ export const BUBBLES = options([
   { id: 'rider', name: 'Rider helmet' },
   { id: 'space', name: 'Space helmet' },
   { id: 'glass', name: 'Glass bubble' },
+]);
+/** How a hat is worn (components/robots/hats.ts has how far); left and right as you see it from in front. */
+export const HAT_TILTS = options([
+  { id: 'loose', name: 'Loose' },
+  { id: 'left', name: 'To the left' },
+  { id: 'right', name: 'To the right' },
+  { id: 'back', name: 'Pushed back' },
+  { id: 'straight', name: 'Straight' },
 ]);
 export const FINISHES = options([
   { id: 'old', name: 'Old paint' },
@@ -315,6 +328,7 @@ const LISTS = {
   back: BACKS,
   capeDye: DYES,
   bubble: BUBBLES,
+  tilt: HAT_TILTS,
   finish: FINISHES,
   trim: TRIMS,
   light: LIGHTS,
@@ -349,6 +363,7 @@ export const DEFAULT_BUILD: RobotBuild = {
   back: 'none',
   capeDye: 'burgundy',
   bubble: 'none',
+  tilt: 'loose',
   finish: 'old',
   trim: 'copper',
   light: 'orange',

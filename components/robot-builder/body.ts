@@ -79,6 +79,7 @@ function headOf(b: RobotBuild, tone: Tone): Pick<RobotChoice, 'head' | 'lamp'> {
     glass: isDome(b.top) ? b.top : undefined,
     tops: b.top === 'none' || isDome(b.top) ? [] : [b.top],
     hat: isHat(b.bubble) ? b.bubble : undefined,
+    tilt: b.tilt,
     covered: b.bubble === 'glass' || b.bubble === 'hood',
     neck,
     tone,

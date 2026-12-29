@@ -58,6 +58,11 @@ describe('the robot you build', () => {
       'teeth',
       'jungle',
       'steel',
+      'miner',
+      'peaked',
+      'side',
+      'budenovka',
+      'ushanka',
     ]);
     for (const on of ['teeth', 'hood'] as const)
       expect(onTop(on).map((o) => o.id)).toEqual(['none']);

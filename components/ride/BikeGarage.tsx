@@ -28,6 +28,7 @@ import {
   OWN_COAT,
   swaps,
 } from '@/lib/art/bikes';
+import { type RacerId, racerOf } from '@/lib/art/racers';
 import { PAINTS, PLACES, type RobotBuild } from '@/lib/art/robot-build';
 import { loadRobot, meetRobot } from '@/lib/my-robot';
 import type { GarageScene } from './garage-scene';
@@ -51,7 +52,8 @@ const GAUGES: { name: string; of: (f: BikeFeel) => number }[] = [
 const share = (of: (f: BikeFeel) => number, f: BikeFeel) =>
   Math.round((of(f) / Math.max(...BIKES.map((b) => of(b.feel)))) * 100);
 
-const CSS = `
+/** Also the look of RacerChoice. */
+export const GARAGE_CSS = `
   .rb-area { flex: 1 1 0; width: auto; min-width: 0 }
   .rb-box > span { font-size: 14px }
   .rb-choices { box-sizing: border-box; padding-bottom: 16px }
@@ -143,13 +145,21 @@ const bikes = (some: readonly BikeKind[], now: BikeId, pick: (id: BikeId) => voi
   </Choices>
 );
 
-/** The bike before or after this one. */
-function Step({ to, onStep }: { to: 'Previous' | 'Next'; onStep: () => void }) {
+/** The bike (or `what`) before or after this one. */
+export function Step({
+  to,
+  what = 'bike',
+  onStep,
+}: {
+  to: 'Previous' | 'Next';
+  what?: string;
+  onStep: () => void;
+}) {
   return (
     <button
       type="button"
       className={`garage-step garage-${to.toLowerCase()}`}
-      aria-label={`${to} bike`}
+      aria-label={`${to} ${what}`}
       onClick={onStep}
     >
       <svg aria-hidden="true" width="32" height="32" viewBox="0 0 20 20">
@@ -166,12 +176,15 @@ const one = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.
 
 export default function BikeGarage({
   bike: first,
+  rider = 'you',
   go,
   onGo,
   leave,
 }: {
   /** The one you had. */
   bike: BikeId;
+  /** Who sits on it. */
+  rider?: RacerId;
   /** The words on the button that takes you off on it, and what it does. */
   go: string;
   onGo: (id: BikeId) => void;
@@ -186,7 +199,7 @@ export default function BikeGarage({
   const [fitting, setFitting] = useState(false);
   const [part, setPart] = useState('Colour 1');
   const scene = useRef<GarageScene | null>(null);
-  const now = useRef({ bike, coat, place });
+  const now = useRef({ bike, coat, place, rider });
 
   /** Shows it on the plate, and keeps the paint of this bike. */
   const show = (next: Partial<typeof now.current>) => {
@@ -329,7 +342,7 @@ export default function BikeGarage({
     <Workshop
       title={fitting ? 'Paint and parts' : 'Choose your bike'}
       away={!fitting}
-      label={`${name}, your robot on it. ${line} Drag to turn it.`}
+      label={`${name}, ${rider === 'you' ? 'your robot' : racerOf(rider).name} on it. ${line} Drag to turn it.`}
       loading="Rolling out your bike"
       paint={coat.main ?? own}
       areas={AREAS}
@@ -369,7 +382,7 @@ export default function BikeGarage({
         )
       }
     >
-      <style>{CSS}</style>
+      <style>{GARAGE_CSS}</style>
       <section
         className={fitting ? 'garage garage-fitting' : 'garage'}
         aria-label={name}

@@ -4,16 +4,19 @@
  */
 
 import * as THREE from 'three';
-import { yourBody } from '@/components/mothership/your-robot';
+import { racerBody } from '@/components/riders/cast';
 import { BuilderScene, type Focus, type Shown } from '@/components/robot-builder/scene';
 import { hangs, stepLean, upright } from '@/lib/art/bike-lean';
 import type { BikeCoat, BikeId } from '@/lib/art/bikes';
+import { coatFor, type RacerId } from '@/lib/art/racers';
 import type { RobotBuild } from '@/lib/art/robot-build';
 import { buildHoverBike } from './hover-bike';
 
 export interface Parked {
   bike: BikeId;
   coat: BikeCoat;
+  /** Who sits on it; your robot unless told. */
+  rider?: RacerId;
   place: RobotBuild['place'];
 }
 
@@ -31,9 +34,9 @@ export class GarageScene extends BuilderScene<Parked> {
     return 2.7;
   }
 
-  protected make({ bike, coat }: Parked, env: THREE.Texture, fine: boolean): Shown {
-    const view = buildHoverBike(env, fine, bike, coat);
-    view.seat(yourBody(env, fine));
+  protected make({ bike, coat, rider = 'you' }: Parked, env: THREE.Texture, fine: boolean): Shown {
+    const view = buildHoverBike(env, fine, bike, coatFor(rider, bike, coat));
+    view.seat(racerBody(rider, env, fine));
     view.group.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       const m = o.material as THREE.Material;
@@ -42,9 +45,10 @@ export class GarageScene extends BuilderScene<Parked> {
     });
     const group = new THREE.Group();
     group.add(view.group);
-    // Another paint stays where it is; another bike comes down onto its cushion, jets burning.
-    const fresh = this.robot?.group.userData.bike !== bike;
-    group.userData.bike = bike;
+    // Another paint stays where it is; another bike or rider comes down onto its cushion, jets burning.
+    const who = `${rider} ${bike}`;
+    const fresh = this.robot?.group.userData.who !== who;
+    group.userData.who = who;
     const lean = upright();
     let from: number | null = null;
     let last = 0;

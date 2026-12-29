@@ -33,6 +33,7 @@ import {
   EYES,
   FINISHES,
   FOREARMS,
+  HAT_TILTS,
   HEADS,
   hasSleeves,
   isBiker,
@@ -264,6 +265,7 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
         return [
           { name: 'Shape', choices: boxes('head', HEADS) },
           { name: 'Hats', choices: boxes('bubble', wornOver(build.head)) },
+          ...(isHat(build.bubble) ? [{ name: 'Hat tilt', choices: boxes('tilt', HAT_TILTS) }] : []),
           // A lamp is all there is to a head.
           ...(isLamp(build.head) ? [] : [{ name: 'Eyes', choices: boxes('eyes', EYES) }]),
           ...(takesMouth(build) ? [{ name: 'Mouth', choices: boxes('mouth', MOUTHS) }] : []),

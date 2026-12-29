@@ -108,9 +108,9 @@ import {
 } from './lizard-man';
 import { Marks } from './marks';
 import { type Fencer, Rig } from './rig';
-import { HIPS_WIDE, livingMats, type ScaleKind, ScaleMan } from './scale-man';
+import { HIPS_WIDE, type LancerKind, livingMats, ScaleMan } from './scale-man';
 
-export type Skin = 'you' | 'guard' | 'rival' | 'hask' | 'regent' | LizardKind | ScaleKind;
+export type Skin = 'you' | 'guard' | 'rival' | 'hask' | 'regent' | LizardKind | LancerKind;
 
 /** How big each stands, and how long its blade is before scaling. */
 export const SIZE: Record<Skin, number> = {
@@ -186,7 +186,7 @@ const AHEAD: Partial<Record<Skin, number>> = {
   stalker: 0.12,
 };
 const isLizard = (s: Skin): s is LizardKind => s === 'drifter' || s === 'sneak';
-const isLiving = (s: Skin): s is ScaleKind => s === 'hunter' || s === 'stalker';
+const isLiving = (s: Skin): s is LancerKind => s === 'hunter' || s === 'stalker';
 const PIVOT = 1.02;
 /** How fast a thrown blade turns (rad/s). */
 const WHIRL = 27;

@@ -137,6 +137,28 @@ export const RACERS: Record<RacerId, CarTraits> = {
     radius: 2.2,
     ride: 2.4,
   },
+  // Two of the riders you can be yourself (docs/specs/drive-bike-racers.md): quick in the bends, and one
+  // who shoves.
+  skink: {
+    name: 'Skink',
+    pace: 130,
+    flame: 153,
+    turn: 1.35,
+    wet: 0.9,
+    weight: 0.8,
+    radius: 2.2,
+    ride: 2.4,
+  },
+  ram: {
+    name: 'Ram',
+    pace: 126,
+    flame: 148,
+    turn: 1.05,
+    wet: 0.95,
+    weight: 2.6,
+    radius: 2.8,
+    ride: 2.4,
+  },
 };
 export const RIVALS = RALLY_TRACK.rivals;
 
@@ -260,12 +282,18 @@ const say = (what: RallyNews, text: string | null = null): BattleEvent => ({
 });
 
 /** The four lined up behind the start, you on the outside. */
-export function newRally(track: RaceTrack = RALLY_TRACK): Rally {
+/** How far each stands behind the start: a row for each of the first four, you in the last. */
+const ROWS = [26, 39, 52, 65, 26, 65];
+
+/** `as` is who you are: that one does not race against itself. */
+export function newRally(track: RaceTrack = RALLY_TRACK, as = ''): Rally {
   const start = track.gates[0];
-  const [second, third, first] = track.rivals;
-  const ids: RacerId[] = [first, second, third, 'you'];
-  const racers = ids.map((id, i): Racer => {
-    const s = start.s - 26 - i * 13;
+  const [second, third, first, ...more] = track.rivals;
+  const grid = [first, second, third, 'you' as const, ...more].map((id, i) => ({ id, i }));
+  // You come last of all, whoever stands beside you.
+  const order = [...grid.filter((g) => g.id !== 'you' && g.id !== as), grid[3]];
+  const racers = order.map(({ id, i }): Racer => {
+    const s = start.s - ROWS[i];
     const c = track.at(s);
     const lane = track.lanes[i];
     const x = c.x - Math.cos(c.yaw) * lane;
