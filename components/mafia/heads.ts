@@ -83,6 +83,10 @@ function ears(m: Smith, f: Face, r: number) {
   });
 }
 
+/** Where the loudspeaker of his ear looks out, on the side `s`. */
+export const earOf = (f: Face, s: 1 | -1) =>
+  leaves(f.skull, V(0, f.eyes - 0.025, -0.012), V(s, 0, 0), 0.3).add(V(s * 0.018, 0, 0));
+
 /** A line of brass let into the lacquer, through points looked at from `from`. */
 function inlay(m: Smith, f: Solid, ways: P3[], from: THREE.Vector3, r = 0.0026) {
   const pts = ways.map((w) => leaves(f, from, V(...w), 0.35));
@@ -223,6 +227,15 @@ export function bossHead(m: Smith, ribs: Coat = M.steel) {
   fedora(m, f, -0.02);
 }
 
+/** The Boss's kind of head, bare and in square glasses. */
+export function broadHead(m: Smith) {
+  const f = BOSS_FACE;
+  neck(m, f.neck);
+  head(m, f, { y: 0.166, wide: 0.05, coat: M.blued });
+  ears(m, f, 0.05);
+  glasses(m, f, 'square', 0.052, M.blued);
+}
+
 export interface Guise {
   hat: boolean;
   shape: Shape;
@@ -230,14 +243,16 @@ export interface Guise {
   /** Of his face, and of the ribs he speaks through. */
   metal: Coat;
   ribs: Coat;
+  /** Half the width of a square pane; under a hat they may be wider. */
+  pane?: number;
 }
 /** The gunman's head, also as others wear it: without the hat, in round glasses, of paler metal. */
-export function guestHead(m: Smith, { hat, shape, rim, metal, ribs }: Guise) {
+export function guestHead(m: Smith, { hat, shape, rim, metal, ribs, pane = 0.0385 }: Guise) {
   const f = GUNMAN_FACE;
   neck(m, f.neck);
   head(m, f, { y: 0.15, wide: 0.032, coat: ribs }, metal);
   ears(m, f, 0.036);
-  glasses(m, f, shape, shape === 'round' ? 0.034 : 0.0385, rim);
+  glasses(m, f, shape, shape === 'round' ? 0.034 : pane, rim);
   if (hat) fedora(m, f, 0.03);
 }
 
