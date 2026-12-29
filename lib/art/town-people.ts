@@ -104,7 +104,7 @@ const WAYS: Record<TownSide, [Spot, Spot][]> = {
   ],
 };
 
-const chance = (seed: number) => {
+export const chance = (seed: number) => {
   let s = seed;
   return () => {
     s = (s * 16807) % 2147483647;
@@ -113,7 +113,7 @@ const chance = (seed: number) => {
 };
 
 /** The longest clear stretch from one place toward another. */
-function stretch(map: TownMap, from: Spot, to: Spot): [Spot, Spot] | null {
+export function stretch(map: TownMap, from: Spot, to: Spot): [Spot, Spot] | null {
   const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
   const at = (d: number): Spot => [
     from[0] + ((to[0] - from[0]) * d) / long,

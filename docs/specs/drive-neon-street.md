@@ -1,0 +1,50 @@
+# Drive: the neon street of the main city
+
+Route: `/neon-street` (`?from=cellar` when you come up from the jazz cellar). Rules: `lib/art/neon-street.ts` (where, what), `lib/art/neon-signs.ts` (the signs),
+`lib/art/neon-people.ts` (where you can walk, who is out), `lib/art/town-walk.ts` (walking). Buildings:
+`components/space/neon-street.ts`, light: `components/space/neon-light.ts`. Scene:
+`components/neon/scene.ts`. Panel: `components/TownWalk.tsx`, shared with the towns (`drive-towns.md`).
+
+## Why
+
+Asked 2026-12-29: "The streets of main city in neon vibes", and then, for the street and the two jazz
+bars: "Mix vintage with 60s with neon". Read as: the streets of the tower city on Mars, at walking size.
+
+## What it is
+
+One street at the foot of the great towers you fly between (`lib/art/mars-city.ts`), always at night and
+just after rain. The real city stands over it: the Twist tower closes the view at one end.
+
+- **Vintage**: dark brick with arched windows and iron stairs, copper fronts with tall fins, water tanks,
+  old street lamps, two rails nobody took up.
+- **The sixties**: low glass bars under roofs like wings, round fronts with bands of window, lamps like the
+  first satellites, cream and teal enamel.
+- **Neon**: a few strong signs, never clutter. They are **drawings, never words**: a saxophone, a hand with
+  an eye, a crocodile over the road, an oil can, a robot in a hat, a moon, stars. Orange red, amber and
+  rose, and a rare pale green. Some of them move in two or three beats.
+- **The wet ground** mirrors all of it. The city far above and the people far off are left out of the
+  mirror: it is a third of all there is to draw, and nobody sees it in water that shakes.
+- **Light** falls from the signs themselves on walls, people and the wet air. No strings of small lamps.
+
+## Walking there
+
+- You are the robot you built, as in the towns: same stick, keys, roll, choice of robot and capes, and
+  your small robot comes with you (`drive-small-robots.md`). The first
+  look is from low and far behind you, then the camera comes to your shoulder.
+- You walk the whole street and the court. Chains hang across both ends. No house can be entered yet.
+- The header names the part you stand in after what hangs there: the pipe bridge, the oil can, the
+  saxophone, the hand, the crocodile, the hotel, and the jazz court.
+- **The jazz court** lies between two houses at the foot of the Setback tower. At its end, stairs go down
+  under three arches of neon to the jazz cellar, with the lift to the roof bar beside them. Both are drawn
+  only; what is behind them belongs to the jazz bars. `/neon-street?from=cellar` puts you before the arch
+  with your back to it, without the first look.
+- **People**: about 25, in long coats with high collars and a few ponchos. Some stand talking in twos and
+  threes before the bars and in the court, others walk along the street. They look at you when you come near.
+- It is always the same hour here. The storms stay out in the desert.
+- On a phone: a smaller mirror, less rain, fewer people built in full.
+
+## Rules
+
+- Nobody ever stands in a wall: what is solid is read off the street's own triangles.
+- It opens behind the red atom and lets go of everything when you leave (`drive-waiting.md`).
+- Its door is in free roam, under Other places, and in the Grid under Play.
