@@ -20,6 +20,7 @@ made the same day: "a few communist Russian caps. With star or those Siberian ha
 | `bear` | a whole brown bear to the knees, a belt with a star, a strap across | shut |
 | `wolf` | long black leather with a grey mantle of fur, a chain across, red light along its edge | open |
 | `icebear` | a short white fur in rings with warm wires between, steel clasps | shut |
+| `sable` | a whole black sable to the shins, frost on its ends; no star: a rich man's (`drive-oligarch.md`) | open |
 | `cosmonaut` | a heavy canvas suit of around 1960, laced up the front, a bronze ring for the glass | shut |
 | `labcoat` | a scientist's long pale coat, pens in the pocket, a half belt behind | open |
 | `chemist` | a buttoned smock under a long brown rubber apron, two glass tubes in its pocket | shut |
@@ -83,4 +84,4 @@ cloth of a shut one. It follows every fold, is bleached and chipped, and is neve
 
 ## In the robot builder
 
-All fifteen are jackets there; the trousers and the boots are under Legs and Cloth. The painted star is under Paint.
+All sixteen are jackets there; the trousers and the boots are under Legs and Cloth. The painted star is under Paint.

@@ -65,7 +65,7 @@ Parts that make a head for any robot of the space game: `components/robots/`.
 | Ears | cups, turbine, speaker, dish, gears, reel, insulator, horn, sink, drum, wings, orbit, exhaust, iris; round with antennas: dome, shell, pebble, cushion |
 | Skulls | bell, crate, hound, boiler, hammer, lantern, cage, parted, mask, block, anvil; six-sided helmets with blocks on top: helm (one long block), rails (two), beamed (one across); with a mouth of their own: bulldog, dropjaw, snout, plough, tin |
 | Faces | lone, glass, slot, turret, shutters, specs, grille, scope, gauge, bulbs, bubble, crack, pair, wide, uneven, sleepy, straight, lines, three, lozenge, neon, neonDouble, neonPair, neonDoublePair, neonBar (one bar of light across the face) |
-| Jaws | cans, pistons, muzzle, hose, scoop, organ, mic, patch, voice, teeth, vents, shutter, radio, bumper |
+| Jaws | cans, pistons, muzzle, hose, scoop, organ, mic, patch, voice, teeth, gold (the same in solid gold), vents, shutter, radio, bumper |
 | Tops | antennas, mast, brush (sand, brown, red), comb, cogs, jar, radar, stacks, halo, handle, lid, spark |
 | Worn over it | hats: goggles, flat, drover (low crown, very wide brim), teeth, jungle, steel; helmets: rider, space, racer; a hood that fits any head (`hood.ts`) |
 | Necks | bellows, rams, spine, cables, stalk, collar |
