@@ -34,7 +34,7 @@ vision (travel in your spaceship) as a first playable battle.
   with pistons and small lamps, a slow warm swirl inside, three small satellites circling it. One
   sits off to the side of the field, the other far out past the Raider dreadnought. They are
   linked (asked 2026-12-19, "Develop space game", with flying through the portal): fly through
-  one and you come out of the other, 40 m past it, facing away from it, through the deep dive (see
+  one and you come out of the other, 40 m past it, facing away from it, through the energy tunnel (see
   its own part). A portal will not take you back for 3 seconds. Only you warp;
   rocks are kept clear of both.
 - **A chain of six hoops** high above the battle (about 380 m up), curving from your carrier's
@@ -334,7 +334,7 @@ it. Enemies have a bit more life … so I have to follow them, chase them".
 - **Clockwork round the gate** ("high-tech stuff around, like clockwork"): the Mars gate wears thin
   dark-metal rings turning at their own speeds (one each way), a geared ring, a ring of ticks with
   every sixth lit amber, broken arcs, and four still brackets with small blinking lamps.
-- **The warp tunnel** (now the deep dive, see its own part; "tunnels with that distant like halo ring … it should be orange"): flying
+- **The warp tunnel** (now the energy tunnel, see its own part; "tunnels with that distant like halo ring … it should be orange"): flying
   through the gate, you ride 1.8 s down a tube of torn orange light toward a glowing halo ring
   round a dark centre. The fight holds while you ride; the other place is swapped in behind the
   tunnel (0.45 s in), and it fades out over you as you come out of the far gate.
@@ -467,38 +467,31 @@ plan is `lib/art/departure.ts`, the gate `components/space/launch-gate.ts`, the 
 - The fight holds and the panel is hidden until you are out.
 - Coming from the hangar, the light over the screen thins only once the tunnel is drawn behind it.
 
-## The deep dive (built 2026-12-25)
+## The energy tunnel (built 2026-12-29)
 
-First an amber tunnel and a hyperspeed passage: flat pictures held before the camera, painted over
-everything, your ship too. Asked 2026-12-25: "Make the tunnels much better … a feeling of going deep,
-deep, deep down into the earth, or … into the jungle. Just a feeling of moving down, down, down … We
-don't see the spaceship in them." The plan is `lib/art/deep-dive.ts`, the view
-`components/space/deep-dive.ts`.
+First an amber tunnel and a hyperspeed passage, then (2026-12-25) "the deep dive", a winding shaft of rock
+or jungle that took 6 s. Asked 2026-12-29: "the tunnel from space to Mars is way too long, way too complex,
+too fast on the turns. So really we just need something like orange lights, energy tunnel, speed, and
+like 2-3 seconds max", then "or give me what you think is necessary to load more at the right speed. And
+give it the time it needs for me." The plan is `lib/art/gate-tunnel.ts`, the view
+`components/space/gate-tunnel.ts`.
 
 - **Every gate** leads through it: the Mars gate, the desert and jungle doors, and the warp portals. Chosen in
   a menu, Mars comes without it (`drive-waiting.md`, "Straight to Mars", since 2026-12-28).
-- **You always see your ship.** It flies nose down in front of you from the gate to the far side,
-  engines at full, leaning into each bend. (In the cockpit view you sit in it, as always.)
-- **A real shaft.** One ledge winds down its wall like a stair, so turn under turn shows how deep it
-  goes. The shaft bends, so there is always something still deeper. Great roots cross it and rush
-  past, well off your way. Dust and leaves fall beside you, slower than you do.
-- **Down into the earth** (space, Mars, the portals): beds of rock laid one on another, molten veins,
-  amber crystals, dry roots, sand pouring from the ledge.
-- **Down into the jungle** (to and from the jungle side): moss, ferns, broad leaves and grass growing up
-  toward you, glowing caps, hanging vines, blue-green water. Between desert and jungle the one turns
-  into the other half way down.
-- **Light.** Day at the mouth, then only your ship's lamp, what glows by itself, and a slow light that
-  runs down the shaft ahead of you. At the bottom a glow, which opens onto the place you come to.
-- **In and out without a cut.** The ground opens before you with the world still round it; at the end you
-  see the far place through the open bottom and fall out into it. (Smoother since 2026-12-25, asked: "the
-  transitions in the tunnels … so that it flows well": the opening takes 0.6 s with a glowing lip, the
-  world and your squadron go on moving round it at both ends, your ship keeps the shine it had, and the
-  warp portals no longer start with a flash and a jolt of the view.)
-- **Timing**: 6 s. The fight holds, and target markers and the attack buttons are put
-  away, so nothing covers your ship. The far place is swapped in at
-  0.95 s, out of sight. If its code is still on the way, you go on falling until it is there.
-- **Light on a phone**: the world is not drawn while you cannot see it, and the shaft has fewer
-  leaves, crystals and motes.
+- **Straight.** No turns, no ledges, nothing in the way. The view never turns.
+- **Orange lights and energy**: rings of orange lamps, long lamps let into a dark copper wall, threads of
+  energy running ahead of you, sparks rushing past, and one warm light at the end in the colour of the
+  place you come to. No more than three rings pass in a second, so it never flickers.
+- **You always see your ship**, in front of you the whole way, engines at full. (In the cockpit view you
+  sit in it, as always.)
+- **In and out without a cut.** The haze that hangs in the gate thins round you into the tunnel, in 0.45 s;
+  at the end you see the far place through it and fly out into it.
+- **Timing**: 2.6 s. The fight holds, and target markers and the attack buttons are put away. The far
+  place is swapped in at 0.6 s, out of sight. If it is not ready yet, the tunnel simply goes on until it is.
+- **So it seldom has to wait**, Mars is made ready before: in the start menu and the design space a
+  little in every frame, and in the fight as soon as you fly at its gate from within 2.6 km. Elsewhere
+  nothing is built in a fight: it would make it stutter. The jungle is made in its tunnel only.
+- **Light to draw**: a few shapes, and the world is not drawn while you cannot see it.
 
 ## The Reaver and the big Sputniks (built 2026-12-21)
 
@@ -1555,7 +1548,7 @@ and "a massive golden bell".
 
 - **A second door on Mars**, a stone ring in the desert, leads through a passage of red light to the
   jungle, and the same door leads home. It is a place of its own, like space and Mars. If its code
-  is still on the way, the ride lasts until it is there. (The passage is now the deep dive, down into the jungle.)
+  is still on the way, the ride lasts until it is there. (The passage is now the energy tunnel.)
 - **One plan from the sky.** A red lake in the middle, straight ways and circles round it, and the
   same left and right: the great temple north, the door south, the city west, the mine east. Six
   engraved figures lie between the ways and mark ground for what comes next.
@@ -1880,9 +1873,9 @@ it's starting to bug a lot more." The game had grown heavier with every new plac
 now on, however much is added:
 
 - **The way to Mars never stands still.** Mars is built and made ready to draw in small pieces: in the
-  start menu and the design space while you look at your ship, the rest while you fall through the
-  tunnel. The first ride may take longer than its 6 s while the far side is made ready; you keep
-  falling. In the fight nothing is built. The jungle comes the same way, in its tunnel.
+  start menu and the design space while you look at your ship, then as you fly at its gate, the rest
+  in the tunnel, which goes on until the far side is ready. Elsewhere in the fight nothing is built. The
+  jungle comes the same way.
 - **New things on Mars or in the jungle** hand their slow parts to `later`, so they too come in pieces.
   A test fails when one piece grows too long. Code: `components/space/slices.ts`, `arrival.ts`.
 - **A ship asks only about the walls near it**, by the square of ground it is over. Before, each of

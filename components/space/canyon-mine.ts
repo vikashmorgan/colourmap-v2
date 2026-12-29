@@ -58,23 +58,38 @@ export const RUST: Record<Tone, string> = {
 };
 
 let metal: THREE.Material | null = null;
+type Light = ReturnType<typeof canyonLight>;
+/** Corners lit in one turn: a big thing made in one go would stop the page. */
+const LIT_AT_ONCE = 1500;
 /** Lays the canyon's own light over what a Forge worked out: shade, the cave's dark, its warmth. */
-function relight(mesh: THREE.Mesh) {
+export function relight(mesh: THREE.Mesh) {
   const bake = mesh.geometry.attributes.aBake;
   if (!bake) return;
   const p = mesh.geometry.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const at: [number, number, number] = [p.getX(i), p.getY(i), p.getZ(i)];
-    const { s, off } = onCanyon(at[0], at[2]);
-    const [sun, sky, warm] = canyonLight(at, s, off, 0);
-    bake.setXYZW(
-      i,
-      bake.getX(i) * Math.min(1.3, 0.12 + sky),
-      bake.getY(i) * sun,
-      Math.min(4, bake.getZ(i) + warm * 0.55),
-      0,
-    );
-  }
+  // Faces that meet in a corner are lit the same there: worked out once. By x, then the ones there.
+  const known = new Map<number, { y: number; z: number; light: Light }[]>();
+  const lightOn = (x: number, y: number, z: number): Light => {
+    const there = known.get(x) ?? [];
+    for (const k of there) if (k.y === y && k.z === z) return k.light;
+    const { s, off } = onCanyon(x, z);
+    const light = canyonLight([x, y, z], s, off, 0);
+    if (!there.length) known.set(x, there);
+    if (there.length < 64) there.push({ y, z, light });
+    return light;
+  };
+  const band = (from: number) => {
+    for (let i = from; i < Math.min(p.count, from + LIT_AT_ONCE); i++) {
+      const [sun, sky, warm] = lightOn(p.getX(i), p.getY(i), p.getZ(i));
+      bake.setXYZW(
+        i,
+        bake.getX(i) * Math.min(1.3, 0.12 + sky),
+        bake.getY(i) * sun,
+        Math.min(4, bake.getZ(i) + warm * 0.55),
+        0,
+      );
+    }
+  };
+  for (let from = 0; from < p.count; from += LIT_AT_ONCE) later(() => band(from));
 }
 
 let liquid: THREE.MeshBasicMaterial | null = null;

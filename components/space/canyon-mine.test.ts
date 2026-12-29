@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MARS_GROUND } from '@/lib/art/space';
-import { CANYON_GATES, CAVE, onCanyon } from '@/lib/art/space-canyon-land';
-import { canyonLines, MINE, MINE_NAME, mineView, WORKINGS } from './canyon-mine';
+import { CANYON_COURSE, CANYON_GATES, CAVE, onCanyon } from '@/lib/art/space-canyon-land';
+import { canyonLight } from './canyon-land';
+import { canyonLines, MINE, MINE_NAME, mineView, relight, WORKINGS } from './canyon-mine';
 
 describe('what people built in the canyon', () => {
   const v = mineView();
@@ -46,5 +47,35 @@ describe('what people built in the canyon', () => {
 
   it('keeps the workings out of the cave', () => {
     for (const w of WORKINGS) expect(w.s < CAVE.from || w.s > CAVE.to).toBe(true);
+  });
+});
+
+describe('the canyon’s light on what stands in it', () => {
+  it('lights every corner by its own place, the ones that share a place too', () => {
+    const g = new THREE.BufferGeometry();
+    const spots: [number, number, number][] = [];
+    // More than one turn's worth, each place three times.
+    for (let i = 0; i < 2100; i++) {
+      const k = (i % 700) % CANYON_COURSE.length;
+      spots.push([
+        Math.fround(CANYON_COURSE[k][0] + 3),
+        (k % 40) + 0.5,
+        Math.fround(CANYON_COURSE[k][1]),
+      ]);
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(spots.flat(), 3));
+    g.setAttribute(
+      'aBake',
+      new THREE.Float32BufferAttribute(new Float32Array(2100 * 4).fill(1), 4),
+    );
+    relight(new THREE.Mesh(g));
+    const bake = g.attributes.aBake;
+    for (let i = 0; i < 2100; i += 83) {
+      const { s, off } = onCanyon(spots[i][0], spots[i][2]);
+      const [sun, sky, warm] = canyonLight(spots[i], s, off, 0);
+      expect(bake.getX(i)).toBeCloseTo(Math.min(1.3, 0.12 + sky), 4);
+      expect(bake.getY(i)).toBeCloseTo(sun, 4);
+      expect(bake.getZ(i)).toBeCloseTo(Math.min(4, 1 + warm * 0.55), 4);
+    }
   });
 });
