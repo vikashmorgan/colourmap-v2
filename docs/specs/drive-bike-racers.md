@@ -24,7 +24,8 @@ are proposals.
 
 Asked 2026-12-29: "diff hats for croc show me". Of eight he chose one: "the Siberian one works really well for the
 crocodile. The others for the robots." So the lizard always wears the long-haired Siberian hat, its flaps down,
-behind the goggles; the others are in the robot builder (`drive-robot-builder.md`).
+behind the goggles. Its top is bare dark leather, sewn in four, because in a race you see it from behind and all
+fur looked like hair there; the others are in the robot builder (`drive-robot-builder.md`).
 
 ## Choose your racer
 

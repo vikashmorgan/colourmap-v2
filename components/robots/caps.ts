@@ -447,23 +447,49 @@ export function ushanka(p: Piece): Pelt[] {
   }));
 }
 
-/** The Siberian one: all of it long fox-red fur, its flaps down over the ears and the neck. */
+/** The Siberian one: a dark leather top of four sewn pieces, and long fox-red fur all round it, high in front,
+ * its flaps down over the ears and the neck. The top is bare, so that from behind it is a hat and not hair. */
 export function siberianHat(p: Piece): Pelt[] {
   const crown = crownOf(
     [
       [0.124, 0.02],
-      [0.138, 0.06],
-      [0.132, 0.11],
-      [0.106, 0.15],
-      [0.06, 0.172],
-      [0.002, 0.178],
+      [0.136, 0.06],
+      [0.133, 0.11],
+      [0.112, 0.15],
+      [0.066, 0.174],
+      [0.002, 0.181],
     ],
-    () => {},
+    (q, u, v) => {
+      const seam = 1 - 0.03 * Math.abs(Math.cos(u * TURN * 2)) ** 14 * ease(v, 0.1, 0.4);
+      q.x *= seam;
+      q.z *= seam;
+    },
+  );
+  const hide: Wear = { base: '#3f2717', worn: '#91643c', deep: '#1b1009', folds: 1.3 };
+  p.add('soft', sheet(crown, [72, 30], hide, true));
+  // Sewn from front to back and from side to side, with a button where they meet.
+  for (let i = 0; i < 4; i++)
+    p.add(
+      'soft',
+      cord(
+        Array.from({ length: 14 }, (_, j) =>
+          crown(i / 4, 0.1 + (j / 13) * 0.89).add(V(0, 0.002, 0)),
+        ),
+        0.0032,
+        false,
+        6,
+        2,
+      ),
+      '#a8794a',
+    );
+  p.add(
+    'soft',
+    put(new THREE.SphereGeometry(0.013, 16, 10), [0, 0.183, 0], [0, 0, 0], [1, 0.6, 1]),
+    '#a8794a',
   );
   const under: Wear = { base: '#5b3820' };
   const skins = [
-    sheet(crown, [56, 20], under, true),
-    sheet(roll(-0.004, 0.075, 0.04, 0.02), [72, 20], under, true),
+    sheet(roll(-0.004, 0.07, 0.04, 0.04), [72, 20], under, true),
     ...[1, -1].map((s) => pad([s * 0.137, -0.075, -0.02], [0.026, 0.125, 0.074], s * 0.05)),
     put(
       new THREE.SphereGeometry(1, 28, 20),
@@ -487,12 +513,6 @@ export function siberianHat(p: Piece): Pelt[] {
     );
   return skins.map((skin, i) => ({
     skin,
-    coat: hair(
-      '#54301a',
-      i % 2 ? '#d39a5e' : '#c98d52',
-      [5000, 5000, 2200, 2200, 1500][i],
-      0.032,
-      31 + i,
-    ),
+    coat: hair('#54301a', '#cf9558', [6500, 2200, 2200, 1500][i], 0.03, 31 + i),
   }));
 }
