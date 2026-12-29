@@ -13,10 +13,11 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { V } from '@/components/dali/solids';
 import { noise } from '@/components/mothership/tailor';
 import { mesh } from '@/components/pirates/paint';
+import { mapCase, minersFrame, radio, rucksack, type Worn } from './army-packs';
 import { bar, bolts, hang, lamp, lens, pipe, ring, type Site, slab, turned } from './kit';
 
 /** `hosed`: with an air hose over the shoulder, which leaves no room for a glass bubble. */
-type Pack = (s: Site, hosed?: boolean) => void;
+type Pack = (s: Site, hosed?: boolean, worn?: Worn) => void;
 
 /** How far back whatever is on the chest reaches, between the shoulder blades (z, below 0). */
 export function behind(chest: THREE.Object3D): number {
@@ -417,6 +418,26 @@ const bundle: Pack = (s) => {
   handle.position.y = 0;
 };
 
-export const PACKS = { bottles, slim, single, small, slung, trio, jets, rocket, wings, bundle };
+const strapped =
+  (make: (s: Site, worn?: Worn) => void): Pack =>
+  (s, _, worn) =>
+    make(s, worn);
+
+export const PACKS = {
+  bottles,
+  slim,
+  single,
+  small,
+  slung,
+  trio,
+  jets,
+  rocket,
+  wings,
+  bundle,
+  rucksack: strapped(rucksack),
+  radio: strapped(radio),
+  miners: strapped(minersFrame),
+  mapcase: strapped(mapCase),
+} satisfies Record<string, Pack>;
 export type PackKind = keyof typeof PACKS;
 export const PACK_KINDS = Object.keys(PACKS) as PackKind[];

@@ -66,6 +66,40 @@ function star(p: Piece, at: THREE.Vector3, way: THREE.Vector3, r: number) {
   p.add('soft', put(starShape(r * 0.98, r * 0.32), on(0.002 + r * 0.1), turnTo(way)), '#9c2b1b');
 }
 
+/** The miners' sign behind the star: two picks, crossed. "you get the miners, then the communist sort of
+ * generals" (2026-12-29): so it shows where they come from. */
+function picks(p: Piece, crown: On, y0: number, r: number) {
+  // On the cloth, which leans out over the brow: `x` to a side of the middle, `y` up from the star.
+  const on = (x: number, y: number, off: number) => {
+    let [lo, hi] = [0, 0.52];
+    let u = 0;
+    for (let i = 0; i < 18; i++) {
+      const v = (lo + hi) / 2;
+      const q = crown(u, v);
+      u += (x - q.x) / (TURN * 0.15);
+      if (q.y < y0 + y) lo = v;
+      else hi = v;
+    }
+    return crown(u, lo).addScaledVector(facing(crown, u, lo), off);
+  };
+  for (const side of [-1, 1]) {
+    const [c, n] = [Math.cos(0.86), side * Math.sin(0.86)];
+    // Along the handle, and across it.
+    const lay = (along: number, across: number) =>
+      on(along * n + across * c, along * c - across * n, 0.005 + (side > 0 ? 0.003 : 0));
+    const rod = (pts: THREE.Vector3[], thick: number, colour: string) =>
+      p.add('metal', cord(pts, thick, false, 8, 3), colour);
+    rod([lay(-2 * r, 0), lay(0, 0), lay(1.85 * r, 0)], r * 0.12, '#8f6a38');
+    const head = (k: number) => lay(r * (1.78 - 0.42 * k * k), r * 0.95 * k);
+    rod(
+      [-0.62, -0.3, 0, 0.3, 0.62].map((k) => head(k)),
+      r * 0.17,
+      '#c79a4c',
+    );
+    for (const k of [-1, 1]) rod([head(0.6 * k), head(0.8 * k), head(k)], r * 0.1, '#c79a4c');
+  }
+}
+
 /** Pressed steel in old ochre paint: three ribs over the top, a short brim, a lamp on the brow. */
 export function minerHelmet(p: Piece) {
   const wear: Wear = { base: '#a8742c', worn: '#d9b070', deep: '#4a2e18', folds: 1.6 };
@@ -245,7 +279,9 @@ export function peakedCap(p: Piece) {
     const q = lies(t);
     p.add('metal', put(new THREE.SphereGeometry(0.011, 14, 10), [q.x, q.y, q.z]), '#c08f3c');
   }
-  star(p, crown(0, 0.33).add(V(0, 0.006, 0.006)), facing(crown, 0, 0.2).add(V(0, 0.1, 0)), 0.034);
+  const badge = crown(0, 0.33).add(V(0, 0.006, 0.006));
+  picks(p, crown, badge.y, 0.033);
+  star(p, badge, facing(crown, 0, 0.2).add(V(0, 0.1, 0)), 0.031);
 }
 
 /** The soldier's side cap: two flat sides that meet in a ridge from front to back, its edge turned up. */
