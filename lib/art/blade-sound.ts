@@ -4,7 +4,7 @@
  */
 
 import type { DuelEvent, Vec2 } from './blade-duel';
-import { isFinish, type MoveId } from './blade-moves';
+import { isFinish, isKick, type MoveId } from './blade-moves';
 
 export type BladeSound =
   | 'swing'
@@ -99,6 +99,8 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
         pan: sideOf(ear, e.pos),
       };
     case 'hit':
+      // A sole on a chest plate: a thud, no light in it.
+      if (isKick(e.move)) return { ...own('slam', 0.8, 1.5), pan: sideOf(ear, e.pos) };
       return {
         ...own('hit', e.heavy ? 0.9 : 0.6, e.heavy ? 0.85 : 1.05),
         pan: sideOf(ear, e.pos),

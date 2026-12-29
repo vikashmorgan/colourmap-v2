@@ -38,7 +38,10 @@ export interface Pose {
   right: Foot;
   /** The left hand off the hilt, thrown to here (a push), or null while both hands hold it. */
   palm: V3 | null;
+  /** The right foot off the floor for a kick: right, up, ahead of the hips, and how much it is there (0..1). */
+  kick?: Kick;
 }
+export type Kick = [number, number, number, number];
 
 export type MoveId =
   | 'cut1'
@@ -68,6 +71,10 @@ export type MoveId =
   | 'moonfall'
   | 'cyclone'
   | 'quiet'
+  /* Asked 2026-12-29: "a button … that does like special attacks or kicks or like cool stuff". */
+  | 'kick'
+  | 'heel'
+  | 'flykick'
   | LanceMoveId;
 
 export interface Move {
@@ -464,8 +471,56 @@ export const MOVES: Record<MoveId, Move> = {
     path: 'through',
     early: [0.62, 0.71, 0.8],
   },
+  kick: {
+    ...GROUND,
+    name: 'Front kick',
+    time: 0.8,
+    hit: 0.3,
+    chain: 0.52,
+    carry: 4,
+    gap: 1.35,
+    reach: 2.5,
+    damage: 26,
+    poise: 70,
+    breaks: true,
+    knock: 13,
+    stop: 0.14,
+  },
+  heel: {
+    ...GROUND,
+    name: 'Turning kick',
+    time: 1,
+    hit: 0.46,
+    chain: 0.76,
+    carry: 4,
+    gap: 1.35,
+    reach: 2.5,
+    damage: 28,
+    poise: 84,
+    breaks: true,
+    knock: 15,
+    stop: 0.16,
+  },
+  flykick: {
+    ...GROUND,
+    name: 'Flying kick',
+    time: 1,
+    hit: 0.56,
+    chain: 0.82,
+    carry: 16,
+    gap: 1.35,
+    reach: 2.6,
+    damage: 28,
+    poise: 84,
+    breaks: true,
+    knock: 16,
+    stop: 0.16,
+  },
   ...LANCE_MOVES,
 };
+
+/** A foot, not the blade: no guard is in its way, and it cuts nobody in two. */
+export const isKick = (id: MoveId) => id === 'kick' || id === 'heel' || id === 'flykick';
 
 /** The ways to end somebody whose guard is broken; they take turns. */
 export const FINISHERS: MoveId[] = ['finish', 'pass', 'lift', 'vault'];
@@ -506,6 +561,7 @@ export const fromAir = (id: MoveId) =>
   id === 'back' ||
   id === 'finish' ||
   id === 'vault' ||
+  id === 'flykick' ||
   id === 'pounce';
 
 /* ── Poses ─────────────────────────────────────────────────── */
@@ -948,7 +1004,10 @@ const homeLow = (at: number): Key[] => [
 ];
 
 /** Each move's keys, timed from the moment it lands. */
-const OWN: Record<Exclude<MoveId, 'moon' | 'moonfall' | 'cyclone' | 'quiet'>, Key[]> = {
+const OWN: Record<
+  Exclude<MoveId, 'moon' | 'moonfall' | 'cyclone' | 'quiet' | 'kick' | 'heel' | 'flykick'>,
+  Key[]
+> = {
   // Down from the right shoulder to the left hip, and on round behind the left.
   cut1: [
     { at: -0.2, hilt: [0.22, 0.4, 0.26], blade: [0.2, 0.95, -0.05], twist: 0.4, drop: 0.12 },
@@ -1780,9 +1839,107 @@ const gale = (at: number, turn: number, up: number, more: Partial<Pose> = {}): K
   ...more,
 });
 
+/** The blade out of the way on the right, the other arm out for balance: how he stands to kick. */
+const POISED: Partial<Pose> = {
+  hilt: [0.42, 0.16, -0.02],
+  blade: [0.56, 0.6, -0.58],
+  palm: [-0.52, 0.3, 0.14],
+  left: [-0.05, 0.04],
+  right: [0.16, -0.3],
+};
+const KICKS: Record<'kick' | 'heel' | 'flykick', Key[]> = {
+  // Knee up, then the sole goes out and the shoulders go back.
+  kick: [
+    { at: -0.3, ...POISED, twist: 0.5, lean: 0.24, drop: 0.24, right: [0.2, -0.36] },
+    { at: -0.12, ...POISED, twist: 0.2, lean: 0.06, drop: 0.1, kick: [0.1, -0.06, 0.4, 1] },
+    { at: 0, ...POISED, twist: -0.3, lean: -0.4, drop: 0.06, kick: [0.02, 0.2, 0.92, 1] },
+    { at: 0.11, ...POISED, twist: -0.34, lean: -0.42, drop: 0.06, kick: [0.02, 0.22, 0.93, 1] },
+    { at: 0.24, ...POISED, twist: -0.1, lean: -0.05, drop: 0.12, kick: [0.08, -0.16, 0.42, 1] },
+    { at: 0.4, ...POISED, twist: 0.1, lean: 0.2, drop: 0.24, palm: null, ...R_AHEAD },
+    ...homeRight(0.52),
+  ],
+  // Round on the front foot, the back to them, and the heel comes out from behind it.
+  heel: [
+    { at: -0.46, ...POISED, twist: -0.5, lean: 0.14, drop: 0.24, turn: 0 },
+    {
+      at: -0.2,
+      ...POISED,
+      twist: 0.4,
+      lean: 0.2,
+      drop: 0.16,
+      turn: Math.PI * 0.5,
+      kick: [0.12, -0.16, 0.24, 1],
+    },
+    {
+      at: 0,
+      ...POISED,
+      twist: 0.5,
+      lean: 0.78,
+      drop: 0.06,
+      turn: Math.PI,
+      kick: [0.04, 0.16, -0.9, 1],
+    },
+    {
+      at: 0.1,
+      ...POISED,
+      twist: 0.5,
+      lean: 0.8,
+      drop: 0.06,
+      turn: Math.PI * 1.04,
+      kick: [0.04, 0.18, -0.92, 1],
+    },
+    {
+      at: 0.27,
+      ...POISED,
+      twist: 0.2,
+      lean: 0.34,
+      drop: 0.16,
+      turn: Math.PI * 1.56,
+      kick: [0.18, -0.3, -0.1, 0.9],
+    },
+    { at: 0.44, ...POISED, twist: 0.2, lean: 0.16, drop: 0.24, turn: TAU, palm: null, ...R_AHEAD },
+    ...homeRight(0.56),
+  ],
+  // Down into the knees, up, one leg folded under him and the other out in front all the way.
+  flykick: [
+    { at: -0.56, ...POISED, twist: 0.5, lean: 0.4, drop: 0.5 },
+    {
+      at: -0.38,
+      ...POISED,
+      twist: 0.3,
+      lean: 0.14,
+      drop: 0.06,
+      tuck: 0.6,
+      kick: [0.1, -0.1, 0.36, 1],
+    },
+    {
+      at: -0.2,
+      ...POISED,
+      twist: -0.3,
+      lean: -0.36,
+      tuck: 0.95,
+      kick: [0.02, 0.02, 0.9, 1],
+    },
+    {
+      at: 0,
+      ...POISED,
+      twist: -0.4,
+      lean: -0.34,
+      tuck: 0.9,
+      drop: 0.1,
+      kick: [0.02, 0.06, 0.93, 1],
+    },
+    { at: 0.08, ...POISED, twist: -0.3, lean: -0.2, drop: 0.3, kick: [0.04, -0.1, 0.8, 1] },
+    { at: 0.24, ...POISED, twist: 0.1, lean: 0.36, drop: 0.5, ...R_AHEAD },
+    { at: 0.4, ...POISED, twist: 0.3, lean: 0.24, drop: 0.3, palm: null, ...R_AHEAD },
+    ...homeRight(0.54),
+  ],
+};
+
 /** Each move's keys, the great moves of the combos made out of what is there. */
 export const KEYS: Record<MoveId, Key[]> = {
   ...OWN,
+  ...KICKS,
   moon: OWN.rise,
   moonfall: OWN.comet,
   // Behind them a little longer, and quite still, while the light opens.
@@ -2045,12 +2202,15 @@ const GESTURE_KEYS: Record<'you' | 'boss', Key[][]> = {
   ],
 };
 
+/** The kicking foot with nothing to do: under the knee, and not there at all. */
+const DOWN: Kick = [0.12, -0.5, 0.2, 0];
+
 /** The keys of a move as whole poses: what a key leaves out carries over from the one before. */
 function whole(keys: Key[]): Placed[] {
   let last = READY;
   return keys.map(({ at, ...rest }) => {
     // Knees come up for the air and go down for the landing, never by carry-over; a turn made stays.
-    last = { ...last, tuck: 0, ...rest, blade: unit(rest.blade ?? last.blade) };
+    last = { ...last, tuck: 0, kick: DOWN, ...rest, blade: unit(rest.blade ?? last.blade) };
     return { at, pose: last };
   });
 }
@@ -2108,7 +2268,15 @@ function along(keys: Placed[], t: number, round = false): Pose {
     run(p[k][1], q[k][1], r[k][1], s[k][1]),
     run(p[k][2], q[k][2], r[k][2], s[k][2]),
   ];
+  const foot = [p, q, r, s].map((o) => o.kick ?? DOWN);
+  const kicks = foot.some((k) => k[3] > 0);
   return {
+    ...(kicks && {
+      kick: [0, 1, 2, 3].map((n) => {
+        const v = run(foot[0][n], foot[1][n], foot[2][n], foot[3][n]);
+        return n === 3 ? Math.max(0, Math.min(1, v)) : v;
+      }) as Kick,
+    }),
     hilt: three('hilt'),
     blade: unit(three('blade')),
     twist: one('twist'),
@@ -2260,6 +2428,27 @@ export const BLINDED = pose({
   drop: 0.22,
   palm: [-0.03, 0.72, 0.26],
 });
+/**
+ * Like a drunk, `t` seconds into it: the blade trails, an arm is out for balance, and the body goes
+ * over one way, catches itself and goes over the other.
+ */
+export function drunkPose(t: number, blind = false): Pose {
+  const roll = Math.sin(t * 2.6);
+  const nod = Math.sin(t * 1.9 + 1);
+  const arm = Math.sin(t * 3.1 + 0.6);
+  return {
+    ...BLINDED,
+    hilt: [0.42 + 0.06 * arm, -0.02 + 0.16 * Math.max(0, roll), 0.16 + 0.1 * nod],
+    blade: [0.62 + 0.3 * arm, -0.5 + 0.55 * Math.max(0, roll), 0.62 - 0.4 * arm],
+    twist: 0.42 * Math.sin(t * 2.1 + 0.4),
+    lean: 0.14 + 0.4 * nod,
+    side: 0.52 * roll,
+    drop: 0.16 + 0.12 * Math.abs(roll),
+    left: [-0.2 - 0.06 * roll, 0.16 * arm],
+    right: [0.2 - 0.06 * roll, -0.16 * arm],
+    palm: blind ? BLINDED.palm : [-0.5 + 0.1 * nod, 0.24 - 0.34 * roll, 0.12 + 0.24 * arm],
+  };
+}
 /** Down on one knee, the palm on the floor: the sand hears it. */
 export const CALLING: Pose = LAND;
 
@@ -2333,6 +2522,9 @@ export const DRIVE: Record<MoveId, V3> = {
   moonfall: [0, -1, -0.4],
   cyclone: [1, -0.1, -0.4],
   quiet: [1, 0, -0.2],
+  kick: [0, 0.3, -1],
+  heel: [0, 0.3, -1],
+  flykick: [0, 0.3, -1],
 };
 
 /** How a cut's plane is tipped: 0 flat, + from high on the right, a quarter turn straight down. */
@@ -2367,4 +2559,7 @@ export const TILT: Record<MoveId, number> = {
   moonfall: 1.5,
   cyclone: 0.15,
   quiet: 0.04,
+  kick: 0,
+  heel: 0,
+  flykick: 0,
 };

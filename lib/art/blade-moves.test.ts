@@ -17,6 +17,7 @@ import {
   gestureTime,
   guardPose,
   isFinish,
+  isKick,
   KEYS,
   LOCKED,
   MOVES,
@@ -86,6 +87,7 @@ describe('light blade moves', () => {
       'finish',
       'vault',
       'moonfall',
+      'flykick',
       'pounce',
     ]);
   });
@@ -290,5 +292,31 @@ describe('walking in a manner', () => {
       expect(apart(mannerPose(m, 1.5).blade, mannerPose(m, 0.5).blade)).toBeGreaterThan(0.8);
       expect(apart(mannerPose(m, 1.99).blade, mannerPose(m, 2).blade)).toBeLessThan(0.05);
     }
+  });
+});
+
+describe('kicks', () => {
+  const KICKS = ids.filter(isKick);
+
+  it('put the foot out at the height of a chest or a belt as they land, and down again after', () => {
+    expect(KICKS).toEqual(['kick', 'heel', 'flykick']);
+    for (const id of KICKS) {
+      const [, up, ahead, on] = movePose(id, 0).kick ?? [0, 0, 0, 0];
+      expect(on).toBe(1);
+      expect(up).toBeGreaterThan(0);
+      expect(Math.hypot(up, ahead)).toBeGreaterThan(0.85);
+      expect(movePose(id, -MOVES[id].hit).kick?.[3] ?? 0).toBeLessThan(0.05);
+      expect(movePose(id, settled(id)).kick?.[3] ?? 0).toBe(0);
+    }
+  });
+
+  it('turn the back to them first in one of the three', () => {
+    const { kick, turn } = movePose('heel', 0);
+    expect(kick?.[2]).toBeLessThan(-0.8);
+    expect(turn).toBeCloseTo(Math.PI);
+  });
+
+  it('are the only moves with a foot in them', () => {
+    for (const id of ids.filter((i) => !isKick(i))) expect(movePose(id, 0).kick).toBeUndefined();
   });
 });

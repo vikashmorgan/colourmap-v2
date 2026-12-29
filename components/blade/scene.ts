@@ -42,7 +42,7 @@ import {
   type Vec2,
   wrap,
 } from '@/lib/art/blade-duel';
-import { DRIVE, isFinish, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
+import { DRIVE, isFinish, isKick, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
 import type { RobotBuild } from '@/lib/art/robot-build';
 import type { Crab, CrabKind } from '@/lib/art/space-crabs';
 import { standing } from '@/lib/art/stand-still';
@@ -67,6 +67,8 @@ export interface DuelStatus {
   /** Handfuls of sand; null where there is none. */
   sand: number | null;
   prompt: Prompt;
+  /** The special button is up. */
+  special: boolean;
   /** How a lock is going, -1..1. */
   lock: number;
   hung: number;
@@ -659,7 +661,8 @@ export class DuelScene {
     const d = this.duel;
     switch (e.type) {
       case 'swing': {
-        this.fists.get(e.id)?.sweep.start();
+        // A kick leaves no light behind.
+        if (!isKick(e.move)) this.fists.get(e.id)?.sweep.start();
         if (e.id === 0 && (e.move === 'dash' || e.move === 'comet' || isFinish(e.move)))
           this.kick = 1;
         break;
@@ -674,6 +677,13 @@ export class DuelScene {
         this.pop(at, e.heavy ? 3.4 : 2, 0.9);
         this.shake = Math.max(this.shake, e.heavy ? 0.5 : e.id === 0 ? 0.4 : 0.16);
         if (e.heavy) this.hits.push({ at: e.pos, power: 0.6 });
+        if (isKick(e.move)) {
+          // The air goes out from under the sole, and dust off the floor.
+          if (way) this.rings.open(at, LIGHT.mine, 0.2, 2.4, 0.4, way, 0.9);
+          this.rings.open(vec(e.pos, 0.03), LIGHT.guard, 0.5, 3.4, 0.6, null, 0.6);
+          this.shake = Math.max(this.shake, 0.6);
+          break;
+        }
         if (f && a && way) this.mark(f, a, e.move, way, e.heavy);
         // The last blow of a great move is the one that lets the world stand still.
         if (e.by === 0 && a?.struck && GREAT.has(e.move) && this.great > 0) {
@@ -1427,6 +1437,7 @@ export class DuelScene {
       rival: rival ? rival.life / BODIES[rival.kind].life : null,
       boss: rival ? (rival.kind as FoeKind) : null,
       prompt: promptOf(d),
+      special: d.special !== null && d.you.act !== 'down',
       lock: d.lock?.push ?? 0,
       hung: d.hung.filter((h) => h.mine && !h.dir).length,
       over: d.over,

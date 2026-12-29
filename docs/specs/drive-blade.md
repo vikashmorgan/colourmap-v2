@@ -60,6 +60,14 @@ enemies that are weaker and we just have lots of them and we can just slash and 
 combinations, and then boom, you have super cool combos … visual beauty, more than anything"; "one controls the
 sand … a pulse as we had … or one that gets them like confused because they have sand in their eyes."
 
+Asked 2026-12-29, once the craft of it was in: "Don't make that eclipse head, boss", and of the four heads shown for it:
+"Hammer"; "Don't make that flower of life at the bottom in the temple fight"; "I like the balance bar idea. At some
+point the enemies can be disoriented and they like move in a drunk fashion. Then you can strike them"; "it's all about
+having a few simple buttons, but a very aesthetic, varied fighting experience. We have this in Assassin's Creed";
+"there's a button that adds up and that does like special attacks or kicks or like cool stuff … the button appears
+when you need it, but not too fast or else it becomes stressful. It's a bit more relaxing"; "it appears if your enemy
+is out of balance or … you blocked his attack … Or if you're attacking him a lot and he weakens."
+
 ## Who you fight as
 
 Asked 2026-12-27: "the choose your robot menu should be like the same menu as when you design your robot … You can
@@ -75,7 +83,7 @@ chose last. After a fight, "Another robot" brings the choice back.
 
 You choose who you are and where. Nine rounds: three space
 crabs; the brute with two crabs; two robot lizard men; two living lizard men with lances; two pirate guards; **the Regent**; three guards; **Captain Hask**; then **Eclipse**, the rival: black
-and red, taller than you, a cape, and a hilt that lights a second blade at two thirds of its life and
+and red, taller than you, a wide hammer of a head on a bellows neck with one line of red neon across it, a cape, and a hilt that lights a second blade at two thirds of its life and
 throws its own hung light at one third. Between rounds you mend a little. If you fall you get up in
 the same round.
 
@@ -113,7 +121,8 @@ to fast tapping, and the bosses are beaten by watching them. All numbers: `lib/a
   again. Several in a row burn brighter and sound a step higher each.
 - **Balance.** Everybody with a blade has it, you too: the thin pale line under a life, or over the head of whoever
   you face. A perfect block, a red blow jumped, sand and your cuts take it. Left alone it comes back, slower the
-  more hurt they are. At nothing they stand open and Finish comes up. On a boss that takes its life down to the next
+  more hurt they are. At nothing they stagger about like a drunk for 3.4 s, the head rolling after the body, and
+  Finish comes up; with sand in the eyes they stagger too. On a boss that takes its life down to the next
   third; in the last third it is the end of it. Yours at nothing: you reel for a moment.
 - **Warnings.** A glint on their blade says: block now. A blow that no guard holds glows red as it loads, has one
   sound of its own, and fills a red circle on the floor; when the circle is full it lands. Jump it, and they lose
@@ -123,6 +132,23 @@ to fast tapping, and the bosses are beaten by watching them. All numbers: `lib/a
   brings the hammer. Eclipse mixes what both taught you.
 - **Bosses answer.** After two of your cuts stopped in a row a boss turns the next one back, and it is its turn. The
   same combo twice within nine seconds is turned back too.
+
+### The special button
+
+One more button, **Special** (X), that is only there when there is something to take:
+
+- somebody is off balance, staggering with sand in the eyes (on their knees, it is Finish, and the same button does it);
+- you have just stopped their blow;
+- five of your blows in a row have met the same one, or less than 40% of their balance is left.
+
+It is calm on purpose. It fades in at its own place by the other buttons, stays 4 s whatever else goes on, and then is
+gone for at least 5 s. While it is up nobody starts anything new on you. Missing it costs nothing.
+
+What it does is another move each time, never the same twice running: a front kick, a turning back kick, a flying kick
+from 3 m or more, the Silent Cut or the Cyclone. After a blow you stopped it is always a kick. A kick goes in under a
+guard, follows whoever backs away, throws them far and takes 70 to 84 of what holds their guard, so it often leaves
+them staggering. A foot cuts nobody in two: it leaves whoever it beats on their knees, for the blade. Crabs and other
+beasts are not kicked; they get the blade.
 
 ### Combos
 
@@ -158,6 +184,10 @@ Forty fights each of four simulated players, won:
 | Answers what it sees, with a human's hand and some misses | 78% | 100% | 80% |
 
 The crabs, lizard men and lances still fall to anyone who keeps cutting.
+
+With the special button (thirty fights each, simpler players than above): it comes up four to six times a minute and
+stays until it is used or its 4 s are over. Using it wins more: somebody who only taps Strike beats the Regent 63% of
+the time, Hask 53% and Eclipse 10%, about as before; a clumsy player who blocks goes from 73% to 87% against Hask.
 
 ## Where you fight
 
@@ -201,7 +231,7 @@ life, and only falls to a last cut. Its name stands over its life.
 | --- | --- | --- |
 | The Regent (round 6) | A copper head with one great eye, rays and fins; quick and thin | Point first. Throws its blade from afar, steps round you, and is gone again behind a parting cut |
 | Captain Hask (round 8) | The golden head, the brown brush crest, the golden chest and the great fur coat (`drive-pirates.md`) | Slow and heavy. Light cuts do not stop him. He stays on the floor and brings the hammer down from over his head: it goes through a guard, and its ring throws you |
-| Eclipse (round 9) | As before | Everything: it leaps to meet you, throws its blade, sweeps low |
+| Eclipse (round 9) | Black and red, the hammerhead, a cape | Everything: it leaps to meet you, throws its blade, sweeps low |
 
 The guards are the square-faced robots of the Pirate town (`drive-towns.md`), each round a different one, with one
 line of orange-red neon for eyes.

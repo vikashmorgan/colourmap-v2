@@ -12,7 +12,6 @@
  */
 
 import * as THREE from 'three';
-import { glowSprite } from '@/components/drive/vehicles';
 import {
   ARM,
   bend,
@@ -35,6 +34,7 @@ import {
   BACKWARD,
   BLINDED,
   blownPose,
+  drunkPose,
   EASY,
   FLIPS,
   FLOW_TIME,
@@ -45,6 +45,7 @@ import {
   gesturePose,
   gestureTime,
   guardPose,
+  type Kick,
   LAND,
   LAUNCH,
   lockPose,
@@ -108,6 +109,7 @@ import {
 } from './lizard-man';
 import { Marks } from './marks';
 import { type Fencer, Rig } from './rig';
+import { rivalHead } from './rival-head';
 import { HIPS_WIDE, livingMats, type ScaleKind, ScaleMan } from './scale-man';
 
 export type Skin = 'you' | 'guard' | 'rival' | 'hask' | 'regent' | LizardKind | ScaleKind;
@@ -274,8 +276,14 @@ function dressGuard(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
   return { head, k: 0.82, sides: 16 };
 }
 
-/** Eclipse: black on black, thin and tall, a dark disc for a head with a ring of red light round it. */
-function dressRival(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
+/** Eclipse: black on black, thin and tall, with a black hammer for a head. */
+function dressRival(
+  m: Mats,
+  chest: THREE.Group,
+  hips: THREE.Group,
+  env: THREE.Texture | null,
+  fine: boolean,
+): Dress {
   torso(m.suit, chest, hips, 0.115, 0.225);
   for (const s of [-1, 1]) {
     const blade = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 4), m.plate);
@@ -287,19 +295,7 @@ function dressRival(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
   const heart = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 8, 32), m.glow);
   heart.position.set(0, 0.36, 0.17);
   chest.add(heart);
-  const head = new THREE.Group();
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.12, 16), m.dark);
-  neck.position.y = 0.02;
-  const disc = new THREE.Mesh(new THREE.SphereGeometry(0.2, 40, 28), m.glass);
-  disc.scale.z = 0.55;
-  disc.position.y = 0.24;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.212, 0.012, 10, 72), m.glow);
-  ring.position.y = 0.24;
-  ring.userData.corona = true;
-  const halo = glowSprite(RED, 0.95, 0.5);
-  halo.position.set(0, 0.24, 0);
-  head.add(neck, disc, ring, halo);
-  return { head, k: 0.78, sides: 8 };
+  return { head: rivalHead(env, fine), k: 0.78, sides: 8 };
 }
 
 /** The upper half, the joint, the lower half and the end. */
@@ -497,6 +493,7 @@ export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead:
     case 'open':
       // Held up off the floor there is nothing to kneel on.
       if (f.y > 0.3) return ['reel', () => REEL];
+      if (f.drunk > 0) return ['drunk', (a) => drunkPose(f.drunk + a)];
       return ['open', () => OPEN];
     case 'down':
       return ['open', () => OPEN];
@@ -515,7 +512,10 @@ export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead:
       return [`flip ${f.turns}`, () => FLIPS[f.turns - 1] ?? TUCKED];
     default: {
       const { tail, since, swing, clock, power } = m;
-      if (f.blind > 0 && !tail) return ['blinded', () => BLINDED];
+      if (f.blind > 0 && !tail)
+        return f.drunk > 0
+          ? ['drunk blind', (a) => drunkPose(f.drunk + a, true)]
+          : ['blinded', () => BLINDED];
       if (f.skid > 0) return ['skid', () => SKID];
       const { gesture } = m;
       if (gesture)
@@ -615,6 +615,8 @@ export class DuelBody {
   private away = 0;
   private cape: Cape | null = null;
   private mats: Mats;
+  /** The metals that light up under a blow. */
+  private flushed: THREE.MeshStandardMaterial[] = [];
   private marks: Marks;
   private flow = new Flow(EASY);
   private clear = [new Clear(), new Clear()];
@@ -651,6 +653,8 @@ export class DuelBody {
   /** The highest it got since it left the floor, and how many times it went over. */
   private flown = { top: 0, turns: 0 };
   private dip = 0;
+  /** How drunk its head hangs (0..1). */
+  private dizzy = 0;
   private aloft = 0;
   private t = 0;
   private placed = false;
@@ -710,10 +714,19 @@ export class DuelBody {
     }
     const put = skin === 'you' ? dressYou : skin === 'rival' ? dressRival : dressGuard;
     const own = lizard?.head ?? living?.head;
-    const dress: Dress = own ? { head: own, k: 1, sides: 16 } : put(m, this.chest, this.hips);
+    const dress: Dress = own
+      ? { head: own, k: 1, sides: 16 }
+      : put(m, this.chest, this.hips, env, fine);
     this.head = dress.head;
     this.head.position.y = NECK;
     this.chest.add(this.head);
+    this.flushed = [m.suit, m.plate];
+    // Eclipse's head brings metals of its own.
+    if (skin === 'rival')
+      this.head.traverse((o) => {
+        const own = (o as THREE.Mesh).material;
+        if (own instanceof THREE.MeshStandardMaterial) this.flushed.push(own);
+      });
     // Blows mark the chest, the hips and the head.
     this.marks = new Marks(this.chest, living ? [this.inner] : [this.chest, this.hips]);
     const lantern = skin === 'you';
@@ -811,7 +824,7 @@ export class DuelBody {
     const own = this.style === 'first' ? null : this.style;
     const pace = Math.hypot(f.vel[0], f.vel[1]);
     const show = f.act === 'free' && !m.tail && gap > SHOW.room - (m.manner ? 0.5 : 0);
-    m.manner = show && pace > SHOW.speed ? own : null;
+    m.manner = show && pace > SHOW.speed && f.drunk <= 0 ? own : null;
     m.rounds = this.gait.ride.rounds;
     m.rate = this.gait.ride.rate;
     if (f.act === 'air') {
@@ -953,10 +966,12 @@ export class DuelBody {
       .add(hips)
       .sub(waist.applyEuler(this.chest.rotation));
     // The eyes stay on whoever it faces.
+    // A drunk's head comes after the body, too late and too far.
+    this.dizzy += ((f.drunk > 0 ? 1 : 0) - this.dizzy) * (1 - Math.exp(-6 * dt));
     this.head.rotation.set(
-      -bow * 0.78 + curl * 0.9 + ride.nod * floor,
+      -bow * 0.78 + curl * 0.9 + ride.nod * floor + this.dizzy * 0.3 * Math.sin(this.t * 1.9),
       twist * 0.9,
-      tip * 0.7 - ride.tilt * floor,
+      tip * 0.7 - ride.tilt * floor - this.dizzy * 0.42 * Math.sin(this.t * 2.6 - 0.9),
     );
     this.head.position.z = ride.poke * floor;
     this.chest.updateMatrix();
@@ -976,7 +991,7 @@ export class DuelBody {
     const out = f.act === 'strike' && f.move === 'throw' ? (flown(f.t) * f.fling) / this.size : 0;
     this.away = out > 0 ? out : this.away * Math.exp(-24 * dt);
     this.placeArms(p, hips, breath, ride, this.near(heads), dt);
-    this.placeLegs(p, hips);
+    this.placeLegs(p, hips, dt);
     this.living?.trunk();
     this.living?.after(dt);
     this.group.updateMatrixWorld(true);
@@ -1148,7 +1163,12 @@ export class DuelBody {
       face,
       size: k,
       stand: [spot(p.left), spot(p.right)],
-      free: f.act === 'free' || f.act === 'guard' || f.act === 'reel' || f.act === 'lock',
+      free:
+        f.drunk > 0 ||
+        f.act === 'free' ||
+        f.act === 'guard' ||
+        f.act === 'reel' ||
+        f.act === 'lock',
       manner: this.middle.manner,
     };
     const lost = Math.hypot(this.gait.feet[0].at[0] - f.pos[0], this.gait.feet[0].at[1] - f.pos[1]);
@@ -1156,6 +1176,8 @@ export class DuelBody {
     const ride = this.gait.step(going, dt);
     // Standing, the weight is between the feet, and goes ahead with a lean.
     const [a, b] = [0, 1].map((i) => this.foot(f, p, i).at);
+    // On one leg, all of it is over that one.
+    if (p.kick) b.lerp(a, p.kick[3]);
     const still = 1 - ride.on;
     const over = new THREE.Vector2(
       (-(a.x + b.x) / 2) * 0.8 * still,
@@ -1190,7 +1212,7 @@ export class DuelBody {
     if (this.aloft > 0.4) return hips.y;
     let most = hips.y;
     this.stands.forEach(({ at, down }, i) => {
-      if (!down) return;
+      if (!down || (i === 1 && p.kick && p.kick[3] > 0.2)) return;
       const flat = Math.hypot(
         at.x - hips.x - (i === 0 ? this.hipWide : -this.hipWide),
         at.z - hips.z,
@@ -1205,7 +1227,14 @@ export class DuelBody {
   }
   private stands = [0, 1].map(() => ({ at: v(0, SOLE, 0), yaw: 0, pitch: 0, down: true }));
 
-  private placeLegs(p: Pose, hips: THREE.Vector3) {
+  /** The kicking foot: it leaves the floor and comes back to it, whatever breaks the kick off. */
+  private boot: Kick = [0.12, -0.5, 0.2, 0];
+
+  private placeLegs(p: Pose, hips: THREE.Vector3, dt: number) {
+    const on = p.kick?.[3] ?? 0;
+    const near = 1 - Math.exp(-45 * dt);
+    if (p.kick) this.boot = [p.kick[0], p.kick[1], p.kick[2], this.boot[3]];
+    this.boot[3] += (on - this.boot[3]) * near;
     const k = (this.bone[0] + this.bone[1]) / (LEG[0] + LEG[1]);
     [0, 1].forEach((i) => {
       const s = i === 0 ? 1 : -1;
@@ -1221,6 +1250,14 @@ export class DuelBody {
       const yaw = st.yaw * (1 - this.aloft);
       const pole = v(s * (0.12 + this.gait.ride.bow) + Math.sin(yaw), 0.12, Math.cos(yaw));
       const flat = new THREE.Euler(st.pitch * (1 - this.aloft) + this.aloft * 0.95, yaw, 0, 'YXZ');
+      if (i === 1 && this.boot[3] > 1e-3) {
+        const [right, high, ahead, on] = this.boot;
+        foot.lerp(v(-right, high, ahead).multiplyScalar(k).add(hips), on);
+        // Knee up to go forward; behind the back it stays below, and the heel leads.
+        pole.lerp(ahead < 0 ? v(0, -0.9, 0.4) : v(-0.1, 0.8, 0.6), on);
+        flat.x += ((ahead < 0 ? 1.35 : -1.05 * Math.min(1, ahead)) - flat.x) * on;
+        flat.y *= 1 - on;
+      }
       if (this.rig) {
         this.rig.leg(i, foot, pole, new THREE.Quaternion().setFromEuler(flat), this.hips);
         return;
@@ -1303,7 +1340,7 @@ export class DuelBody {
       this.marks.follow();
       return;
     }
-    for (const m of [this.mats.suit, this.mats.plate]) {
+    for (const m of this.flushed) {
       m.emissive.set('#ff7a30');
       m.emissiveIntensity = k * 0.4;
     }
