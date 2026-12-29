@@ -144,6 +144,18 @@ Three tunes written for the game and played with recorded notes from **tonejs-in
 
 ---
 
+## The communists' hymn (`insides/hymn.mp3`)
+
+Our own melody and words, sung and played by the project's script on 2026-12-29.
+
+- **Choir:** voices made from festvox-ru, Copyright (c) 2005 Nickolay V. Shmyrev. All rights reserved. Modified. BSD-like licence, whole notice in `insides/hymn-voices-licence.txt`; it must stay with the file.
+- **Instruments:** MuseScore General SoundFont, Copyright (c) 2018-2021 S. Christian Collins; based on Fluid (R3) GM, Copyright (c) 2000-2002, 2008 Frank Wen, and Fluid (R3) Mono GM, Copyright (c) 2014-2017 Michael Cowgill. MIT License, whole notice in `insides/hymn-instruments-licence.txt`. Marching drums CC0.
+- **Commercial use and redistribution:** allowed, with the notices.
+
+The signals of the launch station are made in the browser (`lib/art/station-signals.ts`), from no recording.
+
+---
+
 ## Licensing policy for new additions
 
 When adding new sample files to this repo, **only** the following licenses are acceptable:

@@ -39,6 +39,7 @@ import { InsideScene, type InsideStatus } from './scene';
 describe.each(ROOM_IDS)('walking in the %s', (id) => {
   const plan = PLANS[id];
   const told: InsideStatus[] = [];
+  const near: number[] = [];
   let s: InsideScene;
   let before = { asked: 0, drawn: 0 };
   const run = (secs: number) => {
@@ -68,6 +69,7 @@ describe.each(ROOM_IDS)('walking in the %s', (id) => {
     canvas.height = 844;
     s = new InsideScene(canvas, { room: id, autoplay: false });
     s.onStatus = (x) => told.push(x);
+    s.onNear = (x) => near.push(x);
     s.finish();
     s.frame(1 / 30);
     before = { asked: vi.mocked(s.renderer.compileAsync).mock.calls.length, drawn: drawn() };
@@ -172,6 +174,13 @@ describe.each(ROOM_IDS)('walking in the %s', (id) => {
     s.walker.pos = [plan.comesIn.x * SIZE, plan.comesIn.z * SIZE];
     expect(s.roll()).toBe(true);
     run(1);
+  });
+
+  it('says how near its sound is, and only when that changes', () => {
+    expect(near.length).toBeGreaterThan(0);
+    for (const [i, x] of near.entries()) expect(x).not.toBe(near[i - 1]);
+    if (!plan.radio) expect(near).toEqual([1]);
+    else expect(new Set(near).size).toBeGreaterThan(2);
   });
 
   it('fits the screen again when it turns', () => {

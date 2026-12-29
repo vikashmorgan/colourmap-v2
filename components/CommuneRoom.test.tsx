@@ -7,6 +7,7 @@ class FakeScene {
   static broken = false;
   pad = { x: 0, y: 0, run: false };
   onStatus: (s: InsideStatus) => void = () => {};
+  onNear: (near: number) => void = () => {};
   lookAround = vi.fn();
   roll = vi.fn();
   turnHead = vi.fn();
@@ -22,6 +23,22 @@ class FakeScene {
 }
 vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 vi.mock('@/components/insides/scene', () => ({ InsideScene: FakeScene }));
+const sound = vi.hoisted(() => ({
+  rooms: [] as string[],
+  start: vi.fn(),
+  hear: vi.fn(),
+  dispose: vi.fn(),
+}));
+vi.mock('@/components/insides/room-sound', () => ({
+  RoomSound: class {
+    start = sound.start;
+    hear = sound.hear;
+    dispose = sound.dispose;
+    constructor(room: string) {
+      sound.rooms.push(room);
+    }
+  },
+}));
 
 import CommuneRoom from './CommuneRoom';
 
@@ -53,6 +70,23 @@ describe('a room of the communists', () => {
     const s = await mount();
     cleanup();
     expect(s.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('sounds from your first tap or key, until you leave', async () => {
+    sound.start.mockClear();
+    sound.dispose.mockClear();
+    const s = await mount();
+    s.onNear(0.4);
+    expect(sound.hear).toHaveBeenCalledWith(0.4);
+    expect(sound.rooms.at(-1)).toBe('works');
+    expect(sound.start).not.toHaveBeenCalled();
+    fireEvent.pointerUp(window);
+    fireEvent.keyDown(window, { key: 'w' });
+    expect(sound.start).toHaveBeenCalledTimes(2);
+    cleanup();
+    expect(sound.dispose).toHaveBeenCalledOnce();
+    fireEvent.pointerUp(window);
+    expect(sound.start).toHaveBeenCalledTimes(2);
   });
 
   it('stops to look around, and walks on again', async () => {
