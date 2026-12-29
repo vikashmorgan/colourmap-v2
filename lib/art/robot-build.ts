@@ -163,13 +163,21 @@ export const COATS = options([
   { id: 'biker-studded', name: 'Studded gilet' },
   { id: 'biker-denim', name: 'Denim jacket' },
   { id: 'biker-cutoff', name: 'Denim cut-off' },
+  { id: 'army-greatcoat', name: 'Greatcoat' },
+  { id: 'army-field', name: 'Field shirt' },
+  { id: 'army-padded', name: 'Padded jacket' },
+  { id: 'army-parade', name: 'Officer jacket' },
+  { id: 'army-polar', name: 'Heated coat' },
+  { id: 'army-orbit', name: 'Pressure suit' },
+  { id: 'army-iron', name: 'Plated armour' },
+  { id: 'army-redline', name: 'Red line coat' },
 ]);
 /** The Dust Riders' sign, on the back of a biker's jacket. */
 export const SIGNS = options([
   { id: 'none', name: 'No sign' },
   { id: 'riders', name: 'Dust Riders' },
 ]);
-/** The sleeves of a biker's jacket. */
+/** The sleeves of a biker's jacket or a field shirt. */
 export const CUFFS = options([
   { id: 'long', name: 'Down to the hands' },
   { id: 'rolled', name: 'Rolled up' },
@@ -186,6 +194,7 @@ export const TROUSER_CUTS = options([
   { id: 'straight', name: 'Loose' },
   { id: 'boots', name: 'In boots, knee pads' },
   { id: 'biker', name: 'Tall black boots' },
+  { id: 'army', name: "Soldier's boots" },
   { id: 'thin', name: 'Thin metal legs' },
 ]);
 export const PADS = options([
@@ -201,6 +210,10 @@ export const TROUSER_CLOTHS = options([
   { id: 'leader', name: 'Burgundy' },
   { id: 'leather', name: 'Black leather' },
   { id: 'jeans', name: 'Jeans' },
+  { id: 'khaki', name: 'Khaki' },
+  { id: 'officer', name: 'Dark, red stripe' },
+  { id: 'canvas', name: 'Pale canvas' },
+  { id: 'fieldgrey', name: 'Grey-green' },
 ]);
 /** The cut of each: CAPES in components/robots/cape.ts. */
 export const CAPE_KINDS = options([
@@ -591,9 +604,15 @@ export const takesMouth = (b: Pick<RobotBuild, 'head' | 'size'>) =>
 type BikerCoat = Extract<RobotBuild['coat'], `biker-${string}`>;
 /** Leather or denim of its own colour, that takes no dye. */
 export const isBiker = (coat: RobotBuild['coat']): coat is BikerCoat => coat.startsWith('biker-');
+type ArmyCoat = Extract<RobotBuild['coat'], `army-${string}`>;
+/** Russian army clothes, of their own colour too. */
+export const isArmy = (coat: RobotBuild['coat']): coat is ArmyCoat => coat.startsWith('army-');
 /** Whether it has sleeves to roll up. */
-export const hasSleeves = (coat: BikerCoat) =>
-  coat === 'biker-road' || coat === 'biker-racer' || coat === 'biker-denim';
+export const hasSleeves = (coat: RobotBuild['coat']) =>
+  coat === 'army-field' ||
+  coat === 'biker-road' ||
+  coat === 'biker-racer' ||
+  coat === 'biker-denim';
 /** The packs that are cloth. */
 export const isCape = (back: RobotBuild['back']): back is (typeof CAPE_KINDS)[number]['id'] =>
   CAPE_KINDS.some((c) => c.id === back);

@@ -7,6 +7,7 @@ import {
   HEADS,
   hasSleeves,
   hexOf,
+  isArmy,
   isBiker,
   isCape,
   isHat,
@@ -119,6 +120,20 @@ describe('the robot you build', () => {
   it('knows the paints of a robot', () => {
     const b = { ...DEFAULT_BUILD, finish: 'chrome', light: 'off' } as const;
     expect(paintsOf(b)).toMatchObject({ plate: b.main, light: null, chrome: true, painted: false });
+  });
+});
+
+describe('the army clothes on offer', () => {
+  it('are eight, in their own colours, and only the shirt has sleeves to roll up', () => {
+    const army = COATS.map((c) => c.id).filter(isArmy);
+    expect(army).toHaveLength(8);
+    expect(army.some(isBiker)).toBe(false);
+    expect(army.filter(hasSleeves)).toEqual(['army-field']);
+    expect(toBuild({ coat: 'army-iron', cut: 'army', cloth: 'khaki' })).toMatchObject({
+      coat: 'army-iron',
+      cut: 'army',
+      cloth: 'khaki',
+    });
   });
 });
 

@@ -35,7 +35,7 @@ const line = <T>(n: number, at: (t: number) => T) =>
   Array.from({ length: n + 1 }, (_, i) => at(i / n));
 
 /** A piece that is sewn coarser for a phone. */
-class Cloth extends Piece {
+export class Cloth extends Piece {
   constructor(readonly fine: boolean) {
     super();
   }
@@ -144,7 +144,7 @@ const SIGN: Record<Hide, Record<Cut['cloth'], string>> = {
 const SIDE = 128;
 let twill: THREE.DataTexture | null = null;
 /** Jeans that tile: fine slanting ribs, with pale threads among them. */
-function twillTexture() {
+export function twillTexture() {
   if (twill) return twill;
   const data = new Uint8Array(SIDE * SIDE * 4);
   for (let y = 0; y < SIDE; y++)
@@ -199,7 +199,7 @@ const fall = through([
 ]);
 const HEM = -0.05;
 const DEEP = 0.84;
-const wideAt = (y: number) => {
+export const wideAt = (y: number) => {
   let [lo, hi] = [0, 1];
   for (let i = 0; i < 16; i++) {
     const m = (lo + hi) / 2;
@@ -218,7 +218,7 @@ const on = (side: number, a: number, y: number, off = 0) => {
     0.007 * Math.sin(a * 9 + side) * ease(y, 0.13, 0.02);
   return V(side * s * w, y, c * w * DEEP);
 };
-const outOf = (p: THREE.Vector3) => V(p.x, 0, p.z / DEEP).normalize();
+export const outOf = (p: THREE.Vector3) => V(p.x, 0, p.z / DEEP).normalize();
 /** Where the front edge hangs, always well open. */
 const edgeAt = (y: number) =>
   Math.asin(clamp(mix(0.125, 0.155, ease(y, 0.6, 0.05)) / Math.max(0.16, wideAt(y))));
@@ -236,7 +236,7 @@ const holeRim = (side: number, off = 0) =>
   }).slice(0, -1);
 
 /** A press stud, or a jeans button: a low dome in a ring. */
-function snap(p: Cloth, at: THREE.Vector3, r: number, colour: string) {
+export function snap(p: Cloth, at: THREE.Vector3, r: number, colour: string) {
   const turn = new THREE.Euler().setFromQuaternion(
     new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), outOf(at)),
   );
@@ -354,7 +354,7 @@ const HEAD = 0.1;
  * middle as the head of the sleeve under it, so it fits however the arm swings. `u` runs from the
  * neck out, `v` from the front over the top to the back.
  */
-function shoulder(side: number, sleeves: boolean) {
+export function shoulder(side: number, sleeves: boolean) {
   const from = V(0.07, 0.507, 0);
   const way = ARMHOLE.clone().sub(from);
   const long = way.length();
@@ -659,7 +659,7 @@ function body(p: Cloth, cut: BikerCut, signed: boolean) {
 }
 
 /** Through its points in straight lines, as a cutter draws. */
-const straight = (points: Point[]) => (t: number) => {
+export const straight = (points: Point[]) => (t: number) => {
   const i = Math.max(
     1,
     points.findIndex(([at]) => at >= t),
