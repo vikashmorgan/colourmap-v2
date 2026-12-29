@@ -29,7 +29,8 @@ const gap = (z: number) => 0.003 + 0.0085 * smooth(0.06, 0.4, z);
 
 const both = (f: (s: 1 | -1) => [Solid, number][]): [Solid, number][] => [...f(1), ...f(-1)];
 
-const SHUT = body([
+/** His head without the mouth cut in. */
+export const SHUT = body([
   [egg([0, 0.2, 0.0], [0.205, 0.165, 0.23]), 0],
   [rod([0, -0.2, -0.07], [0, 0.12, -0.02], 0.215, 0.19), 0.09],
   // The jowls he has eaten himself.

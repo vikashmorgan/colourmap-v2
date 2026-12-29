@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COLONELS, GENERAL, SCIENTISTS, SOLDIERS } from './crew';
-import { hallMen } from './hall-folk';
+import { hallMen, SERVICE } from './hall-folk';
 
 describe('who stands in the hall of the generals', () => {
   const men = hallMen();
@@ -20,5 +20,12 @@ describe('who stands in the hall of the generals', () => {
   it('has colonels with medals, and those who know', () => {
     expect(men.filter((m) => COLONELS.includes(m.choice))).toHaveLength(3);
     expect(men.filter((m) => SCIENTISTS.includes(m.choice))).toHaveLength(2);
+  });
+
+  it('has two of the secret service, who stand in nobody’s place', () => {
+    expect(SERVICE.map((s) => s.who).sort()).toEqual(['leather', 'ushanka']);
+    for (const s of SERVICE)
+      for (const m of men)
+        expect(Math.hypot(s.at[0] - m.at[0], s.at[2] - m.at[2])).toBeGreaterThan(0.7);
   });
 });

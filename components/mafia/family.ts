@@ -20,6 +20,7 @@ import {
   GUNMAN_LEGS,
   gunmanArm,
   gunmanChest,
+  type Hold,
   hand,
   LEAN,
   laid,
@@ -50,7 +51,13 @@ const CLOTH: Solid = (x, y, z) => {
 };
 
 /** A jacket of one row of buttons over shirt and tie. */
-function jacket(m: Smith, h: number, coat: Coat, tie: Coat) {
+export function jacket(
+  m: Smith,
+  h: number,
+  coat: Coat,
+  tie: Coat,
+  [left, right]: [Hold, Hold] = ['easy', 'gun'],
+) {
   const all: [P3, P3] = [
     [-0.36, -0.16, -0.27],
     [0.36, 0.62, 0.3],
@@ -133,7 +140,7 @@ function jacket(m: Smith, h: number, coat: Coat, tie: Coat) {
       m.ball(0.008, M.gold, V(s * 0.05, end - 0.012, 0), V(0.6, 1, 1));
       m.bar(V(0, end, 0), V(0, -fore, 0), 0.03, 0.028, M.blued, 16);
     });
-    m.on(bone + 2, () => hand(m, s, GUNMAN_HAND, s > 0 ? 'easy' : 'gun'));
+    m.on(bone + 2, () => hand(m, s, GUNMAN_HAND, s > 0 ? left : right));
   });
 }
 

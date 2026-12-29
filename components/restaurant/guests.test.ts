@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { away, HALL, HIS, TABLES } from '@/lib/art/mafia-restaurant';
-import { Family, GUESTS } from './guests';
+import { away, COMES_IN, HALL, HIS, SIZE, STANDING, TABLES } from '@/lib/art/mafia-restaurant';
+import { Family, GUESTS, WATCH } from './guests';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -25,6 +25,17 @@ describe('who eats there', () => {
       expect(Math.hypot(g.at[0] - HIS.x, g.at[1] - (HIS.z + away(HIS)))).toBeGreaterThan(0.8);
   });
 
+  it('has bodyguards on their feet, clear of the tables, one of them where you come in', () => {
+    for (const w of WATCH) {
+      expect(STANDING).toContain(w.at);
+      for (const t of [HIS, ...TABLES])
+        expect(Math.hypot(w.at[0] - t.x, w.at[1] - t.z)).toBeGreaterThan(t.r + 0.4);
+    }
+    const [x, z] = WATCH[0].at;
+    expect(Math.hypot(x - COMES_IN.x / SIZE, z - COMES_IN.z / SIZE)).toBeLessThan(3);
+    expect(WATCH[0].spare).toBeUndefined();
+  });
+
   describe('on a phone', () => {
     let few: Family;
     beforeAll(() => {
@@ -32,7 +43,9 @@ describe('who eats there', () => {
     });
 
     it('is a smaller company, with the Boss and the one with the gun', () => {
-      expect(few.seats).toHaveLength(GUESTS.filter((g) => !g.spare).length + 1);
+      expect(few.seats).toHaveLength(
+        GUESTS.filter((g) => !g.spare).length + 1 + WATCH.filter((g) => !g.spare).length,
+      );
       expect(few.seats.length).toBeLessThan(GUESTS.length);
     });
 
@@ -53,7 +66,9 @@ describe('who eats there', () => {
     it('breathes: heads move a little and never turn far', () => {
       const turns = () => {
         const out: number[] = [];
-        few.group.traverse((o) => out.push(...o.quaternion.toArray()));
+        // The bodyguards do more than breathe: bodyguards.test.ts.
+        const guests = few.seats.slice(0, -WATCH.filter((g) => !g.spare).length);
+        for (const s of guests) s.traverse((o) => out.push(...o.quaternion.toArray()));
         return out;
       };
       few.update(0);

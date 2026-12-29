@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bump, ease, robotSkin } from './smith';
+import { bump, COATS, ease, robotSkin, Smith } from './smith';
 
 describe('the smith', () => {
   it('eases between two edges and bumps at its middle', () => {
@@ -19,5 +19,18 @@ describe('the smith', () => {
     b.onBeforeCompile(shader as never, null as never);
     expect(shader.uniforms.uHeart.value).toBe(0);
     expect(shader.fragmentShader).toContain('uHeart');
+  });
+
+  it('makes the same cut in other cloth while it has a dye', () => {
+    const m = new Smith(0.4, 1);
+    m.dye = (c) => (c === COATS.cream ? COATS.gold : c);
+    m.ball(0.1, 'cream');
+    m.ball(0.1, 'iron');
+    m.dye = null;
+    m.ball(0.1, 'cream');
+    const look = m.finish().getAttribute('aLook');
+    const third = look.count / 3;
+    const paints = [0, 1, 2].map((i) => look.getX(Math.floor(third * (i + 0.5))));
+    expect(paints).toEqual([COATS.gold.paint, COATS.iron.paint, COATS.cream.paint]);
   });
 });
