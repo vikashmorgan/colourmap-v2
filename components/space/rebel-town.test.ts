@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { hallFloor, MARKET, REBEL_DEEDS, REBEL_TOWN, SHIP_HALL } from '@/lib/art/faction-towns';
 import { inPlace, PRAYER_PLACES } from '@/lib/art/monks';
 import { deckAt, SEATS, STAIRS, STERN_DOOR, sternAt } from '@/lib/art/rebel-decks';
-import { drift, RING, ringAt } from '@/lib/art/rebel-plan';
+import { BIKER_BAR, drift, RING, ringAt } from '@/lib/art/rebel-plan';
 import { TownMap } from '@/lib/art/town-walk';
 import { rebelTown } from './rebel-town';
 
@@ -94,6 +94,12 @@ describe('the Rebel town', () => {
   it('lets you walk from the market into the hall of the ship', () => {
     for (let x = MARKET.x; x <= SHIP_HALL.x; x += 1)
       expect(map.nearest(x, SHIP_HALL.z, 2), `at ${x}`).not.toBeNull();
+  });
+
+  it('lets you walk up to the hole of the bikers’ bar, off the sand', () => {
+    const hole = ringAt(BIKER_BAR.rad, BIKER_BAR.deg);
+    expect(comes(hole)).toBe(true);
+    expect(drift(...hole)).toBe(0);
   });
 
   it('keeps every spot where somebody is busy clear to stand on', () => {

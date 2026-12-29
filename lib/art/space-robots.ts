@@ -7,6 +7,9 @@ export const MENU_HREF = '/space-robots';
 export const ROAM_HREF = '/space-robots/roam';
 /** The jazz bar under the Mars city (docs/specs/drive-jazz-bars.md). */
 export const CELLAR_HREF = `${MENU_HREF}/jazz-cellar`;
+/** The bikers' bar in the wreck of the Rebel town, and back out of it (docs/specs/drive-biker-bar.md). */
+export const BIKER_BAR_HREF = `${MENU_HREF}/biker-bar`;
+export const TOWN_FROM_BAR = '/rebel-town?from=bar';
 /** Straight into the story, without its own first page. */
 export const STORY_HREF = '/story?play=1';
 
@@ -107,6 +110,12 @@ export const PLACES: Place[] = [
     name: 'Jazz cellar',
     line: 'Under the city, a band plays',
     picture: picture('jazz-cellar'),
+  },
+  {
+    href: BIKER_BAR_HREF,
+    name: 'Bikers’ bar',
+    line: 'In the wreck, a jukebox plays',
+    picture: picture('biker-bar'),
   },
 ];
 

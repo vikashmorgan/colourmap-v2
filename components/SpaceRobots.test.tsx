@@ -88,6 +88,7 @@ describe('free roam', () => {
       '/pirate-outpost',
       '/geometry-field/mothership',
       '/space-robots/jazz-cellar',
+      '/space-robots/biker-bar',
     ]);
     press('Back');
     expect(screen.getByRole('heading').textContent).toBe('Choose your ride');

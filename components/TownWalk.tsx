@@ -15,11 +15,12 @@ import { CapePick, loadMainCape } from '@/components/space/CapePick';
 import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
 import { painted } from '@/components/space/first-picture';
 import type { TownScene, TownStatus } from '@/components/town/scene';
-import { TOWNS, type TownSide } from '@/lib/art/faction-towns';
+import WaitLink from '@/components/WaitLink';
+import { BIKERS_DOOR, TOWNS, type TownSide } from '@/lib/art/faction-towns';
 import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { helperNow } from '@/lib/art/small-robots';
-import { ROAM_HREF } from '@/lib/art/space-robots';
+import { BIKER_BAR_HREF, ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
 
@@ -60,10 +61,13 @@ const SAID: CSSProperties = {
 export default function TownWalk({
   side,
   fromTrail = false,
+  fromBar = false,
 }: {
   side: TownSide;
   /** You rode here: it opens out of the sand that closed over the trail (docs/specs/drive-trails.md). */
   fromTrail?: boolean;
+  /** You come out of the bikers' bar (docs/specs/drive-biker-bar.md). */
+  fromBar?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<TownScene | null>(null);
@@ -112,6 +116,7 @@ export default function TownWalk({
           cape: loadMainCape(),
           helper: helperNow(),
           fromTrail,
+          fromBar,
         });
         scene.onStatus = setStatus;
         sceneRef.current = scene;
@@ -130,7 +135,7 @@ export default function TownWalk({
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [side, fromTrail]);
+  }, [side, fromTrail, fromBar]);
 
   // The thumb stick: put a thumb down anywhere low on the left and roll it.
   const stickRef = useRef<Hold | null>(null);
@@ -305,6 +310,20 @@ export default function TownWalk({
         >
           Roll
         </button>
+      )}
+      {status.part === BIKERS_DOOR && (
+        <WaitLink
+          href={BIKER_BAR_HREF}
+          line="Into the bikers’ bar"
+          style={{
+            ...pill,
+            position: 'absolute',
+            right: 16,
+            bottom: 'calc(136px + env(safe-area-inset-bottom))',
+          }}
+        >
+          Into the bikers’ bar
+        </WaitLink>
       )}
       <KeyLine game="town" />
       <div

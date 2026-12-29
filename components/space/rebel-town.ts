@@ -8,8 +8,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DRUMS, inTown, MARKET, MASTS, PUMPS, REBEL_TOWN, STEW } from '@/lib/art/faction-towns';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
-import { inward, LOUNGE, MIDDLE, RING, ringAt } from '@/lib/art/rebel-plan';
+import { BIKER_BAR, inward, LOUNGE, MIDDLE, RING, ringAt } from '@/lib/art/rebel-plan';
 import { townBeat } from '@/lib/art/town-beat';
+import { bikerDoor } from './biker-door';
 import { halos, type Shade } from './copper';
 import { electronicsShop } from './electronics-shop';
 import { AIR, inAir } from './mars-air';
@@ -774,6 +775,7 @@ function town(f: TownForge, smoke: Smoke[]) {
   by(161, 102, () => greenhouse(f, 5.4));
   by(200, 100, () => dish(f, 6, 13));
   by(LOUNGE.deg, LOUNGE.rad, () => robotLounge(f, smoke));
+  by(BIKER_BAR.deg, BIKER_BAR.rad, () => bikerDoor(f));
   liquidWorks(f, smoke);
   prayerPlaces(f);
   wires(f);

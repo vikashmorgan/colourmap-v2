@@ -36,7 +36,7 @@ Vikash, 2026-12-29:
 
 - Page `/space-robots/jazz-cellar`, and a picture under "Free roam".
 - `lib/art/jazz-cellar.ts`: where everything stands, where you can walk, the pictures while you listen. `lib/art/cellar-band.ts`: the notes. Both without three.js.
-- `components/jazz/`: `scene.ts` puts it together; `cellar.ts` is the room, `furniture.ts`, `neon.ts`, `photos.ts`, `skins.ts` what it is made of, `folk.ts` and `cellar-folk.ts` the guests, `cellar-band.ts` the stage, `music.ts` the sound.
+- `components/jazz/`: `scene.ts` puts it together on `bar-scene.ts`, which it shares with the bikers' bar (`drive-biker-bar.md`); `cellar.ts` is the room, `furniture.ts`, `neon.ts`, `photos.ts`, `skins.ts` what it is made of, `folk.ts` and `cellar-folk.ts` the guests, `cellar-band.ts` the stage, `music.ts` the sound.
 - Drawn in metres for robots of 1.8 m and shown 1.62 times as big, because everybody in the game is about 3 m.
 - The lamps hang still: shadows are made once, and none on a phone. Fewer lamps and guests there (five instead of twelve). Metal and glass throw back the room itself.
 - Under 1,200,000 triangles on the phone setting, about 2,000,000 on a computer. Not measured on a real phone.
