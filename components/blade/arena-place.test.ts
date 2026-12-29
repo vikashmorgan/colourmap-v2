@@ -70,6 +70,26 @@ describe('an arena as a place to fight', () => {
     p.dispose?.();
   });
 
+  it('has small robots on the steps of the mine, and one comes to you when you win', () => {
+    const p = arenaPlace('mine', {} as THREE.WebGLRenderer, true);
+    const d = newDuel(1);
+    const small = p.stage?.getObjectByName('small robots') as THREE.Group;
+    p.follow?.(d, 1 / 30);
+    const away = () => Math.hypot(...small.children.map((o) => o.position.length()));
+    const before = away();
+    d.over = 'won';
+    for (let i = 0; i < 300; i++) p.follow?.(d, 1 / 30);
+    const [friend] = small.children;
+    expect(
+      Math.hypot(friend.position.x - d.you.pos[0], friend.position.z - d.you.pos[1]),
+    ).toBeLessThan(3);
+    expect(away()).toBeLessThan(before);
+    p.dispose?.();
+    const temple = arenaPlace('temple', {} as THREE.WebGLRenderer, true);
+    expect(temple.stage?.getObjectByName('small robots')).toBeUndefined();
+    temple.dispose?.();
+  });
+
   it.each(ARENA_IDS)('puts the %s and its Force under the fight', (id) => {
     const p = arenaPlace(id, {} as THREE.WebGLRenderer, true);
     expect(p.stage?.position.toArray()).toEqual([...ARENAS[id].at]);

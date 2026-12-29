@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { canyonEdge, canyonHalf, onCanyon } from './space-canyon-land';
+import { canyonEdge, canyonHalf, inCave, onCanyon, SPLITS } from './space-canyon-land';
+import { LINES } from './space-canyon-pipes';
 import {
   CAMPERS,
+  CANYON_PLAY,
   DOUBLE_DOME,
   GLASS,
   galeAt,
@@ -78,4 +80,20 @@ it('raises the storm over the start of the last lap, and never before', () => {
   expect(galeAt(6400, 6000)).toBeGreaterThan(0.2);
   expect(galeAt(6400, 6000)).toBeLessThan(0.6);
   expect(galeAt(7000, 6000)).toBe(1);
+});
+
+describe('where the little robots play', () => {
+  it('is on the floor of the canyon, clear of what else is there', () => {
+    for (const { s, at, flee } of CANYON_PLAY) {
+      const here = onCanyon(...at);
+      expect(Math.abs(here.off)).toBeCloseTo(20, 0);
+      expect(Math.sign(here.off)).toBe(flee.side);
+      expect(inCave(s)).toBeLessThan(0);
+      for (const p of PARTIES)
+        expect(p.side === flee.side && s > p.from - 15 && s < p.to + 15).toBe(false);
+      for (const l of LINES)
+        expect(l.side === flee.side && s > l.from - 15 && s < l.to + 15).toBe(false);
+      for (const p of SPLITS) expect(s > p.from - 20 && s < p.to + 20).toBe(false);
+    }
+  });
 });

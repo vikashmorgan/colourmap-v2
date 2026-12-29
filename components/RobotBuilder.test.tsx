@@ -79,6 +79,7 @@ describe('the robot builder', () => {
   it('opens with the first robot, then with the one you left', async () => {
     await open();
     expect(opened).toHaveBeenCalledWith(DEFAULT_BUILD);
+    expect(screen.getByRole('link', { name: 'Small robots' })).toBeTruthy();
     tab('Head');
     tap('Bell');
     cleanup();
@@ -336,6 +337,7 @@ describe('the robot builder', () => {
       );
       expect(screen.getByRole('link', { name: 'Leave' }).getAttribute('href')).toBe('/fights');
       expect(screen.queryByRole('link', { name: 'Rebel town' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Small robots' })).toBeNull();
     });
 
     it('hands over the robot you see, and leaves your own as it was', async () => {
