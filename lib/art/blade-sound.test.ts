@@ -122,6 +122,19 @@ describe('what a blade fight sounds like', () => {
     ]);
   });
 
+  it('gives a kick a thud, not the sound of light', () => {
+    const hit = {
+      type: 'hit',
+      id: 1,
+      by: 0,
+      heavy: true,
+      pos: [0, 5] as [number, number],
+      y: 0,
+    } as const;
+    expect(bladeCue({ ...hit, move: 'heel' }, ear)?.kind).toBe('slam');
+    expect(bladeCue({ ...hit, move: 'cut1' }, ear)?.kind).toBe('hit');
+  });
+
   it('comes from the side it happens on', () => {
     expect(sideOf(ear, [3, 5])).toBeGreaterThan(0);
     expect(sideOf(ear, [-3, 5])).toBeLessThan(0);

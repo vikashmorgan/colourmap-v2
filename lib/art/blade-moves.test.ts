@@ -8,6 +8,7 @@ import {
   chainOf,
   FINISHERS,
   FLIGHT,
+  FLIPS,
   FLOW_TIME,
   flown,
   flowPose,
@@ -17,6 +18,7 @@ import {
   gestureTime,
   guardPose,
   isFinish,
+  isKick,
   KEYS,
   LOCKED,
   MOVES,
@@ -86,6 +88,7 @@ describe('light blade moves', () => {
       'finish',
       'vault',
       'moonfall',
+      'flykick',
       'pounce',
     ]);
   });
@@ -290,5 +293,65 @@ describe('walking in a manner', () => {
       expect(apart(mannerPose(m, 1.5).blade, mannerPose(m, 0.5).blade)).toBeGreaterThan(0.8);
       expect(apart(mannerPose(m, 1.99).blade, mannerPose(m, 2).blade)).toBeLessThan(0.05);
     }
+  });
+});
+
+describe('kicks', () => {
+  const KICKS = ids.filter(isKick);
+
+  it('put the foot out at the height of a chest as they land, the leg long, and down again after', () => {
+    expect(KICKS).toEqual(['kick', 'roundhouse', 'axe', 'heel', 'flykick']);
+    for (const id of KICKS) {
+      const [right, up, ahead, on] = movePose(id, 0).kick ?? [0, 0, 0, 0];
+      expect(on, id).toBe(1);
+      expect(up, id).toBeGreaterThan(0.1);
+      expect(Math.hypot(right, up, ahead), id).toBeGreaterThan(0.9);
+      expect(movePose(id, -MOVES[id].hit).kick?.[3] ?? 0, id).toBeLessThan(0.05);
+      expect(movePose(id, settled(id)).kick?.[3] ?? 0, id).toBe(0);
+    }
+  });
+
+  it('go side on, the body tipped away from the leg, in the side kicks and the roundhouse', () => {
+    for (const id of ['kick', 'roundhouse', 'flykick'] as const) {
+      const { kick, turn, side } = movePose(id, 0);
+      expect(kick?.[0], id).toBeGreaterThan(0.7);
+      expect(turn, id).toBeLessThan(-1.3);
+      expect(side, id).toBeLessThan(-0.6);
+    }
+  });
+
+  it('stay out there for a moment, to be seen', () => {
+    for (const id of ['kick', 'heel'] as const) {
+      const [a, b] = [movePose(id, 0).kick, movePose(id, 0.14).kick];
+      for (const n of [0, 1, 2])
+        expect(Math.abs((a?.[n] ?? 9) - (b?.[n] ?? 0)), id).toBeLessThan(0.1);
+    }
+  });
+
+  it('bring the axe kick down from over the head', () => {
+    expect(movePose('axe', -0.1).kick?.[1]).toBeGreaterThan(0.85);
+    expect(movePose('axe', 0.08).kick?.[1]).toBeLessThan(0);
+  });
+
+  it('turn the back to them first in one of them', () => {
+    const { kick, turn } = movePose('heel', 0);
+    expect(kick?.[2]).toBeLessThan(-0.8);
+    expect(turn).toBeCloseTo(Math.PI, 0);
+  });
+
+  it('are the only moves that land with a foot', () => {
+    for (const id of ids.filter((i) => !isKick(i)))
+      expect(movePose(id, 0).kick?.[3] ?? 0, id).toBe(0);
+  });
+});
+
+describe('the front flip', () => {
+  it('is open, one leg ahead of the other, and stays open into the cut out of it', () => {
+    expect(FLIPS[0].tuck).toBeLessThan(0.3);
+    expect(FLIPS[0].kick?.[2]).toBeGreaterThan(0.5);
+    for (let t = -MOVES.wheel.hit; t < 0; t += 0.05)
+      expect(movePose('wheel', t).tuck).toBeLessThan(0.5);
+    // It takes up where the flip was.
+    expect(movePose('wheel', -MOVES.wheel.hit).hilt).toEqual(FLIPS[0].hilt);
   });
 });

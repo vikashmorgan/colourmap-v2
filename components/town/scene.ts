@@ -11,6 +11,7 @@ import { REBEL_CAST } from '@/components/mothership/rebel-cast';
 import { buildRebel, buildYou, type RebelView } from '@/components/mothership/rebels';
 import { onFoot } from '@/components/mothership/tumble';
 import { buildPirate } from '@/components/pirates/crew';
+import { Helper } from '@/components/small-robots/helper';
 import { dropPictures, letGo, onlyOnCard } from '@/components/space/let-go';
 import { inLounge, loungeFor } from '@/components/space/lounge-light';
 import { AIR, inAir, marsSkyDome, setMood, stepAir } from '@/components/space/mars-air';
@@ -49,6 +50,7 @@ import { SULFUR, type SulfurField, sulfurAt } from '@/lib/art/mars-sulfur';
 import { deckAt } from '@/lib/art/rebel-decks';
 import { robotById } from '@/lib/art/robots';
 import { startRoll } from '@/lib/art/roll';
+import type { SmallBuild } from '@/lib/art/small-robots';
 import { MARS_GROUND } from '@/lib/art/space';
 import {
   budgetFrame,
@@ -61,7 +63,7 @@ import {
 import { standing } from '@/lib/art/stand-still';
 import { DUNES_END, duneAt, levelAt, shoreAt } from '@/lib/art/town-dunes';
 import { postAt, type Soul, soulAt, townsfolk } from '@/lib/art/town-people';
-import { type Pad, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
+import { type Pad, type Spot, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
 import { FOLK } from './folk';
 import { FolkOut } from './folk-out';
 import { candlelight, MonksOut } from './monks-out';
@@ -162,6 +164,7 @@ export class TownScene {
   private who: MainCharacter;
   private cape: MainCape;
   private you: RebelView;
+  private helper: Helper | null = null;
   private feet: Feet;
   private lamp: THREE.PointLight;
   private souls: Soul[] = [];
@@ -199,6 +202,8 @@ export class TownScene {
       who?: MainCharacter;
       cape?: MainCape;
       autoplay?: boolean;
+      /** The small robot that comes with you (docs/specs/drive-small-robots.md). */
+      helper?: SmallBuild | null;
       /** You rode here: it opens out of blown sand (docs/specs/drive-trails.md). */
       fromTrail?: boolean;
     },
@@ -238,6 +243,7 @@ export class TownScene {
     this.you = this.dressed(buildYou(this.who, this.env, !this.phone, this.cape), YOUR_SCALE);
     this.feet = this.onFeet();
     this.scene.add(this.you.group);
+    if (opts.helper) this.bringHelper(opts.helper);
     this.lamp = new THREE.PointLight(
       this.side === 'pirate' ? '#ff5a3a' : '#ff9a48',
       this.side === 'outpost' ? 9 : 26,
@@ -494,6 +500,33 @@ export class TownScene {
     });
   }
 
+  /** Your small robot, at the size of the doors as you are. It goes only where somebody can stand. */
+  private bringHelper(build: SmallBuild) {
+    const town = TOWNS[this.side].at;
+    this.helper = new Helper(build, this.env, {
+      fine: !this.phone,
+      scale: YOUR_SCALE,
+      floor: this.stand,
+      hold: (to, from) => {
+        const { map } = this;
+        if (!map) return to;
+        const free = ([x, z]: Spot) => map.free(...fromTown(town, x, z), 0.35);
+        // Along a wall it goes on in the one way that is left.
+        const near = ([to, [to[0], from[1]], [from[0], to[1]], from] as Spot[]).find(free);
+        if (near) return near;
+        const out = map.nearest(...fromTown(town, ...to));
+        return out ? inTown(town, ...out) : to;
+      },
+    });
+    const { group } = this.helper;
+    this.dressed({ group, update: () => {}, dispose: () => {} }, YOUR_SCALE);
+    // Its shadow, as everybody's here: the sun's own are worked out once.
+    const blob = groundBlob('#000000', 0.9, 0.9, false, 0.55);
+    blob.position.y = 0.04;
+    group.add(blob);
+    this.scene.add(group);
+  }
+
   /** Your own feet. They know the world, not the plan. */
   private onFeet(): Feet {
     const { leg, wide } = this.you.build;
@@ -634,9 +667,13 @@ export class TownScene {
     const [wx, wz] = inTown(town, ...pos);
     this.you.group.position.set(wx, this.stand(wx, wz), wz);
     this.you.group.rotation.set(0, yaw + town.yaw, 0);
-    this.you.group.visible = this.boom > 2.4 && !((this.teller?.film(false)?.part ?? 0) > 0.35);
+    // Whoever sits before the fortune teller is the camera, and nobody stands in the way.
+    const sits = (this.teller?.film(false)?.part ?? 0) > 0.35;
+    this.you.group.visible = this.boom > 2.4 && !sits;
     onFoot(this.you, this.feet, this.walker.roll, t, dt);
     this.you.flow(dt);
+    this.helper?.step({ pos: [wx, wz], yaw: yaw + town.yaw, speed: this.walker.speed }, dt);
+    if (this.helper) this.helper.group.visible = !sits;
     this.lamp.position.set(
       pos[0] - Math.sin(yaw + 0.9) * 4,
       y + 5,
@@ -852,6 +889,7 @@ export class TownScene {
     setMood(null);
     this.building = null;
     this.you.dispose();
+    this.helper?.dispose();
     for (const v of this.full) v?.dispose();
     for (const v of this.named) v.dispose();
     this.folk?.dispose();

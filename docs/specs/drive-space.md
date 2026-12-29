@@ -1660,7 +1660,8 @@ arena that's surrounded by fire".
 - **The Ring Temple** is the roof of a stepped temple in the jungle city. Four gold horns carry seven
   turning rings overhead, in the planet's own rhythm: the inner one turns in nine breaths, each outer
   one in twice as long, and all lie flat on the hour. A small sun in their middle throws their shadows
-  over the floor as the hands of a clock.
+  over the floor as the hands of a clock. Its floor is plain: flagstones in rings round one smooth keystone
+  with a thin gold line (asked 2026-12-29: "Don't make that flower of life at the bottom in the temple").
 - **The Lone Stone** is the flat top of a rock 150 m over the desert: a garden of combed sand, one brush
   stroke cut in the bare stone, and one arch that frames the sun. Its edge is bare, dark rock.
 - **The Golden Dome** is a station of its own, closed behind you and open on space. Nothing crosses its

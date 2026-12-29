@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import type { Place } from '@/components/blade/place';
+import { type Dwellers, mineDwellers } from '@/components/small-robots/dwellers';
 import { NEAR } from '@/components/space/arena-kit';
 import { aroundArena, BUILD_ARENA } from '@/components/space/duel-arenas';
 import { FarBlast } from '@/components/space/far-blast';
@@ -13,6 +14,7 @@ import { BODIES, type Fighter, type Power } from '@/lib/art/blade-duel';
 import { ARENAS, type ArenaId, FORCE, forceTouches, VISTAS } from '@/lib/art/duel-arenas';
 import { ARENA_BLASTS, ARENA_SEEN, type BlastSpot, blastDue } from '@/lib/art/far-blast';
 import type { Mover } from '@/lib/art/fire-bowls';
+import { loadHelper } from '@/lib/art/small-robots';
 import { MARS_GROUND } from '@/lib/art/space';
 
 const DOES: Record<ArenaId, Power['does']> = {
@@ -66,6 +68,9 @@ export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: bo
   const blast = plan && new FarBlast(ARENAS[id].world !== 'space');
   const spot = plan ? blastSpot(id, plan, view.stage) : new THREE.Vector3();
   if (blast) group.add(blast.group);
+  // Small robots were left behind in the pit.
+  const left: Dwellers | null = id === 'mine' ? mineDwellers(loadHelper().build, light) : null;
+  if (left) view.stage.add(left.group);
   const eye = new THREE.Vector3();
   /** The way the camera looks and the way to the explosion, both level. */
   const look = new THREE.Vector3();
@@ -93,6 +98,14 @@ export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: bo
     },
     // The far explosion: once you look its way, and again behind locked blades.
     follow(d, dt) {
+      if (left) {
+        const won = d.over === 'won' ? { ...d.you, speed: Math.hypot(...d.you.vel) } : undefined;
+        left.step(
+          dt,
+          [d.you, ...d.foes].map((f) => f.pos),
+          won,
+        );
+      }
       if (view.feel)
         movers = [d.you, ...d.foes].map((f) => ({
           at: f.pos,
@@ -111,6 +124,7 @@ export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: bo
       NEAR.value = away;
     },
     dispose() {
+      left?.dispose();
       view.dispose();
       blast?.dispose();
     },

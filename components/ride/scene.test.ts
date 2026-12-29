@@ -28,6 +28,7 @@ import { ACTS, GREAT, mayStep, TIME } from '@/lib/art/dali-stroll';
 import { hunt, mouthOf, type RideEvent, RUN, STILL } from '@/lib/art/lizard-ride';
 import { DUNE_CACTI } from '@/lib/art/mars-cacti';
 import { onTrail, TRAIL, toPlan } from '@/lib/art/rebel-trail';
+import { DEFAULT_SMALL } from '@/lib/art/small-robots';
 import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
@@ -524,8 +525,18 @@ describe('the road to the Rebel town, ridden', () => {
     l.yaw = Math.atan2(on[0] - from[0], on[1] - from[1]);
     l.y = r.world.land.floor(...from);
     l.speed = RUN;
+    // The little ones on the road are gone before you are at their place.
+    const spot = onTrail(-335);
+    let near = false;
     r.pad = { ...STILL, y: 1 };
-    for (let t = 0; t < 12 && !told.includes('enter'); t += 1 / 30) r.frame(1 / 30);
+    for (let t = 0; t < 12 && !told.includes('enter'); t += 1 / 30) {
+      r.frame(1 / 30);
+      if (near || Math.hypot(l.pos[0] - spot[0], l.pos[1] - spot[1]) > 7) continue;
+      near = true;
+      for (const k of r.band?.play?.kids ?? [])
+        expect(Math.hypot(k.pal.pos[0] - l.pos[0], k.pal.pos[1] - l.pos[1])).toBeGreaterThan(3);
+    }
+    expect(near).toBe(true);
     expect(told).toEqual(['near', 'sting', 'enter']);
     expect(shot).toBe(true);
     r.again();
@@ -533,7 +544,33 @@ describe('the road to the Rebel town, ridden', () => {
     r.dispose();
   });
 
+  it('brings your small robot along on foot, not in the saddle', () => {
+    const canvas = document.createElement('canvas');
+    const r = new RideScene(canvas, {
+      autoplay: false,
+      rand: () => 0.5,
+      world: s.world,
+      on: 'foot',
+      helper: DEFAULT_SMALL,
+    });
+    const { helper } = r;
+    if (!helper) throw new Error('nobody came');
+    r.pad = { ...STILL, y: 1 };
+    for (let t = 0; t < 5; t += 1 / 30) r.frame(1 / 30);
+    const { pos } = r.ride.you;
+    const { x, y, z } = helper.group.position;
+    expect(helper.group.visible).toBe(true);
+    expect(Math.hypot(x - pos[0], z - pos[1])).toBeLessThan(4);
+    expect(Math.abs(y - r.world.land.floor(x, z))).toBeLessThan(0.3);
+    r.ride.riding = true;
+    r.frame(1 / 30);
+    expect(helper.group.visible).toBe(false);
+    helper.dispose();
+    expect(s.helper).toBeNull();
+  });
+
   it('is not in the game with the waves', () => {
     expect(s.trail).toBeNull();
+    expect(s.band).toBeNull();
   });
 });

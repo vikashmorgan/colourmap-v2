@@ -400,6 +400,11 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
         >
           Walk
         </button>
+        {!fight && (
+          <Link href="/small-robots" className="rb-pill">
+            Small robots
+          </Link>
+        )}
       </div>
       {fight && (
         <div className="rb-next">
