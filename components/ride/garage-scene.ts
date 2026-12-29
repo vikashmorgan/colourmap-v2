@@ -45,6 +45,14 @@ export class GarageScene extends BuilderScene<Parked> {
     });
     const group = new THREE.Group();
     group.add(view.group);
+    // A long one stands over the plate by its own middle, so neither end leaves the picture.
+    const all = new THREE.Box3();
+    view.group.traverse((o) => {
+      // Somebody of flesh has no measure of their own (scale-man.ts).
+      if (o instanceof THREE.Mesh && o.castShadow && !(o instanceof THREE.SkinnedMesh))
+        all.expandByObject(o);
+    });
+    view.group.position.z = -(all.min.z + all.max.z) / 2;
     // Another paint stays where it is; another bike or rider comes down onto its cushion, jets burning.
     const who = `${rider} ${bike}`;
     const fresh = this.robot?.group.userData.who !== who;

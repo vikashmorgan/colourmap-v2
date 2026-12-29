@@ -1154,7 +1154,8 @@ then "ideally it should be part of the 3d map. But race able in spaceship drive 
   gone back for; the gold ring shows the next one. Far off the way you are told to turn back.
 - **Flame**: a tank that burns for about 3 seconds and fills again by itself in about 11; each gate
   gives a little back. Without it you come last, with it well used you win.
-- **The look**: long low shadows, dust trails, tyre tracks pressed in the sand that the wind fills in
+- **The look**: long low shadows, dust trails (since 2026-12-29 also a low one right behind each racer, see
+  "Sand behind the riders" in drive-canyon-race.md), tyre tracks pressed in the sand that the wind fills in
   again, spray in the lake, which mirrors the sky and the nearest rocks. No streak lines while racing.
 - **What you race on**: since 2026-12-27 you choose at the start, your own ship or one of the hover bikes
   (`drive-bike.md`, "In the Mars Rally").
@@ -1955,8 +1956,15 @@ dynamic". This replaces what round 28 says of the lattice legs and round 25 of t
 - **They blast in a run ahead of you**, one pair after another, each 1.3 seconds before you reach it. The
   faster you go, the higher: a cough when you crawl, over 50 m at top speed, leaning the way you race. Rivals
   set off smaller ones.
-- **A wall of fire**: above 138 m/s (you need the flame for that) your next arch bursts into fire. It runs up
-  both legs, meets at the top and fills the gate, then tears open where you come through.
+- **A ring of fire**: above 138 m/s (you need the flame for that) your next arch bursts into fire. It runs up
+  both legs, meets at the top, shoots out all round the arch and in toward its middle, then draws back where
+  you come through.
+- **What the fire looks like** (asked 2026-12-29: "right now it looks like lava, and the fire we had from the
+  golden race and the drive game was better … I mean the fire that explodes on the sides"): as on the Golden
+  Track, many soft balls of burning gas shot out of a nozzle, nearly white at the mouth, then orange, then a
+  thin red that tears apart. Each blast is a straight shot with a ball of fire bursting at its foot and sparks
+  flying in an arc. No threads or cracks of light, which read as lava. It hides a little of what is behind it,
+  so it stands out against a bright sky. The bowls, the arch and the fire off your nose are all made this way.
 - **Fire as you move**: near top speed tongues of fire peel back off the front of the wings, and sparks fly
   past you.
 - **It never hurts, slows or helps.** The rules of the race are the same.

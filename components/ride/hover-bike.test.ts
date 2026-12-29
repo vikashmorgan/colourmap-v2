@@ -2,15 +2,21 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { yourBody } from '@/components/mothership/your-robot';
 import {
+  BIKE_CORES,
   BIKE_IDS,
   BIKE_LAMPS,
   BIKE_NOSES,
+  BIKE_PIPES,
+  BIKE_PROWS,
+  BIKE_REARS,
   BIKE_TANKS,
   bikeOf,
+  hasProw,
+  isRoadBike,
   OWN_COAT,
-  swaps,
 } from '@/lib/art/bikes';
 import { dressed, PARKED } from './bike-kit';
+import { girth } from './bikes/rockets';
 import { buildHoverBike } from './hover-bike';
 
 const triangles = (g: THREE.Object3D) => {
@@ -174,26 +180,142 @@ describe('a coat', () => {
 describe('the parts you can swap', () => {
   const bike = (id: (typeof BIKE_IDS)[number], coat: Partial<typeof OWN_COAT>) =>
     buildHoverBike(null, false, id, { ...OWN_COAT, ...coat });
-  const road = BIKE_IDS.filter((id) => swaps(id).nose);
+  const flames = (g: THREE.Object3D) => {
+    let n = 0;
+    g.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial)
+        if (o.material.uniforms.uPower) n++;
+    });
+    return n;
+  };
 
-  it.each(road)('gives the %s another shape with each front rocket, in few triangles', (id) => {
+  const rocketed = BIKE_IDS.filter((id) => !hasProw(id));
+  it.each(rocketed)('gives the %s another shape with each front rocket, in few triangles', (id) => {
     const seen = BIKE_NOSES.map((n) => {
       const { group } = bike(id, { nose: n.id });
       expect(triangles(group)).toBeLessThan(85_000);
       expect(box(group).min.y).toBeGreaterThan(-0.35);
-      return triangles(group);
+      return spread(group);
     });
     expect(new Set(seen).size).toBe(BIKE_NOSES.length);
+  }, 40_000);
+
+  it.each(
+    BIKE_IDS,
+  )('gives the %s other exhausts, burning on both sides, clear of the sand', (id) => {
+    const seen = BIKE_PIPES.map((p) => {
+      const { group } = bike(id, { pipes: p.id });
+      expect(triangles(group)).toBeLessThan(85_000);
+      const b = box(group);
+      expect(b.min.y).toBeGreaterThan(-0.05);
+      expect(Math.abs(b.max.x + b.min.x)).toBeLessThan(0.15);
+      expect(flames(group)).toBeGreaterThan(0);
+      return spread(group);
+    });
+    expect(new Set(seen).size).toBe(BIKE_PIPES.length);
+  }, 40_000);
+
+  it.each(BIKE_IDS)('gives the %s other rear reactors, all burning, clear of the sand', (id) => {
+    const seen = BIKE_REARS.map((r) => {
+      const { group } = bike(id, { rear: r.id });
+      expect(triangles(group), r.id).toBeLessThan(85_000);
+      expect(box(group).min.y, r.id).toBeGreaterThan(-0.35);
+      expect(flames(group), r.id).toBeGreaterThan(0);
+      return spread(group);
+    });
+    expect(new Set(seen).size).toBe(BIKE_REARS.length);
+  }, 40_000);
+
+  it('gives the Speeder noses longer than its short one, and leaves front rockets off it', () => {
+    const seen = BIKE_PROWS.map(({ id }) => {
+      const { group } = bike('speeder', { prow: id });
+      expect(triangles(group), id).toBeLessThan(85_000);
+      return { id, reach: box(group).max.z, shape: spread(group) };
+    });
+    expect(new Set(seen.map((p) => p.shape)).size).toBe(BIKE_PROWS.length);
+    const short = seen.find((p) => p.id === 'short')?.reach ?? 0;
+    for (const p of seen) if (p.id !== 'short') expect(p.reach, p.id).toBeGreaterThan(short + 0.7);
+    expect(spread(bike('speeder', { nose: 'shark' }).group)).toBe(
+      spread(bike('speeder', {}).group),
+    );
+  }, 40_000);
+
+  it.each(BIKE_IDS)('lights every rear mouth of the %s as you chose, in one mesh', (id) => {
+    const seen = BIKE_CORES.map((c) => {
+      const { group } = bike(id, { core: c.id });
+      expect(triangles(group), c.id).toBeLessThan(85_000);
+      const lit = group.getObjectByName('core');
+      if (c.id === 'wheel') expect(lit).toBeUndefined();
+      else {
+        const b = new THREE.Box3().setFromObject(lit as THREE.Object3D);
+        // Behind the bike's middle, and the same on both sides.
+        expect(b.max.z, c.id).toBeLessThan(-0.8);
+        expect(Math.abs(b.max.x + b.min.x), c.id).toBeLessThan(0.02);
+      }
+      return c.id;
+    });
+    expect(seen).toHaveLength(BIKE_CORES.length);
   });
 
-  it('gives the Chopper another tank, and leaves a bike without swaps alone', () => {
-    const count = (id: 'chopper' | 'racer', tank: (typeof BIKE_TANKS)[number]['id']) =>
-      box(bike(id, { tank, nose: 'missile' }).group);
-    expect(count('chopper', 'drum').equals(count('chopper', 'own'))).toBe(true);
+  it('gives the neons in a reactor the colour of its lights', () => {
+    const neon = (light: 'red' | 'warm') => {
+      const lit = bike('cruiser', { light }).group.getObjectByName('core') as THREE.Mesh;
+      return (lit.material as THREE.ShaderMaterial).uniforms.uNeon.value.getHexString();
+    };
+    expect(neon('red')).toBe(new THREE.Color('#ff3a20').getHexString());
+    expect(neon('warm')).toBe(new THREE.Color('#ffc27a').getHexString());
+  });
+
+  it('spreads the wide reactors and the wings to both sides', () => {
+    const wide = (rear: (typeof BIKE_REARS)[number]['id']) => {
+      const b = box(bike('bobber', { rear }).group);
+      return Math.min(b.max.x, -b.min.x);
+    };
+    for (const rear of ['wings', 'row'] as const) expect(wide(rear)).toBeGreaterThan(0.6);
+  });
+
+  it('takes the tail off a road bike and shows the reactor below it', () => {
+    for (const id of BIKE_IDS.filter(isRoadBike)) {
+      const [on, off] = [bike(id, {}), bike(id, { tail: 'none' })];
+      expect(triangles(off.group), id).toBeLessThan(triangles(on.group));
+      expect(flames(off.group), id).toBe(flames(on.group));
+    }
+    expect(spread(bike('racer', { tail: 'none' }).group)).toBe(spread(bike('racer', {}).group));
+  });
+
+  it.each(BIKE_IDS)('keeps the %s light on a phone with the heaviest of all', (id) => {
+    const { group } = bike(id, { nose: 'six', pipes: 'barrels', tank: 'drum', rear: 'row' });
+    expect(triangles(group)).toBeLessThan(97_000);
+  });
+
+  it('has a drill far bigger than the other, and short bars that hold it close', () => {
+    const front = (coat: Partial<typeof OWN_COAT>) => box(bike('chopper', coat).group).max.z;
+    expect(girth('borer')).toBeGreaterThan(girth('drill') * 1.4);
+    expect(front({ fork: 'short' })).toBeLessThan(front({}) - 0.6);
+    expect(front({ fork: 'short', nose: 'borer' })).toBeLessThan(front({ nose: 'borer' }) - 0.6);
+  });
+
+  it('turns the drill while the jets run', () => {
+    const v = bike('chopper', { nose: 'drill' });
+    const turned = () => {
+      let sum = 0;
+      v.group.traverse((o) => {
+        sum += Math.abs(o.rotation.z);
+      });
+      return sum;
+    };
+    v.update({ ...PARKED, t: 0.01, burn: 0.8 });
+    const before = turned();
+    v.update({ ...PARKED, t: 0.1, burn: 0.8 });
+    expect(turned()).toBeGreaterThan(before + 1);
+  });
+
+  it('gives a road bike another tank, and leaves a bike without one alone', () => {
+    expect(BIKE_IDS.filter(isRoadBike)).toEqual(['cruiser', 'chopper', 'bobber', 'bagger']);
     expect(new Set(BIKE_TANKS.map((t) => spread(bike('chopper', { tank: t.id }).group))).size).toBe(
       BIKE_TANKS.length,
     );
-    expect(count('racer', 'full').equals(box(bike('racer', {}).group))).toBe(true);
+    expect(spread(bike('racer', { tank: 'full' }).group)).toBe(spread(bike('racer', {}).group));
   });
 
   it('has a lamp of each shape', () => {
