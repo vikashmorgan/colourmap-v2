@@ -9,9 +9,14 @@ import { RALLY_TRACK } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
 import { type Rally, yourRacer } from '@/lib/art/space-rally';
 import { RALLY_CRYSTALS } from '@/lib/art/space-rally-crystals';
+import type { FireSound } from '@/lib/art/space-rally-fire';
+import { RALLY_HULLS, RALLY_LAND, RALLY_LIGHTS } from '@/lib/art/space-rally-ship';
+import { rowsView } from './canyon-rows';
+import { shipView } from './canyon-ship';
 import { type CrystalField, crystalField } from './crystal-land';
 import { DUST, inCar, RacePack } from './race-pack';
 import { CARS } from './rally-cars';
+import { type RallyDust, rallyDust } from './rally-dust';
 import { type FireView, fireView, mouthsCopper } from './rally-fire';
 import { Dust } from './rally-fx';
 import { AROUND, buttes, camps, lake, plain, stones } from './rally-land';
@@ -35,8 +40,11 @@ export class RallyView {
   private way: WayView;
   /** The fires that go off as you race past. */
   private fire: FireView;
+  /** The rows of orange lamps, the dust and the last lap's storm. */
+  private rows = rowsView(RALLY_LAND, RALLY_LIGHTS);
+  private dust: RallyDust;
   /** What you hear of the fires this step. */
-  heard: ('blast' | 'wall')[] = [];
+  heard: FireSound[] = [];
   /** The copper crystals, a field for each colony, so far ones are drawn the light way. */
   private crystals: CrystalField[] = RALLY_CRYSTALS.map((c) => {
     const f = crystalField(c.spots, { air: true });
@@ -64,11 +72,13 @@ export class RallyView {
       () => camps(this.time),
       mouthsCopper,
       () => rallyLines(this.time),
+      () => shipView(RALLY_HULLS),
     ])
       later(() => this.group.add(make()));
     this.mines = minesView(this.time);
     this.group.add(this.way.group, this.fire.group, this.works.group, this.smoke.points);
-    this.group.add(this.mines.group);
+    this.dust = rallyDust(phone);
+    this.group.add(this.mines.group, this.rows.group, this.dust.group);
     this.group.add(...this.crystals.map((c) => c.group));
     this.group.add(this.pack.group);
   }
@@ -80,6 +90,8 @@ export class RallyView {
     this.mines.update(t);
     this.way.update(rally && rally.phase === 'race' ? yourRacer(rally).next : -1);
     this.heard = this.fire.update(rally, t, dt);
+    this.rows.update(rally);
+    this.dust.update(rally ? yourRacer(rally) : null, dt);
     if (camera) for (const c of this.crystals) c.update(t, camera);
     this.breathe(dt, tall);
     this.pack.update(rally, t, dt, tall);

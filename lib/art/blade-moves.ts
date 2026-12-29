@@ -63,6 +63,11 @@ export type MoveId =
   | 'pass'
   | 'lift'
   | 'vault'
+  /* The great moves of the combos (blade-craft.ts), asked 2026-12-29: "super cool combos". */
+  | 'moon'
+  | 'moonfall'
+  | 'cyclone'
+  | 'quiet'
   | LanceMoveId;
 
 export interface Move {
@@ -97,6 +102,8 @@ export interface Move {
    * them, `over` their head, or not at all: `fling`, the blade goes alone and comes back.
    */
   path?: 'away' | 'round' | 'through' | 'over' | 'fling';
+  /** Blows on the way to the last one (s). */
+  early?: number[];
 }
 
 const GROUND = { gap: 1.9, reach: 3.1, arc: 1.15, breaks: false, spin: 0, burst: 0 };
@@ -395,6 +402,68 @@ export const MOVES: Record<MoveId, Move> = {
     spin: TAU * 0.9,
     path: 'over',
   },
+  moon: {
+    ...GROUND,
+    name: 'Moonrise',
+    time: 0.62,
+    hit: 0.22,
+    chain: 0.5,
+    carry: 2.6,
+    arc: 1.4,
+    damage: 14,
+    poise: 24,
+    breaks: true,
+    knock: 0,
+    stop: 0.1,
+  },
+  moonfall: {
+    ...GROUND,
+    name: 'Moonfall',
+    time: 1.15,
+    hit: 0.62,
+    chain: 0.9,
+    carry: 9,
+    arc: Math.PI,
+    damage: 28,
+    poise: 44,
+    breaks: true,
+    knock: 12,
+    stop: 0.2,
+    spin: Math.PI * 2.6,
+    burst: 5,
+  },
+  cyclone: {
+    ...GROUND,
+    name: 'Cyclone',
+    time: 1.56,
+    hit: 0.96,
+    chain: 1.24,
+    carry: 3.4,
+    reach: 3.8,
+    arc: Math.PI,
+    damage: 24,
+    poise: 40,
+    knock: 11,
+    stop: 0.16,
+    early: [0.4, 0.68],
+  },
+  quiet: {
+    ...GROUND,
+    name: 'Silent cut',
+    time: 1.7,
+    hit: 0.94,
+    chain: 1.4,
+    carry: 9,
+    gap: 2.3,
+    reach: 3.6,
+    arc: Math.PI,
+    damage: 26,
+    poise: 34,
+    knock: 6,
+    stop: 0.2,
+    path: 'through',
+    early: [0.62, 0.71, 0.8],
+  },
   ...LANCE_MOVES,
 };
 
@@ -433,6 +502,7 @@ export const fromAir = (id: MoveId) =>
   id === 'fall' ||
   id === 'wheel' ||
   id === 'comet' ||
+  id === 'moonfall' ||
   id === 'back' ||
   id === 'finish' ||
   id === 'vault' ||
@@ -878,7 +948,7 @@ const homeLow = (at: number): Key[] => [
 ];
 
 /** Each move's keys, timed from the moment it lands. */
-export const KEYS: Record<MoveId, Key[]> = {
+const OWN: Record<Exclude<MoveId, 'moon' | 'moonfall' | 'cyclone' | 'quiet'>, Key[]> = {
   // Down from the right shoulder to the left hip, and on round behind the left.
   cut1: [
     { at: -0.2, hilt: [0.22, 0.4, 0.26], blade: [0.2, 0.95, -0.05], twist: 0.4, drop: 0.12 },
@@ -1694,6 +1764,84 @@ export const KEYS: Record<MoveId, Key[]> = {
   ...LANCE_KEYS,
 };
 
+/** One turn of the cyclone: the blade far out, all of him leaning against it, on the toes of one foot. */
+const gale = (at: number, turn: number, up: number, more: Partial<Pose> = {}): Key => ({
+  at,
+  hilt: [0.4, 0.3 + up * 0.3, 0.22],
+  blade: [0.92, up, 0.2],
+  twist: 0.5,
+  turn: -TAU * turn,
+  side: -0.16,
+  lean: 0.14,
+  drop: 0.26 - up * 0.2,
+  left: [-0.16, turn % 0.5 < 0.25 ? 0.16 : -0.16],
+  right: [0.18, turn % 0.5 < 0.25 ? -0.16 : 0.16],
+  palm: [-0.62, 0.42 - up * 0.3, -0.06],
+  ...more,
+});
+
+/** Each move's keys, the great moves of the combos made out of what is there. */
+export const KEYS: Record<MoveId, Key[]> = {
+  ...OWN,
+  moon: OWN.rise,
+  moonfall: OWN.comet,
+  // Behind them a little longer, and quite still, while the light opens.
+  quiet: OWN.pass.map((k) =>
+    k.at < -0.2 ? { ...k, at: Math.round((k.at - 0.16) * 100) / 100 } : k,
+  ),
+  // Low, level, high, each turn quicker than the last; then the blade comes down through all of it.
+  cyclone: [
+    {
+      at: -0.96,
+      hilt: [0.35, 0.06, 0.26],
+      blade: [0.8, -0.52, -0.15],
+      twist: 0.85,
+      lean: 0.24,
+      drop: 0.23,
+      turn: 0,
+      ...L_AHEAD,
+    },
+    gale(-0.74, 0.35, -0.34),
+    gale(-0.58, 0.85, -0.2),
+    gale(-0.45, 1.35, -0.02),
+    gale(-0.32, 1.85, 0.14),
+    gale(-0.21, 2.35, 0.3, { drop: 0.06 }),
+    {
+      at: -0.09,
+      hilt: [0.28, 0.6, 0.24],
+      blade: [0.6, 0.78, 0.1],
+      twist: 0.45,
+      turn: -TAU * 2.82,
+      drop: 0.06,
+      palm: null,
+      ...L_AHEAD,
+    },
+    {
+      at: 0,
+      hilt: [0.04, 0.32, 0.56],
+      blade: [0.1, -0.03, 1],
+      twist: 0,
+      turn: -TAU * 2.985,
+      lean: 0.32,
+      drop: 0.36,
+      ...R_AHEAD,
+    },
+    {
+      at: 0.055,
+      hilt: [-0.25, 0.14, 0.42],
+      blade: [-0.8, -0.36, 0.42],
+      twist: -0.7,
+      turn: -TAU * 3,
+      lean: 0.36,
+      drop: 0.44,
+    },
+    { at: 0.13, hilt: [-0.36, 0.1, 0.2], blade: [-0.88, -0.36, -0.3], twist: -0.98, lean: 0.3 },
+    // Held low a moment: that was it.
+    { at: 0.3, hilt: [-0.37, 0.12, 0.13], blade: [-0.74, -0.16, -0.66], twist: -1.02, lean: 0.2 },
+    ...homeLeft(0.46),
+  ],
+};
+
 /**
  * Between blows, with room to do it: the blade turns easily through a figure of eight, once round on
  * your left, once on your right. Its last key is its first.
@@ -2068,6 +2216,7 @@ export function guardPose(against: MoveId | null): Pose {
   switch (against) {
     case 'cut1':
     case 'rise':
+    case 'moon':
     case 'finish':
       return GUARD_LEFT;
     case 'cut3':
@@ -2080,6 +2229,8 @@ export function guardPose(against: MoveId | null): Pose {
     case 'lunge':
     case 'throw':
     case 'pass':
+    case 'quiet':
+    case 'cyclone':
     case 'lift':
     case 'vault':
     case 'jab':
@@ -2089,6 +2240,7 @@ export function guardPose(against: MoveId | null): Pose {
     case 'fall':
     case 'wheel':
     case 'comet':
+    case 'moonfall':
     case 'hammer':
     case 'stoop':
     case 'pounce':
@@ -2097,6 +2249,19 @@ export function guardPose(against: MoveId | null): Pose {
       return GUARD;
   }
 }
+
+/** Sand in the eyes: the free hand up to the face, bent over, the blade held off somewhere. */
+export const BLINDED = pose({
+  hilt: [0.44, 0.08, 0.2],
+  blade: [0.7, -0.2, 0.66],
+  twist: 0.3,
+  lean: 0.36,
+  side: -0.14,
+  drop: 0.22,
+  palm: [-0.03, 0.72, 0.26],
+});
+/** Down on one knee, the palm on the floor: the sand hears it. */
+export const CALLING: Pose = LAND;
 
 /** A push: the left hand draws back, then goes out with everything behind it. */
 export const PUSH = { time: 0.52, out: 0.15 };
@@ -2118,6 +2283,13 @@ const PUSH_OUT = pose({
   palm: [-0.04, 0.5, 0.72],
   ...L_AHEAD,
 });
+
+/** The hand goes down to the floor, stays while the sand runs out, and he stands up out of it. */
+export function pulsePose(t: number): Pose {
+  if (t < PUSH.out) return mix(READY, CALLING, smooth(t / PUSH.out));
+  const hold = PUSH.time - 0.14;
+  return t < hold ? CALLING : mix(CALLING, READY, smooth(Math.min(1, (t - hold) / 0.14)) * 0.6);
+}
 
 export function pushPose(t: number): Pose {
   const load = PUSH.out * 0.6;
@@ -2157,6 +2329,10 @@ export const DRIVE: Record<MoveId, V3> = {
   scythe: [-0.9, -0.2, -0.3],
   butt: [0, 0.3, -1],
   pounce: [0, -0.9, -0.5],
+  moon: [-0.6, 0.7, -0.4],
+  moonfall: [0, -1, -0.4],
+  cyclone: [1, -0.1, -0.4],
+  quiet: [1, 0, -0.2],
 };
 
 /** How a cut's plane is tipped: 0 flat, + from high on the right, a quarter turn straight down. */
@@ -2187,4 +2363,8 @@ export const TILT: Record<MoveId, number> = {
   scythe: 0.05,
   butt: 0.3,
   pounce: 1.5,
+  moon: 0.7,
+  moonfall: 1.5,
+  cyclone: 0.15,
+  quiet: 0.04,
 };

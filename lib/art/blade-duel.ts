@@ -14,6 +14,22 @@
  */
 
 import {
+  BALANCE,
+  BLOCK,
+  blockWindow,
+  COMBO_TIME,
+  type ComboId,
+  comboOf,
+  isRed,
+  JUMP_CALL,
+  PATIENCE,
+  type Phrase,
+  type Press,
+  phraseOf,
+  recovery,
+  SAND,
+} from './blade-craft';
+import {
   CHAIN,
   chainOf,
   FINISHERS,
@@ -97,9 +113,9 @@ export const BODIES: Record<Kind, Body> = {
   hunter: { life: 100, poise: 42, speed: 4, r: 0.65, armed: true },
   stalker: { life: 84, poise: 38, speed: 4.6, r: 0.6, armed: true },
   guard: { life: 60, poise: 50, speed: 4.2, r: 0.6, armed: true },
-  rival: { life: 420, poise: 110, speed: 5.6, r: 0.6, armed: true },
-  hask: { life: 270, poise: 120, speed: 4.3, r: 0.75, armed: true },
-  regent: { life: 240, poise: 80, speed: 5.8, r: 0.6, armed: true },
+  rival: { life: 540, poise: 170, speed: 5.6, r: 0.6, armed: true },
+  hask: { life: 390, poise: 160, speed: 4.3, r: 0.75, armed: true },
+  regent: { life: 330, poise: 130, speed: 5.8, r: 0.6, armed: true },
   mason: { life: 20, poise: 0, speed: 6.4, r: 0.8, armed: false },
   warden: { life: 70, poise: 46, speed: 4.4, r: 1.15, armed: false },
   queen: { life: 340, poise: 0, speed: 2.1, r: 1.9, armed: false },
@@ -164,8 +180,6 @@ export const FLIP_SPIN = [7, 14];
 const FLIP_OPEN = 0.3;
 /** A press this early still counts once you are free (s). */
 export const BUFFER = 0.3;
-/** Guard raised this late turns a blow back (s). */
-export const PARRY = 0.2;
 /** A broken guard stays open this long; the rival's last one until you end it. */
 export const OPEN_TIME = 2.6;
 /** Pushing: how far, how wide, how often. */
@@ -191,6 +205,8 @@ export const LOCK_NEAR = 0.15;
  */
 export const LOCK = {
   tap: 0.17,
+  /** What losing it costs them. */
+  balance: 45,
   most: 6.4,
   wait: 9,
   gap: 1.75,
@@ -232,8 +248,6 @@ export interface Style {
   /** How often a guard meets your blow, and how fast its own blows load: at first, more each phase. */
   guard: number;
   pace: [number, number];
-  /** How many more blows a string can have than its phase. */
-  string: number;
   /** Goes up over you, or meets you there. */
   leaps: boolean;
   /** Light cuts do not stop it. */
@@ -245,12 +259,13 @@ export interface Style {
   often: number;
   /** How often it leaves behind a last cut. */
   parts: number;
+  /** How much harder it hits than its cuts would. */
+  bite: number;
 }
 export const STYLES: Partial<Record<Kind, Style>> = {
   rival: {
-    guard: 0.62,
+    guard: 0.84,
     pace: [0.46, 0.07],
-    string: 2,
     leaps: true,
     heavy: false,
     close: 'dash',
@@ -258,11 +273,11 @@ export const STYLES: Partial<Record<Kind, Style>> = {
     special: 'reap',
     often: 0.15,
     parts: 0.25,
+    bite: 1.6,
   },
   hask: {
-    guard: 0.45,
+    guard: 0.72,
     pace: [0.4, 0.05],
-    string: 1,
     leaps: false,
     heavy: true,
     close: 'dash',
@@ -270,11 +285,11 @@ export const STYLES: Partial<Record<Kind, Style>> = {
     special: 'hammer',
     often: 0.4,
     parts: 0,
+    bite: 1.6,
   },
   regent: {
-    guard: 0.6,
+    guard: 0.82,
     pace: [0.48, 0.06],
-    string: 2,
     leaps: false,
     heavy: false,
     close: 'lunge',
@@ -282,6 +297,7 @@ export const STYLES: Partial<Record<Kind, Style>> = {
     special: 'round',
     often: 0.35,
     parts: 0.6,
+    bite: 1.5,
   },
 };
 /** Who fights with a lance, and whether it still has a whole one. */
@@ -362,6 +378,20 @@ export interface Fighter {
   /** Who the strike is meant for (an id; -1 nobody), and how far a thrown blade goes (m). */
   aim: number;
   fling: number;
+  /** What a boss is in the middle of saying (blade-craft.ts), and how long it holds the next blow back. */
+  phrase: Phrase | null;
+  rest: number;
+  /** How many of your cuts it has stopped in a row. */
+  blocked: number;
+  /** Seconds until its balance begins to come back. */
+  still: number;
+  /** The great move a boss has just seen, and for how long it is ready for that one (s). */
+  knows: MoveId | null;
+  wary: number;
+  /** Seconds left with sand in its eyes. */
+  blind: number;
+  /** What the open hand sends out. */
+  cast: 'force' | 'pulse' | 'sand';
 }
 
 /** A cut left hanging in the air. */
@@ -384,7 +414,8 @@ export interface Hung {
 export type DuelEvent =
   | { type: 'stage'; stage: number; name: string }
   | { type: 'swing'; id: number; move: MoveId }
-  | { type: 'tell'; id: number }
+  /** A blow begins: `red`, no guard holds it. */
+  | { type: 'tell'; id: number; red: boolean }
   | { type: 'hit'; id: number; by: number; move: MoveId; heavy: boolean; pos: Vec2; y: number }
   | {
       type: 'clash';
@@ -395,6 +426,8 @@ export type DuelEvent =
       y: number;
       parry: boolean;
       air?: boolean;
+      /** How many you have turned back in a row. */
+      streak?: number;
     }
   | { type: 'slice'; id: number; kind: FoeKind; move: MoveId; yaw: number }
   | { type: 'hang'; hung: number; by: number }
@@ -404,7 +437,13 @@ export type DuelEvent =
   | { type: 'burst'; id: number; pos: Vec2; r: number }
   | { type: 'jump'; id: number; turns: number; back: boolean }
   | { type: 'land'; id: number; turns?: number }
-  | { type: 'dodge'; id: number }
+  | { type: 'dodge'; id: number; red?: boolean }
+  /** A combo's great move begins; and each blow of it but the last. */
+  | { type: 'combo'; combo: ComboId }
+  | { type: 'early'; id: number; move: MoveId; n: number }
+  /** Sand: all round you, or out of the hand into their eyes. */
+  | { type: 'pulse'; pos: Vec2 }
+  | { type: 'sand'; pos: Vec2; yaw: number }
   | { type: 'break'; id: number }
   /** Its lance is cut in two. */
   | { type: 'snapped'; id: number }
@@ -454,7 +493,7 @@ export const WEIGHTLESS: Power = {
   touches: (_at, age) => age >= 0.5 && age < 0.75,
 };
 
-export type Command = 'strike' | 'jump' | 'push';
+export type Command = 'strike' | 'jump' | 'push' | 'pulse' | 'sand';
 
 export interface Pad {
   /** Stick: x right, y away from the camera, each -1..1. */
@@ -468,7 +507,12 @@ export interface Pad {
 export const REST: Pad = { x: 0, y: 0, guard: false, view: 0 };
 
 /** A button that comes up in the fight, over whoever it is about. */
-export type Prompt = { kind: 'finish' | 'lock' | 'jump' | 'guard' | 'push'; foe: number } | null;
+export type Prompt = {
+  kind: 'finish' | 'lock' | 'jump' | 'guard' | 'push';
+  foe: number;
+  /** Seconds until the blow it answers lands: the ring round the button closes with it. */
+  left?: number;
+} | null;
 
 export interface Duel {
   you: Fighter;
@@ -513,6 +557,18 @@ export interface Duel {
   slow: number;
   slowTo: number;
   strikes: number;
+  /** Seconds since Guard was pressed, and how often it was lately with no blow to meet. */
+  raised: number;
+  eager: number;
+  guarding: boolean;
+  /** Blows turned back in a row. */
+  streak: number;
+  /** What you pressed since your chain began, how long ago the last one was, and the combo you are in. */
+  pressed: string;
+  since: number;
+  combo: ComboId | null;
+  /** Handfuls of sand you hold; null where there is none to use. */
+  sand: number | null;
   /** How many you have finished: the ways to do it take turns. */
   ended: number;
   /** Seconds until another foe may start on you. */
@@ -605,6 +661,14 @@ export function fighter(id: number, kind: Kind, pos: Vec2, yaw: number): Fighter
     phase: 1,
     aim: -1,
     fling: 0,
+    phrase: null,
+    rest: 0,
+    blocked: 0,
+    still: 0,
+    knows: null,
+    wary: 0,
+    blind: 0,
+    cast: 'force',
   };
 }
 
@@ -640,6 +704,15 @@ export function newDuel(
     slow: 0,
     slowTo: 1,
     strikes: 0,
+    raised: 9,
+    eager: 0,
+    guarding: false,
+    streak: 0,
+    pressed: '',
+    since: 9,
+    combo: null,
+    // The mounds and the tower are fights of their own.
+    sand: quest ? null : SAND.first,
     ended: 0,
     turn: 1,
     nextId: 1,
@@ -671,6 +744,19 @@ function slowDown(d: Duel, secs: number, to: number) {
   if (d.slow > 0 && d.slowTo < to) return;
   d.slow = secs;
   d.slowTo = to;
+}
+
+/** Takes balance from somebody who has any. Whether that was the last of it. */
+function unbalance(f: Fighter, by: number): boolean {
+  if (BODIES[f.kind].poise <= 0) return false;
+  f.poise -= by;
+  f.still = BALANCE.wait;
+  return f.poise <= 0;
+}
+
+/** A handful more. */
+function gather(d: Duel) {
+  if (d.sand !== null) d.sand = Math.min(SAND.most, d.sand + 1);
 }
 
 /* ── Striking ──────────────────────────────────────────────── */
@@ -747,6 +833,7 @@ export function chooseMove(d: Duel, pad: Pad): { move: MoveId; at: Fighter | nul
   const open = d.foes.filter((f) => f.act === 'open').sort((a, b) => gapOf(you, a) - gapOf(you, b));
   if (open[0] && gapOf(you, open[0]) < 9) return { move: finisher(d, open[0]), at: open[0] };
   if (you.act === 'air') {
+    if (d.combo === 'moonrise') return { move: 'moonfall', at };
     if (you.spinTo < 0) return { move: 'back', at };
     return { move: you.turns >= 2 ? 'comet' : you.turns === 1 ? 'wheel' : 'fall', at };
   }
@@ -805,7 +892,12 @@ export function hurt(
   const m = MOVES[move];
   const heavy = damage >= 20;
   const extra = f.act === 'reel' || f.act === 'open' ? 1.5 : 1;
+  const style = STYLES[f.kind];
+  const before = f.life;
   f.life -= damage * extra;
+  // The one great cut into a broken guard is worth a whole third of a boss's life.
+  if (style && f.act === 'open' && isFinish(move))
+    f.life = Math.min(f.life, ((3 - f.phase) / 3) * BODIES[f.kind].life);
   f.taken += 1;
   f.hurt = 1;
   throwBack(f, dir, knock);
@@ -814,6 +906,8 @@ export function hurt(
   d.events.push({ type: 'hit', id: f.id, by, move, heavy, pos: f.pos, y: f.y });
   if (d.lock && (d.lock.foe === f.id || f.id === 0)) endLock(d);
   if (f.id === 0) {
+    d.streak = 0;
+    d.pressed = '';
     if (f.life <= 0) {
       f.life = 0;
       set(f, 'down');
@@ -842,19 +936,29 @@ export function hurt(
     openUp(d, f, OPEN_TIME);
     return;
   }
+  // A cut that lands costs them balance too.
+  if (f.id !== 0 && by === 0 && before > 0 && unbalance(f, m.poise * BALANCE.landed)) {
+    openUp(d, f, OPEN_TIME);
+    return;
+  }
   // Heavy things shrug off a light cut; nobody is reeled out of the air into the floor.
   if ((f.kind === 'brute' || f.kind === 'warden' || f.kind === 'furnace') && !heavy) return;
   if ((f.kind === 'queen' || f.kind === 'operator') && f.act !== 'free') return;
   // A boss cuts through a light blow to land its own; the heavy one is only stopped by a heavy one.
-  const style = STYLES[f.kind];
-  if (style && !heavy && (style.heavy || (f.act === 'strike' && !f.struck))) return;
+  if (style && !heavy && style.heavy) return;
+  // In the middle of what it says, only a great blow stops it; else you have to answer it.
+  const saying = f.string > 0 || (f.act === 'strike' && !f.struck);
+  if (style && saying && damage < GREAT_BLOW) return;
   // Behind its lance it takes a light cut and goes through with the thrust.
   if (lanced(f) && !heavy && f.act === 'strike' && !f.struck) return;
   // Cut while it floats, it goes on floating.
   if (f.float > 0) return;
+  // Your opening on a boss is as long as it is: light cuts do not make it longer.
+  if (style && !heavy && f.act === 'reel') return;
   f.hold = (heavy ? 0.7 : 0.42) * (style ? 0.75 : 1);
   set(f, 'reel');
   f.string = 0;
+  f.blocked = 0;
 }
 
 function slice(d: Duel, f: Fighter, move: MoveId, yaw: number) {
@@ -883,6 +987,10 @@ function openUp(d: Duel, f: Fighter, secs: number) {
   f.hold = secs;
   f.poise = 0;
   set(f, 'open');
+  f.string = 0;
+  f.blocked = 0;
+  f.blind = 0;
+  slowDown(d, 0.35, 0.3);
   d.events.push({ type: 'break', id: f.id });
 }
 
@@ -908,9 +1016,15 @@ const locks = (id: MoveId) => {
 function turned(d: Duel, by: Fighter, a: Fighter) {
   a.stopped = true;
   a.struck = true;
-  a.poise -= 36;
+  const over = unbalance(a, BALANCE.turned);
+  // A boss in the middle of a phrase goes on with it: blade, blade, blade, and only then the opening.
+  if (!over && STYLES[a.kind] && a.string > 0) {
+    throwBack(a, toward(by, a), 1.5);
+    slowDown(d, 0.12, 0.5);
+    return;
+  }
   throwBack(a, toward(by, a), 5);
-  if (a.poise <= 0 && BODIES[a.kind].poise > 0) openUp(d, a, OPEN_TIME);
+  if (over) openUp(d, a, OPEN_TIME);
   else {
     a.hold = 0.95;
     a.string = 0;
@@ -919,13 +1033,36 @@ function turned(d: Duel, by: Fighter, a: Fighter) {
   slowDown(d, 0.28, 0.35);
 }
 
+/** A boss turns yours back: you are off for a moment, and it is its turn. */
+function repel(d: Duel, f: Fighter, a: Fighter) {
+  f.blocked = 0;
+  set(f, 'free');
+  f.wait = 0;
+  d.turn = 0;
+  throwBack(a, toward(f, a), 4);
+  a.stopped = true;
+  a.hold = 0.34;
+  a.warm = 0;
+  d.pressed = '';
+  set(a, 'reel');
+}
+
 /** What the guard does with a blow. Returns whether it held. */
 export function guarded(d: Duel, f: Fighter, a: Fighter, move: MoveId): boolean {
   if (f.act !== 'guard' || !facing(f, a, 1.4)) return false;
+  // The red ones go through it.
+  if (f.id === 0 && !isBeast(a) && isRed(move)) return false;
   const m = MOVES[move];
   const mid: Vec2 = [(f.pos[0] + a.pos[0]) / 2, (f.pos[1] + a.pos[1]) / 2];
-  const parry = f.id === 0 && f.t < PARRY;
+  const parry = f.id === 0 && f.t < blockWindow(d.eager);
   a.stopped = true;
+  if (f.id === 0) {
+    // It met a blow: no tapping at nothing.
+    d.eager = 0;
+    d.raised = BLOCK.calm;
+    d.pressed = '';
+    d.streak = parry ? d.streak + 1 : 0;
+  }
   f.against = isBeast(a) ? null : move;
   // The third cut of your chain meets its guard, or its blow a guard you hold: neither gives way.
   const deep = f.id === 0 ? !parry && a.chain > 1 : a.chain === 3;
@@ -941,21 +1078,31 @@ export function guarded(d: Duel, f: Fighter, a: Fighter, move: MoveId): boolean 
     startLock(d, f.id === 0 ? a : f);
     return true;
   }
-  d.events.push({ type: 'clash', a: a.id, b: f.id, move, pos: mid, y: 1.6, parry });
+  // Enough of your chain: a boss turns the next cut back, and then it is its turn.
+  const back = a.id === 0 && !!STYLES[f.kind] && !m.breaks && f.blocked >= PATIENCE;
+  const clash = { a: a.id, b: f.id, move, pos: mid, y: 1.6, parry: parry || back };
+  d.events.push({ type: 'clash', ...clash, ...(parry && { streak: d.streak }) });
   d.stop = Math.max(d.stop, parry ? 0.12 : 0.06);
+  if (back) {
+    repel(d, f, a);
+    return true;
+  }
+  if (a.id === 0) f.blocked++;
   if (parry) {
+    gather(d);
+    f.poise = Math.min(BODIES.you.poise, f.poise + BALANCE.mends);
     turned(d, f, a);
     // You are free at once: the answer is yours.
     set(f, 'free');
     f.warm = 0.6;
     return true;
   }
-  f.poise -= m.poise * (f.id === 0 ? 0.8 : 1);
+  unbalance(f, m.poise * (f.id === 0 ? 0.8 : 1));
   throwBack(f, toward(a, f), m.knock * 0.6);
   if (f.poise <= 0) {
     if (f.id === 0) {
       f.poise = 40;
-      f.hold = 0.8;
+      f.hold = 1.1;
       set(f, 'reel');
     } else openUp(d, f, OPEN_TIME);
   } else if (m.breaks && lanced(f)) openUp(d, f, OPEN_TIME);
@@ -992,17 +1139,52 @@ const thrusting = (f: Fighter) =>
 /** How much farther than a body a cut reaches the shaft held out to it (m). */
 const SHAFT = 1.3;
 
+/** Whom a blow can land on. With sand in its eyes one of them hits whoever is there. */
+const inTheWay = (d: Duel, f: Fighter): Fighter[] =>
+  f.id === 0 ? [...d.foes] : f.blind > 0 ? [d.you, ...d.foes.filter((o) => o !== f)] : [d.you];
+
+/** A blow of a combo before its last one: it hurts a little, and holds them for the rest. */
+function landEarly(d: Duel, f: Fighter, n: number) {
+  const m = MOVES[f.move];
+  d.events.push({ type: 'early', id: f.id, move: f.move, n });
+  for (const o of [...d.foes])
+    if (gapOf(f, o) < m.reach + hide(o) && !(o.knows === f.move && o.wary > 0)) {
+      // They glow only a little: the last blow is the bright one.
+      hurt(d, o, f.id, f.move, m.damage * 0.3, toward(f, o), 0);
+      o.hurt = Math.min(o.hurt, 0.5);
+    }
+}
+
+/** The same great move twice running: a boss is ready for it, unless it is off balance, and turns it back. */
+function learned(d: Duel, f: Fighter, a: Fighter): boolean {
+  if (a.id !== 0 || !STYLES[f.kind] || !BEGIN.has(a.move)) return false;
+  const seen = f.knows === a.move && f.wary > 0;
+  f.knows = a.move;
+  f.wary = WARY;
+  if (!seen || f.act === 'reel' || f.act === 'open' || f.blind > 0) return false;
+  const pos: Vec2 = [(f.pos[0] + a.pos[0]) / 2, (f.pos[1] + a.pos[1]) / 2];
+  d.events.push({ type: 'clash', a: a.id, b: f.id, move: a.move, pos, y: 1.6, parry: true });
+  d.stop = Math.max(d.stop, 0.1);
+  repel(d, f, a);
+  return true;
+}
+/** How long it stays ready for that one (s). */
+const WARY = 9;
+
+/** What a blow has to do to stop a boss in the middle of a phrase. */
+const GREAT_BLOW = 26;
+
 /** Lands a strike on everyone in its way. */
 function land(d: Duel, f: Fighter) {
   const m = MOVES[f.move];
-  const others = f.id === 0 ? [...d.foes] : [d.you];
+  const others = inTheWay(d, f);
   let landed = false;
   for (const o of others) {
     if (o.act === 'down' || (f.id !== 0 && walled(d, f.pos, o.pos))) continue;
     const reach = (m.path === 'fling' ? f.fling : m.reach) + hide(o);
     const dist = gapOf(f, o);
     const inBurst = m.burst > 0 && dist < m.burst;
-    if (thrusting(o) && dist < reach + SHAFT && facing(f, o, m.arc) && f.y < 1) {
+    if (f.id === 0 && thrusting(o) && dist < reach + SHAFT && facing(f, o, m.arc) && f.y < 1) {
       // Cut at as it comes, the lance is beaten aside.
       const mid: Vec2 = [(f.pos[0] + o.pos[0]) / 2, (f.pos[1] + o.pos[1]) / 2];
       const met = { move: o.move, pos: mid, y: 1.5, parry: true };
@@ -1015,8 +1197,19 @@ function land(d: Duel, f: Fighter) {
     if (!(dist < reach && (facing(f, o, m.arc) || dist < 0.9)) && !inBurst) continue;
     if (slips(o, f) || dist < (m.inside ?? 0)) {
       if (o.id === 0) {
-        d.events.push({ type: 'dodge', id: 0 });
-        slowDown(d, 0.22, 0.4);
+        const red = isRed(f.move) && !isBeast(f);
+        d.events.push(red ? { type: 'dodge', id: 0, red } : { type: 'dodge', id: 0 });
+        slowDown(d, red ? 0.4 : 0.22, 0.4);
+        if (red) {
+          // It put everything into that one, and you were not there.
+          gather(d);
+          f.string = 0;
+          if (unbalance(f, BALANCE.missed)) openUp(d, f, OPEN_TIME);
+          else {
+            f.hold = 0.85;
+            set(f, 'reel');
+          }
+        }
       }
       continue;
     }
@@ -1031,8 +1224,13 @@ function land(d: Duel, f: Fighter) {
       hurt(d, o, f.id, f.move, m.damage * 0.35, dir, m.knock * 0.8);
       continue;
     }
-    if (guarded(d, o, f, f.move)) continue;
-    hurt(d, o, f.id, f.move, m.damage, dir, m.knock);
+    if (learned(d, o, f)) continue;
+    if (guarded(d, o, f, f.move)) {
+      if (f.move === 'moon' && f.id === 0) aloft(o);
+      continue;
+    }
+    hurt(d, o, f.id, f.move, m.damage * (STYLES[f.kind]?.bite ?? 1), dir, m.knock);
+    if (f.move === 'moon' && f.id === 0) aloft(o);
   }
   if (f.id === 0) {
     for (const b of [...d.buds]) {
@@ -1045,6 +1243,22 @@ function land(d: Duel, f: Fighter) {
   if (m.burst > 0 || f.move === 'wheel')
     d.events.push({ type: 'burst', id: f.id, pos: f.pos, r: m.burst || 2.4 });
   if (landed && isFinish(f.move)) slowDown(d, 0.9, 0.22);
+  else if (landed && GREAT.has(f.move)) slowDown(d, 0.55, 0.3);
+}
+
+/** The last blow of each combo. */
+const GREAT = new Set<MoveId>(['moonfall', 'cyclone', 'quiet']);
+/** The one that begins it: what a boss learns. */
+const BEGIN = new Set<MoveId>(['moon', 'cyclone', 'quiet']);
+/** Moonrise: how long they hang in the air, how fast you go up, and how long after the cut (s, m/s). */
+const MOON = { float: 1.5, up: 12, after: 0.07, top: 0.34 };
+/** Moonrise takes them up with you, guard or no guard, and they hang there for the end of it. */
+function aloft(o: Fighter) {
+  if (o.life <= 0 || o.act === 'open') return;
+  set(o, 'reel');
+  o.float = MOON.float;
+  o.hold = MOON.float + 0.3;
+  o.string = 0;
 }
 
 /* ── Blades locked ─────────────────────────────────────────── */
@@ -1132,8 +1346,7 @@ function stepLock(d: Duel, dt: number) {
   d.events.push({ type: 'unlock', won });
   if (won) {
     throwBack(foe, dir, 11);
-    foe.poise -= 45;
-    if (foe.poise <= 0) openUp(d, foe, OPEN_TIME);
+    if (unbalance(foe, LOCK.balance)) openUp(d, foe, OPEN_TIME);
     else {
       foe.hold = 1.2;
       set(foe, 'reel');
@@ -1297,6 +1510,42 @@ function force(d: Duel, f: Fighter, share = 1) {
   }
 }
 
+/** The sand all round you rises and runs out: everyone near is thrown, and light on its way to you goes out. */
+function pulse(d: Duel, f: Fighter) {
+  const { reach, knock, balance, hold } = SAND.pulse;
+  d.events.push({ type: 'pulse', pos: [...f.pos] });
+  for (const o of [...d.foes]) {
+    const dist = gapOf(f, o);
+    if (dist > reach || o.act === 'open' || o.act === 'drop' || o.y > 3) continue;
+    if (unbalance(o, balance)) {
+      openUp(d, o, OPEN_TIME);
+      continue;
+    }
+    throwBack(o, toward(f, o), knock * (1 - (dist / reach) * 0.4));
+    o.hold = hold;
+    o.string = 0;
+    set(o, 'reel');
+  }
+  for (const h of d.hung.filter((o) => !o.mine))
+    if (Math.hypot(h.pos[0] - f.pos[0], h.pos[1] - f.pos[1]) < reach) spend(d, h);
+}
+
+/** A handful into their eyes: they neither guard nor see you, and hit whoever is there. */
+function throwSand(d: Duel, f: Fighter) {
+  const { reach, arc, time, boss, hold } = SAND.eyes;
+  d.events.push({ type: 'sand', pos: [...f.pos], yaw: f.yaw });
+  for (const o of d.foes) {
+    if (gapOf(f, o) > reach || (!facing(f, o, arc) && gapOf(f, o) > 1.6)) continue;
+    if (o.act === 'open' || o.act === 'drop') continue;
+    o.blind = STYLES[o.kind] ? boss : time;
+    o.string = 0;
+    o.pause = 0;
+    o.hold = hold;
+    o.wait = 0.6 + d.rand() * 0.5;
+    set(o, 'reel');
+  }
+}
+
 /** How far a shove still carries somebody (m): it dies away at SHOVE_FADE a second. */
 const SHOVE_FADE = 7;
 
@@ -1428,7 +1677,7 @@ function stepHung(d: Duel, dt: number) {
       }
       if (o.act === 'guard') {
         const mid: Vec2 = [o.pos[0] - h.dir[0], o.pos[1] - h.dir[1]];
-        const back = o.id === 0 && o.t < PARRY * 1.5;
+        const back = o.id === 0 && o.t < blockWindow(d.eager) * 1.4;
         d.events.push({
           type: 'clash',
           a: h.by,
@@ -1440,6 +1689,9 @@ function stepHung(d: Duel, dt: number) {
         });
         if (back) {
           // Turned back at whoever threw it.
+          gather(d);
+          d.eager = 0;
+          d.raised = BLOCK.calm;
           h.mine = true;
           h.dir = [-h.dir[0], -h.dir[1]];
           h.yaw = yawOf(h.dir);
@@ -1466,8 +1718,10 @@ export function press(d: Duel, what: Command) {
 
 /** Whether something new may start now. */
 function ready(f: Fighter, what: Command): boolean {
+  // The pulse is there for when they are all over you.
+  if (what === 'pulse' && f.act === 'reel') return f.t > 0.12;
   if (f.act === 'free' || f.act === 'guard') return true;
-  if (f.act === 'air') return what !== 'push';
+  if (f.act === 'air') return what === 'strike' || what === 'jump';
   if (f.act === 'strike') return f.struck && f.t >= MOVES[f.move].chain;
   if (f.act === 'push') return f.t > PUSH.out + 0.12;
   if (f.act === 'reel') return what === 'jump' && f.t > f.hold * 0.5;
@@ -1520,12 +1774,20 @@ function stepYou(d: Duel, pad: Pad, dt: number) {
   d.target = pickTarget(d, dir, push);
   const at = foeOf(d, d.target);
   const p = d.press;
+  d.since += dt;
+  if (d.since > COMBO_TIME) d.pressed = '';
+  if (you.act !== 'air' && you.act !== 'strike') d.combo = null;
+  raise(d, pad.guard, dt);
   if (p) {
     if (you.act === 'lock') {
       if (p.what === 'strike' && d.lock) d.lock.push += LOCK.tap;
       d.press = null;
     } else if (ready(you, p.what)) {
-      if (p.what === 'strike') {
+      if (combo(d, p.what, at)) d.press = null;
+      else if (p.what === 'strike' && you.act === 'air' && d.combo && you.t < MOON.top)
+        // Pressed on the way up, it comes from the top all the same.
+        p.left = BUFFER;
+      else if (p.what === 'strike') {
         const { move, at: who } = chooseMove(d, pad);
         const next = you.warm > 0 ? you.chain : 0;
         const i = chainOf(you.round)[next] === move ? next : -1;
@@ -1536,12 +1798,22 @@ function stepYou(d: Duel, pad: Pad, dt: number) {
         you.chain = i >= 0 ? (i + 1) % CHAIN.length : 1;
         // Once through, the next goes the other way.
         if (i === CHAIN.length - 1) you.round++;
+        note(d, i > 0 ? `${d.pressed}S` : 'S');
         d.press = null;
       } else if (p.what === 'jump') {
         const back = pad.y < -0.35;
         if (jump(d, you, back)) d.press = null;
+      } else if (p.what === 'pulse' || p.what === 'sand') {
+        if (d.sand) {
+          d.sand--;
+          set(you, 'push');
+          you.cast = p.what;
+          you.struck = false;
+        }
+        d.press = null;
       } else if (you.pushWait <= 0) {
         set(you, 'push');
+        you.cast = 'force';
         you.struck = false;
         you.pushWait = FORCE.wait;
         d.press = null;
@@ -1552,9 +1824,11 @@ function stepYou(d: Duel, pad: Pad, dt: number) {
     d.press.left -= dt;
     if (d.press.left <= 0) d.press = null;
   }
-  const canGuard =
-    you.act === 'free' || (you.act === 'strike' && !fromAir(you.move) && ready(you, 'strike'));
-  if (pad.guard && canGuard) set(you, 'guard');
+  if (pad.guard && canGuard(you)) {
+    set(you, 'guard');
+    // It counts from the press, not from when the arms were free; held down, it only holds.
+    you.t = d.raised;
+  }
   if (!pad.guard && you.act === 'guard') set(you, 'free');
   // Walking.
   const pace =
@@ -1571,6 +1845,48 @@ function stepYou(d: Duel, pad: Pad, dt: number) {
   // Life comes back slowly once you are left alone.
   if (you.hurt <= 0 && you.act === 'free')
     you.life = Math.min(BODIES.you.life, you.life + dt * 2.2);
+}
+
+/** A guard may come up out of nearly anything: before your own cut has gone, and as soon as it has. */
+function canGuard(f: Fighter): boolean {
+  if (f.act === 'free') return true;
+  // Turned back by a boss, you are only out of it for a moment.
+  if (f.act === 'reel') return f.hold < 0.4 && f.t > 0.12;
+  if (f.act !== 'strike' || fromAir(f.move) || GREAT.has(f.move) || isFinish(f.move)) return false;
+  const { hit } = MOVES[f.move];
+  return f.struck ? f.t > hit + 0.1 : f.t < hit * 0.45;
+}
+
+/** Follows the Guard button: how long ago it was pressed, and whether it is only being tapped. */
+function raise(d: Duel, on: boolean, dt: number) {
+  if (on && !d.guarding) {
+    d.eager = d.raised < BLOCK.calm ? d.eager + 1 : 0;
+    d.raised = 0;
+    if (d.pressed) note(d, `${d.pressed}G`);
+  } else d.raised += dt;
+  d.guarding = on;
+}
+
+function note(d: Duel, pressed: string) {
+  d.pressed = pressed;
+  d.since = 0;
+}
+
+const KEYS: Partial<Record<Command, Press>> = { strike: 'S', jump: 'J', push: 'F' };
+
+/** Whether this press completes a combo; then its great move is what happens. */
+function combo(d: Duel, what: Command, at: Fighter | null): boolean {
+  const { you } = d;
+  const key = KEYS[what];
+  const c = key && you.act !== 'air' ? comboOf(d.pressed, key) : null;
+  if (!c || !at || at.act === 'open' || gapOf(you, at) > 6) return false;
+  d.combo = c.id;
+  d.pressed = '';
+  you.yaw = yawOf(toward(you, at));
+  strike(d, you, c.move, at);
+  you.chain = 0;
+  d.events.push({ type: 'combo', combo: c.id });
+  return true;
 }
 
 export function ease2(v: Vec2, to: Vec2, k: number) {
@@ -1608,7 +1924,8 @@ export function paceOf(f: Fighter): number {
   const style = STYLES[f.kind];
   if (style) {
     const [base, more] = style.pace;
-    return base + f.phase * more + (f.string > 0 && f.chain > 1 ? 0.12 : 0);
+    const beat = f.phrase?.[f.chain - 1]?.pace ?? 1;
+    return (base + f.phase * more + (f.string > 0 && f.chain > 1 ? 0.12 : 0)) * beat;
   }
   // A leap falls as fast as anything does.
   if (f.move === 'pounce') return 0.62;
@@ -1619,7 +1936,37 @@ export function paceOf(f: Fighter): number {
 
 function foeStrike(d: Duel, f: Fighter, id: MoveId) {
   strike(d, f, id, d.you);
-  if (f.chain <= 1) d.events.push({ type: 'tell', id: f.id });
+  d.events.push({ type: 'tell', id: f.id, red: isRed(id) });
+}
+
+/** A boss begins to say something: its phrases take turns. */
+function speak(d: Duel, f: Fighter) {
+  f.phrase = phraseOf(f.kind as FoeKind, f.phase, f.round);
+  f.round++;
+  f.chain = 1;
+  f.blocked = 0;
+  f.string = (f.phrase?.length ?? 1) - 1;
+  f.rest = f.phrase?.[1]?.rest ?? 0;
+  foeStrike(d, f, f.phrase?.[0].move ?? 'cut1');
+}
+
+/** The next blow of it, once it has been held back long enough. */
+function speakOn(d: Duel, f: Fighter, dist: number, dt: number) {
+  if (!f.phrase || f.string <= 0) return;
+  if (f.act === 'guard' || f.act === 'reel' || f.act === 'open' || f.blind > 0) f.string = 0;
+  const over = f.act === 'free' || (f.act === 'strike' && f.struck && f.t >= MOVES[f.move].chain);
+  if (!over || f.string <= 0) return;
+  f.rest -= dt;
+  if (f.rest > 0) return;
+  if (dist > 6.5) {
+    f.string = 0;
+    return;
+  }
+  const next = f.phrase[f.chain];
+  f.string--;
+  f.chain++;
+  f.rest = f.phrase[f.chain]?.rest ?? 0;
+  foeStrike(d, f, next.move);
 }
 
 function stepCrab(d: Duel, f: Fighter, dt: number) {
@@ -1627,7 +1974,7 @@ function stepCrab(d: Duel, f: Fighter, dt: number) {
   const b = BODIES[f.kind];
   const dist = gapOf(f, you);
   const to = toward(f, you);
-  const blind = walled(d, f.pos, you.pos);
+  const blind = walled(d, f.pos, you.pos) || f.blind > 0;
   let ahead = 0;
   let side = 0;
   if (f.act === 'drop') {
@@ -1666,8 +2013,15 @@ function stepCrab(d: Duel, f: Fighter, dt: number) {
       f.side = d.rand() < 0.5 ? -1 : 1;
     }
   } else if (blind) {
-    // It has lost you: it feels its way along the sand.
+    // It has lost you: it feels its way along the sand, and snaps at whatever it bumps into.
     side = f.side * 0.4;
+    const o = d.foes.find((x) => x !== f && x.act !== 'drop' && gapOf(f, x) < SNAP.reach + b.r);
+    if (o && f.blind > 0 && d.rand() < dt * 2) {
+      set(f, 'snap');
+      f.struck = true;
+      d.events.push({ type: 'crab', id: f.id });
+      hurt(d, o, f.id, 'cut1', SNAP.damage, toward(f, o), 4);
+    }
   } else if (dist < SNAP.reach + b.r * 0.5 && d.turn <= 0 && you.act !== 'down') {
     set(f, 'snap');
     f.struck = false;
@@ -1745,11 +2099,15 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
   const dist = gapOf(f, you);
   const to = toward(f, you);
   // Behind a wall it has lost you: it neither guards nor strikes, and feels its way along.
-  const blind = walled(d, f.pos, you.pos);
+  const blind = walled(d, f.pos, you.pos) || f.blind > 0;
   let want: Vec2 = [0, 0];
-  if (f.act !== 'open') f.poise = Math.min(b.poise, f.poise + dt * (style ? 5 : 3));
+  if (f.act !== 'open' && f.still <= 0)
+    f.poise = Math.min(
+      b.poise,
+      f.poise + dt * (style ? BALANCE.boss : BALANCE.back) * recovery(f.life / b.life),
+    );
   if (f.act === 'free' || f.act === 'guard') {
-    turnTo(f, yawOf(to), 9, dt);
+    if (f.blind <= 0) turnTo(f, yawOf(to), 9, dt);
     // Your blade comes: guard it, slip back out of it, or take it.
     const danger =
       you.act === 'strike' && !you.struck && f.read !== d.strikes && dist < 5.5 && f.act === 'free';
@@ -1775,21 +2133,24 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
   if (f.act === 'reel' && f.t >= f.hold) {
     set(f, 'free');
     f.wait = Math.min(f.wait, style ? 0.2 : 0.45);
-    if (f.taken > 1.6 && dist < 4) breakOut(d, f);
+    // Out of a chain, but never out of the middle of a combo: that one you see to its end.
+    if (f.taken > 1.6 && dist < 4 && !d.combo) breakOut(d, f);
   }
   if (f.act === 'open' && f.t >= f.hold) {
     f.poise = b.poise;
     set(f, 'free');
   }
   if (f.act === 'push' && f.t >= PUSH.time) set(f, 'free');
-  if (f.act === 'strike' && f.struck && f.string > 0 && f.t >= MOVES[f.move].chain + 0.04) {
+  if (style) speakOn(d, f, dist, dt);
+  else if (f.act === 'strike' && f.struck && f.string > 0 && f.t >= MOVES[f.move].chain + 0.04) {
     f.string--;
     f.chain++;
     if (lanced(f)) {
       if (dist < LANCER.inside) foeStrike(d, f, 'butt');
       else if (dist < LANCER.strikes) foeStrike(d, f, LANCE_CHAIN[Math.min(2, f.chain - 1)]);
     } else if (dist < 5) foeStrike(d, f, chainOf(f.round)[Math.min(3, f.chain - 1)]);
-  } else if (style?.parts && f.act === 'strike' && f.struck && f.string === 0) {
+  }
+  if (style?.parts && f.act === 'strike' && f.struck && f.string === 0) {
     // The string is over: it may leave behind one last cut.
     if (f.t >= MOVES[f.move].chain) {
       f.string = -1;
@@ -1799,10 +2160,23 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
   if (f.act === 'air' && !f.struck && f.vy < 1 && f.spinTo > 0 && f.y > 1) {
     // Up and over: the rival comes down on you.
     strike(d, f, f.turns >= 2 ? 'comet' : 'wheel', you);
-    d.events.push({ type: 'tell', id: f.id });
+    d.events.push({ type: 'tell', id: f.id, red: isRed(f.move) });
   }
   if (style && (f.act === 'guard' || f.act === 'strike' || f.act === 'air')) f.pause = 0;
-  if (style && f.pause > 0 && f.act === 'free') {
+  if (f.blind > 0 && f.act === 'free') {
+    // It swings at where it last heard something.
+    f.wait -= dt;
+    if (f.wait <= 0) {
+      f.wait = 0.7 + d.rand() * 0.6;
+      f.yaw = wrap(f.yaw + (d.rand() - 0.5) * 4);
+      f.chain = 1;
+      f.string = -1;
+      strike(d, f, lanced(f) ? 'scythe' : 'cut3', null);
+    }
+  } else if (style && f.string > 0 && f.phrase && f.act === 'free') {
+    // In the middle of a phrase it stands and holds the next blow back.
+    want = [0, 0];
+  } else if (style && f.pause > 0 && f.act === 'free') {
     // Standing off: back until there is room, then quite still, unless you come for it.
     f.pause = dist < 3.2 ? 0 : f.pause - dt;
     d.pauseWait = PAUSE.wait;
@@ -1837,7 +2211,7 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
         f.struck = false;
         f.pushWait = 5;
         f.wait = 0.5;
-        d.events.push({ type: 'tell', id: f.id });
+        d.events.push({ type: 'tell', id: f.id, red: false });
       } else if (style?.far && dist > 5.2 && dist < MOVES.throw.reach && roll < 0.62) {
         // From across the floor: the blade alone.
         f.chain = 1;
@@ -1853,16 +2227,21 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
         foeStrike(d, f, style.special);
         d.turn = 0.8;
         f.wait = 0.7;
+      } else if (style && dist < 4.6) {
+        speak(d, f);
+        d.turn = 0.5;
+        f.wait = 0.3 + d.rand() * 0.5;
       } else if (dist < 4.2) {
         f.chain = 1;
-        f.string = Math.floor(d.rand() * (style ? style.string + f.phase : 2));
+        f.string = Math.floor(d.rand() * 2);
         f.round++;
         foeStrike(d, f, 'cut1');
-        d.turn = style ? 0.5 : 0.8;
-        f.wait = style ? 0.35 + d.rand() * 0.7 : 0.7 + d.rand() * 1;
+        d.turn = 0.8;
+        f.wait = 0.7 + d.rand() * 1;
       } else if (style && dist < (style.close === 'lunge' ? 6 : 8) && roll < 0.8) {
         f.chain = 1;
-        f.string = f.phase - 1;
+        f.phrase = null;
+        f.string = -1;
         foeStrike(d, f, style.close);
         d.turn = 0.8;
         f.wait = 0.8;
@@ -1896,6 +2275,7 @@ const HOP: Partial<Record<MoveId, number>> = {
   finish: 2.7,
   vault: 3.3,
   comet: 1.3,
+  moonfall: 1.6,
   back: 0,
   pounce: 2.6,
 };
@@ -1905,8 +2285,11 @@ const CROUCH = 0.2;
 const AIMS = 0.55;
 
 /** A strike's own clock: the carry, the fall, the turn, the blow, the light it leaves. */
-function stepStrike(d: Duel, f: Fighter) {
+function stepStrike(d: Duel, f: Fighter, dt: number) {
   const m = MOVES[f.move];
+  m.early?.forEach((at, n) => {
+    if (f.t >= at && f.t - dt < at) landEarly(d, f, n);
+  });
   const u = clamp(f.t / m.hit, 0, 1);
   const foe = byId(d, f.aim);
   if (m.path === 'away') {
@@ -1958,6 +2341,17 @@ function stepStrike(d: Duel, f: Fighter) {
     }
   }
   if (f.act !== 'strike') return;
+  if (f.move === 'moon' && f.id === 0 && f.t >= m.hit + MOON.after) {
+    // Over backwards behind the cut: the blade draws the whole circle.
+    set(f, 'air');
+    f.vy = MOON.up;
+    f.turns = 1;
+    f.spin = 0;
+    f.spinTo = -TAU;
+    f.spinRate = 0;
+    d.events.push({ type: 'jump', id: 0, turns: 1, back: true });
+    return;
+  }
   if (f.struck && !f.hungIt && f.t >= m.hit + 0.09) {
     f.hungIt = true;
     if (f.id === 0 || (STYLES[f.kind] && f.phase === 3)) hang(d, f);
@@ -2002,12 +2396,15 @@ function stepBody(d: Duel, f: Fighter, dt: number) {
   f.landed += dt;
   f.pushWait = Math.max(0, f.pushWait - dt);
   f.callWait = Math.max(0, f.callWait - dt);
+  f.still = Math.max(0, f.still - dt);
+  f.blind = Math.max(0, f.blind - dt);
+  f.wary = Math.max(0, f.wary - dt);
   if (f.float > 0) {
     // Adrift: up, and a slow turn, until the weight comes back.
     f.float = f.act === 'reel' || f.act === 'open' ? f.float - dt : 0;
     f.y += (CALLED.height - f.y) * Math.min(1, dt * 3.5);
     f.vy = 0;
-  } else if (f.act === 'strike') stepStrike(d, f);
+  } else if (f.act === 'strike') stepStrike(d, f, dt * paceOf(f));
   else if (f.act === 'blown') stepBlown(d, f, dt);
   else if (f.act === 'air') stepAir(d, f, dt);
   else if (f.act !== 'drop' && f.act !== 'leap' && f.y > 0) {
@@ -2019,7 +2416,9 @@ function stepBody(d: Duel, f: Fighter, dt: number) {
   }
   if (f.act === 'push' && !f.struck && f.t >= PUSH.out * (f.id === 0 ? 1 : 3)) {
     f.struck = true;
-    force(d, f);
+    if (f.cast === 'pulse') pulse(d, f);
+    else if (f.cast === 'sand') throwSand(d, f);
+    else force(d, f);
   }
   if (f.id === 0) {
     if (f.act === 'push' && f.t >= PUSH.time) set(f, 'free');
@@ -2088,6 +2487,14 @@ function enter(d: Duel) {
   d.events.push({ type: 'stage', stage: d.stage, name: s.name });
 }
 
+/** Seconds until the blow somebody has begun lands; Infinity without one. */
+export function lands(f: Fighter): number {
+  if (f.struck) return Number.POSITIVE_INFINITY;
+  if (f.act === 'strike') return Math.max(0, (MOVES[f.move].hit - f.t) / paceOf(f));
+  if (f.act === 'snap') return Math.max(0, SNAP.at - f.t);
+  return f.act === 'leap' ? 0.3 : Number.POSITIVE_INFINITY;
+}
+
 /** The button that comes up now, if any. */
 export function promptOf(d: Duel): Prompt {
   if (d.lock) return { kind: 'lock', foe: d.lock.foe };
@@ -2105,13 +2512,21 @@ export function promptOf(d: Duel): Prompt {
       if (d.power.touches(c.at, a, d.you.pos, { from: c.from, y: 0 }))
         return { kind: 'jump', foe: foe.id };
   }
-  const coming = d.foes.find(
-    (f) =>
-      (f.act === 'strike' && !f.struck && f.t > MOVES[f.move].hit * 0.25) ||
-      ((f.act === 'snap' || f.act === 'leap') && !f.struck),
-  );
-  if (coming && gapOf(coming, d.you) < 6 && d.you.act !== 'air')
-    return { kind: 'guard', foe: coming.id };
+  // Whichever lands first: block it, or if it is red jump it.
+  let coming: Fighter | null = null;
+  let left = Number.POSITIVE_INFINITY;
+  for (const f of d.foes) {
+    const soon = lands(f);
+    if (f.blind > 0 || soon >= left || gapOf(f, d.you) > 6) continue;
+    coming = f;
+    left = soon;
+  }
+  if (coming && d.you.act !== 'air') {
+    const red = coming.act === 'strike' && isRed(coming.move);
+    if (!red) return { kind: 'guard', foe: coming.id, left };
+    if (left < JUMP_CALL) return { kind: 'jump', foe: coming.id, left };
+    return null;
+  }
   const hung = d.hung.filter((h) => h.mine && !h.dir).length;
   if (hung >= 3 && d.target !== null) return { kind: 'push', foe: d.target };
   return null;

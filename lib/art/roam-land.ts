@@ -146,7 +146,8 @@ export class Bars {
     const d = Math.hypot(dx, dz);
     // The canyon runs on past it, between its own walls.
     if (d > ROAM.r && !inCanyon(x, z))
-      return [ROAM.x + (dx / d) * ROAM.r, ROAM.z + (dz / d) * ROAM.r];
+      // Back to its edge, but never through the canyon's wall.
+      return canyonBar(ROAM.x + (dx / d) * ROAM.r, ROAM.z + (dz / d) * ROAM.r, r);
     return [x, z];
   }
 }

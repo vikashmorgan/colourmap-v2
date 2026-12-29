@@ -13,7 +13,6 @@ const race = (over: Partial<RallyStatus> = {}): RallyStatus => ({
   time: 83.4,
   tank: 0.5,
   flow: 0,
-  air: false,
   speed: 418,
   order: ['Needle', 'You', 'Rust', 'The Ox'],
   ...over,

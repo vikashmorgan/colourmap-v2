@@ -10,8 +10,16 @@ import * as THREE from 'three';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { MARS_GROUND } from '@/lib/art/space';
 import { type Rally, yourRacer } from '@/lib/art/space-rally';
-import { AVENUES, lightFires, MOUTHS, type Mouth, newFires } from '@/lib/art/space-rally-fire';
+import {
+  AVENUES,
+  type FireSound,
+  lightFires,
+  MOUTHS,
+  type Mouth,
+  newFires,
+} from '@/lib/art/space-rally-fire';
 import { GATES, gateFeet } from '@/lib/art/space-rally-land';
+import { RALLY_PACE } from '@/lib/art/space-rally-ship';
 import { copperSkin, Forge } from './copper';
 import { AIR, AIR_GLSL } from './mars-air';
 import { chance } from './mars-land';
@@ -40,7 +48,7 @@ const CARDS = { desk: { flames: 3, sparks: 7 }, phone: { flames: 2, sparks: 4 } 
 /* ── The mouths ────────────────────────────────────────────── */
 
 /** One mouth: a round copper foot, a bowl on a neck, and a ring of light under its lip. */
-function bowl(f: Forge) {
+export function fireMouth(f: Forge) {
   f.turned(
     [
       [3.4, -2],
@@ -65,7 +73,7 @@ function bowl(f: Forge) {
 
 /** A run's copper: its mouths, and the low pipe along each edge that feeds them. */
 function run(f: Forge, mouths: Mouth[]) {
-  for (const m of mouths) f.at(m.x, m.y, m.z, m.yaw, () => bowl(f));
+  for (const m of mouths) f.at(m.x, m.y, m.z, m.yaw, () => fireMouth(f));
   for (const side of [-1, 1]) {
     const line = mouths.filter((m) => m.side === side);
     if (line.length > 1)
@@ -84,14 +92,18 @@ interface Blasts {
   set(i: number, at: number, strong: number): void;
 }
 
-function blasts(time: { value: number }, phone: boolean): Blasts {
+export function blasts(
+  time: { value: number },
+  phone: boolean,
+  mouths: readonly Pick<Mouth, 'x' | 'y' | 'z' | 'yaw'>[] = MOUTHS,
+): Blasts {
   const { flames, sparks } = phone ? CARDS.phone : CARDS.desk;
   const each = 2 + flames + sparks;
-  const n = MOUTHS.length * each;
+  const n = mouths.length * each;
   const at = new Float32Array(n * 4);
   const look = new Float32Array(n * 2);
   const lit = new Float32Array(n * 2);
-  MOUTHS.forEach((m, i) => {
+  mouths.forEach((m, i) => {
     for (let k = 0; k < each; k++) {
       const j = i * each + k;
       at.set([m.x, m.y + MOUTH.lip - 0.8, m.z, m.yaw], j * 4);
@@ -190,7 +202,7 @@ function blasts(time: { value: number }, phone: boolean): Blasts {
   );
   mesh.frustumCulled = false;
   mesh.renderOrder = 6;
-  mesh.userData.mouths = MOUTHS.length;
+  mesh.userData.mouths = mouths.length;
   return {
     mesh,
     set(i, when, strong) {
@@ -396,7 +408,7 @@ function rushing(time: { value: number }, phone: boolean) {
 export interface FireView {
   group: THREE.Group;
   /** Moves every fire on to time `t`; answers with what you hear of it. */
-  update(rally: Rally | null, t: number, dt: number): ('blast' | 'wall')[];
+  update(rally: Rally | null, t: number, dt: number): FireSound[];
 }
 
 const smooth = (a: number, b: number, v: number) => {
@@ -468,7 +480,7 @@ export function fireView(phone = false): FireView {
       }
 
       const you = rally && on ? yourRacer(rally) : null;
-      const hot = you ? smooth(PEEL.from, PEEL.full, you.speed) : 0;
+      const hot = you ? smooth(PEEL.from, PEEL.full, you.speed / RALLY_PACE) : 0;
       heat += (hot - heat) * Math.min(1, dt * 3);
       nose.visible = past.visible = !!you && heat > 0.02;
       if (you && nose.visible) {

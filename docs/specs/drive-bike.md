@@ -93,18 +93,23 @@ the rally the bike leans as the race says, and your robot goes before it in the 
 
 ## The garage
 
-It is the robot builder's own menu and stage (`drive-robot-builder.md`), with a bike over the plate and your
-robot on it.
+One bike at a time, as large as the screen allows, your robot on it (2026-12-28: "One bike at a time large
+view"; before it: "improve the menu on the bikes … So that it's clear and easy to use").
 
-- **Bikes**: a cut-out picture of each on the shelf, as for every rocket, tank and lamp. A new one comes down from above onto its cushion, its jets burning. Beside it
-  stand its name, its line, and five bars to compare it by: speed, pull, boost, turning, leap. A phone shows
-  the name and the line only.
+- A big arrow on each side, or the arrow keys, brings the bike before or after, round and round. A new one comes down
+  from above onto its cushion, its jets burning.
+- Under it one low bar: its name, what it is best at in a word or three, five bars to compare it by (speed, start,
+  boost, turning, leap; a very low screen leaves them out), "Paint and parts", and one big button to go. The bike
+  always floats clear of that bar. On a phone the arrows stand beside the name.
+- "Paint and parts" takes out the robot builder's own machine (`drive-robot-builder.md`) for the bike you see, with
+  the four areas below side by side; "Done" puts it away again.
 - **Paint**: a main and a second paint, each as it came, from the robot's twelve pots, or mixed by hand;
   and the finish: as it came, old and chipped, fresh paint, or old chrome.
-- **Parts**: the front rocket and the tank, on the bikes that have them.
+- **Parts**: the front rocket and the tank. A bike that has none says so, and shows the bikes that do.
 - **Lights**: their colour and shape.
 - **Place**: the four places of the robot builder.
-- Drag to turn it: they lean into the turn. "Surprise me" picks paints, a finish, lights and parts by chance.
+- Drag to turn it: they lean into the turn. Over the paint, parts and lights, "Surprise me" picks them all by chance and "Reset bike"
+  puts the bike back as it came.
 - One big button takes you off on it: "Ride", "Ride on" when you came from a ride, "Race" in the rally.
 
 The bike you chose and the paint, lights and parts of each bike are kept on this device (`ride.bike`, `ride.bike.paint`). They

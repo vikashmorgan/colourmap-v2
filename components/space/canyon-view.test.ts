@@ -4,7 +4,7 @@ import { CANYON_TRACK } from '@/lib/art/race-track';
 import { IDLE_PAD, MARS_GROUND } from '@/lib/art/space';
 import { BLACK } from '@/lib/art/space-canyon-dark';
 import { besideCanyon, canyonProfile, HALL } from '@/lib/art/space-canyon-land';
-import { newRally, stepRally } from '@/lib/art/space-rally';
+import { newRally, stepRally, yourRacer } from '@/lib/art/space-rally';
 import { CanyonView, downIn } from './canyon-view';
 import { AIR } from './mars-air';
 
@@ -28,6 +28,33 @@ describe('the canyon in the scene', () => {
     return out;
   };
 
+  it('has a real number for every corner of every shape', () => {
+    const bad: string[] = [];
+    v.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line))
+        return;
+      const all = [o.geometry.getAttribute('position').array];
+      if (o instanceof THREE.InstancedMesh) all.push(o.instanceMatrix.array);
+      if (all.some((list) => (list as Float32Array).some((n) => !Number.isFinite(n))))
+        bad.push(`${o.parent?.name}/${o.name} ${JSON.stringify(o.userData)}`);
+    });
+    expect(bad).toEqual([]);
+  });
+
+  it('comes without its racers and robots when asked, and brings them later', () => {
+    const count = (g: THREE.Object3D) => {
+      let n = 0;
+      g.traverse(() => n++);
+      return n;
+    };
+    const bare = new CanyonView(null, true, false);
+    const before = count(bare.group);
+    expect(before).toBeLessThan(count(v.group));
+    const [folk] = bare.makeFolk();
+    expect(folk.parent).toBe(bare.group);
+    expect(count(bare.group)).toBe(count(v.group));
+  }, 120_000);
+
   it('knows whether you are down in it', () => {
     expect(downIn(at(600, 5)).canyon).toBe(1);
     expect(downIn(at(600, 900)).canyon).toBe(0);
@@ -45,7 +72,7 @@ describe('the canyon in the scene', () => {
   });
 
   it('has black air in the mine and golden air in the yellow hall', () => {
-    look(at(3700, 5));
+    look(at(4000, 5));
     expect(AIR.uMine.value).toBe(1);
     look(at((HALL.from + HALL.to) / 2, 5));
     expect(AIR.uMine.value).toBe(0);
@@ -62,9 +89,30 @@ describe('the canyon in the scene', () => {
     expect(AIR.uBlack.value).toBe(0);
   });
 
+  it('has a storm on the last lap of a race, weaker under a roof, and none else', () => {
+    const r = newRally(CANYON_TRACK);
+    r.phase = 'race';
+    const you = yourRacer(r);
+    const ride = (lap: number, s: number) => {
+      camera.position.copy(at(s, 5));
+      you.pos = at(s, 3).toArray();
+      you.way = CANYON_TRACK.length * lap + s;
+      v.update(r, 0, 0.03, 800, camera);
+      return AIR.uGale.value;
+    };
+    expect(ride(0, 2000)).toBe(0);
+    expect(ride(1, 2000)).toBeGreaterThan(0.9);
+    const blown = AIR.uBlown.value;
+    ride(1, 2000);
+    expect(AIR.uBlown.value).toBeGreaterThan(blown + 0.1);
+    expect(ride(1, 4000)).toBeLessThan(0.15);
+    look(at(2000, 5));
+    expect(AIR.uGale.value).toBe(0);
+  });
+
   it('knows how far along you are, for what you hear', () => {
-    look(at(3500, 5));
-    expect(v.along).toBeCloseTo(3500, 0);
+    look(at(3800, 5));
+    expect(v.along).toBeCloseTo(3800, 0);
     look(new THREE.Vector3(0, 0, 0));
     expect(v.along).toBeNull();
   });

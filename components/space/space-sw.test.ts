@@ -66,7 +66,7 @@ function world(online: { value: boolean }) {
 }
 
 describe('the space offline worker', () => {
-  it('keeps the page, every built file it names, the detective and the sounds when installed', async () => {
+  it("keeps the page, every built file it names, the detective, the canyon's people and the sounds when installed", async () => {
     const w = world({ value: true });
     await w.life('install');
     const kept = [...(w.stores.get('space-offline-v1')?.keys() ?? [])];
@@ -74,6 +74,7 @@ describe('the space offline worker', () => {
     expect(kept.filter((k) => !k.startsWith('/sounds/space/')).sort()).toEqual([
       '/_next/static/chunks/a.js',
       '/_next/static/css/b.css',
+      '/models/canyon-folk.bin',
       '/models/detective.bin',
       '/space-play',
     ]);

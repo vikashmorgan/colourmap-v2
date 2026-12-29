@@ -10,6 +10,7 @@
  */
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   type CSSProperties,
   type PointerEvent,
@@ -18,6 +19,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useHintLine, useKeyName } from '@/components/keys/use-keys';
 import BikeGarage from '@/components/ride/BikeGarage';
@@ -30,6 +32,7 @@ import { ShipPaint, type ShipPart } from '@/components/space/ShipPaint';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
 import { loadMusic, loadMuted, type MusicChoice, nextMusic } from '@/components/space/sound';
 import { WeaponRings } from '@/components/space/WeaponRings';
+import { useHere } from '@/components/WaitFor';
 import { loadBike } from '@/lib/art/bikes';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { FIGHTS_HREF } from '@/lib/art/fights';
@@ -59,7 +62,7 @@ import {
 import { CREW } from '@/lib/art/space-mission';
 import { type ShipLook, shipLook } from '@/lib/art/space-paint';
 import { RALLY_RIDES, type RallyRide, type RallyStatus } from '@/lib/art/space-rally';
-import { ROAM_HREF } from '@/lib/art/space-robots';
+import { MARS_ASK, RACES_HREF, ROAM_HREF } from '@/lib/art/space-robots';
 import { standStill } from '@/lib/art/stand-still';
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
@@ -119,6 +122,7 @@ const START: SpaceStatus = {
   race: null,
   falling: false,
   leaving: false,
+  landing: false,
   charge: 0,
   inWave: 0,
   boarders: 0,
@@ -240,6 +244,7 @@ export function saveSpaceDesign(d: SpaceDesign) {
 
 /** `fights`: opened as Space Combat (docs/specs/drive-fights.md), straight into the battle. */
 export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
+  const here = useHere();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const markRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<SpaceScene | null>(null);
@@ -320,6 +325,8 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const query = new URLSearchParams(window.location.search);
+    const asked = query.get(MARS_ASK);
     let scene: SpaceScene;
     try {
       const garage = loadDesign(
@@ -340,7 +347,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     sceneRef.current = scene;
     scene.onStatus = setStatus;
     // Launched from the mothership's pod: the ship is chosen, straight out of its gate.
-    const out = rushing() || new URLSearchParams(window.location.search).get('from') === 'hangar';
+    const out = rushing() || query.get('from') === 'hangar';
     if (out) {
       launchingRef.current = false;
       setLaunching(false);
@@ -349,6 +356,20 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         endRush();
         setRush(false);
       });
+    }
+    // A menu sent you straight to Mars: to one of its races, or to the fight over it.
+    if (asked !== null) {
+      launchingRef.current = false;
+      setLaunching(false);
+      const race = Object.values(TRACKS).find((t) => t.id === asked);
+      if (race) {
+        setStraight(true);
+        setTrack(race.id);
+        setRiding('choice');
+        // At once: one picture of the fight in space would hold up the choice for as long as it takes.
+        scene.cover(race.id);
+      } else scene.flyMars();
+      here();
     }
     if (launchingRef.current) scene.show('ship', true);
     let notes = 0;
@@ -418,7 +439,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       scene.dispose();
       sceneRef.current = null;
     };
-  }, []);
+  }, [here]);
 
   useEffect(() => {
     const apply = () => {
@@ -441,7 +462,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         return;
       }
       const s = sceneRef.current;
-      if (!s) return;
+      if (!s || landingRef.current) return;
       if (racingRef.current) {
         // In the race only the wheel, the flame, the brake, the view and the sound answer.
         if (e.code === 'Escape') {
@@ -579,13 +600,22 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   /** The race begins with a choice: your ship or a hover bike. */
   const [ride, setRide] = useState<RallyRide>('ship');
   const [riding, setRiding] = useState<'choice' | 'garage' | null>(null);
+  const [track, setTrack] = useState<RaceTrack['id']>('rally');
+  /** Sent here for a race: there is no fight behind the choice of your ride to go back to. */
+  const [straight, setStraight] = useState(false);
+  const router = useRouter();
+  // While you choose, nothing of the game is seen: it makes Mars ready with all it has.
+  useEffect(() => {
+    if (!riding) return;
+    sceneRef.current?.cover(track);
+    return () => sceneRef.current?.cover(null);
+  }, [riding, track]);
   // The battle stands still while you are in the garage.
   useEffect(() => {
     if (riding !== 'garage') return;
     standStill(true);
     return () => standStill(false);
   }, [riding]);
-  const [track, setTrack] = useState<RaceTrack['id']>('rally');
   const chooseRide = (which: RaceTrack['id']) => {
     setMenu(false);
     setTrack(which);
@@ -594,6 +624,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   /** Down to Mars and onto the grid, from the launch menu or in the middle of a fight. */
   const race = (on: RallyRide = ride, which?: RaceTrack['id']) => {
     setRiding(null);
+    setStraight(false);
     setRide(on);
     if (launchingRef.current) closeMenu();
     sceneRef.current?.startRally(on, which);
@@ -602,6 +633,11 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     setMenu(false);
     setNote(null);
     sceneRef.current?.endRally();
+  };
+  /** The fight over Mars, from the launch menu. */
+  const flyMars = () => {
+    closeMenu();
+    sceneRef.current?.flyMars();
   };
   const pickShipRef = useRef(pickShip);
   pickShipRef.current = pickShip;
@@ -683,6 +719,8 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   rollRef.current = roll;
 
   const rally = status.race;
+  const landingRef = useRef(false);
+  landingRef.current = status.landing;
   const racingRef = useRef<RallyStatus['phase'] | null>(null);
   racingRef.current = rally?.phase ?? null;
   const message = verdict(status, Math.max(0, downs - 1));
@@ -736,7 +774,10 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           your ship so nothing shows through the menu. */}
       <div
         data-testid="hud"
-        style={{ display: downed || launching || rush || status.leaving ? 'none' : 'contents' }}
+        style={{
+          display:
+            downed || launching || rush || status.leaving || status.landing ? 'none' : 'contents',
+        }}
       >
         {/* First, so the panel, the buttons and the menu all lie over its frame. */}
         {status.view === 'cockpit' && !designing && !message && (
@@ -1116,7 +1157,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
             }}
           >
             {rally
-              ? `${nameOf('left')} and ${nameOf('right')} steer · hold ${nameOf('up')}, let go to jump · in the air ${nameOf('up')}, ${nameOf('down')} or ${nameOf('fire')} for a trick · ${nameOf('boost')} flame · ${nameOf('fire')} brake · ${nameOf('view')} view · Esc leave`
+              ? `${nameOf('left')} and ${nameOf('right')} steer · hold ${nameOf('up')}, let go to jump · ${nameOf('boost')} flame · ${nameOf('fire')} brake · ${nameOf('view')} view · Esc leave`
               : keyLine}
           </p>
         )}
@@ -1139,7 +1180,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
                 {...fire}
                 style={{ ...pill, width: 78, height: 78, fontSize: 15 }}
               >
-                {rally.air ? 'Trick' : 'Brake'}
+                Brake
               </button>
               <button
                 type="button"
@@ -1249,7 +1290,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           rides={RALLY_RIDES}
           on={ride === 'ship' ? 'ship' : 'bike'}
           onPick={(id) => (id === 'ship' ? race('ship', track) : setRiding('garage'))}
-          onBack={() => setRiding(null)}
+          onBack={() => (straight ? router.push(RACES_HREF) : setRiding(null))}
         />
       )}
       {riding === 'garage' && (
@@ -1301,6 +1342,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           </div>
         </div>
       )}
+      <AtomWait screen line="Down to Mars" done={!status.landing} />
       {launching && !failed && (
         <LaunchMenu
           ship={design.ship}
@@ -1311,6 +1353,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           onSpin={(dx, dy, dt) => sceneRef.current?.spinShip(dx, dy, dt)}
           onLetGo={() => sceneRef.current?.letGoShip()}
           onLaunch={launch}
+          onMars={flyMars}
           onRace={chooseRide}
         />
       )}
@@ -1756,6 +1799,7 @@ function LaunchMenu({
   onSpin,
   onLetGo,
   onLaunch,
+  onMars,
   onRace,
 }: {
   ship: string;
@@ -1767,6 +1811,7 @@ function LaunchMenu({
   onSpin: (dx: number, dy: number, dt: number) => void;
   onLetGo: () => void;
   onLaunch: () => void;
+  onMars: () => void;
   onRace: (which: RaceTrack['id']) => void;
 }) {
   // Wider than tall: stacked, the menu would lie over the ship, so it stands in two halves beside it.
@@ -1889,20 +1934,24 @@ function LaunchMenu({
           LAUNCH
         </button>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-          {Object.values(TRACKS).map((t) => (
+          {[
+            { id: 'mars', name: 'Fly over Mars', go: onMars },
+            ...Object.values(TRACKS).map(({ id, name }) => ({ id, name, go: () => onRace(id) })),
+          ].map((t) => (
             <button
               key={t.id}
               type="button"
-              onClick={() => onRace(t.id)}
+              onClick={t.go}
               style={{
                 border: `1px solid ${ink}0.35)`,
                 background: 'rgba(28,20,14,0.55)',
                 color: `${ink}0.92)`,
                 fontFamily: serif,
                 borderRadius: 999,
-                padding: low ? '12px 16px' : '12px 24px',
-                fontSize: low ? 14 : 16,
-                letterSpacing: low ? '0.12em' : '0.2em',
+                // Upright, two of them stand side by side, so the ship keeps its room.
+                padding: wide ? '12px 24px' : '12px 16px',
+                fontSize: wide ? 16 : 14,
+                letterSpacing: wide ? '0.2em' : '0.12em',
                 cursor: 'pointer',
               }}
             >

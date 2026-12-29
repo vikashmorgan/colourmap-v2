@@ -30,6 +30,9 @@ export const SALOON = {
   up: 8.4,
 };
 
+/** The round houses beside it, toward the grid. */
+export const ROUNDS = { s: CANYON_START + 25, side: 1 as Side, out: 12.5 };
+
 export interface Shop {
   s: number;
   side: Side;
@@ -37,19 +40,19 @@ export interface Shop {
   out: number;
   wide: number;
   sign: string;
-  /** A water tank on stilts over a stall, or a small round tower; else a hut. */
-  kind?: 'tank' | 'round';
+  /** A water tank on stilts over a van, a small round tower, or an old van or truck; else a hut. */
+  kind?: 'tank' | 'round' | 'van' | 'truck';
   seed: number;
 }
 export const SHOPS: Shop[] = [
-  { s: CANYON_START + 18, side: 1, out: 9, wide: 10, sign: 'OLD RADIOS', seed: 9 },
   { s: CANYON_START + 55, side: 1, out: 12, wide: 14, sign: 'PARTS', kind: 'round', seed: 5 },
   { s: CANYON_START + 119, side: 1, out: 7, wide: 8, sign: 'FUEL', seed: 6 },
-  { s: CANYON_START + 23, side: -1, out: 8, wide: 9, sign: 'SOUP', seed: 7 },
+  { s: CANYON_START + 23, side: -1, out: 9.5, wide: 9, sign: 'SOUP', kind: 'van', seed: 7 },
   { s: CANYON_START + 36, side: -1, out: 11, wide: 8, sign: 'TINS', seed: 8 },
-  { s: CANYON_START + 54, side: -1, out: 9, wide: 9, sign: 'LAMPS', seed: 10 },
-  { s: CANYON_START + 72, side: -1, out: 10.5, wide: 15, sign: 'TEA', kind: 'tank', seed: 11 },
+  { s: CANYON_START + 54, side: -1, out: 10, wide: 9, sign: 'LAMPS', kind: 'truck', seed: 10 },
+  { s: CANYON_START + 72, side: -1, out: 13, wide: 15, sign: 'TEA', kind: 'tank', seed: 11 },
   { s: CANYON_START + 89, side: -1, out: 9, wide: 9, sign: 'REPAIRS', seed: 12 },
+  { s: CANYON_START + 105, side: -1, out: 9, wide: 10, sign: 'RADIOS', seed: 9 },
 ];
 /** The lookout on its rock, past the last shop. */
 export const LOOKOUT = { s: CANYON_START + 122, side: -1 as Side, out: 12 };

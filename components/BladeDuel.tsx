@@ -15,6 +15,7 @@ import {
   useState,
 } from 'react';
 import AtomWait from '@/components/AtomWait';
+import { ComboName, CombosCard, FoeBalance } from '@/components/blade/FightMarks';
 import { PlaceMenu } from '@/components/blade/PlaceMenu';
 import type { DuelScene, DuelStatus } from '@/components/blade/scene';
 import { BladeAudio } from '@/components/blade/sound';
@@ -24,6 +25,7 @@ import RobotBuilder from '@/components/RobotBuilder';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import { openPlace } from '@/components/space/first-picture';
 import type { TowerMusic } from '@/components/tower/music';
+import { COMBOS, type Combo, SAND } from '@/lib/art/blade-craft';
 import { type Command, type FoeKind, type Prompt, STAGES } from '@/lib/art/blade-duel';
 import { keepFighter, lastFighter, loadFighter } from '@/lib/art/blade-fighters';
 import { PLACES, type PlaceId, placeOf } from '@/lib/art/blade-places';
@@ -43,6 +45,9 @@ const START: DuelStatus = {
   stage: 0,
   rival: null,
   boss: null,
+  balance: 1,
+  theirs: null,
+  sand: null,
   prompt: null,
   lock: 0,
   hung: 0,
@@ -65,17 +70,32 @@ export function keyOf(key: string): Command | 'guard' | null {
   if (k === ' ') return 'jump';
   if (k === 'k' || k === 'shift') return 'guard';
   if (k === 'l' || k === 'f') return 'push';
+  if (k === 'q') return 'pulse';
+  if (k === 'r') return 'sand';
   return null;
 }
 
+/** The ring round a call to block or jump begins to close this long before the blow lands (s). */
+const CLOSING = 0.6;
+
 /** A thin line of light: how much is left. */
-function Line({ u, colour, label }: { u: number; colour: string; label: string }) {
+function Line({
+  u,
+  colour,
+  label,
+  height = 4,
+}: {
+  u: number;
+  colour: string;
+  label: string;
+  height?: number;
+}) {
   return (
     <div
       style={{
         position: 'relative',
         width: '100%',
-        height: 4,
+        height,
         borderRadius: 4,
         background: 'rgba(28,16,10,0.6)',
       }}
@@ -130,6 +150,7 @@ export default function BladeDuel({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<DuelScene | null>(null);
   const promptRef = useRef<HTMLButtonElement>(null);
+  const foeRef = useRef<HTMLDivElement>(null);
   /** Where you fight: null while you choose, undefined until the address has been read. */
   const [place, setPlace] = useState<PlaceId | 'mound' | 'tower' | null | undefined>(undefined);
   /** Who you are: null while you choose. */
@@ -137,6 +158,10 @@ export default function BladeDuel({
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<DuelStatus>(START);
   const [title, setTitle] = useState('');
+  /** The combo going off now, and which one it is in the row: a new one starts its name again. */
+  const [combo, setCombo] = useState<{ what: Combo; n: number } | null>(null);
+  const [card, setCard] = useState(false);
+  const closeCard = useCallback(() => setCard(false), []);
   const [ended, setEnded] = useState(false);
   const [failed, setFailed] = useState(false);
   /** The tower is won: nothing left to fight, only the way up and the view. */
@@ -268,11 +293,23 @@ export default function BladeDuel({
               setTitle('The way is open');
             else if (e.type === 'open' && scene?.duel.stage === LAST_FIGHT)
               setTitle('The tower is yours');
+            if (e.type === 'combo') {
+              const what = COMBOS.find((c) => c.id === e.combo);
+              if (what) setCombo((was) => ({ what, n: (was?.n ?? 0) + 1 }));
+            }
             if (e.type === 'rise') {
               setDark(true);
               setTimeout(() => setDark(false), 180);
             }
           }
+        };
+        scene.onFoe = (at) => {
+          const el = foeRef.current;
+          if (!el) return;
+          el.style.visibility = at ? 'visible' : 'hidden';
+          if (!at) return;
+          el.style.left = `${at.x * 100}%`;
+          el.style.top = `${at.y * 100}%`;
         };
         scene.onPrompt = (at) => {
           const el = promptRef.current;
@@ -317,6 +354,12 @@ export default function BladeDuel({
     const id = setTimeout(() => setTitle(''), 2200);
     return () => clearTimeout(id);
   }, [title]);
+
+  useEffect(() => {
+    if (!combo) return;
+    const id = setTimeout(() => setCombo(null), 1500);
+    return () => clearTimeout(id);
+  }, [combo]);
 
   // The last cut is worth seeing: the words wait until it has landed and settled.
   useEffect(() => {
@@ -538,22 +581,34 @@ export default function BladeDuel({
             visibility: ready && !calm ? 'visible' : 'hidden',
           }}
         >
-          <Line u={status.life} colour="#f2ac3a" label="Your life" />
+          <div style={{ display: 'grid', gap: 4 }}>
+            <Line u={status.life} colour="#f2ac3a" label="Your life" />
+            <Line u={status.balance} colour="#ffe2a8" label="Your balance" height={2} />
+          </div>
           {status.rival !== null && (
             <div style={{ display: 'grid', gap: 4 }}>
               <span style={{ fontSize: 14, letterSpacing: '0.24em' }}>{boss.toUpperCase()}</span>
               <Line u={status.rival} colour="#ff3a24" label={boss} />
+              {status.theirs !== null && (
+                <Line u={status.theirs} colour="#ffe2a8" label={`Balance of ${boss}`} height={2} />
+              )}
             </div>
           )}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
+          {ready && !calm && status.over === 'none' && (
+            <button type="button" onClick={() => setCard(true)} style={pill}>
+              Combos
+            </button>
+          )}
           <KeysButton style={pill} />
           <Link href={home} style={pill}>
             Leave
           </Link>
         </div>
       </header>
-      {title && status.over === 'none' && (
+      {combo && <ComboName key={combo.n} combo={combo.what} />}
+      {title && !combo && status.over === 'none' && (
         <p
           data-testid="stage"
           style={{
@@ -620,7 +675,7 @@ export default function BladeDuel({
             right: 16,
             bottom: 'calc(40px + env(safe-area-inset-bottom))',
             width: 204,
-            height: 220,
+            height: status.sand === null ? 220 : 292,
             pointerEvents: 'none',
             ...quiet,
           }}
@@ -665,7 +720,44 @@ export default function BladeDuel({
           >
             Force
           </button>
+          {status.sand !== null &&
+            (
+              [
+                ['pulse', 'Pulse', { right: 8, bottom: 204 }],
+                ['sand', 'Sand', { right: 80, bottom: 180 }],
+              ] as const
+            ).map(([what, word, at]) => (
+              <button
+                key={what}
+                type="button"
+                aria-label={`${word}, ${status.sand} of ${SAND.most} handfuls`}
+                onPointerDown={act(what)}
+                style={{ ...round(60, false), ...at, opacity: status.sand ? 1 : 0.45 }}
+              >
+                {word}
+                {/* What you have in your hand. */}
+                <span
+                  aria-hidden
+                  style={{ display: 'flex', justifyContent: 'center', gap: 4, marginTop: 4 }}
+                >
+                  {Array.from({ length: SAND.most }, (_, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        width: 4,
+                        height: 4,
+                        borderRadius: '50%',
+                        background: i < (status.sand ?? 0) ? '#ffcf7a' : 'rgba(245,236,220,0.25)',
+                      }}
+                    />
+                  ))}
+                </span>
+              </button>
+            ))}
         </nav>
+      )}
+      {!status.boss && status.theirs !== null && status.over === 'none' && (
+        <FoeBalance u={status.theirs} at={foeRef} />
       )}
       {prompt && status.over === 'none' && (
         <button
@@ -711,8 +803,25 @@ export default function BladeDuel({
           }}
         >
           {PROMPTS[prompt.kind]}
+          {prompt.left !== undefined && (
+            // When the ring is closed, the blow is there.
+            <span
+              aria-hidden
+              data-testid="closing"
+              style={{
+                position: 'absolute',
+                inset: -4,
+                borderRadius: '50%',
+                border: `2px solid ${prompt.kind === 'jump' ? '#ff5a38' : '#ffe2a8'}`,
+                transform: `scale(${1 + 1.1 * Math.min(1, prompt.left / CLOSING)})`,
+                transition: 'transform 70ms linear',
+                pointerEvents: 'none',
+              }}
+            />
+          )}
         </button>
       )}
+      {card && <CombosCard onClose={closeCard} />}
       {place === null && <PlaceMenu onPick={setPlace} />}
       {tower && (
         <div

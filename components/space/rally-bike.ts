@@ -11,7 +11,7 @@ import type { BikeView } from '@/components/ride/bike-kit';
 import { buildHoverBike } from '@/components/ride/hover-bike';
 import { hangs, type Lean, needs, stepLean, upright } from '@/lib/art/bike-lean';
 import { type BikeCoat, type BikeId, loadCoat } from '@/lib/art/bikes';
-import { stuntOf } from '@/lib/art/ride-flow';
+import { tumbled } from '@/lib/art/ride-flow';
 import { RACERS, type Racer } from '@/lib/art/space-rally';
 import { inAir } from './mars-air';
 
@@ -24,7 +24,7 @@ const FAST = 130;
 /** How hard a curve the wheel right over asks for (radians a second). */
 const STEERS = 0.3;
 
-/** What a trick turns round: the middle of bike and rider (m). */
+/** What a tumble turns round: the middle of bike and rider (m). */
 const MIDDLE = new THREE.Vector3(0, 1.1, 0);
 
 export class RallyBike {
@@ -83,11 +83,11 @@ export class RallyBike {
     this.group.position.set(...c.pos);
     // Leaning, its lower jet stays off the sand.
     this.group.position.y += OVER - RACERS[c.id].ride + Math.abs(Math.sin(c.roll)) * 0.62;
-    // Crouched it sits low on its jets; a trick turns it all the way round its own middle.
+    // Crouched it sits low on its jets; a tumble off a wall turns it all the way round its own middle.
     const low = c.flow.crouch;
     this.group.position.y -= 0.35 * low;
-    const [p, y, r] = stuntOf(c.flow.trick);
-    this.group.rotation.set(-c.pitch - p, c.yaw + y, c.roll + r, 'YXZ');
+    const [p, r] = tumbled(c.flow.tumble);
+    this.group.rotation.set(-c.pitch - p, c.yaw, c.roll + r, 'YXZ');
     if (p || r)
       this.group.position.add(
         MIDDLE.clone().sub(this.over.copy(MIDDLE).applyEuler(this.group.rotation)),

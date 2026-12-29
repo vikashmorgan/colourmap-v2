@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CANYON_TRACK, RALLY_TRACK, raceFloor, TRACKS } from './race-track';
+import { PASSAGE } from './space-canyon-land';
 import { RACERS } from './space-rally';
+import { RALLY_PACE } from './space-rally-ship';
 
 describe('the two race tracks', () => {
   it.each(Object.values(TRACKS))('$name: gates lie on the loop, rivals are known', (t) => {
@@ -22,11 +24,28 @@ describe('the two race tracks', () => {
     expect(CANYON_TRACK.floor(r.x, r.z)).toBe(0);
   });
 
-  it('only the canyon has walls and pillars to go round', () => {
-    expect(RALLY_TRACK.hold).toBeUndefined();
-    expect(RALLY_TRACK.line).toBeUndefined();
-    expect(CANYON_TRACK.line?.(900, 0)).not.toBe(0);
+  it('the canyon has walls all along, the rally only its two wrecks to go round', () => {
+    const at = RALLY_TRACK.at(1500);
+    expect(RALLY_TRACK.hold?.(at.x, at.z, 3, RALLY_TRACK.floor(at.x, at.z))).toBeNull();
+    expect(RALLY_TRACK.line?.(1500, 12)).toBeCloseTo(12);
+    // To the right of the first wreck.
+    expect(RALLY_TRACK.line?.(3000, -20)).toBeGreaterThan(10);
+    expect(CANYON_TRACK.line?.(2100, 0)).not.toBe(0);
     expect(RALLY_TRACK.solids(0).length).toBeGreaterThan(0);
     expect(CANYON_TRACK.solids(0)).toEqual([]);
   });
+});
+
+it('rounds the floor only in the canyon’s sandy passage, and warns of the storm in both', () => {
+  expect(RALLY_TRACK.trough).toBeUndefined();
+  expect(CANYON_TRACK.trough?.((PASSAGE.from + PASSAGE.to) / 2)).toBe(1);
+  expect(CANYON_TRACK.trough?.(2000)).toBe(0);
+  expect(RALLY_TRACK.last).toBeTruthy();
+  expect(CANYON_TRACK.last).toBeTruthy();
+});
+
+it('is calmer than it was in both, and calmest between the canyon’s walls', () => {
+  expect(RALLY_TRACK.pace).toBe(RALLY_PACE);
+  expect(RALLY_PACE).toBeLessThan(0.9);
+  expect(CANYON_TRACK.pace).toBeLessThan(RALLY_PACE);
 });

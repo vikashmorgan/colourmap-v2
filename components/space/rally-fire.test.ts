@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { newRally, yourRacer } from '@/lib/art/space-rally';
 import { AVENUES, MOUTHS } from '@/lib/art/space-rally-fire';
 import { courseAt, GATES } from '@/lib/art/space-rally-land';
+import { RALLY_PACE } from '@/lib/art/space-rally-ship';
 import { type FireView, fireView, mouthsCopper, PEEL } from './rally-fire';
 
 const meshes = (g: THREE.Object3D) => {
@@ -57,8 +58,8 @@ describe('the fire of the rally, drawn', () => {
       for (let i = 0; i < 60; i++) v.update(racing(1200, speed), i / 30, 1 / 30);
       return meshes(v.group).filter((m) => m.visible).length;
     };
-    expect(lit(PEEL.from - 10)).toBe(1);
-    expect(lit(PEEL.full)).toBe(3);
+    expect(lit((PEEL.from - 10) * RALLY_PACE)).toBe(1);
+    expect(lit(PEEL.full * RALLY_PACE)).toBe(3);
   });
 
   it('sets the next arch on fire at top speed, and puts it out after the race', () => {

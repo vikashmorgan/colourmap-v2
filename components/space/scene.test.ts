@@ -18,6 +18,7 @@ vi.mock('three', async (importOriginal) => {
     unseen = 0;
     wide = 400;
     info = { programs: [] };
+    debug = { checkShaderErrors: true };
     domElement = document.createElement('canvas');
     setPixelRatio(r: number) {
       this.ratio = r;
@@ -58,8 +59,8 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { DIVE_SWAP, DIVE_TIME } from '@/lib/art/deep-dive';
 import { DEPART_TIME } from '@/lib/art/departure';
+import { TUNNEL_SWAP, TUNNEL_TIME } from '@/lib/art/gate-tunnel';
 import {
   type BattleEvent,
   DOOR_MARS,
@@ -113,13 +114,15 @@ function make() {
 /** The scene's three.js graph, to see what shows. */
 const graph = (s: SpaceScene) => (s as unknown as { scene: import('three').Scene }).scene;
 
-/** Runs the game on. The tunnel may stand still while the far side is made ready: that is not counted. */
+/** Runs the game on. The tunnel may stand still while the far side is made ready, and so does all of it on
+ * the way straight to Mars: that is not counted. */
 const run = (s: SpaceScene, secs: number) => {
   let waits = 0;
   for (let t = 0; t < secs; ) {
     const at = s.tunnelAt;
+    const landing = s.status().landing;
     s.frame(1 / 30);
-    if (at < 0 || s.tunnelAt !== at || ++waits > 3000) t += 1 / 30;
+    if ((at < 0 && !landing) || (at >= 0 && s.tunnelAt !== at) || ++waits > 9000) t += 1 / 30;
   }
 };
 
@@ -641,12 +644,12 @@ describe('the space scene', () => {
     through(DOOR_MARS);
     expect(events.some((e) => e.type === 'travel' && e.to === 'jungle')).toBe(true);
     run(scene, 1);
-    if (scene.place === 'mars') expect(scene.tunnelAt).toBeLessThan(DIVE_SWAP);
+    if (scene.place === 'mars') expect(scene.tunnelAt).toBeLessThan(TUNNEL_SWAP);
     await vi.waitFor(() => {
       scene.frame(1 / 30);
       expect(scene.place).toBe('jungle');
     }, 45000);
-    run(scene, DIVE_TIME);
+    run(scene, TUNNEL_TIME);
     expect(scene.tunnelAt).toBe(-1);
     expect(shows('redLake')).toBe(true);
     expect(shows('desert')).toBe(false);
@@ -657,7 +660,7 @@ describe('the space scene', () => {
     through(scene.battle.gate);
     run(scene, 0.3);
     expect(scene.tunnelAt).toBeGreaterThan(0);
-    run(scene, DIVE_TIME);
+    run(scene, TUNNEL_TIME);
     expect(scene.place).toBe('mars');
     expect(shows('redLake')).toBe(false);
     // Out of the desert door, which stands there now.
@@ -703,7 +706,7 @@ describe('the space scene', () => {
     expect(scene.place).toBe('space');
     expect(scene.tunnelAt).toBeGreaterThanOrEqual(0);
     run(scene, 0.3);
-    run(scene, DIVE_TIME);
+    run(scene, TUNNEL_TIME);
     expect(scene.tunnelAt).toBe(-1);
     expect(scene.place).toBe('mars');
     expect(scene.battle.place).toBe('mars');
@@ -720,7 +723,7 @@ describe('the space scene', () => {
     expect(scene.battle.place).toBe('mars');
     lineUpGate();
     scene.frame(1 / 30);
-    run(scene, DIVE_TIME);
+    run(scene, TUNNEL_TIME);
     expect(scene.place).toBe('space');
     desert = false;
     graph(scene).traverseVisible((o) => {
@@ -869,7 +872,7 @@ describe('round 9 in the scene', () => {
   });
 });
 
-describe('the deep dive', () => {
+describe('the energy tunnel', () => {
   type Drawn = { scene: import('three').Scene; camera: import('three').PerspectiveCamera };
   /** Every place drawn in one frame, in order (the glow over them is a picture of the picture). */
   const drawn = (s: SpaceScene) => {
@@ -904,7 +907,7 @@ describe('the deep dive', () => {
     const { scene } = enter();
     expect(scene.tunnelAt).toBeGreaterThanOrEqual(0);
     expect(scene.status().falling).toBe(true);
-    run(scene, DIVE_TIME);
+    run(scene, TUNNEL_TIME);
     expect(scene.tunnelAt).toBe(-1);
     expect(scene.status().falling).toBe(false);
     expect(scene.place).toBe('space');
@@ -913,7 +916,7 @@ describe('the deep dive', () => {
 
   it('shows your ship in front of you the whole way down, then hands it back to the fight', () => {
     const { scene } = enter();
-    while (scene.tunnelAt >= 0 && scene.tunnelAt < DIVE_TIME - 0.1) {
+    while (scene.tunnelAt >= 0 && scene.tunnelAt < TUNNEL_TIME - 0.1) {
       const last = drawn(scene).at(-1) as Drawn;
       const you = ship(scene);
       expect(you.visible).toBe(true);
@@ -929,26 +932,41 @@ describe('the deep dive', () => {
     scene.dispose();
   });
 
-  it('draws the world round the mouth and through the bottom, and not in between', () => {
+  it('draws the world only through its far end', () => {
     const { scene } = enter();
-    expect(drawn(scene)).toHaveLength(2);
-    run(scene, DIVE_TIME / 2);
     expect(drawn(scene)).toHaveLength(1);
-    run(scene, DIVE_TIME / 2 - 0.4);
+    run(scene, TUNNEL_TIME / 2);
+    expect(drawn(scene)).toHaveLength(1);
+    run(scene, TUNNEL_TIME / 2 - 0.4);
     expect(drawn(scene)).toHaveLength(2);
     scene.dispose();
   });
 
-  it('keeps the view you went in with, moving on toward the opening', () => {
+  it('lasts under three seconds when nothing has to be waited for', () => {
     const { scene } = enter();
-    const cam = (scene as unknown as { camera: import('three').PerspectiveCamera }).camera;
-    const [at, turn] = [cam.position.clone(), cam.quaternion.clone()];
-    run(scene, 0.4);
-    expect(cam.quaternion.angleTo(turn)).toBeLessThan(1e-3);
-    const moved = cam.position.distanceTo(at);
-    expect(moved).toBeGreaterThan(10);
-    run(scene, 0.4);
-    expect(cam.position.distanceTo(at)).toBeGreaterThan(moved);
+    let secs = 0;
+    for (; scene.tunnelAt >= 0 && secs < 20; secs += 1 / 30) scene.frame(1 / 30);
+    expect(secs).toBeLessThan(3);
+    scene.dispose();
+  });
+
+  it('starts making Mars ready as you fly at its gate, not beside it', () => {
+    const { scene } = make();
+    const view = scene as unknown as { readying: boolean };
+    const { gate } = scene.battle;
+    const f = faceOf(gate.yaw);
+    const you = playerOf(scene.battle);
+    const stand = (yaw: number) => {
+      you.pos = [gate.pos[0] - f[0] * 1500, gate.pos[1], gate.pos[2] - f[2] * 1500];
+      you.yaw = yaw;
+      you.pitch = 0;
+      scene.frame(1 / 30);
+    };
+    stand(gate.yaw + Math.PI);
+    expect(view.readying).toBe(false);
+    stand(gate.yaw);
+    expect(view.readying).toBe(true);
+    expect(scene.place).toBe('space');
     scene.dispose();
   });
 
@@ -970,7 +988,7 @@ describe('the deep dive', () => {
       const q = cam.quaternion.clone().setFromEuler(m.envMapRotation).invert();
       expect(q.multiply(last.camera.quaternion).angleTo(cam.quaternion)).toBeLessThan(0.01);
     }
-    run(scene, DIVE_TIME);
+    run(scene, TUNNEL_TIME);
     for (const m of mirror()) expect(m.envMapRotation.x).toBeCloseTo(0);
     scene.dispose();
   });
@@ -982,7 +1000,7 @@ describe('the deep dive', () => {
     run(scene, 1);
     expect(goals.at(-1)?.visible).toBe(false);
     expect(marks.at(-1)?.visible).toBe(false);
-    run(scene, DIVE_TIME);
+    run(scene, TUNNEL_TIME);
     expect(goals.at(-1)?.visible).toBe(true);
     scene.dispose();
   });
@@ -1117,11 +1135,22 @@ describe('getting to a far place without a stop', () => {
     expect(desert).toBe(false);
     scene.show(null);
     scene.startRally();
-    // Nothing left to wait for: the ride takes its own time and no more.
-    let ride = 0;
-    for (; scene.tunnelAt >= 0 && ride < 1000; ride++) scene.frame(1 / 30);
-    expect(ride / 30).toBeLessThan(DIVE_TIME + 0.2);
+    // Nothing left to wait for: you are there at once.
+    scene.frame(1 / 30);
     expect(scene.place).toBe('mars');
+    expect(scene.rally?.phase).toBe('grid');
+  });
+
+  it('keeps the planet of the sky from place to place, until you choose another', () => {
+    const { scene } = make();
+    const planet = () => (scene as unknown as { planet: THREE.Group }).planet;
+    const first = planet();
+    scene.reset();
+    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, station: 'needle' });
+    expect(planet()).toBe(first);
+    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, planet: 'saturn' });
+    expect(planet()).not.toBe(first);
+    expect(first.parent).toBeNull();
   });
 
   it('lets go of the old ships and props only once the new ones have their shaders', () => {
@@ -1155,7 +1184,7 @@ describe('the Mars Rally in the scene', () => {
     return shared;
   };
 
-  it('rides the tunnel down from space and puts you on the grid, the fight out of sight', () => {
+  it('puts you straight on the grid from space, without a tunnel, the fight out of sight', () => {
     const { scene } = make();
     const goals: GoalMark[] = [];
     const said: BattleEvent[] = [];
@@ -1163,7 +1192,19 @@ describe('the Mars Rally in the scene', () => {
     scene.onEvent = (e) => said.push(e);
     scene.startRally();
     expect(scene.rally).toBeNull();
-    run(scene, DIVE_TIME + 0.2);
+    // The atom is over it all: the fight holds, and nothing of it is drawn.
+    const view = scene as unknown as { drawTunnel(): void };
+    const draw = vi.spyOn(view, 'drawTunnel');
+    const before = playerOf(scene.battle).pos;
+    scene.frame(1 / 30);
+    expect(scene.status().landing).toBe(true);
+    expect(draw).not.toHaveBeenCalled();
+    expect(playerOf(scene.battle).pos).toEqual(before);
+    for (let i = 0; scene.status().landing && i < 9000; i++) {
+      scene.frame(1 / 30);
+      expect(scene.tunnelAt).toBe(-1);
+    }
+    expect(draw).toHaveBeenCalled();
     // Nobody tells you how to find a race you are already in.
     expect(said.filter((e) => e.type === 'radio')).toHaveLength(0);
     expect(scene.place).toBe('mars');
@@ -1241,6 +1282,38 @@ describe('the Mars Rally in the scene', () => {
     scene.startRally('ship');
     run(scene, 0.1);
     expect(bike()?.group.visible).toBe(false);
+  });
+
+  it('makes Mars behind the choice of your ride, and draws nothing of the fight meanwhile', () => {
+    const { scene } = make();
+    const view = scene as unknown as { drawTunnel(): void; marsReady: boolean };
+    const draw = vi.spyOn(view, 'drawTunnel');
+    scene.cover('rally');
+    for (let i = 0; !view.marsReady && i < 9000; i++) scene.frame(1 / 30);
+    expect(view.marsReady).toBe(true);
+    expect(scene.place).toBe('space');
+    expect(draw).not.toHaveBeenCalled();
+    // Changed your mind: the fight goes on.
+    scene.cover(null);
+    scene.frame(1 / 30);
+    expect(draw).toHaveBeenCalled();
+    // The rally does not wait for the robots of the canyon, the fight over Mars neither.
+    const folk = () => (scene as unknown as { folk: { here: boolean } | null }).folk?.here ?? false;
+    const said: BattleEvent[] = [];
+    scene.onEvent = (e) => said.push(e);
+    scene.flyMars();
+    scene.frame(1 / 30);
+    expect(scene.place).toBe('mars');
+    expect(scene.rally).toBeNull();
+    expect(said.filter((e) => e.type === 'radio')).toHaveLength(1);
+    expect(folk()).toBe(false);
+    // The race among them does.
+    run(scene, 0.2);
+    scene.startRally('ship', 'canyon');
+    expect(scene.status().landing).toBe(true);
+    run(scene, 0.2);
+    expect(folk()).toBe(true);
+    expect(scene.status().race?.name).toBe('Canyon Race');
   });
 
   it('races in the canyon too, and leaves you over its rim', () => {

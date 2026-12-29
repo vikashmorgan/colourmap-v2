@@ -1,15 +1,16 @@
 /**
  * Three crooked landmarks among the shops at the start of the Canyon Race
  * (docs/specs/drive-canyon-race.md, "The start"): a lookout on a rock with wheels and chains, a small
- * rusty round house with its hatch open, and a water tank on stilts over a stall. Asked 2026-12-28,
+ * rusty round house with its hatch open, and a water tank on stilts over a tea van. Asked 2026-12-28,
  * with pictures: "More vibes". All three look toward -x, the way.
  */
 
 import * as THREE from 'three';
-import { type CampForge, GOODS } from './canyon-camp';
+import type { CampForge } from './canyon-camp';
 import { rail, V, words } from './canyon-mine';
+import { wagon } from './canyon-vans';
 import { chance } from './mars-land';
-import { barrel, crate, stall } from './town-kit';
+import { barrel, crate } from './town-kit';
 
 const HALF = Math.PI / 2;
 const TAU = Math.PI * 2;
@@ -288,7 +289,7 @@ export function roundHouse(f: CampForge, sign: string) {
   barrel(f, -5.6, 5.4, 0);
 }
 
-/** A round-bellied water tank on stilts, a lit name on its deck, and a stall in its shade. */
+/** A round-bellied water tank on stilts, a lit name on its deck, and a tea van in its shade. */
 export function waterTank(f: CampForge, sign: string) {
   const top = 15;
   const foot = (a: number, y: number) => {
@@ -374,8 +375,8 @@ export function waterTank(f: CampForge, sign: string) {
     });
     f.lamp(-8.4, 0.4, 0, 22, 1.8, 7);
   });
-  // The stall between its legs, a sail for a roof, jars and a crate.
-  f.at(-4.6, 0, 0, Math.PI, () => stall(f, 'madder', GOODS, 11));
+  // An old van between its legs sells the tea, under a sail.
+  f.at(-4.4, 0, 0, 0, () => wagon(f, 'van', 3, undefined, true));
   f.sail([V(-3, 6.4, -4.6), V(-3, 6.2, 4.6), V(-8.4, 4.6, 5), V(-8.4, 4.9, -5)], 0.9, 'beige', {
     fine: 0.6,
   });

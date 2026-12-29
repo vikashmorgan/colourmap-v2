@@ -16,7 +16,7 @@ const LIT = { finer: 8, swell: 0.18 };
 export const GLOWS = 2;
 
 /** What a point goes with when they walk: the left leg, the right one, or neither. */
-const LEG = /trousers|shin|foot|knee/;
+const LEG = /trousers|shin|foot|boot|knee/;
 
 /**
  * One shape for all of `body`, in its own space, in cells this wide (m). `aLeg` is 1 for its left leg,

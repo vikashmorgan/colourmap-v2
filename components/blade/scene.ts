@@ -15,6 +15,7 @@ import { glowSprite, groundBlob } from '@/components/drive/vehicles';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
 import { dropPictures, letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
+import { isRed } from '@/lib/art/blade-craft';
 import {
   BODIES,
   type Command,
@@ -26,6 +27,7 @@ import {
   gapOf,
   isBoss,
   isLancer,
+  lands,
   newDuel,
   type Pad,
   type Prompt,
@@ -46,6 +48,8 @@ import type { Crab, CrabKind } from '@/lib/art/space-crabs';
 import { standing } from '@/lib/art/stand-still';
 import type { Ball } from './clear';
 import { Marks } from './marks';
+import { Sand } from './sand';
+import { Cuts, RedFloor } from './signs';
 
 export interface DuelStatus {
   /** 0..1. */
@@ -57,6 +61,11 @@ export interface DuelStatus {
   /** The boss's life, 0..1, or null while there is none; and which one. */
   rival: number | null;
   boss: FoeKind | null;
+  /** Balance, 0..1: yours, and of whoever you face (null: it has none, or nobody is there). */
+  balance: number;
+  theirs: number | null;
+  /** Handfuls of sand; null where there is none. */
+  sand: number | null;
   prompt: Prompt;
   /** How a lock is going, -1..1. */
   lock: number;
@@ -79,6 +88,8 @@ const MIDDLE: Partial<Record<Fighter['kind'], number>> = {
   furnace: 1.9,
   operator: 2,
 };
+/** The great moves of the combos, as they end. */
+const GREAT = new Set<MoveId>(['moonfall', 'cyclone', 'quiet']);
 const near = (a: number, k: number, dt: number) => a * Math.exp(-k * dt);
 
 /** How far round the camera stands while you face a lance (radians). */
@@ -196,6 +207,8 @@ export class DuelScene {
   onHum: (mine: number, theirs: number | null) => void = () => {};
   /** Where the button that comes up belongs on the screen (0..1), every frame. */
   onPrompt: (at: { x: number; y: number } | null) => void = () => {};
+  /** Every frame: over the head of whoever you face, where its balance is drawn. */
+  onFoe: (at: { x: number; y: number } | null) => void = () => {};
   private env: THREE.Texture | null;
   private fists = new Map<number, Fist>();
   /** Bodies made while the place loads, waiting their turn. */
@@ -214,6 +227,15 @@ export class DuelScene {
   private below = new Streaks(24);
   private sparkle = new Streaks(620);
   private sparks = new Sparks(560);
+  private cuts = new Cuts();
+  private red = new RedFloor();
+  private sand: Sand;
+  /** Whose blow has already given its glint; and the show round a great move, fading. */
+  private glinted = new Set<number>();
+  private great = 0;
+  /** Seconds the camera still stays aside for it. */
+  private showing = 0;
+  private dusting = 0;
   private rings = new Rings(12);
   private flash = glowSprite('#ffd9a0', 1, 0);
   private lamps: THREE.PointLight[] = [];
@@ -271,6 +293,7 @@ export class DuelScene {
     r.toneMappingExposure = this.daylight;
     this.wide = this.place.sunlit ? 0.5 : 1;
     this.rings.strength = this.wide;
+    this.sand = new Sand(opts.fine === false ? 900 : 1700, this.place.sunlit ? 1 : 0.62);
     this.duel = newDuel(opts.stage ?? 0, opts.rand, this.place.power, this.place.quest ?? null);
     this.duel.vistas = (this.place.vistas ?? []).map((v) => wrap(v - LOCK_VIEW.side));
     this.view = this.duel.you.yaw;
@@ -289,7 +312,8 @@ export class DuelScene {
       this.field.add(s.mesh);
     }
     this.flash.renderOrder = 7;
-    this.field.add(this.rings.group, this.flash);
+    this.sand.points.renderOrder = 4;
+    this.field.add(this.rings.group, this.flash, this.red.mesh, this.sand.points);
     this.fine = opts.fine ?? true;
     const you = opts.you ? yourFencer(opts.you, this.env, this.fine) : null;
     this.enlist(this.duel.you, new DuelBody('you', this.env, you));
@@ -463,6 +487,7 @@ export class DuelScene {
 
   resize(w: number, h: number) {
     this.renderer.setSize(Math.max(1, w), Math.max(1, h), false);
+    this.sand.fit(Math.max(1, h) * Math.min(window.devicePixelRatio || 1, 1.75));
     this.camera.aspect = Math.max(1, w) / Math.max(1, h);
     this.camera.updateProjectionMatrix();
   }
@@ -650,6 +675,12 @@ export class DuelScene {
         this.shake = Math.max(this.shake, e.heavy ? 0.5 : e.id === 0 ? 0.4 : 0.16);
         if (e.heavy) this.hits.push({ at: e.pos, power: 0.6 });
         if (f && a && way) this.mark(f, a, e.move, way, e.heavy);
+        // The last blow of a great move is the one that lets the world stand still.
+        if (e.by === 0 && a?.struck && GREAT.has(e.move) && this.great > 0) {
+          this.great = 0;
+          this.showing = 0.9;
+          this.crown(e.move, e.move === 'moonfall' || e.move === 'cyclone' ? vec(a.pos, 1.4) : at);
+        }
         break;
       }
       case 'clash': {
@@ -678,6 +709,7 @@ export class DuelScene {
           new THREE.Color(1, 0.8, 0.5),
         );
         b?.body.jolt(DRIVE[e.move], e.parry ? 0.5 : 1);
+        if (e.streak) this.turnedBack(at, e.streak);
         this.pop(at, e.parry ? 5 : 3, 1);
         this.shake = Math.max(this.shake, e.parry ? 0.4 : 0.2);
         if (e.parry) this.rings.open(at, LIGHT.mine, 0.2, 2.6, 0.4, ahead(this.view).negate(), 0.8);
@@ -813,8 +845,54 @@ export class DuelScene {
         }
         break;
       }
+      case 'tell': {
+        const edge = e.red && this.fists.get(e.id)?.body.edges[0];
+        if (!edge) break;
+        const at = edge.base.clone().lerp(edge.tip, 0.6);
+        this.cuts.star(at, this.camera.position, 2.1, LIGHT.theirs, 0.5);
+        this.pop(at, 2.6, 0.7);
+        break;
+      }
+      case 'dodge': {
+        if (!e.red) break;
+        this.rings.open(vec(d.you.pos, 0.05), LIGHT.mine, 0.4, 3.2, 0.5, null, 0.9);
+        this.kick = Math.max(this.kick, 0.5);
+        break;
+      }
+      case 'combo':
+        this.great = 1;
+        this.kick = Math.max(this.kick, 0.6);
+        break;
+      case 'early':
+        this.bloom(e.move, e.n);
+        break;
+      case 'pulse': {
+        const at = vec(e.pos, 0.05);
+        this.sand.pulse(at, this.fine ? 1100 : 560);
+        this.rings.open(at, LIGHT.mine, 0.4, 7, 0.6, null, 1.1);
+        this.shake = Math.max(this.shake, 0.7);
+        this.kick = 1;
+        this.hits.push({ at: e.pos, power: 1 });
+        break;
+      }
+      case 'sand': {
+        const way = ahead(e.yaw);
+        const from = this.fists.get(0)?.body.palm() ?? vec(e.pos, 1.5);
+        this.sand.handful(from, way, this.fine ? 620 : 320);
+        this.shake = Math.max(this.shake, 0.2);
+        break;
+      }
       case 'break': {
         const f = this.who(e.id);
+        if (f) {
+          // The one thing you work for: all of it lets go at once.
+          const at = this.middle(f);
+          this.sparks.burst(at, 110, 13, null, new THREE.Color(1, 0.8, 0.5));
+          this.cuts.star(at, this.camera.position, 2.8, LIGHT.mine, 0.5);
+          this.pop(at, 5, 1);
+          this.shake = Math.max(this.shake, 0.6);
+          this.kick = 1;
+        }
         if (f)
           this.rings.open(this.middle(f), LIGHT.guard, 0.3, 2.4, 0.5, ahead(this.view).negate());
         break;
@@ -880,6 +958,86 @@ export class DuelScene {
     const size = MIDDLE[f.kind] ?? 1;
     const at = new THREE.Vector3(0, size, 0).divideScalar(beast.group.scale.y);
     this.bitten.get(beast)?.add(at, up, out, (size * 1.1) / beast.group.scale.y, colour);
+  }
+
+  /** A blow turned back: a white star where the blades met, brighter for each one in a row. */
+  private turnedBack(at: THREE.Vector3, streak: number) {
+    const k = Math.min(1, (streak - 1) / 4);
+    this.cuts.star(at, this.camera.position, 1.7 + k * 1.5, LIGHT.mine, 0.34 + k * 0.12);
+    this.rings.open(vec(this.duel.you.pos, 0.04), LIGHT.mine, 0.4, 3 + k * 4, 0.5, null, 0.8);
+    this.kick = Math.max(this.kick, 0.35 + k * 0.4);
+  }
+
+  /** The light of a great move, blow by blow; `n` counts them. */
+  private bloom(move: MoveId, n: number) {
+    const { you } = this.duel;
+    if (move === 'cyclone') {
+      // A ring at the height of each turn, one over the other, and wider.
+      const at = vec(you.pos, 0.55 + n * 0.75);
+      this.rings.open(at, LIGHT.mine, 0.8, 3.8 + n * 0.9, 0.75, null, 1.5);
+      this.rings.open(vec(you.pos, 0.04), LIGHT.guard, 0.6, 4.4 + n, 0.7, null, 0.8);
+      this.kick = Math.max(this.kick, 0.4);
+      return;
+    }
+    if (move !== 'quiet') return;
+    const f = this.nearest(you.pos);
+    const at = f ? this.middle(f) : vec(you.pos, 1.5).addScaledVector(ahead(you.yaw), -2.3);
+    this.across(at, n * 1.05 + 0.35, 2.3 + n * 0.3);
+  }
+
+  /** One long cut of light through a point, tipped by `a`, square to the eye. */
+  private across(at: THREE.Vector3, a: number, half: number, delay = 0) {
+    const out = this.camera.position.clone().sub(at).normalize();
+    const right = new THREE.Vector3(0, 1, 0).cross(out).normalize();
+    const up = out.clone().cross(right);
+    const way = right.multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a));
+    this.cuts.add(at, way, half, LIGHT.mine, { life: 0.95, w: 0.17, delay });
+  }
+
+  private nearest(p: Vec2): Fighter | null {
+    const far = (f: Fighter) => Math.hypot(f.pos[0] - p[0], f.pos[1] - p[1]);
+    return this.duel.foes.reduce<Fighter | null>((a, b) => (a && far(a) < far(b) ? a : b), null);
+  }
+
+  /** The last blow of a great move lands. */
+  private crown(move: MoveId, at: THREE.Vector3) {
+    if (move === 'quiet') {
+      for (let i = 0; i < 6; i++) this.across(at, i * 0.524 + 0.12, 3.4, i * 0.018);
+      this.sparks.burst(at, 130, 13, null, new THREE.Color(1, 0.8, 0.5));
+      this.pop(at, 6, 1);
+    } else if (move === 'moonfall') {
+      // Down out of the sky: a pillar of light where he came down.
+      const foot = at.clone().setY(0).addScaledVector(ahead(this.duel.you.yaw), 1.5);
+      const up = new THREE.Vector3(0, 1, 0);
+      this.cuts.add(foot, up, 11, LIGHT.mine, { life: 0.85, w: 0.7 });
+      this.cuts.add(foot, up, 11, LIGHT.mine, { life: 0.5, w: 0.16 });
+      for (let i = 0; i < 3; i++)
+        this.rings.open(
+          at.clone().setY(0.04),
+          LIGHT.mine,
+          0.4,
+          5 + i * 2.2,
+          0.9,
+          null,
+          1,
+          i * 0.09,
+        );
+    } else {
+      for (let i = 0; i < 4; i++)
+        this.rings.open(
+          at.clone().setY(0.3 + i * 0.75),
+          LIGHT.mine,
+          0.8,
+          7 - i,
+          0.9,
+          null,
+          1.2,
+          i * 0.04,
+        );
+      this.sparks.burst(at, 130, 16, null, new THREE.Color(1, 0.8, 0.5));
+    }
+    this.shake = Math.max(this.shake, 0.8);
+    this.kick = 1;
   }
 
   /** Something heavy brings its feet down: a wave runs out along the floor. */
@@ -996,7 +1154,10 @@ export class DuelScene {
       }
     }
     this.hung(w);
+    this.signs(w);
     this.sparks.draw(w, this.sparkle);
+    this.cuts.draw(w, this.sparkle);
+    this.sand.update(w);
     this.rings.update(w);
     this.halves = this.halves.filter((h) => {
       if (h.update(w)) return true;
@@ -1010,6 +1171,41 @@ export class DuelScene {
       return false;
     });
     for (const s of [this.glow, this.below, this.sparkle]) s.flush();
+  }
+
+  /** What is coming: red under a blow no guard holds, a glint on the blade when it is time to block. */
+  private signs(w: number) {
+    const { foes } = this.duel;
+    let first: Fighter | null = null;
+    for (const f of foes) {
+      const left = lands(f);
+      if (f.act !== 'strike' || f.struck || f.blind > 0) this.glinted.delete(f.id);
+      else if (isRed(f.move)) {
+        if (!first || left < lands(first)) first = f;
+      } else if (left < 0.24 && !this.glinted.has(f.id)) {
+        this.glinted.add(f.id);
+        const edge = this.fists.get(f.id)?.body.edges[0];
+        if (edge && gapOf(f, this.duel.you) < 6) {
+          const at = edge.base.clone().lerp(edge.tip, 0.72);
+          this.cuts.star(at, this.camera.position, 0.85, LIGHT.mine, 0.26);
+        }
+      }
+      if (f.blind <= 0) continue;
+      this.dusting += w * 26;
+      const head = this.fists.get(f.id)?.body.skull().at ?? this.middle(f);
+      for (; this.dusting > 1; this.dusting--) this.sand.hang(head);
+    }
+    const m = first && MOVES[first.move];
+    this.red.show(
+      first &&
+        m && {
+          x: first.to[0],
+          z: first.to[1],
+          r: Math.max(m.burst, m.reach),
+          u: Math.min(1, first.t / m.hit),
+        },
+      w,
+    );
   }
 
   /** Two blades held against each other: a white point, and sparks thrown toward whoever gives way. */
@@ -1180,11 +1376,14 @@ export class DuelScene {
     const last = d.over === 'won' || (d.slow > 0 && d.foes.length === 0 && !d.quest);
     this.hold(dt);
     // A place with a view of its own for the end shows that instead.
-    const show = ending || (last && !this.place.shot);
+    // And a combo's great move, from where it begins until its light is gone.
+    const combo = d.combo !== null || this.showing > 0;
+    this.showing = Math.max(0, this.showing - dt);
+    const show = ending || combo || (last && !this.place.shot);
     // A lance is seen from a little aside: from right behind you, you would hide it.
     const aslant = at && isLancer(at.kind) && !d.lock ? ASLANT : 0;
     this.orbit += ((show ? 0.95 : aslant) - this.orbit) * (1 - Math.exp(-(show ? 4.2 : 2.6) * dt));
-    const zoom = ending ? 0.86 : last ? 0.8 : 1;
+    const zoom = ending ? 0.86 : last ? 0.8 : combo ? 1.08 : 1;
     this.zoom += (zoom - this.zoom) * (1 - Math.exp(-3.5 * dt));
     const { pos, focus } = this.camWant();
     if (this.jumped) {
@@ -1215,7 +1414,12 @@ export class DuelScene {
   status(): DuelStatus {
     const d = this.duel;
     const rival = d.foes.find(isBoss);
+    const at = foeOf(d, d.target);
+    const whole = at ? BODIES[at.kind].poise : 0;
     return {
+      balance: Math.max(0, d.you.poise / BODIES.you.poise),
+      theirs: at && whole > 0 ? (at.act === 'open' ? 0 : Math.max(0, at.poise / whole)) : null,
+      sand: d.sand,
       life: d.you.life / BODIES.you.life,
       charge: d.charge,
       power: d.power.name,
@@ -1238,6 +1442,13 @@ export class DuelScene {
       at.applyMatrix4(this.field.matrixWorld).project(this.camera);
       this.onPrompt({ x: at.x * 0.5 + 0.5, y: 0.5 - at.y * 0.5 });
     } else this.onPrompt(null);
+    const faced = foeOf(this.duel, this.duel.target);
+    if (faced && this.duel.over === 'none') {
+      const at = this.middle(faced);
+      at.y += 0.95;
+      at.applyMatrix4(this.field.matrixWorld).project(this.camera);
+      this.onFoe(at.z < 1 ? { x: at.x * 0.5 + 0.5, y: 0.5 - at.y * 0.5 } : null);
+    } else this.onFoe(null);
     this.told -= 1;
     if (!now && this.told > 0) return;
     this.told = 4;

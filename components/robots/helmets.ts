@@ -5,14 +5,15 @@
  * `rider`, asked 2026-12-27 with a picture of somebody on a jet bike: "we can also make a head that has a
  * helmet". `space`, of the same evening: "that Chrome space robots, as we had, but adapted to the modern
  * robot shape" = the helmet he picked on 2026-12-24 for the first main character (rim-helmet.ts), round,
- * its glass in a thin line of light, at the size of these heads.
+ * its glass in a thin line of light, at the size of these heads. `racer`, of 2026-12-28: the helmets of the
+ * old racers in the canyon, asked for with "the helmets, etc." on the bodies of the pack.
  */
 
 import * as THREE from 'three';
 import { body, egg, type Solid, skinOf, smooth, V } from '@/components/dali/solids';
 import { sheet } from '@/components/mothership/tailor';
 import { box, C, mesh } from '@/components/pirates/paint';
-import { bar, hang, lamp, meet, pipe, ring, type Site, slab, turned } from './kit';
+import { bar, bolts, hang, lamp, meet, pipe, ring, type Site, slab, turned } from './kit';
 
 const MIDDLE = -0.012;
 
@@ -168,5 +169,85 @@ function space(s: Site) {
   turned(s, foot, [[0.03, -0.019], ...round, [0.03, 0.019]], p.worn(t.plate, t.painted), 56);
 }
 
-export const HELMETS = { rider, space } satisfies Record<string, (s: Site) => void>;
+/** The old racers' (docs/specs/drive-canyon-race.md): a round shell with a stripe over it and a short peak,
+ * its chin guard bolted on. */
+const RACER: Solid = (() => {
+  const all = body([
+    [egg([0, 0.036, -0.012], [0.128, 0.132, 0.14]), 0],
+    [box([0, -0.066, 0.062], [0.084, 0.034, 0.062], 0.03), 0.03],
+  ]);
+  return (x, y, z) => Math.max(all(x, y, z), -0.106 - y);
+})();
+
+function racer(s: Site) {
+  const { p, t } = s;
+  const [plate, second, dark] = [t.plate, t.stripe ?? t.second, t.dark].map(C);
+  const shell = skinOf(
+    RACER,
+    [-0.145, -0.12, -0.17],
+    [0.145, 0.185, 0.15],
+    p.cell(0.0036, 2),
+    (x, y, z) => {
+      const c = plate.clone();
+      // Two stripes over the crown, a wide one and a thin one beside it on each side.
+      const a = Math.abs(x);
+      const up = smooth(0.03, 0.036, y);
+      c.lerp(second, up * smooth(0.0275, 0.026, a));
+      c.lerp(second, up * smooth(0.0335, 0.035, a) * smooth(0.041, 0.0395, a));
+      c.lerp(second, smooth(-0.043, -0.047, y));
+      return c.lerp(
+        dark,
+        smooth(-0.09, -0.094, y) +
+          0.7 * smooth(0.002, 0.001, Math.abs(y + 0.044)) * smooth(-0.02, 0, z),
+      );
+    },
+  );
+  mesh(shell, p.skin(t.painted), s.g);
+  const at = pane(RACER, { wide: 1.3, square: 4, low: -0.034, high: 0.06, tight: [0.006, 0.01] });
+  glaze(s, at, 0.009);
+  for (const v of [0, 1]) pipe(s, s.g, edge(at, v), 0.0042, p.worn(t.trim));
+  // One bar of light behind the glass, as the other robots of the canyon have.
+  if (t.light)
+    pipe(
+      s,
+      s.g,
+      Array.from({ length: 24 }, (_, i) => at(0.14 + (i / 23) * 0.72, 0.44, 0.0135)),
+      0.0062,
+      lamp(s, 2.4),
+    );
+  // The peak: a short curved roof over the glass.
+  const brow = (u: number, out: number, up: number) => {
+    const a = (u * 2 - 1) * 1.12;
+    const q = on(RACER)(a, 0.066 + up, 0);
+    return q.add(V(Math.sin(a), 0, Math.cos(a)).multiplyScalar(out * Math.cos(a * 0.9)));
+  };
+  const peak = sheet((u, v) => brow(u, 0.062 * v, 0.012 - 0.016 * v * v), [p.n(48), p.n(8)], {
+    base: '#ffffff',
+  });
+  peak.deleteAttribute('uv');
+  peak.deleteAttribute('color');
+  mesh(peak, p.worn(t.stripe ?? t.second, t.painted), s.g);
+  pipe(
+    s,
+    s.g,
+    Array.from({ length: 32 }, (_, i) => brow(i / 31, 0.062, -0.004)),
+    0.0034,
+    p.worn(t.dark),
+  );
+  for (const side of [1, -1]) {
+    const o = hang(s.g, on(RACER)(side * 1.5, 0.014, 0), V(side, 0, 0.08));
+    bar(s, o, 0.03, -0.012, 0.01, p.worn(t.trim), 32);
+    bar(s, o, 0.018, 0.008, 0.015, p.worn(t.dark), 24);
+    bolts(s, o, 5, 0.024, 0.011, 0.0028, p.worn(t.dark));
+    for (let i = 0; i < 3; i++) {
+      const a = side * (0.12 + i * 0.16);
+      const slot = new THREE.Shape();
+      slot.absellipse(0, 0, 0.0045, 0.0125, 0, Math.PI * 2);
+      const way = V(Math.sin(a), 0, Math.cos(a));
+      slab(s, hang(s.g, on(RACER)(a, -0.068, 0.0005), way), slot, 0.002, p.pad('#1a120d'), 0.0004);
+    }
+  }
+}
+
+export const HELMETS = { rider, space, racer } satisfies Record<string, (s: Site) => void>;
 export type HelmetKind = keyof typeof HELMETS;

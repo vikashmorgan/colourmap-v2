@@ -75,6 +75,10 @@ describe('a robot from the choices', () => {
     expect(on({}).head).toMatchObject({ hat: undefined, covered: false });
     expect(on({ bubble: 'teeth' }).head).toMatchObject({ skull: 'block', hat: 'teeth' });
     expect(on({ bubble: 'glass' }).head).toMatchObject({ hat: undefined, covered: true });
+    const hood = on({ bubble: 'hood' });
+    expect(hood).toMatchObject({ hood: { base: expect.any(String) }, head: { covered: true } });
+    expect(on({}).hood).toBeUndefined();
+    expect(on({ bubble: 'racer' }).lamp).toMatchObject({ helmet: 'racer' });
     const rider = on({ bubble: 'rider' });
     expect(rider.head).toBeUndefined();
     expect(rider.lamp).toMatchObject({ helmet: 'rider', tone: { plate: DEFAULT_BUILD.main } });

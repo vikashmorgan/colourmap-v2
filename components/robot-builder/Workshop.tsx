@@ -109,6 +109,8 @@ const CSS = `
   .rb-panel { position: absolute; right: 16px; top: calc(8px + env(safe-area-inset-top)); bottom: 8px; width: 412px;
     transform-origin: var(--from, 50% 0); }
   .rb-panel[data-held='no'] { visibility: hidden; }
+  .rb-away .rb-panel { visibility: hidden; }
+  .rb-away .rb-head { right: 16px; }
   .rb-panel[data-held='now'] { animation: rb-pick 0.55s cubic-bezier(0.2, 0.8, 0.3, 1.06); }
   @keyframes rb-pick { from { transform: scale(0.14) rotate(-7deg); } }
   .rb-machine { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
@@ -160,7 +162,7 @@ const CSS = `
   .rb-say { position: absolute; left: 0; right: 0; top: 30%; margin: 0; padding: 0 24px;
     text-align: center; font-size: 16px; pointer-events: none; }
   @media (max-width: 760px) {
-    .rb-head { left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); }
+    .rb-head, .rb-away .rb-head { left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); }
     .rb-head, .rb-head > div { gap: 0; }
     .rb-head h1, .rb-head .rb-pill { padding: 0; font-size: 14px; }
     .rb-panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 55%; min-height: 340px; max-height: 560px; }
@@ -261,9 +263,11 @@ export interface WorkshopProps<Id extends string> {
   note?: ReactNode;
   /** Somebody on the stage picks the machine up first (`pickUp`); else it is there from the start. */
   handed?: boolean;
+  /** The machine is put away: the whole screen is the stage. */
+  away?: boolean;
   /** Drawn behind the canvas, seen where the scene leaves it clear. */
   behind?: ReactNode;
-  /** Laid over the stage. */
+  /** Laid over the stage; what stands along its foot says `data-over="foot"`, and the scene keeps above it. */
   children?: ReactNode;
 }
 
@@ -274,6 +278,8 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
   const sceneRef = useRef<StageScene | null>(null);
   const openRef = useRef(w.open);
   const handedRef = useRef(w.handed);
+  const awayRef = useRef(w.away);
+  const frameRef = useRef<(() => void) | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   /** The machine is still to be picked up, comes into your hands, or is there. */
@@ -287,16 +293,19 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
     if (!canvas) return;
     let gone = false;
     const frameIt = () => {
-      const panel = panelRef.current;
+      const panel = awayRef.current ? null : panelRef.current;
       const [wide, high] = [canvas.clientWidth, canvas.clientHeight];
       // Narrower than the picture, the panel is the card at its side; else the sheet at its foot.
       const card = !!panel && panel.offsetLeft > 0;
+      // What lies along the foot of the stage (`data-over="foot"`) covers it too.
+      const foot = canvas.parentElement?.querySelector<HTMLElement>('[data-over="foot"]');
       sceneRef.current?.resize(wide, high, {
         right: card ? wide - panel.offsetLeft : 0,
-        bottom: panel && !card ? high - panel.offsetTop : 0,
+        bottom: foot ? high - foot.offsetTop : panel && !card ? high - panel.offsetTop : 0,
         top: headRef.current?.getBoundingClientRect().bottom ?? 0,
       });
     };
+    frameRef.current = frameIt;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       sceneRef.current?.zoomBy(Math.exp(-e.deltaY * 0.0012));
@@ -342,6 +351,12 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
       sceneRef.current = null;
     };
   }, []);
+
+  // Put away or taken out, it leaves the stage another size.
+  useEffect(() => {
+    awayRef.current = w.away;
+    frameRef.current?.();
+  }, [w.away]);
 
   // The machine is drawn for this window and in this paint; a colour that is still being mixed waits.
   const tone = JSON.stringify(w.tone ?? { ...PLAIN_TONE, plate: w.paint });
@@ -414,12 +429,18 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
   useEffect(() => {
     const tray = trayRef.current;
     const on = tray?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (tray && on) tray.scrollTop = on.offsetTop - (tray.clientHeight - on.offsetHeight) / 2;
+    if (!tray || !on) return;
+    const top = on.offsetTop - tray.offsetTop;
+    // In sight from the start, it leaves the shelves where they begin.
+    tray.scrollTop =
+      top + on.offsetHeight <= tray.clientHeight
+        ? 0
+        : top - (tray.clientHeight - on.offsetHeight) / 2;
   }, [shown]);
 
   return (
     <div
-      className={pieces ? 'rb rb-made' : 'rb'}
+      className={`rb${pieces ? ' rb-made' : ''}${w.away ? ' rb-away' : ''}`}
       style={{ '--paint': w.paint, '--on-paint': onPaint(w.paint), ...pieces } as CSSProperties}
     >
       <style>{CSS}</style>
@@ -462,6 +483,7 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
         className="rb-panel"
         aria-label="Choose the parts"
         data-held={held}
+        inert={w.away}
         onAnimationEnd={() => setHeld('yes')}
       >
         <div

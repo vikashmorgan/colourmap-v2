@@ -78,6 +78,8 @@ export const GAME_KEYS = {
       },
       { id: 'guard', label: 'Guard (hold)', hint: 'guard', key: 'ShiftLeft', also: ['KeyK'] },
       { id: 'push', label: 'Force', hint: 'Force', key: 'KeyF', also: ['KeyL'] },
+      { id: 'pulse', label: 'Sand pulse, in the arenas', key: 'KeyQ' },
+      { id: 'sand', label: 'Sand in the eyes, in the arenas', key: 'KeyR' },
     ],
     note: 'When the blades lock, press strike again and again.',
   },

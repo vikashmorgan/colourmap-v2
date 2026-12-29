@@ -13,6 +13,7 @@ import { FRAMES, orderAt } from '@/lib/art/space-canyon-frames';
 import {
   besideCanyon,
   CANYON_BRIDGES,
+  CANYON_LENGTH,
   CANYON_START,
   CAVE,
   type CanyonBridge,
@@ -57,23 +58,38 @@ export const RUST: Record<Tone, string> = {
 };
 
 let metal: THREE.Material | null = null;
+type Light = ReturnType<typeof canyonLight>;
+/** Corners lit in one turn: a big thing made in one go would stop the page. */
+const LIT_AT_ONCE = 1500;
 /** Lays the canyon's own light over what a Forge worked out: shade, the cave's dark, its warmth. */
-function relight(mesh: THREE.Mesh) {
+export function relight(mesh: THREE.Mesh) {
   const bake = mesh.geometry.attributes.aBake;
   if (!bake) return;
   const p = mesh.geometry.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const at: [number, number, number] = [p.getX(i), p.getY(i), p.getZ(i)];
-    const { s, off } = onCanyon(at[0], at[2]);
-    const [sun, sky, warm] = canyonLight(at, s, off, 0);
-    bake.setXYZW(
-      i,
-      bake.getX(i) * Math.min(1.3, 0.12 + sky),
-      bake.getY(i) * sun,
-      Math.min(4, bake.getZ(i) + warm * 0.55),
-      0,
-    );
-  }
+  // Faces that meet in a corner are lit the same there: worked out once. By x, then the ones there.
+  const known = new Map<number, { y: number; z: number; light: Light }[]>();
+  const lightOn = (x: number, y: number, z: number): Light => {
+    const there = known.get(x) ?? [];
+    for (const k of there) if (k.y === y && k.z === z) return k.light;
+    const { s, off } = onCanyon(x, z);
+    const light = canyonLight([x, y, z], s, off, 0);
+    if (!there.length) known.set(x, there);
+    if (there.length < 64) there.push({ y, z, light });
+    return light;
+  };
+  const band = (from: number) => {
+    for (let i = from; i < Math.min(p.count, from + LIT_AT_ONCE); i++) {
+      const [sun, sky, warm] = lightOn(p.getX(i), p.getY(i), p.getZ(i));
+      bake.setXYZW(
+        i,
+        bake.getX(i) * Math.min(1.3, 0.12 + sky),
+        bake.getY(i) * sun,
+        Math.min(4, bake.getZ(i) + warm * 0.55),
+        0,
+      );
+    }
+  };
+  for (let from = 0; from < p.count; from += LIT_AT_ONCE) later(() => band(from));
 }
 
 let liquid: THREE.MeshBasicMaterial | null = null;
@@ -158,6 +174,26 @@ const LETTERS: Record<string, [number, number, number, number][]> = {
     [0.2, 0.55, 0.8, 0.55],
     [-0.12, 0, 0.18, 0],
     [0.82, 0, 1.12, 0],
+  ],
+  B: [
+    [0.1, 0, 0.1, 1.5],
+    [-0.05, 1.5, 0.6, 1.5],
+    [0.6, 1.5, 0.84, 1.3],
+    [0.84, 1.3, 0.84, 1],
+    [0.84, 1, 0.6, 0.8],
+    [0.1, 0.8, 0.65, 0.8],
+    [0.65, 0.8, 0.95, 0.55],
+    [0.95, 0.55, 0.95, 0.25],
+    [0.95, 0.25, 0.65, 0],
+    [0.65, 0, -0.05, 0],
+  ],
+  W: [
+    [0, 1.5, 0.25, 0],
+    [0.25, 0, 0.5, 1.1],
+    [0.5, 1.1, 0.75, 0],
+    [0.75, 0, 1, 1.5],
+    [-0.12, 1.5, 0.15, 1.5],
+    [0.85, 1.5, 1.12, 1.5],
   ],
   F: [
     [0.1, 0, 0.1, 1.5],
@@ -291,6 +327,7 @@ export function words(
   x: number,
   y: number,
   paint: Paint = 'iron',
+  thick = 0.1,
 ) {
   const k = h / 1.5;
   const step = 1.42 * k;
@@ -300,7 +337,7 @@ export function words(
       f.bar(
         V(x, y + b * k, from + i * step + a * k),
         V(x, y + e * k, from + i * step + d * k),
-        h * 0.1,
+        h * thick,
         paint,
       );
   });
@@ -657,11 +694,11 @@ export const WORKINGS: { s: number; side: Side; kind: 'shed' | 'tower' | 'chute'
   { s: 1840, side: -1, kind: 'shed' },
   { s: 2130, side: -1, kind: 'tower' },
   { s: 2290, side: 1, kind: 'shed' },
-  { s: 4730, side: 1, kind: 'shed' },
-  { s: 4880, side: -1, kind: 'tower' },
-  { s: 5140, side: -1, kind: 'chute' },
-  { s: 5290, side: -1, kind: 'shed' },
-  { s: 5510, side: 1, kind: 'tower' },
+  { s: 5030, side: 1, kind: 'shed' },
+  { s: 5180, side: -1, kind: 'tower' },
+  { s: 5440, side: -1, kind: 'chute' },
+  { s: 5910, side: -1, kind: 'shed' },
+  { s: 6130, side: 1, kind: 'tower' },
 ];
 
 function working(f: Forge, w: (typeof WORKINGS)[number], i: number) {
@@ -799,7 +836,7 @@ function working(f: Forge, w: (typeof WORKINGS)[number], i: number) {
 /* ── The old mine in the cave ──────────────────────────────── */
 
 /** Where the mine's own works end and the bare cave begins. */
-export const MINE = { from: CAVE.from + 22, to: 3590 };
+export const MINE = { from: CAVE.from + 22, to: 3890 };
 
 /** A place under the vault, `u` from wall to wall, `inn` metres in from the rock's plan. */
 export function under(s: number, u: number, inn: number): [number, number, number] {
@@ -951,7 +988,7 @@ function mine(f: Forge) {
 
 /** Lamps along the bank, so the way reads far ahead: metres apart. */
 function posts(f: Forge) {
-  for (let s = 40; s < 6060; s += 86) {
+  for (let s = 40; s < CANYON_LENGTH; s += 86) {
     if (inCave(s) > -30 || Math.abs(s - CANYON_START) < 40) continue;
     const side = Math.round(s / 86) % 2 ? 1 : -1;
     beside(f, s, side * (canyonHalf(s) + 15), 0, 0, () => {

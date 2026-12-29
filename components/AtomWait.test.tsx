@@ -23,6 +23,11 @@ describe('the atom while you wait', () => {
     expect(screen.getByRole('status').textContent).toBe('The mounds');
   });
 
+  it('is not seen at all with nothing to wait for from the start', () => {
+    render(<AtomWait line="Down to Mars" done />);
+    expect(screen.queryByTestId('atom')).toBeNull();
+  });
+
   it('keeps the way back in reach, and the buttons of the game away until it runs', () => {
     const page = (done: boolean) => (
       <div>

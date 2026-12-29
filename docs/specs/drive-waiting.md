@@ -43,6 +43,31 @@ What was found, on a computer:
 - If you leave while it is being made, the making stops.
 - Pointing at a door, by mouse or by key, already fetches its page.
 
+## Straight to Mars
+
+Asked 2026-12-28: "make the menu go straight to Mars so we don't lose time in the tunnel gate between
+space and Mars. Think how we can fluidify the menus."
+
+- **Chosen in a menu, Mars has no gate and no tunnel before it.** Both races and the fight over Mars: from
+  Races and Other places in free roam, from the launch menu, and from the Menu in the middle of a fight.
+  The atom says "Down to Mars", and goes when you are there.
+- **Flying through a gate keeps its tunnel** (`drive-space.md`, "The energy tunnel"): there it is part of
+  the flight. Since 2026-12-29 it is short and straight.
+- **Mars is made while you choose your ride**, with nearly all the time the page has, and a little beside
+  the garage too. Nothing of the game behind is drawn meanwhile, and the fight waits. In the tunnel Mars
+  got 10 ms of every frame, which was most of the wait.
+- **An address leads there**: `/space-play?mars=rally`, `canyon` or `fly`. Then Back in the choice of
+  your ride leads to Races.
+- **The canyon's racers and robots come apart from Mars** (`CanyonView.makeFolk`), as they take nearly as
+  long to make as the canyon: with the Canyon Race, or in small pieces once you fly near the canyon. The
+  Mars Rally does not wait for them.
+- **The planet of the sky is painted once**, when it is about to be seen, not at every change of place.
+- What was found, in a browser without a graphics card: from choosing the ship to the grid of the Mars
+  Rally 44 s before, about 23 s after. A real computer is several times faster at both.
+
+- **The canyon's light is worked out quicker** (2026-12-29): it was a third of all the work of making Mars,
+  in pieces of up to 0.7 s. Now the same light comes in small pieces, in about a third of the time.
+
 ## Leaving a place
 
 - Every place ends with `letGo`, and drops the pictures of its materials first (`dropPictures`). After

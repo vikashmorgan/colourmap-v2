@@ -439,37 +439,52 @@ function lean(f: CampForge) {
     [mid + 0.2, 43],
   ])
     f.at(0.86, 1.4, z, 0, () => poster(f, 1.6, 2.6, s));
-  // The sign: a board on legs over the roof, patched, its name in light, a row of lamps on it.
-  const [y, wide] = [11.4, 16.8];
-  for (const z of [-7, -2.4, 2.4, 7]) {
-    f.bar(V(3, 6, mid + z), V(3, y + 5.6, mid + z), 0.34, 'iron');
-    f.bar(V(8, 8, mid + z), V(3.2, y + 4, mid + z), 0.24, 'iron');
-  }
-  f.at(2.6, y, mid + 1.3, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 0.025), () => {
-    f.box([0.4, 5.6, wide], [0, 0, 0], 'iron', { plate: 2.4 });
-    f.dyed('#8c2f22', () => f.box([0.5, 0.5, wide + 0.6], [0, 5.5, 0], 'copper'));
-    f.box([0.5, 0.4, wide + 0.6], [0, -0.3, 0], 'burnt');
-    words(f, 'SALOON', 3, -0.35, 1.9, 'neon');
-    words(f, 'OLD RACERS', 0.95, -0.35, 0.45, 'neon');
-    for (let i = 0; i < 5; i++) {
-      const z = (i - 2) * 3.4;
-      f.pipe(
-        [
-          [0, 5.8, z],
-          [-0.8, 6.8, z],
-          [-1.8, 6.5, z],
-        ],
-        0.09,
-        'iron',
-        5,
-      );
-      f.shaft([0.5, 0.2, 0.5], [-1.9, 6, z], 'neon', { seg: 9 });
-    }
-    for (const k of [-1, 1]) f.lamp(-1.9, 4.6, k * 4.4, 22, 1.5, 6);
-  });
+  sign(f, mid);
   // Posters down its near side, where the riders come from.
   for (let i = 0; i < 3; i++)
     f.at(2.8 + i * 2.8, 0.9 + 0.4 * (i % 2), z0 - 0.15, -HALF, () => poster(f, 2.2, 3.4, 31 + i));
+}
+
+/** The colour of gas in old tubes. */
+const GAS = '#e4f07a';
+/** Its name: tall letters of old gas tubes along the edge of the roof, each on its own legs, one of
+ * them hanging, one dying. Asked 2026-12-28: "Saloon good . Just the pancarte". */
+function sign(f: CampForge, mid: number) {
+  const [x, y, h] = [1.4, 11.1, 3.6];
+  const middle = mid + 3.9;
+  const name = 'SALOON';
+  const step = (1.55 * h) / 1.5;
+  const from = middle - ((name.length - 1) * step) / 2;
+  const [z0, z1] = [from - step * 0.6, from + step * 5.6];
+  // Two rails the letters are clamped to, and legs down to the roof behind.
+  for (const u of [-0.3, h * 0.5])
+    f.bar(V(x + 0.7, y + u, z0), V(x + 0.7, y + u, z1), 0.18, 'iron');
+  for (let i = 0; i <= 4; i++) {
+    const z = z0 + ((z1 - z0) * i) / 4;
+    f.bar(V(x + 1, 6, z), V(x + 0.7, y + h * 0.6, z), 0.24, 'iron');
+    f.bar(V(x + 6, 8.6, z), V(x + 0.7, y + h * 0.5, z), 0.18, 'iron');
+  }
+  [...name].forEach((c, i) => {
+    const hung = new THREE.Quaternion().setFromAxisAngle(
+      V(1, 0, 0),
+      [0.02, -0.03, 0, 0.03, 0.15, -0.02][i],
+    );
+    f.at(x, y - (i === 4 ? 0.35 : 0), from + i * step, hung, () => {
+      // The dark tin the tubes sit in, then the tubes, doubled.
+      f.at(0.5, 0, 0, 0, () => f.dyed('#3c3426', () => words(f, c, h, 0, 0, 'copper', 0.085)));
+      f.glowing(i === 3 ? '#77803c' : GAS, () => words(f, c, h, 0, 0, 'neon', 0.045));
+      if (i !== 3) f.glowing('#fbffd8', () => words(f, c, h, -0.12, 0, 'neon', 0.022));
+      f.cable([0.5, 0, 0], [0.8, -0.4, step * 0.5], 0.4, 0.06);
+    });
+  });
+  f.at(x + 0.2, 9.4, middle, 0, () =>
+    f.glowing(GAS, () => words(f, 'OLD RACERS', 1.05, 0, 0, 'neon', 0.06)),
+  );
+  f.bar(V(x + 0.5, 9.3, z0), V(x + 0.5, 9.3, z1), 0.16, 'iron');
+  // Its light on the roof and the wall under it.
+  f.glowing(GAS, () => {
+    for (const k of [-1, 0, 1]) f.lamp(x - 1.6, y + 1.6, middle + k * step * 2, 20, 1.3, 6);
+  });
 }
 
 /** The boards all along its front, on short legs, and the steps down to the sand. */
