@@ -259,6 +259,43 @@ inhabitation, and buildings inspired by the images I gave you."
 - Its people stand on the terraces and in the market, wave and cheer, and carry no rifles.
 - Nothing of it stands where they race.
 
+### The communists' ground
+
+Asked 2026-12-29: "Show me commis HQ on black domes in mine canyon", "Commies have factories and abandoned
+space launch station". `space-canyon-commune.ts`,
+`canyon-commune.ts`.
+
+- **It was a launch station once.** Where each stands, in the order you race past them: the headquarters in
+  the town's first yard on the right, where the first black domes with tents below stood ("at the start of
+  the line on the right where there's the black domes, with the tents below", the same day). Then, past the
+  bridge, on the left a factory and the launch stand, and across from the stand two factories. Three more
+  factories stand up on the rims, of which you see the chimneys, and two great dishes.
+- **The headquarters**: three black fuel domes with a line of red light, and on the middle one a stepped
+  black tower with a red star. Stairs with bowls of fire, red cloths, loudspeakers, and a great black
+  miner with his pickaxe raised. Its gate stands open on a lit hall. A stuffed bear stands up on
+  each side of it. Tents, vans and stalls camp under its
+  step, on both sides of the stairs. The red star is their only sign.
+- **The launch stand**: the last rocket never left. People live in it, it smokes from its nose, and a smith
+  works in the pit. A booster lies half in the sand.
+- **The dishes** (2026-12-29: "bigger satellite dishes"): 50 m wide beside the launch stand, 69 and 84 m on
+  the rims, on braced masts. They look up over the way and listen to nothing.
+- **The factories**: halls under a saw roof, red-banded chimneys, a dome, a belt for the ore. Old paint,
+  bleached and rusted, one colour to a factory: oxblood, machine green, ochre, grey blue (2026-12-29: "the
+  communist factory is not so dark black"). Only the headquarters and the stand are black.
+- Nothing of it stands where they race, and the ground they race on is as it was.
+
+### The cable car
+
+Asked 2026-12-29: "one big cable car from left to right in the mine race at the exit, after the exit".
+`space-canyon-cable.ts`, `canyon-cable.ts`.
+
+- After the gap, past the dome of glass, a house of old painted plates hangs on each wall, a red star on its
+  roof. Two thick ropes sag from the higher left one to the lower right one.
+- **One big cabin**, 42 m long, red with a cream band of lit windows, goes over and back.
+- As you come to the mine's mouth, still in the dark, it is set on its way from the left. So it is always
+  over the way as you fly out, and you ride under it.
+- Nothing of it hangs lower than 40 m over the way, and nothing of it can be hit.
+
 ## How it rides
 
 Asked 2026-12-28: "SSX games for ride feeling, flow check." The snowboard games are the reference for

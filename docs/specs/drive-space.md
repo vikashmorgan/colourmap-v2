@@ -2003,6 +2003,9 @@ mining sort of dome buildings … that are darker and cool from all the inspirat
   stands before the low sun as you come down the first straight. Each stands on ground made level,
   where the way turns your eyes. The camps and the factories are as dark; one golden dome stays.
 - Everything you can reach is solid. The six mines are about 15 drawings together.
+- **Nine factories of the communists** (asked 2026-12-29: "I meant a factory area around … mars race") stand
+  round the loop too, the kind `foundry`: halls in old bleached paint with red-banded chimneys that smoke. Two stand
+  before the low sun past the second gate. Far off they are drawn without their small parts.
 
 **Done when** the way climbs more than 50 m, bends rise on the outside, all four racers finish two
 laps without being thrown off, and nothing of a mine reaches the way.

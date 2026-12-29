@@ -11,11 +11,14 @@ import * as THREE from 'three';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { MARS_GROUND } from '@/lib/art/space';
 import { MINES, type MineKind, rallyFloor } from '@/lib/art/space-rally-land';
+import { CampForge } from './canyon-camp';
+import { factory, oldPaint } from './canyon-commune';
 import { copperSkin, Forge, halos, type Paint, UMBER } from './copper';
 import { cup } from './flat-domes';
 import { chance } from './mars-land';
 import { later } from './slices';
 import { coil } from './spring-works';
+import { type Smoke, smokes } from './town-kit';
 
 type Three = [number, number, number];
 const TAU = Math.PI * 2;
@@ -497,7 +500,7 @@ function hulk(f: Forge) {
   f.lamp(66, 12, 34, 80, 1.8, 20);
 }
 
-const DRAW: Record<MineKind, (f: Forge) => void> = {
+const DRAW: Record<Exclude<MineKind, 'foundry'>, (f: Forge) => void> = {
   dome: greatDome,
   digger,
   hulk,
@@ -511,6 +514,29 @@ const SWUNG = 0.7;
 /** Seconds the bucket wheel takes to go round. */
 const ROUND = 14;
 
+/** Past this a factory is drawn without what is too small to see (m). */
+const PLAIN_FROM = 700;
+
+/** One of the communists' factories, whole and plain. It looks out along -x, the mines along +x. */
+function foundry(
+  seed: number,
+  sun: THREE.Vector3,
+  metal: THREE.Material,
+  smoke: Smoke[],
+): [CampForge, THREE.Group] {
+  const both = new THREE.LOD();
+  const [fine, plain] = [false, true].map((coarse) => {
+    const f = new CampForge(oldPaint(seed), undefined, coarse);
+    f.at(0, 0, 0, Math.PI, () => factory(f, 1, seed, coarse ? [] : smoke));
+    return f;
+  });
+  both.addLevel(fine.finish(sun, [], fine.spills, metal), 0);
+  both.addLevel(plain.finish(sun, [], fine.spills, metal), PLAIN_FROM, 0.05);
+  const stand = new THREE.Group();
+  stand.add(both);
+  return [fine, stand];
+}
+
 export interface MinesView {
   group: THREE.Group;
   update(t: number): void;
@@ -523,13 +549,19 @@ export function minesView(time: { value: number }): MinesView {
   const sun = new THREE.Vector3(...MARS_LIGHT);
   const metal = copperSkin('umber');
   const spills: Forge['spills'] = [];
+  const smoke: Smoke[] = [];
   const wheel = new THREE.Group();
   // One mine at a time, so none holds up the picture while Mars is being built.
   for (const m of MINES)
     later(() => {
-      const f = new Forge(false, UMBER);
-      DRAW[m.kind](f);
-      const stand = f.finish(sun, [], f.spills, metal);
+      const own: Smoke[] = [];
+      let f = new Forge(false, UMBER);
+      let stand: THREE.Group;
+      if (m.kind === 'foundry') [f, stand] = foundry(Math.abs(Math.round(m.x)), sun, metal, own);
+      else {
+        DRAW[m.kind](f);
+        stand = f.finish(sun, [], f.spills, metal);
+      }
       stand.position.set(m.x, rallyFloor(m.x, m.z), m.z);
       stand.rotation.y = m.turn + (m.kind === 'digger' ? SWUNG : 0);
       stand.scale.setScalar(m.size);
@@ -537,6 +569,12 @@ export function minesView(time: { value: number }): MinesView {
       group.add(stand);
       for (const s of f.spills)
         spills.push({ ...s, at: s.at.clone().applyMatrix4(stand.matrix), halo: s.halo * m.size });
+      for (const s of own)
+        smoke.push({
+          at: s.at.clone().applyMatrix4(stand.matrix),
+          wide: s.wide * m.size,
+          high: s.high * m.size,
+        });
       if (m.kind !== 'digger') return;
       const w = new Forge(false, UMBER);
       bucketWheel(w);
@@ -544,6 +582,7 @@ export function minesView(time: { value: number }): MinesView {
       wheel.position.set(...BUCKETS.at);
       stand.add(wheel);
     });
+  later(() => group.add(smokes(smoke, '#4a3833', '#c9602c', 0.7)));
   later(() => group.add(halos(spills, time)));
   group.userData.mines = MINES.length;
   return {
