@@ -231,18 +231,29 @@ export function besideCanyon(s: number, off: number): Spot {
   return [c.x + Math.cos(c.yaw) * off, c.z - Math.sin(c.yaw) * off];
 }
 
+const COURSE_X = Float64Array.from(CANYON_COURSE, (p) => p[0]);
+const COURSE_Z = Float64Array.from(CANYON_COURSE, (p) => p[1]);
 /** How far along the loop a point is (m), and how far to its side. */
 export function onCanyon(x: number, z: number): { s: number; off: number } {
   let best = Number.POSITIVE_INFINITY;
   let at = 0;
-  const look = (i: number) => {
-    const p = CANYON_COURSE[(i + N) % N];
-    const d = (p[0] - x) ** 2 + (p[1] - z) ** 2;
-    if (d < best) [best, at] = [d, (i + N) % N];
-  };
-  for (let i = 0; i < N; i += 5) look(i);
+  // Asked for every corner of the canyon while it is built, so it is written to be quick.
+  for (let i = 0; i < N; i += 5) {
+    const d = (COURSE_X[i] - x) ** 2 + (COURSE_Z[i] - z) ** 2;
+    if (d < best) {
+      best = d;
+      at = i;
+    }
+  }
   const mid = at;
-  for (let i = mid - 5; i <= mid + 5; i++) look(i);
+  for (let k = mid - 5; k <= mid + 5; k++) {
+    const i = (k + N) % N;
+    const d = (COURSE_X[i] - x) ** 2 + (COURSE_Z[i] - z) ** 2;
+    if (d < best) {
+      best = d;
+      at = i;
+    }
+  }
   const yaw = YAWS[at];
   const [dx, dz] = [x - CANYON_COURSE[at][0], z - CANYON_COURSE[at][1]];
   return {

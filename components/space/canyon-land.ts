@@ -159,21 +159,26 @@ function pastBalls(x: number, y: number, z: number): number {
   return free;
 }
 
+const FLAT = Math.hypot(CANYON_SUN.x, CANYON_SUN.z);
+/** The way to the sun, for each metre along the ground. */
+const SUN_X = CANYON_SUN.x / FLAT;
+const SUN_Z = CANYON_SUN.z / FLAT;
+const SUN_UP = CANYON_SUN.y / FLAT;
 /** How much of the sun reaches a point over the desert floor, 0 to 1, soft at the shadow's edge. */
 function sunAt(x: number, y: number, z: number): number {
   const { w, h, at } = topsOf();
-  const flat = Math.hypot(CANYON_SUN.x, CANYON_SUN.z);
-  const [dx, dz, up] = [CANYON_SUN.x / flat, CANYON_SUN.z / flat, CANYON_SUN.y / flat];
   let free = pastBalls(x, y, z);
   for (let d = 14; d < 330; d += 9) {
-    const u = (x + dx * d - CANYON_LAND.x0) / CELL - 0.5;
-    const v = (z + dz * d - CANYON_LAND.z0) / CELL - 0.5;
-    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const u = (x + SUN_X * d - CANYON_LAND.x0) / CELL - 0.5;
+    const v = (z + SUN_Z * d - CANYON_LAND.z0) / CELL - 0.5;
+    const i = Math.floor(u);
+    const j = Math.floor(v);
     if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) break;
-    const [a, b] = [u - i, v - j];
+    const a = u - i;
+    const b = v - j;
     const k = j * w + i;
     const top = lerp(lerp(at[k], at[k + 1], a), lerp(at[k + w], at[k + w + 1], a), b);
-    free = Math.min(free, 0.5 + (y + up * d - top) / (4 + d * 0.09));
+    free = Math.min(free, 0.5 + (y + SUN_UP * d - top) / (4 + d * 0.09));
     if (free <= 0) return 0;
   }
   return Math.min(1, free);
