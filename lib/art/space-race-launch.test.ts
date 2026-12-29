@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { TRACKS } from './race-track';
 import { GROUNDS } from './space-race-fans';
-import { BANG, bangAt, columnsAt, columnsOn, ROAR, revAt } from './space-race-launch';
+import {
+  BANG,
+  BLAZE,
+  bangAt,
+  columnsAt,
+  columnsOn,
+  lampsAt,
+  ROAR,
+  revAt,
+} from './space-race-launch';
 
 const grid = (count: number) => ({ phase: 'grid' as const, count, time: 0 });
 const race = (time: number) => ({ phase: 'race' as const, count: 0, time });
@@ -45,5 +54,21 @@ describe('the go of a race on Mars', () => {
     expect(bangAt(grid(1))).toBe(-1);
     expect(bangAt(race(0.4))).toBe(0.4);
     expect(bangAt(race(BANG + 1))).toBe(-1);
+  });
+});
+
+describe('the three lights over the start', () => {
+  const grid = (count: number) => lampsAt({ phase: 'grid', count, time: 0 });
+  it('come on one after the other, one with each number, and none while the drone films', () => {
+    const lit = (count: number) => grid(count).since.filter((s) => s >= 0).length;
+    expect([3, 2.9, 1.9, 0.9].map(lit)).toEqual([0, 1, 2, 3]);
+    expect(grid(1.5).since[1]).toBeCloseTo(0.5);
+    expect(grid(0.5).go).toBe(-1);
+  });
+  it('blaze on together after the go, then go out, and stay dark on later laps', () => {
+    const race = (time: number) => lampsAt({ phase: 'race', count: 0, time });
+    expect(race(0.2)).toEqual({ since: [3.2, 2.2, 1.2], go: 0.2 });
+    expect(race(BLAZE + 0.1)).toEqual({ since: [-1, -1, -1], go: -1 });
+    expect(lampsAt(null).since).toEqual([-1, -1, -1]);
   });
 });

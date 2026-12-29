@@ -66,3 +66,21 @@ export function revAt(rally: Pick<Rally, 'phase' | 'count' | 'time'>, film = fal
 /** Seconds since the explosion, or -1 when there is none. */
 export const bangAt = (rally: Pick<Rally, 'phase' | 'time'>) =>
   rally.phase === 'race' && rally.time < BANG ? rally.time : -1;
+
+/** The three lights in a row over the start: how long they blaze on after the go (s). */
+export const BLAZE = 4.5;
+
+/** Seconds since each came on, first to last, or -1 while it is dark; and since the go, or -1. One comes
+ * on with each number, and at the go they all blaze. */
+export function lampsAt(rally: Pick<Rally, 'phase' | 'count' | 'time'> | null): {
+  since: [number, number, number];
+  go: number;
+} {
+  const from = (n: number) => {
+    if (!rally) return -1;
+    if (rally.phase === 'grid') return rally.count < n ? n - rally.count : -1;
+    return rally.phase === 'race' && rally.time < BLAZE ? n + rally.time : -1;
+  };
+  const go = rally?.phase === 'race' && rally.time < BLAZE ? rally.time : -1;
+  return { since: [from(3), from(2), from(1)], go };
+}
