@@ -29,7 +29,7 @@ Five shots, 19 seconds, black bars above and below like a cinema's:
 2. **From high above**: the grid, the crowd on both sides, the red smoke.
 3. **Along the fans**, close.
 4. **Between the riders**, ending on you, their names below.
-5. **Down from the arch** until the drone is the view you race with. The flag bearers run off to the sides.
+5. **Down from the arch** until the drone is the view you race with. The little flag robots run in for the count.
 
 Then 3, 2, 1, Go, as before. Nobody moves and the clock stands still while it plays.
 
@@ -46,10 +46,9 @@ Then 3, 2, 1, Go, as before. Nobody moves and the clock stands still while it pl
   They jump and wave. No flags and no banners among them. Two of five come on a phone.
 - **Red smoke**: some hold a torch, and pots burn between the rows. Deep red, never pink; it leans with the
   wind of Mars, and glows from its own fire at night.
-- **Eight flag bearers** (six on a phone) march round in front of the riders until the count, in the Mars
-  Rally: the only flags there are. In the canyon the robot soldiers march there (`drive-race-parade.md`), in
-  a shot of their own between the fans and the riders, with the short Epic Theme under it
-  (`start-canyon.mp3`): that film is 22.5 seconds.
+- **Little robots with flags** (below) are the only ones with flags. In the canyon the robot soldiers march
+  before the riders during the film (`drive-race-parade.md`), in a shot of their own between the fans and the
+  riders, with the short Epic Theme under it (`start-canyon.mp3`): that film is 22.5 seconds.
 - **They never block the race.** Who a racer comes near to jumps aside. Three seconds after the go they walk
   back to the edges, and on later laps the way is as wide as ever. Nobody can be hit.
 - They are the canyon's own people (`canyon-crowd.ts`). Smoke, flags and shadows are one drawing each.
@@ -83,6 +82,27 @@ the spaceship drive races." In both races:
 
 Code: `lib/art/space-race-launch.ts` (when, where, how hard), `components/space/race-launch.ts` (drawn, with
 the gas of `rally-fire.ts`), the flames in `race-pack.ts` and `rally-bike.ts`.
+
+## The three lights and the little ones
+
+Asked 2026-12-29: "keep those lights at the start of the race. That goes one, bum, bum. There can be just 3
+lights on top horizontal, like boom, boom, boom … And I need little robots in front that run out when it
+begins and that wave the flags"; and "3 lights at the start, when it's 1, 2, 3, each with a fire in front."
+In both races:
+
+- **Three big round lamps hang in one row** over the start: right under КОСМОС in the canyon, on long rods from
+  the great arch in the Rally. Dark red until the count. On 3, 2 and 1 one more bangs on, left to right, with a
+  heavy boom, a shake and a fire out of the ground before it. At the go all three blaze up from red to gold,
+  their fires twice as high. After four and a half seconds they are dark, and stay so on later laps.
+- **Six little tin robots** (four on a phone) with checked and red flags. They run in before the riders as the
+  film ends, hop and wave, and at the last light run for their lives to both sides, out of every lane before a
+  rider is there. Whoever still comes near makes them jump. Then they wave from the edge. In the Rally they
+  march round before the riders during the film too, instead of the eight flag bearers of before.
+- "No flags" was said of the fans, and stays: these few are the only ones.
+
+Code: `components/space/race-lights.ts`, `lampsAt` in `lib/art/space-race-launch.ts`,
+`lib/art/space-race-kids.ts` (where and when), `components/space/race-kids.ts` (drawn, each robot in one
+drawing: `components/small-robots/one-skin.ts`).
 
 ## The sound
 

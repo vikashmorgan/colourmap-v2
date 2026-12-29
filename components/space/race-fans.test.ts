@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { TRACKS } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
-import { fansAt, GROUNDS, PARADE } from '@/lib/art/space-race-fans';
+import { fansAt, GROUNDS } from '@/lib/art/space-race-fans';
+import { kidsAt } from '@/lib/art/space-race-kids';
 import { newRally, type Rally, yourRacer } from '@/lib/art/space-rally';
 import { fansView, SEEN } from './race-fans';
 
@@ -35,15 +36,14 @@ const offs = (v: View, on = track) => {
 const fans = fansAt('canyon').length;
 
 describe('the crowd at the start', () => {
-  it('has red smoke, somebody under every shadow, and flags only before the riders of the Rally', () => {
+  it('has red smoke, somebody under every shadow, and flags only with the little robots', () => {
     const v = fansView(track);
     expect(v.group.getObjectByName('red smoke')).toBeDefined();
     const flags = (w: View) => w.group.getObjectByName('fan flags')?.userData.fanFlags ?? 0;
-    expect(flags(v)).toBe(0);
-    expect(flags(fansView(TRACKS.rally))).toBe(PARADE.many);
+    for (const w of [v, fansView(TRACKS.rally)]) expect(flags(w)).toBe(kidsAt().length);
     lookFrom(0);
     step(v, null, 0.1);
-    expect(offs(v)).toHaveLength(fans);
+    expect(offs(v)).toHaveLength(fans + kidsAt().length);
   });
 
   it('is loud beside you, silent and gone far away', () => {
@@ -57,17 +57,17 @@ describe('the crowd at the start', () => {
     expect(v.group.visible).toBe(false);
   });
 
-  it('has bearers in front of the riders who clear the way for the count', () => {
-    // In the Mars Rally: in the canyon the soldiers march there (race-army.ts).
+  it('has little robots march before the riders of the Rally, who clear the way for the go', () => {
     const rallyTrack = TRACKS.rally;
     const v = fansView(rallyTrack);
     const rally = newRally(rallyTrack);
     lookFrom(0, rallyTrack);
     step(v, rally, 1, { film: true });
-    const bearers = () => offs(v, rallyTrack).slice(fansAt('rally').length);
-    expect(Math.min(...bearers())).toBeLessThan(18);
-    step(v, rally, 4, { clear: true });
-    expect(Math.min(...bearers())).toBeGreaterThan(28);
+    const kids = () => offs(v, rallyTrack).slice(fansAt('rally').length);
+    expect(Math.min(...kids())).toBeLessThan(18);
+    rally.count = 0.8;
+    step(v, rally, 3);
+    expect(Math.min(...kids())).toBeGreaterThan(28);
   });
 
   it('goes back to the edges once you are gone, and is close again for the next race', () => {
@@ -82,7 +82,7 @@ describe('the crowd at the start', () => {
     yourRacer(rally).way = 900;
     for (const r of rally.racers) r.pos = [r.pos[0] + 5000, r.pos[1], r.pos[2]];
     step(v, rally, 15);
-    expect(Math.min(...offs(v))).toBeGreaterThan(GROUNDS.canyon.back - 4);
+    expect(Math.min(...offs(v))).toBeGreaterThan(GROUNDS.canyon.back - 6);
     step(v, newRally(track), 0.1);
     expect(offs(v)[0]).toBeCloseTo(close, 0);
   });

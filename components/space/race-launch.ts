@@ -14,6 +14,7 @@ import type { Rally } from '@/lib/art/space-rally';
 import { copperSkin, Forge } from './copper';
 import { AIR, AIR_GLSL } from './mars-air';
 import { chance } from './mars-land';
+import { lightsView } from './race-lights';
 import { BURNS, blasts, fireMouth, PUFF_GLSL, squares } from './rally-fire';
 
 /** Where the fire leaves a racer, in its own space (it looks along +z). */
@@ -178,7 +179,8 @@ export function launchView(track: RaceTrack, phone = false): LaunchView {
   sides.position.y = MARS_GROUND;
   sides.add(columns.mesh, f.finish(new THREE.Vector3(...MARS_LIGHT), [], [], copperSkin()));
   const { mesh, uniforms: u } = gas(phone);
-  group.add(sides, mesh);
+  const lights = lightsView(track, phone);
+  group.add(sides, mesh, lights.group);
 
   const turn = new THREE.Quaternion();
   const way = new THREE.Vector3();
@@ -191,6 +193,7 @@ export function launchView(track: RaceTrack, phone = false): LaunchView {
       clock.value = u.uT.value = t;
       view.heard = null;
       mesh.visible = !!rally;
+      lights.update(rally, t);
       if (!rally) {
         race = null;
         return;
@@ -207,6 +210,7 @@ export function launchView(track: RaceTrack, phone = false): LaunchView {
         if (!waits) {
           for (const { column, after, strong } of columnsOn(now))
             columns.set(column, t + after, strong);
+          lights.call(now, t);
           view.heard = now ? 'count' : 'go';
           count = now;
         }

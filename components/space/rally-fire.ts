@@ -123,6 +123,8 @@ export function blasts(
   time: { value: number },
   phone: boolean,
   mouths: readonly Pick<Mouth, 'x' | 'y' | 'z' | 'yaw'>[] = MOUTHS,
+  /** Without the small flame and the glow that always burn. */
+  { pilot = true } = {},
 ): Blasts {
   // Kinds: 0 the light on the sand, 1 the glow, 2 the small flame, 3 the shot, 4 the ball, 5 a spark.
   const c = phone ? CARDS.phone : CARDS.desk;
@@ -152,8 +154,8 @@ export function blasts(
   const mesh = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
-      uniforms: { ...AIR, uT: time },
-      vertexShader: `attribute vec4 aAt; attribute vec3 aLook; attribute vec2 aLit; uniform float uT;
+      uniforms: { ...AIR, uT: time, uPilot: { value: pilot ? 1 : 0 } },
+      vertexShader: `attribute vec4 aAt; attribute vec3 aLook; attribute vec2 aLit; uniform float uT; uniform float uPilot;
         varying vec2 vU; varying float vKind; varying float vSeed; varying float vK; varying float vA; varying vec3 vW;
         void main(){
           vU = uv - 0.5; vKind = aLook.x; float phase = aLook.y; float seed = aLook.z; vSeed = seed;
@@ -168,17 +170,17 @@ export function blasts(
           vec2 a = vec2(cos(seed * 211.0), sin(seed * 211.0)) * sqrt(fract(seed * 37.0));
           vec3 w; float k = 0.0; vA = 1.0; float big; float tall = 1.0;
           if (vKind < 0.5) {
-            float r = 2.0 * (4.0 + 34.0 * hot); vA = 0.10 + 0.55 * hot;
+            float r = 2.0 * (4.0 + 34.0 * hot); vA = 0.10 * uPilot + 0.55 * hot;
             w = foot + vec3(position.x * r, ${(-MOUTH.lip + 1.6).toFixed(1)}, position.y * r);
           } else if (vKind < 1.5) {
-            float r = 8.0 + 78.0 * hot; vA = 0.10 + 0.30 * hot;
+            float r = 8.0 + 78.0 * hot; vA = 0.10 * uPilot + 0.30 * hot;
             w = foot + vec3(0.0, 1.0 + 18.0 * hot, 0.0) + (side * position.x + up * position.y) * r;
           } else {
             vec3 p = foot;
             if (vKind < 2.5) {
               k = fract(uT * 1.5 + phase);
               p += vec3(a.x, 0.0, a.y) * (1.3 - 0.8 * k) + vec3(0.0, 4.6 * k, 0.0);
-              big = 1.7 + 1.6 * k; tall = 1.5; vA = smoothstep(0.0, 0.12, k) * (1.0 - k) * 0.8;
+              big = 1.7 + 1.6 * k; tall = 1.5; vA = smoothstep(0.0, 0.12, k) * (1.0 - k) * 0.8 * uPilot;
             } else if (vKind < 3.5) {
               // A shot of gas: it leaves fast, the air stops it, and it swells as it burns out.
               k = (t - phase * 0.95) / (0.50 + 0.38 * seed);

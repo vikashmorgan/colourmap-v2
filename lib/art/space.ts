@@ -303,7 +303,9 @@ export type RallyNews =
   /** Fire: a pair of mouths going off beside the track, and an arch bursting into a wall of it. */
   | 'blast'
   | 'beat'
-  | 'wall';
+  | 'wall'
+  /** One of the three lights over the start bangs on. */
+  | 'light';
 
 /** Where the fight is: out in space, low over the Mars desert (asked 2026-12-20: "a portal to
  * Mars and another space fight above Mars landscape … with those satellite fields on Mars"), or over
