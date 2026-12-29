@@ -41,6 +41,20 @@ describe('the canyon in the scene', () => {
     expect(bad).toEqual([]);
   });
 
+  it('comes without its racers and robots when asked, and brings them later', () => {
+    const count = (g: THREE.Object3D) => {
+      let n = 0;
+      g.traverse(() => n++);
+      return n;
+    };
+    const bare = new CanyonView(null, true, false);
+    const before = count(bare.group);
+    expect(before).toBeLessThan(count(v.group));
+    const [folk] = bare.makeFolk();
+    expect(folk.parent).toBe(bare.group);
+    expect(count(bare.group)).toBe(count(v.group));
+  }, 120_000);
+
   it('knows whether you are down in it', () => {
     expect(downIn(at(600, 5)).canyon).toBe(1);
     expect(downIn(at(600, 900)).canyon).toBe(0);

@@ -8,6 +8,12 @@ export const ROAM_HREF = '/space-robots/roam';
 /** Straight into the story, without its own first page. */
 export const STORY_HREF = '/story?play=1';
 
+/** The two races on Mars, each a tap away (docs/specs/drive-waiting.md, "Straight to Mars"). */
+export const RACES_HREF = `${ROAM_HREF}?show=races`;
+/** How a menu asks the space game for Mars: one of its races, or the fight over it (`fly`). */
+export const MARS_ASK = 'mars';
+export const marsHref = (what: 'rally' | 'canyon' | 'fly') => `/space-play?${MARS_ASK}=${what}`;
+
 export interface Place {
   href: string;
   name: string;
@@ -16,6 +22,21 @@ export interface Place {
 }
 
 const picture = (name: string) => `/space-robots/${name}.webp`;
+
+export const RACES: Place[] = [
+  {
+    href: marsHref('rally'),
+    name: 'Mars Rally',
+    line: 'Open desert, hills and dark mines',
+    picture: picture('spots/rally'),
+  },
+  {
+    href: marsHref('canyon'),
+    name: 'Canyon Race',
+    line: 'Between high walls, through the old mine',
+    picture: picture('canyon-race'),
+  },
+];
 
 /** Where you can roam: what you ride, then where you walk, then space. */
 export const PLACES: Place[] = [
@@ -48,6 +69,12 @@ export const PLACES: Place[] = [
     name: 'Space',
     line: 'Fly your ship',
     picture: '/fights/space-combat.webp',
+  },
+  {
+    href: marsHref('fly'),
+    name: 'Over Mars',
+    line: 'The fight above the desert',
+    picture: picture('rides/ship'),
   },
   {
     href: TOWNS.rebel.href,

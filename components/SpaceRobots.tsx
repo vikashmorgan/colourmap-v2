@@ -16,6 +16,7 @@ import {
   MENU_HREF,
   PLACES,
   type Place,
+  RACES,
   ROAM_HREF,
   STORY_HREF,
 } from '@/lib/art/space-robots';
@@ -65,6 +66,7 @@ const CSS = `
   .sr-chosen img { width: 56px; height: 40px; object-fit: cover; border-radius: 8px }
   .sr-pill:hover { border-color: #ffe2b4 }
   .sr-places { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(116px, 1fr) }
+  .sr-two { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .sr-place { position: relative; display: grid; align-content: end; gap: 4px; height: 100%; padding: 12px 16px; border-radius: 16px; overflow: hidden }
   .sr .sr-place:focus-visible { outline-offset: -4px }
   .sr-place img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 600ms ease-out }
@@ -72,7 +74,7 @@ const CSS = `
   .sr-place span { position: relative; z-index: 1 }
   .sr-place:hover img, .sr-place:focus-visible img { transform: scale(1.04) }
   @media (orientation: landscape) and (max-height: 440px) { .sr-places { grid-auto-rows: minmax(104px, 1fr) } }
-  @media (orientation: portrait) { .sr-places { grid-template-columns: repeat(2, minmax(0, 1fr)) } .sr-places li:last-child:nth-child(odd) { grid-column: 1 / -1 } .sr-top h1 { flex-basis: 100% } }
+  @media (orientation: portrait) { .sr-places { grid-template-columns: repeat(2, minmax(0, 1fr)) } .sr-places li:last-child:nth-child(odd) { grid-column: 1 / -1 } .sr-places.sr-two { grid-template-columns: 1fr } .sr-top h1 { flex-basis: 100% } }
   @media (prefers-reduced-motion: reduce) { .sr-place img { transition: none } }
 `;
 
@@ -137,11 +139,12 @@ export default function SpaceRobots() {
   );
 }
 
-type Step = 'ride' | 'spot' | 'places';
+type Step = 'ride' | 'spot' | 'places' | 'races';
 const TITLES: Record<Step, string> = {
   ride: 'Choose your ride',
   spot: 'Choose where you start',
   places: 'Other places',
+  races: 'Race on Mars',
 };
 
 /** Free roam: what you ride, then where on Mars you start (docs/specs/drive-free-roam.md). */
@@ -150,6 +153,10 @@ export function Roam() {
   const [step, setStep] = useState<Step>('ride');
   const [on, setOn] = useState<RoamRide>('bike');
   const ride = ROAM_RIDES.find((r) => r.id === on) as (typeof ROAM_RIDES)[number];
+  // Back from choosing what to race on, you are at the races again.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('show') === 'races') setStep('races');
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each step starts at its top, ready for the arrow keys
   useEffect(() => page.current?.focus(), [step]);
   return (
@@ -170,6 +177,9 @@ export function Roam() {
               <WaitLink href="/robot-builder" line="Your robot" className="sr-pill">
                 Your robot
               </WaitLink>
+              <button type="button" className="sr-pill" onClick={() => setStep('races')}>
+                Races
+              </button>
               <button type="button" className="sr-pill" onClick={() => setStep('places')}>
                 Other places
               </button>
@@ -194,7 +204,7 @@ export function Roam() {
             </>
           )}
         </header>
-        <ul className="sr-places" key={step}>
+        <ul className={step === 'races' ? 'sr-places sr-two' : 'sr-places'} key={step}>
           {step === 'ride' &&
             ROAM_RIDES.map((r) => (
               <li key={r.id}>
@@ -220,6 +230,12 @@ export function Roam() {
             ))}
           {step === 'places' &&
             PLACES.map((p) => (
+              <li key={p.href}>
+                <Door place={p} />
+              </li>
+            ))}
+          {step === 'races' &&
+            RACES.map((p) => (
               <li key={p.href}>
                 <Door place={p} />
               </li>

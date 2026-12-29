@@ -10,7 +10,8 @@ vi.mock('@/components/space/first-picture', () => ({
     }),
 }));
 
-import WaitFor from './WaitFor';
+import { useEffect } from 'react';
+import WaitFor, { useHere } from './WaitFor';
 
 let now = 0;
 let frame: (() => void) | null = null;
@@ -55,6 +56,22 @@ describe('the atom over a game that builds itself in one go', () => {
     await act(async () => shown.on());
     await waitFor(() => expect(screen.getByText('the game')).toBeDefined());
   };
+
+  it('goes at once when the game has something of its own to show', async () => {
+    const Asks = () => {
+      const here = useHere();
+      useEffect(() => here(), [here]);
+      return <p>which one?</p>;
+    };
+    render(
+      <WaitFor line="Out to space">
+        <Asks />
+      </WaitFor>,
+    );
+    await act(async () => shown.on());
+    await waitFor(() => expect(screen.getByText('which one?')).toBeDefined());
+    expect(status()).toBeUndefined();
+  });
 
   it('goes once the game runs smoothly, not between two long frames', async () => {
     await open();

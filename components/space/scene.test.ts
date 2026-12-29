@@ -18,6 +18,7 @@ vi.mock('three', async (importOriginal) => {
     unseen = 0;
     wide = 400;
     info = { programs: [] };
+    debug = { checkShaderErrors: true };
     domElement = document.createElement('canvas');
     setPixelRatio(r: number) {
       this.ratio = r;
@@ -113,13 +114,15 @@ function make() {
 /** The scene's three.js graph, to see what shows. */
 const graph = (s: SpaceScene) => (s as unknown as { scene: import('three').Scene }).scene;
 
-/** Runs the game on. The tunnel may stand still while the far side is made ready: that is not counted. */
+/** Runs the game on. The tunnel may stand still while the far side is made ready, and so does all of it on
+ * the way straight to Mars: that is not counted. */
 const run = (s: SpaceScene, secs: number) => {
   let waits = 0;
   for (let t = 0; t < secs; ) {
     const at = s.tunnelAt;
+    const landing = s.status().landing;
     s.frame(1 / 30);
-    if (at < 0 || s.tunnelAt !== at || ++waits > 3000) t += 1 / 30;
+    if ((at < 0 && !landing) || (at >= 0 && s.tunnelAt !== at) || ++waits > 9000) t += 1 / 30;
   }
 };
 
@@ -1117,11 +1120,22 @@ describe('getting to a far place without a stop', () => {
     expect(desert).toBe(false);
     scene.show(null);
     scene.startRally();
-    // Nothing left to wait for: the ride takes its own time and no more.
-    let ride = 0;
-    for (; scene.tunnelAt >= 0 && ride < 1000; ride++) scene.frame(1 / 30);
-    expect(ride / 30).toBeLessThan(DIVE_TIME + 0.2);
+    // Nothing left to wait for: you are there at once.
+    scene.frame(1 / 30);
     expect(scene.place).toBe('mars');
+    expect(scene.rally?.phase).toBe('grid');
+  });
+
+  it('keeps the planet of the sky from place to place, until you choose another', () => {
+    const { scene } = make();
+    const planet = () => (scene as unknown as { planet: THREE.Group }).planet;
+    const first = planet();
+    scene.reset();
+    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, station: 'needle' });
+    expect(planet()).toBe(first);
+    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, planet: 'saturn' });
+    expect(planet()).not.toBe(first);
+    expect(first.parent).toBeNull();
   });
 
   it('lets go of the old ships and props only once the new ones have their shaders', () => {
@@ -1155,7 +1169,7 @@ describe('the Mars Rally in the scene', () => {
     return shared;
   };
 
-  it('rides the tunnel down from space and puts you on the grid, the fight out of sight', () => {
+  it('puts you straight on the grid from space, without a tunnel, the fight out of sight', () => {
     const { scene } = make();
     const goals: GoalMark[] = [];
     const said: BattleEvent[] = [];
@@ -1163,7 +1177,19 @@ describe('the Mars Rally in the scene', () => {
     scene.onEvent = (e) => said.push(e);
     scene.startRally();
     expect(scene.rally).toBeNull();
-    run(scene, DIVE_TIME + 0.2);
+    // The atom is over it all: the fight holds, and nothing of it is drawn.
+    const view = scene as unknown as { drawDive(): void };
+    const draw = vi.spyOn(view, 'drawDive');
+    const before = playerOf(scene.battle).pos;
+    scene.frame(1 / 30);
+    expect(scene.status().landing).toBe(true);
+    expect(draw).not.toHaveBeenCalled();
+    expect(playerOf(scene.battle).pos).toEqual(before);
+    for (let i = 0; scene.status().landing && i < 9000; i++) {
+      scene.frame(1 / 30);
+      expect(scene.tunnelAt).toBe(-1);
+    }
+    expect(draw).toHaveBeenCalled();
     // Nobody tells you how to find a race you are already in.
     expect(said.filter((e) => e.type === 'radio')).toHaveLength(0);
     expect(scene.place).toBe('mars');
@@ -1241,6 +1267,38 @@ describe('the Mars Rally in the scene', () => {
     scene.startRally('ship');
     run(scene, 0.1);
     expect(bike()?.group.visible).toBe(false);
+  });
+
+  it('makes Mars behind the choice of your ride, and draws nothing of the fight meanwhile', () => {
+    const { scene } = make();
+    const view = scene as unknown as { drawDive(): void; marsReady: boolean };
+    const draw = vi.spyOn(view, 'drawDive');
+    scene.cover('rally');
+    for (let i = 0; !view.marsReady && i < 9000; i++) scene.frame(1 / 30);
+    expect(view.marsReady).toBe(true);
+    expect(scene.place).toBe('space');
+    expect(draw).not.toHaveBeenCalled();
+    // Changed your mind: the fight goes on.
+    scene.cover(null);
+    scene.frame(1 / 30);
+    expect(draw).toHaveBeenCalled();
+    // The rally does not wait for the robots of the canyon, the fight over Mars neither.
+    const folk = () => (scene as unknown as { folk: { here: boolean } | null }).folk?.here ?? false;
+    const said: BattleEvent[] = [];
+    scene.onEvent = (e) => said.push(e);
+    scene.flyMars();
+    scene.frame(1 / 30);
+    expect(scene.place).toBe('mars');
+    expect(scene.rally).toBeNull();
+    expect(said.filter((e) => e.type === 'radio')).toHaveLength(1);
+    expect(folk()).toBe(false);
+    // The race among them does.
+    run(scene, 0.2);
+    scene.startRally('ship', 'canyon');
+    expect(scene.status().landing).toBe(true);
+    run(scene, 0.2);
+    expect(folk()).toBe(true);
+    expect(scene.status().race?.name).toBe('Canyon Race');
   });
 
   it('races in the canyon too, and leaves you over its rim', () => {

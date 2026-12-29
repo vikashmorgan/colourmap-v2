@@ -82,6 +82,7 @@ describe('free roam', () => {
       '/petit-velo',
       '/geometry-field/megalodon',
       '/space-play',
+      '/space-play?mars=fly',
       '/rebel-town',
       '/pirate-town',
       '/pirate-outpost',
@@ -89,6 +90,22 @@ describe('free roam', () => {
     ]);
     press('Back');
     expect(screen.getByRole('heading').textContent).toBe('Choose your ride');
+  });
+
+  it('has the two races on Mars, each straight to the choice of its ride', () => {
+    render(<Roam />);
+    press('Races');
+    expect(screen.getByRole('heading').textContent).toBe('Race on Mars');
+    expect(hrefs()).toEqual(['/space-play?mars=rally', '/space-play?mars=canyon']);
+    press('Back');
+    expect(screen.getByRole('heading').textContent).toBe('Choose your ride');
+  });
+
+  it('opens on the races when you come back to them', () => {
+    window.history.replaceState(null, '', '/space-robots/roam?show=races');
+    render(<Roam />);
+    expect(screen.getByRole('heading').textContent).toBe('Race on Mars');
+    window.history.replaceState(null, '', '/');
   });
 
   it('goes along the pictures with the arrow keys, not the links above them', () => {
