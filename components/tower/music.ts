@@ -28,6 +28,8 @@ export const LONG: Record<Part, number> = {
   stay: 25,
 };
 const LEVEL = 0.5;
+/** What is left of it under the narrator. */
+export const UNDER_VOICE = 0.55;
 
 /** The first bar line at or after `now`, counted from `from`. */
 export const barAfter = (now: number, from: number): number =>
@@ -131,6 +133,13 @@ export class TowerMusic {
     this.caught.buffer = buffer;
     this.caught.connect(out);
     this.caught.start();
+  }
+
+  /** The narrator speaks over it, or has said it. */
+  duck(on: boolean) {
+    const { ctx, out } = this;
+    if (!ctx || !out) return;
+    out.gain.setTargetAtTime(on ? LEVEL * UNDER_VOICE : LEVEL, ctx.currentTime, on ? 0.12 : 0.5);
   }
 
   /** Every so often: how things stand on the mountain. */

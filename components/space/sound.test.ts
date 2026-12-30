@@ -19,6 +19,7 @@ import {
   saveMuted,
   shareAudio,
   TAKES,
+  UNDER_VOICE,
 } from './sound';
 
 /** A stand-in for the browser's Web Audio: records what was made and played. */
@@ -238,6 +239,18 @@ describe('the space sound player', () => {
     vi.advanceTimersByTime(3000);
     ctx.currentTime += 0.05;
     expect(s.play(cue())).toBe(true);
+  });
+
+  it('makes room for the story’s narrator, but never wakes a sound that is off', async () => {
+    const { s, ctx } = await ready();
+    const master = ctx.nodes.find((n) => n.kind === 'gain');
+    s.duck(true);
+    expect(master?.gain.setTargetAtTime.mock.lastCall?.[0]).toBeCloseTo(MIX * UNDER_VOICE);
+    s.duck(false);
+    expect(master?.gain.setTargetAtTime.mock.lastCall?.[0]).toBe(MIX);
+    s.setMuted(true);
+    s.duck(false);
+    expect(master?.gain.setTargetAtTime.mock.lastCall?.[0]).toBe(0);
   });
 
   it('can be turned off and remembers it on this device', () => {

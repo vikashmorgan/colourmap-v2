@@ -130,7 +130,7 @@ export function talkOf(guest: Guest, told?: Answer): Talk {
 }
 
 /** What you say to yourself on the way in: from where on, and what. */
-const THOUGHTS: { from: number; text: string }[] = [
+export const THOUGHTS: { from: number; text: string }[] = [
   {
     from: Number.NEGATIVE_INFINITY,
     text: 'The pirates’ camp was in these rocks. The detective had to be there.',
