@@ -2,7 +2,7 @@
 
 /** The desert of the story's opening (docs/specs/drive-story.md): the crash, the walk, the lizard men. */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { AIM_ZONE, Cross, IDLE, PunchButton, useAim } from '@/components/combat/Aim';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
@@ -11,16 +11,17 @@ import { loadSpaceDesign } from '@/components/SpaceFlight';
 import { painted } from '@/components/space/first-picture';
 import { inTurns } from '@/components/space/slices';
 import { SpaceSound } from '@/components/space/sound';
+import Talk from '@/components/talk/Talk';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { rideCue } from '@/lib/art/lizard-sound';
 import { STORY_SHIP_COLOUR } from '@/lib/art/space-paint';
-import { type Answer, type DesertEvent, type Step, TALK } from '@/lib/art/story';
+import type { Answer, DesertEvent, Step } from '@/lib/art/story';
+import { COATS } from '@/lib/art/talk';
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
 import {
   AMBER,
-  Answers,
   Bar,
   Bars,
   fireLook,
@@ -198,7 +199,11 @@ export default function StoryDesert({
     const s = sceneRef.current;
     if (s) s.pad = { ...s.pad, x, y };
   };
+  const mouth = useCallback(() => sceneRef.current?.face() ?? null, []);
+  const goOn = useCallback(() => sceneRef.current?.goOn(), []);
+  const say = useCallback((id: string) => sceneRef.current?.say(id), []);
   const film = status?.film ?? null;
+  const talks = film === 'talk';
   const play = status !== null && !film && !status.lost;
 
   return (
@@ -219,7 +224,7 @@ export default function StoryDesert({
       )}
       {!failed && <AtomWait line="Falling" done={status !== null} />}
       {film && <Bars />}
-      {status?.line && <Said {...status.line} film={film !== null} />}
+      {status?.line && !talks && <Said {...status.line} film={film !== null} />}
       {play && (
         <header
           style={{
@@ -229,6 +234,7 @@ export default function StoryDesert({
             right: 16,
             display: 'flex',
             justifyContent: 'space-between',
+            alignItems: 'flex-start',
             gap: 16,
             pointerEvents: 'none',
           }}
@@ -243,7 +249,7 @@ export default function StoryDesert({
             </div>
           </div>
           {status.goal && <Goal {...status.goal} />}
-          {status.task && <Task text={status.task} />}
+          {status.task && <Task {...status.task} />}
         </header>
       )}
       {play && <ThumbStick hint={touch} onPush={push} />}
@@ -280,7 +286,7 @@ export default function StoryDesert({
           </div>
         </nav>
       )}
-      {film && film !== 'talk' && (
+      {film && !talks && (
         <button
           type="button"
           {...tap(() => sceneRef.current?.skip())}
@@ -294,8 +300,15 @@ export default function StoryDesert({
           Skip
         </button>
       )}
-      {status?.asks && (
-        <Answers choices={TALK.answers} onPick={(id) => sceneRef.current?.say(id)} />
+      {status && talks && (
+        <Talk
+          line={status.line}
+          coat={COATS.chief}
+          choices={status.choices}
+          mouth={mouth}
+          onNext={goOn}
+          onPick={say}
+        />
       )}
       {status?.lost && (
         <div

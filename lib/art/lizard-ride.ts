@@ -224,6 +224,8 @@ export interface Foe extends Omit<Crab, 'kind' | 'state'> {
   /** The life the boss began with. */
   full?: number;
   scorpion?: Scorpion;
+  /** How deep he still stands in the sand under his cloth (m): only a lizard man, only in the story. */
+  sunk?: number;
   /** One of the Scavengers: what he is about. */
   raider?: RaiderMind;
   /** Seconds since the last hit, and which way it sent him: his body goes along and comes back. */
