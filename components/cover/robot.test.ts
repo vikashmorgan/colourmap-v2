@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STANCES } from '@/components/mafia/made-men';
 import { BELL_MOVES, BOXER_MOVES } from '@/components/tower/gang';
+import { FLINCH } from '@/lib/art/combat';
 import { COVER_STAGES, newCoverFight, partAt, type Robot, TALL } from '@/lib/art/cover-fight';
 import { floorAt } from '@/lib/art/cover-ground';
 import { comesOff, fallen, mirrored, poseOf, RobotView } from './robot';
@@ -29,7 +30,18 @@ describe('one of the gang in the fight', () => {
     expect(at(0.1)).toBe(BOXER_MOVES.wind);
     expect(at(0.8)).toBe(BOXER_MOVES.fly);
     expect(at(1.3)).toBe(BOXER_MOVES.strike);
-    expect(poseOf(one('bell', { act: 'reel' }))).toBe(BELL_MOVES.hurt);
+  });
+
+  it('is thrown back by a hit, and stands as before a moment later', () => {
+    const head = (kind: Robot['kind'], t: number) => poseOf(one(kind, { act: 'reel', t }));
+    expect(head('bell', FLINCH.back).hips.distanceTo(BELL_MOVES.hurt.hips)).toBeLessThan(0.01);
+    for (const kind of ['mask', 'bell'] as const) {
+      const [before, hit, after] = [0, FLINCH.back, FLINCH.straight + 0.05].map((t) =>
+        head(kind, t),
+      );
+      expect(hit.hips.distanceTo(before.hips), kind).toBeGreaterThan(0.02);
+      expect(after.hips.distanceTo(before.hips), kind).toBeLessThan(1e-6);
+    }
   });
 
   it('stands on the ground, falls over, and its lights go out', () => {

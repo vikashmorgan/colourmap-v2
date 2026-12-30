@@ -5,6 +5,7 @@
  */
 
 import * as THREE from 'three';
+import { reelOf } from '@/components/ride/reel';
 import { buildRaider, type RaiderBody, type RaiderLook } from '@/components/scavengers/raid';
 import { inAir } from '@/components/space/mars-air';
 import type { Foe, Vec2 } from '@/lib/art/lizard-ride';
@@ -84,6 +85,7 @@ export function buildRaiderMan(
         blow: act === 'blow' ? Math.min(1, c.since / BLOW[kind].time) : null,
         aims: act === 'aim' || (act === 'rest' && kind === 'gunner' && c.since < 0.5),
         leaps: act === 'pounce' && c.since > POUNCE.wind * 0.4,
+        reel: reelOf(c),
       });
       if (!line) return;
       line.show(

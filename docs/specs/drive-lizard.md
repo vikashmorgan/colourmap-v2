@@ -78,8 +78,8 @@ those (`drive-space.md`, "Round 47").
 - **Its wings** are a bat's in worn copper: an arm of two bones, a clawed wrist, four long fingers and
   a thin skin of beaten copper the sun shines through, 21 m from tip to tip. Shut, they are inside
   its shell and nothing of them shows.
-- **Get off** shows when it goes slowly, **Climb on** when you stand beside it. On foot you walk and
-  shoot; walk away and it follows you, then waits at your side.
+- **Get off** shows when it goes slowly, **Climb on** when you stand beside it. On foot you walk, aim,
+  shoot and punch by hand (`drive-combat.md`); walk away and it follows you, then waits at your side.
 - **Scorpions** hide in the sand and burst out at you (see "Scorpions").
 - **Crabs** dig themselves out of the sand ahead of you in waves, with a quiet stretch after each. At
   speed the lizard runs over the small ones. A snap only costs you speed, or shoves you back on foot.
@@ -130,7 +130,8 @@ the sand and appear and attack you as enemies". They are in the ride and in the 
   It never strikes from behind your back: after 1.2 s there it goes under and comes up ahead of you. Its claws snip close by (8 of 100 life), and it circles for 0.9 s
   before the next snip. Its tail draws
   back for 0.75 s, the venom boiling up bright, then stabs at one place (18 life). Run on or leap, and it
-  misses. Its tail then stays down for about a second: the moment to shoot. A wave that is harder makes
+  misses. A sting that met only sand sits deep in it for 1.7 s, its
+  bulb throbbing bright: now every shot counts twice. After one that hit you it is out again within a second. A wave that is harder makes
   it quicker and tougher too. In the ride a bite only costs speed, as with the crabs.
 - **Hurt below half**, once, it digs in again and comes up ahead of you somewhere else.
 - **Its look** is the lizard's own worn copper, about 5 m long with its sting 5 m up: overlapping plates

@@ -36,7 +36,9 @@ describe('the ray guns', () => {
     fx.on({ type: 'hit', pos: [0, 1, 80], gun: 'ray', id: 1 }, tip);
     fx.update(1 / 60, [], eye);
     expect(fx.counts).toMatchObject({ beams: 1, impacts: 1 });
-    expect(fx.counts.sparks).toBeGreaterThan(5);
+    // A few sparks, no fireworks.
+    expect(fx.counts.sparks).toBeGreaterThan(1);
+    expect(fx.counts.sparks).toBeLessThan(9);
     for (let t = 0; t < IMPACT_LIFE + 0.6; t += 1 / 60) fx.update(1 / 60, [], eye);
     expect(fx.counts).toMatchObject({ beams: 0, impacts: 0, sparks: 0 });
     fx.dispose();

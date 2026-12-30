@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
+import { AIM_ZONE, Cross, IDLE, PunchButton, useAim } from '@/components/combat/Aim';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { padOf } from '@/components/Mothership';
 import { painted } from '@/components/space/first-picture';
@@ -19,9 +20,20 @@ import { type Weapon, weaponName } from '@/lib/art/ride-saber';
 import { COATS, partsOf } from '@/lib/art/talk';
 import { FATE_ASKS, FATES, type Fate, SPEAKERS, type Speaker } from '@/lib/art/toll-talk';
 import { tap } from '@/lib/hooks/tap';
-import { useHold } from '@/lib/hooks/use-hold';
 import { meetRobot } from '@/lib/my-robot';
-import { AMBER, Bar, Bars, fireLook, Goal, pill, round, Said, Stage, ThumbStick } from './hud';
+import {
+  AMBER,
+  Bar,
+  Bars,
+  fireLook,
+  Goal,
+  pill,
+  punchLook,
+  round,
+  Said,
+  Stage,
+  ThumbStick,
+} from './hud';
 import type { LampScene, LampStatus } from './lamp-scene';
 import { type Score, WIND } from './score';
 
@@ -77,6 +89,7 @@ export default function StoryLamp({
   const [status, setStatus] = useState<LampStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [touch, setTouch] = useState(true);
+  const [hands, setHands] = useState(IDLE);
   const calls = useRef({ onStep, onFate, onEnd });
   calls.current = { onStep, onFate, onEnd };
   const first = useRef({ step, fate });
@@ -103,6 +116,7 @@ export default function StoryLamp({
       if (!e.repeat && s) {
         if (k === 'g') s.swapGun();
         if (k === 'r') s.roll();
+        if (k === 'e') s.punch();
         // One key for the one button there is: the Pulse, the kick, or past a film.
         if (k === 'enter' || k === ' ') {
           if (s.now().prompt) s.press();
@@ -133,6 +147,7 @@ export default function StoryLamp({
         const scene = new LampScene(canvas, { ...first.current, world, who: 'yellow' });
         sceneRef.current = scene;
         scene.onStory = setStatus;
+        scene.onHands = setHands;
         scene.onTale = (e) => {
           follow(score, e);
           if (e.type === 'film' && e.film === 'pulse')
@@ -180,10 +195,13 @@ export default function StoryLamp({
     };
   }, [score]);
 
-  const fire = useHold((on) => {
-    const s = sceneRef.current;
-    if (s) s.pad = { ...s.pad, fire: on };
-  });
+  const aim = useAim(
+    (yaw, pitch) => sceneRef.current?.turn(yaw, pitch),
+    (fire) => {
+      const s = sceneRef.current;
+      if (s) s.pad = { ...s.pad, fire };
+    },
+  );
   const push = (x: number, y: number) => {
     const s = sceneRef.current;
     if (s) s.pad = { ...s.pad, x, y };
@@ -309,6 +327,8 @@ export default function StoryLamp({
         </header>
       )}
       {play && <ThumbStick hint={touch} onPush={push} />}
+      {play && <div data-testid="aim" {...aim(false)} style={AIM_ZONE} />}
+      {play && hands.aims && <Cross on={hands.on} />}
       {play && <KeyLine game="story" />}
       {play && (
         <nav
@@ -324,8 +344,12 @@ export default function StoryLamp({
             flexDirection: 'column',
             alignItems: 'flex-end',
             gap: 16,
+            pointerEvents: 'none',
           }}
         >
+          {hands.close && (
+            <PunchButton onPunch={() => sceneRef.current?.punch()} look={punchLook} />
+          )}
           <button
             type="button"
             aria-label={`Change weapon, now ${weaponName(status.gun as Weapon)}`}
@@ -338,7 +362,7 @@ export default function StoryLamp({
             <button type="button" {...tap(() => sceneRef.current?.roll())} style={round(72)}>
               Roll
             </button>
-            <button type="button" data-testid="fire" {...fire} style={fireLook}>
+            <button type="button" data-testid="fire" {...aim(true)} style={fireLook}>
               Fire
             </button>
           </div>
