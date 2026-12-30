@@ -8,9 +8,10 @@
 
 import Link from 'next/link';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import WaitLink from '@/components/WaitLink';
 import { JOB } from '@/lib/art/jack-lake';
 import { isLampStep } from '@/lib/art/red-lamp';
-import { MENU_HREF } from '@/lib/art/space-robots';
+import { MENU_HREF, ROAM_HREF } from '@/lib/art/space-robots';
 import {
   type Answer,
   CLIMB,
@@ -110,7 +111,7 @@ export default function StoryMode({
   only,
 }: {
   error?: boolean;
-  /** Go straight on from the save, or begin: the main menu was the first screen. */
+  /** Go straight on from the save, or begin, without the first screen. */
   play?: boolean;
   /** Show the story from this step on, and keep nothing of it. */
   only?: Step;
@@ -417,6 +418,15 @@ export default function StoryMode({
                 ? 'Start over'
                 : 'Begin'}
           </button>
+          {!end && (
+            <WaitLink
+              href={ROAM_HREF}
+              line="Free roam"
+              style={{ ...wide, textAlign: 'center', textDecoration: 'none' }}
+            >
+              Free roam
+            </WaitLink>
+          )}
           {account ? (
             <p style={{ margin: 0, fontSize: 14, textAlign: 'center' }}>
               Signed in. Your story is kept in your account.

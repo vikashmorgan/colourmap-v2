@@ -224,7 +224,8 @@ them at the foot of the screen (`docs/specs/drive-keys.md`).
   the first fight on, goes back to the first screen and loses nothing but the stretch you are in.
   Coming back, the first screen says **Continue**, with the step's name, and offers to start over;
   that asks once more, so one tap cannot lose a story.
-- `/story?play=1`, for the game's main menu, has no first screen: it goes on from the save, or begins
+- The first screen, where the main menu's Story mode leads, also has **Free roam** (`drive-free-roam.md`).
+- `/story?play=1` has no first screen: it goes on from the save, or begins
   where there is none. **Leave** still goes to the story's first screen.
 - **Sign in once.** The first screen and the last one have "Continue with Google". It never blocks
   playing. Signed in, the same save is also kept in your account (table `user_prefs`, key

@@ -21,17 +21,20 @@ of their own, and most of them led back only to the Space game.
   made from the game's own desert, moon and robot. One cut for a wide screen, one for an upright phone.
   The ring breathes slowly (8 s); it stands still when the device asks for less motion.
 - **The name**, Space Robots, in the lit lettering (`drive-design-language.md`), inside the planet.
-- **Two choices.** **Story mode**, the main one, starts the story at once. Once begun it says **Continue
-  the story** with the step you are at, and goes on from there. **Free roam** opens the places.
-- One quiet link under them, "Sign in" ("Start over or sign in" once begun), opens the story's own first
-  page (`drive-story.md`), where both live.
+- **Three modes, and nothing else.** Asked 2026-12-30: "We need a more simple menu for the video game", then
+  "story mode, race mode, and fight mode", then "call it as I told you", so the names stay exactly these.
+  - **Story mode**, the main one, opens the story's first page (`drive-story.md`): begin or continue, start
+    over, **Free roam**, and sign in. Once begun, the step you are at stands under the name.
+  - **Race mode** opens the two races on Mars.
+  - **Fight mode** opens the fights (`drive-fights.md`).
 
 ## Free roam
 
+- It opens from Story mode.
 - First your ride, then where on Mars you start: `drive-free-roam.md`.
-- On the first of the two: Your robot (the builder), Races, Other places, Fights, Main menu.
-- **Races** has the two races on Mars, one picture each. A race opens with the choice of your ride, and
-  goes straight to its grid (`drive-waiting.md`, "Straight to Mars").
+- On the first of the two: Your robot (the builder), Other places, Main menu.
+- **Race mode** (`/space-robots/roam?show=races`) has the two races on Mars, one picture each. A race opens with the choice of your ride, and
+  goes straight to its grid (`drive-waiting.md`, "Straight to Mars"). Its one way back is Main menu.
 - **Other places** has the pictures of the places with their own page: the rides on their own, Space, the fight over Mars, the
   towns, the hidden outpost, the neon street of the main city (`drive-neon-street.md`), the mothership.
 - A place loads when you point at its picture or choose it, not before: each is a whole 3D game. While you

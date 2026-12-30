@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The main menu of the game (docs/specs/drive-main-menu.md): the red halo over Mars, and two
- * choices, the story and free roam. Free roam opens the places, one picture each.
+ * The main menu of the game (docs/specs/drive-main-menu.md): the red halo over Mars, and three
+ * modes, story, race and fight. Free roam opens from the story's first page.
  */
 
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ import {
   PLACES,
   type Place,
   RACES,
-  ROAM_HREF,
+  RACES_HREF,
   STORY_HREF,
 } from '@/lib/art/space-robots';
 import { STEP_NAMES } from '@/lib/art/story';
@@ -43,8 +43,6 @@ const CSS = `
   .sr-choice small { font-size: 14px }
   .sr .sr-main { background: #f2ac3a; border-color: #f2ac3a; color: #5C3018 }
   .sr .sr-main:hover { background: #ffc35c }
-  .sr-quiet { justify-self: center; padding: 12px 16px; font-size: 14px; text-shadow: 0 1px 6px #000 }
-  .sr-quiet:hover { text-decoration: underline }
   @keyframes sr-breathe { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
   @media (orientation: portrait) {
     .sr-frame { --h: max(100cqh, 216.41cqw); width: calc(var(--h) * 1170 / 2532); right: auto; left: 50%; transform: translateX(-50%); top: 0; --x: 50%; --y: 33.5%; --r: calc(var(--h) * .2093) }
@@ -125,14 +123,14 @@ export default function SpaceRobots() {
       </div>
       <nav aria-label={GAME} className="sr-choices">
         <WaitLink href={STORY_HREF} line="The story" data-door className="sr-choice sr-main">
-          {save ? 'Continue the story ' : 'Story mode'}
+          {save ? 'Story mode ' : 'Story mode'}
           {save && <small>{STEP_NAMES[save.step]}</small>}
         </WaitLink>
-        <WaitLink href={ROAM_HREF} line="Free roam" data-door className="sr-choice">
-          Free roam
+        <WaitLink href={RACES_HREF} line="The races" data-door className="sr-choice">
+          Race mode
         </WaitLink>
-        <WaitLink href="/story" line="The story" data-door className="sr-quiet">
-          {save ? 'Start over or sign in' : 'Sign in'}
+        <WaitLink href={FIGHTS_HREF} line="The fights" data-door className="sr-choice">
+          Fight mode
         </WaitLink>
       </nav>
     </main>
@@ -153,7 +151,7 @@ export function Roam() {
   const [step, setStep] = useState<Step>('ride');
   const [on, setOn] = useState<RoamRide>('bike');
   const ride = ROAM_RIDES.find((r) => r.id === on) as (typeof ROAM_RIDES)[number];
-  // Back from choosing what to race on, you are at the races again.
+  // Race mode, from the main menu or back from choosing what to race on.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('show') === 'races') setStep('races');
   }, []);
@@ -177,19 +175,13 @@ export function Roam() {
               <WaitLink href="/robot-builder" line="Your robot" className="sr-pill">
                 Your robot
               </WaitLink>
-              <button type="button" className="sr-pill" onClick={() => setStep('races')}>
-                Races
-              </button>
               <button type="button" className="sr-pill" onClick={() => setStep('places')}>
                 Other places
               </button>
-              <WaitLink href={FIGHTS_HREF} line="Fights" className="sr-pill">
-                Fights
-              </WaitLink>
-              <WaitLink href={MENU_HREF} line="Main menu" className="sr-pill">
-                Main menu
-              </WaitLink>
+              <MainMenu />
             </>
+          ) : step === 'races' ? (
+            <MainMenu />
           ) : (
             <>
               {step === 'spot' && (
@@ -243,6 +235,14 @@ export function Roam() {
         </ul>
       </div>
     </main>
+  );
+}
+
+function MainMenu() {
+  return (
+    <WaitLink href={MENU_HREF} line="Main menu" className="sr-pill">
+      Main menu
+    </WaitLink>
   );
 }
 
