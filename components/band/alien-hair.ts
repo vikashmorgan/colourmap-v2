@@ -1,6 +1,6 @@
 /**
  * The electric guitarist's afro (docs/specs/drive-band.md): a great round cloud of soft arms in the blue
- * and purple of his skin, a small light at the end of some. One shape in one go. It is soft: when his
+ * and purple of his skin, a small light at the end of some. His moustache is of the same. It is soft: when his
  * head stops, the hair goes on a little and swings back.
  */
 
@@ -19,6 +19,8 @@ const BALL = [
   [0.72, 1.45, 0.95],
   [0.02, 1.8, 40],
 ];
+/** His moustache is darker, so that you see it on his face. */
+const DARK: [THREE.Color, THREE.Color] = [new THREE.Color('#2c2f8c'), new THREE.Color('#7a50c8')];
 const LIGHT = new THREE.Color('#ffb45a');
 
 /** How stiff the hair is (1/s²), how fast it comes to rest (1/s), and how far it gives, of its length. */
@@ -32,14 +34,90 @@ export interface Swing {
   speed: THREE.Vector3;
 }
 /** Lets the hair swing for `dt` seconds while its root gets `push` metres a second faster. */
-export function swing(s: Swing, push: THREE.Vector3, dt: number) {
+export function swing(s: Swing, push: THREE.Vector3, dt: number, stiff = STIFF, calm = CALM) {
   s.speed.addScaledVector(push, -2.2);
   const steps = Math.max(1, Math.ceil(dt / 0.01));
   for (let i = 0; i < steps; i++) {
     const h = dt / steps;
-    s.speed.addScaledVector(s.at, -STIFF * h).multiplyScalar(Math.exp(-CALM * h));
+    s.speed.addScaledVector(s.at, -stiff * h).multiplyScalar(Math.exp(-calm * h));
     s.at.addScaledVector(s.speed, h).clampLength(0, GIVES);
   }
+}
+
+const threads = () => ({
+  pos: [] as number[],
+  nor: [] as number[],
+  col: [] as number[],
+  own: [] as number[],
+  index: [] as number[],
+});
+type Threads = ReturnType<typeof threads>;
+
+interface Arm {
+  bends: number;
+  round: number;
+  /** Half its width at the root, and how much of that is gone at the end. */
+  thick: number;
+  thin: number;
+  fine: boolean;
+  lit: boolean;
+  /** How far its end gives, in metres. */
+  gives: number;
+  /** Its colours at the root and at the end. */
+  tones?: [THREE.Color, THREE.Color];
+}
+/** One soft arm along a line, dark at the root and bright at the end, with a ball on it. */
+function grow(
+  { pos, nor, col, own, index }: Threads,
+  line: THREE.Curve<THREE.Vector3>,
+  { bends, round, thick, thin, fine, lit, gives, tones = [ROOT, TIP] }: Arm,
+) {
+  const c = new THREE.Color();
+  const frames = line.computeFrenetFrames(bends, false);
+  const first = pos.length / 3;
+  // The last rings are the ball at its end.
+  const knob = thick * (fine ? 0.95 : 0.9) * ((1 - thin) / 0.64);
+  const ends = fine ? BALL : BALL.slice(1);
+  for (let j = 0; j <= bends + ends.length; j++) {
+    const end = j - bends;
+    const u = Math.min(1, j / bends);
+    const mid = line.getPoint(u);
+    const k = Math.min(j, bends);
+    const [r, ahead, lean] = end > 0 ? ends[end - 1] : [0, 0, 0];
+    const wide = end > 0 ? knob * r : thick * (1 - thin * u ** 0.85);
+    if (end > 0) mid.addScaledVector(frames.tangents[k], knob * ahead);
+    // Dark between the roots, bright at the ends.
+    c.copy(tones[0])
+      .lerp(tones[1], u)
+      .multiplyScalar(0.26 + 0.64 * smooth(0, 0.75, u));
+    if (lit && end > 0) c.copy(LIGHT);
+    for (let q = 0; q < round; q++) {
+      const w = (q / round) * Math.PI * 2;
+      const n = frames.normals[k]
+        .clone()
+        .multiplyScalar(Math.cos(w))
+        .addScaledVector(frames.binormals[k], Math.sin(w));
+      const p = mid.clone().addScaledVector(n, wide);
+      if (end > 0) n.addScaledVector(frames.tangents[k], lean).normalize();
+      pos.push(p.x, p.y, p.z);
+      nor.push(n.x, n.y, n.z);
+      col.push(c.r, c.g, c.b);
+      own.push(gives * u * u, lit && end > 0 ? 1 : 0);
+      if (!j) continue;
+      const [x, y] = [first + j * round + q, first + j * round + ((q + 1) % round)];
+      index.push(x - round, y - round, x, y - round, y, x);
+    }
+  }
+}
+function woven({ pos, nor, col, own, index }: Threads): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  // How far a point gives, in metres, and whether it is a light.
+  g.setAttribute('aOwn', new THREE.Float32BufferAttribute(own, 2));
+  g.setIndex(index);
+  return g;
 }
 
 /** Where a line from the middle of the head comes out of it: `a` round from the front, `e` up. */
@@ -63,12 +141,7 @@ export function afroShape(head: Solid, fine: boolean): THREE.BufferGeometry {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  const pos: number[] = [];
-  const nor: number[] = [];
-  const col: number[] = [];
-  const own: number[] = [];
-  const index: number[] = [];
-  const c = new THREE.Color();
+  const made = threads();
   for (let i = 0; i < arms; i++) {
     // Even all over the ball, down to the nape.
     const e = Math.asin(1 - ((i + 0.5) / arms) * 1.5);
@@ -91,55 +164,84 @@ export function afroShape(head: Solid, fine: boolean): THREE.BufferGeometry {
       false,
       'centripetal',
     );
-    const lit = i % 13 === 4 ? 1 : 0;
-    const frames = line.computeFrenetFrames(bends, false);
-    const first = pos.length / 3;
-    const soft = 0.75 + 0.5 * any();
-    // The last rings are the ball at its end.
-    const knob = thick * (fine ? 0.95 : 0.9);
-    const ends = fine ? BALL : BALL.slice(1);
-    for (let j = 0; j <= bends + ends.length; j++) {
-      const end = j - bends;
-      const u = Math.min(1, j / bends);
-      const mid = line.getPoint(u);
-      const k = Math.min(j, bends);
-      const [r, ahead, lean] = end > 0 ? ends[end - 1] : [0, 0, 0];
-      const wide = end > 0 ? knob * r : thick * (1 - 0.36 * u ** 0.85);
-      if (end > 0) mid.addScaledVector(frames.tangents[k], knob * ahead);
-      // Dark between the roots, bright at the ends.
-      c.copy(ROOT)
-        .lerp(TIP, u)
-        .multiplyScalar(0.26 + 0.64 * smooth(0, 0.75, u));
-      if (lit && end > 0) c.copy(LIGHT);
-      for (let q = 0; q < round; q++) {
-        const w = (q / round) * Math.PI * 2;
-        const n = frames.normals[k]
-          .clone()
-          .multiplyScalar(Math.cos(w))
-          .addScaledVector(frames.binormals[k], Math.sin(w));
-        const p = mid.clone().addScaledVector(n, wide);
-        if (end > 0) n.addScaledVector(frames.tangents[k], lean).normalize();
-        pos.push(p.x, p.y, p.z);
-        nor.push(n.x, n.y, n.z);
-        col.push(c.r, c.g, c.b);
-        own.push(long * u * u * soft, lit && end > 0 ? 1 : 0);
-        if (!j) continue;
-        const [x, y] = [first + j * round + q, first + j * round + ((q + 1) % round)];
-        index.push(x - round, y - round, x, y - round, y, x);
-      }
-    }
+    grow(made, line, {
+      bends,
+      round,
+      thick,
+      thin: 0.36,
+      fine,
+      lit: i % 13 === 4,
+      gives: long * (0.75 + 0.5 * any()),
+    });
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  // How far a point gives, in metres, and whether it is a light.
-  g.setAttribute('aOwn', new THREE.Float32BufferAttribute(own, 2));
-  g.setIndex(index);
-  return g;
+  return woven(made);
 }
 
-export function afro(head: Solid, env: THREE.Texture | null, fine = true): THREE.Mesh {
+/**
+ * His moustache: the same soft arms, combed out from the middle, over the corners of his mouth and
+ * straight down past his chin, like an old biker's. `front` is where his face begins, coming from ahead.
+ */
+export function moustacheShape(
+  front: (x: number, y: number) => number,
+  top: number,
+  fine: boolean,
+): THREE.BufferGeometry {
+  const made = threads();
+  const [n, bends, round, thick] = fine ? [19, 14, 7, 0.0058] : [11, 9, 5, 0.0076];
+  for (const s of [1, -1])
+    for (let i = 0; i < n; i++) {
+      // Spread over a round bundle, which is wide over the lip and thin at the end.
+      const q = Math.sqrt((i + 0.5) / n);
+      const [u, w] = [Math.cos(i * 2.4) * q, Math.sin(i * 2.4) * q];
+      const at = (x: number, y: number, r: number, across: THREE.Vector3, out = 0.004) =>
+        V(x, y, Math.max(front(x, y), front(x * 0.75, y)) + out)
+          .addScaledVector(across, u * r)
+          .add(V(0, 0, (0.4 + w) * r * 0.62));
+      const line = [
+        at(0.003, top, 0.0055, V(0, 1, 0), 0),
+        at(0.02, top + 0.0015, 0.0135, V(0, 1, 0)),
+        at(0.041, top - 0.01, 0.015, V(0.55, 0.83, 0)),
+        at(0.0535, top - 0.036, 0.0135, V(1, 0.15, 0)),
+        at(0.0555, top - 0.06, 0.0115, V(1, 0, 0)),
+      ];
+      // Past his chin it hangs free, a little ahead of it.
+      line[4].z = Math.max(line[4].z, line[3].z - 0.006);
+      const low = line[4];
+      line.push(
+        V(
+          low.x + 0.002 + 0.005 * u,
+          top - 0.078 - 0.02 * (0.5 + 0.5 * w),
+          low.z + 0.004 + 0.003 * w,
+        ),
+      );
+      grow(
+        made,
+        new THREE.CatmullRomCurve3(
+          line.map((p) => p.setX(p.x * s)),
+          false,
+          'centripetal',
+        ),
+        {
+          bends,
+          round,
+          thick,
+          thin: 0.5,
+          fine,
+          lit: false,
+          gives: 0.035,
+          tones: DARK,
+        },
+      );
+    }
+  return woven(made);
+}
+
+/** Soft arms as a thing of their own, which goes on a little when the head stops, and swings back. */
+export function soft(
+  shape: THREE.BufferGeometry,
+  name: string,
+  env: THREE.Texture | null,
+): THREE.Mesh {
   const sway = { value: V(0, 0, 0) };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, envMap: env });
   m.onBeforeCompile = (s) => {
@@ -159,8 +261,8 @@ export function afro(head: Solid, env: THREE.Texture | null, fine = true): THREE
     );
   };
   m.customProgramCacheKey = () => 'afro';
-  const mesh = new THREE.Mesh(afroShape(head, fine), m);
-  mesh.name = 'afro';
+  const mesh = new THREE.Mesh(shape, m);
+  mesh.name = name;
   mesh.castShadow = mesh.receiveShadow = true;
   // For a still picture: how far it swings, given by hand.
   mesh.userData.sway = sway;
