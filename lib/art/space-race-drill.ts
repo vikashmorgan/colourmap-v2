@@ -250,6 +250,10 @@ export interface Moment {
   boots: number;
 }
 
+/** Whole steps they march up before the halt; until then they stand and wait up the way, however long the
+ * film is. */
+export const MARCH_UP = 22;
+
 /** Seconds the officer is before the others. */
 const EARLY = 0.42;
 
@@ -282,13 +286,13 @@ export function drillAt(d: Drill, t: number, cut: number | null = null): Moment 
   const parade = GAITS.parade;
   if (t < d.halt) {
     // Counted back from the halt, so that the last boot lands on it.
-    const steps = (t - d.halt) / parade.beat;
+    const steps = Math.max(-MARCH_UP, (t - d.halt) / parade.beat);
     return all({
       // Half a step after the last boot has landed the body is over it.
       ahead: (-steps + 0.5) * parade.step,
       out: 0,
       turn: 0,
-      pose: marching('parade', steps),
+      pose: between(attention(), marching('parade', steps), ease((steps + MARCH_UP) / 0.8)),
       boots: Math.floor(steps + 40),
     });
   }

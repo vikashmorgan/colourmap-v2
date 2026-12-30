@@ -7,6 +7,8 @@
  */
 
 import type { CSSProperties } from 'react';
+import type { Says } from '@/lib/art/space-race-opening';
+import { TEAM_NAMES } from '@/lib/art/space-race-stations';
 import { type RallyStatus, raceClock } from '@/lib/art/space-rally';
 
 const ink = 'rgba(245,236,220,';
@@ -104,7 +106,7 @@ export function RallyFilm({
   onSkip,
 }: {
   race: RallyStatus;
-  says: 'race' | 'riders' | null;
+  says: Says | null;
   touch: boolean;
   onSkip: () => void;
 }) {
@@ -177,6 +179,24 @@ export function RallyFilm({
           }}
         >
           {[...race.order.filter((n) => n !== 'You'), 'You'].join('  ·  ')}
+        </span>
+      )}
+      {says && says !== 'race' && says !== 'riders' && (
+        <span
+          key={says}
+          data-testid="rally-team"
+          style={{
+            position: 'absolute',
+            left: 24,
+            right: 24,
+            bottom: 'calc(clamp(32px, 9vh, 96px) + 24px)',
+            fontSize: 'clamp(24px, 4vw, 48px)',
+            lineHeight: 1.2,
+            textAlign: 'left',
+            textShadow: SHADE,
+          }}
+        >
+          {TEAM_NAMES[says]}
         </span>
       )}
       <span

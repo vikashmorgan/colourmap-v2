@@ -306,7 +306,7 @@ describe('the recordings', () => {
   it('has a file for every take, small enough together for a phone', () => {
     const files = sampleFiles().map((f) => join(process.cwd(), 'public', f));
     for (const f of files) expect(existsSync(f), f).toBe(true);
-    expect(files.reduce((sum, f) => sum + statSync(f).size, 0)).toBeLessThan(1_500_000);
+    expect(files.reduce((sum, f) => sum + statSync(f).size, 0)).toBeLessThan(1_650_000);
   });
 
   it('keeps the same files for playing with no internet', () => {

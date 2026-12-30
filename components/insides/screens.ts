@@ -138,7 +138,9 @@ export function drawShow(c: CanvasRenderingContext2D, show: Show, n = 512) {
 export function screen(show: Show): THREE.Mesh {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
-  drawShow(canvas.getContext('2d') as CanvasRenderingContext2D, show);
+  // None in a test, where nothing is drawn.
+  const c = canvas.getContext('2d');
+  if (c) drawShow(c, show);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const g = new THREE.SphereGeometry(0.7, 40, 14, 0, TAU, 0, 0.8).rotateX(Math.PI / 2);

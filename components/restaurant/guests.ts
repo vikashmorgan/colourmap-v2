@@ -25,7 +25,7 @@ import { cards, cigar, fork, POINT, pasta, pencil, plate } from './tableware';
 
 export type Company = 'all' | 'few';
 /** All in metres from the middle of his seat on the floor; he looks along +z, his left is +x. */
-interface Way {
+export interface Way {
   seat?: number | null;
   back?: number;
   lean?: number;
@@ -52,7 +52,8 @@ interface Guest extends Way {
   spare?: boolean;
 }
 
-function posed(who: Diner, w: Way): TowerPose {
+/** Him, sitting or standing so. */
+export function posed(who: Diner, w: Way): TowerPose {
   const k = TALL[who];
   const boss = who === 'boss';
   const v = (p: P3) => V(...p).divideScalar(k);

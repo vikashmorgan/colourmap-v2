@@ -17,19 +17,24 @@ on the parts on the start."
 Seen, the same day: "no flags on the tifosi. They can have the fire stuff, the red fire stuff, but no flags,
 or else it makes too much chaos." So the fans carry fire and nothing else, no banners either. Later, not
 now: embassies of the racing teams on the left and right of the track at the start; both sides stay free
-behind the crowd for them.
+behind the crowd for them. (In the canyon since 2026-12-30: `drive-race-stations.md`.)
 
 "Restart" is read as the start of the race. The rules of the race itself are untouched.
 
 ## The film before the count
 
-Five shots, 19 seconds, black bars above and below like a cinema's:
+In the Mars Rally five shots, 19 seconds, black bars above and below like a cinema's:
 
 1. **Down the track** toward the start, the name of the race over it.
 2. **From high above**: the grid, the crowd on both sides, the red smoke.
 3. **Along the fans**, close.
 4. **Between the riders**, ending on you, their names below.
 5. **Down from the arch** until the drone is the view you race with. The little flag robots run in for the count.
+
+**In the Canyon Race the third shot is another**: asked 2026-12-30, "you have to do like this video of the whole
+atmosphere". The drone goes through the six teams' stations (`drive-race-stations.md`), four seconds in each,
+left and right in turn: the Communists, the Blue Aliens, the Miners, the Dust Riders, the Robot Mafia, the
+Pirates, the name of each below. Then the soldiers, the riders and down: 43.6 seconds.
 
 Then 3, 2, 1, Go, as before. Nobody moves and the clock stands still while it plays.
 
@@ -48,7 +53,9 @@ Then 3, 2, 1, Go, as before. Nobody moves and the clock stands still while it pl
   wind of Mars, and glows from its own fire at night.
 - **Little robots with flags** (below) are the only ones with flags. In the canyon the robot soldiers march
   before the riders during the film (`drive-race-parade.md`), in a shot of their own between the fans and the
-  riders, with the short Epic Theme under it (`start-canyon.mp3`): that film is 22.5 seconds.
+  riders. Under it is the Epic Theme cut to the film (`start-canyon.mp3`): its opening, its marching part for
+  the stations, one phrase for each, and its end on the count. All race sounds and effects together stay
+  under 1.65 MB (1.5 before this film).
 - **They never block the race.** Who a racer comes near to jumps aside. Three seconds after the go they walk
   back to the edges, and on later laps the way is as wide as ever. Nobody can be hit.
 - They are the canyon's own people (`canyon-crowd.ts`). Smoke, flags and shadows are one drawing each.

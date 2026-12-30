@@ -132,6 +132,8 @@ export function inCar(id: CarId): Ridden {
 export interface Own {
   plume: Plume | null;
   film: boolean;
+  /** Seconds into the film, or null after it. */
+  into?: number | null;
 }
 const ALONE: Own = { plume: null, film: false };
 
