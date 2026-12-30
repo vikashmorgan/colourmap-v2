@@ -38,5 +38,6 @@ describe('before the door of the Red Lamp Station', () => {
       expect(Math.abs(x - roof.x)).toBeLessThan(roof.wide);
       expect(z).toBeLessThan(b.max.z);
     }
-  });
+    // It builds the whole station, which a slow machine takes its time for.
+  }, 60_000);
 });

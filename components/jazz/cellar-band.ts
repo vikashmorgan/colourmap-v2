@@ -35,7 +35,8 @@ export function lessPieces(root: THREE.Object3D, move: (nr: number) => void, tri
     move(i);
     root.traverse((o) => {
       const now = state(o);
-      if (i && seen.get(o) !== now) moving.add(o);
+      // What moves only now and then, or has to stay on its own, says so itself.
+      if ((i && seen.get(o) !== now) || o.userData.moves) moving.add(o);
       seen.set(o, now);
     });
   }

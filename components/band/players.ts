@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { body, carve, egg, type P3, rod, type Solid, smooth } from '@/components/dali/solids';
 import { laid, mirror, plain, round, trousers, wool } from '@/components/mafia/made-men';
+import { fringe, type Strand } from '@/components/mothership/fringe';
 import { mesh } from '@/components/pirates/paint';
 import { ring, type Shop, shop, turned } from '@/components/robots/kit';
 import {
@@ -22,6 +23,8 @@ import {
   TowerRobot,
 } from '@/components/tower/robots';
 import { type Coat, PI, type Smith, V } from '@/components/tower/smith';
+import { AlienHand } from './alien-hand';
+import { alienHead } from './alien-head';
 import { type Feel, feel } from './feel';
 import { electricGuitar, fret, type Guitar, STRINGS, steelGuitar } from './guitars';
 import { Hand, type HandShape } from './hands';
@@ -69,7 +72,7 @@ const PALM = 1.2;
 
 /* ── Clothes ──────────────────────────────────────────────── */
 
-const LEAN = body([
+export const LEAN = body([
   [egg([0, 0.29, 0.015], [0.225, 0.24, 0.158]), 0],
   [rod([-0.19, 0.425, -0.005], [0.19, 0.425, -0.005], 0.072), 0.07],
   [egg([0, 0.03, 0.01], [0.172, 0.24, 0.134]), 0.09],
@@ -109,7 +112,8 @@ function jacket(m: Smith, h: number, cloth: Coat, hem: number, edge: P2[]) {
   };
   const f: Solid = (x, y, z) => {
     const d = worn(x, y, z);
-    const shell = Math.max(d, -d - 0.02, hem - y);
+    // Never thinner than the cells it is made of, or it has holes.
+    const shell = Math.max(d, -d - Math.max(0.02, h * 1.9), hem - y);
     const open = Math.max(Math.abs(x) - wide(y), -z);
     const throat = Math.max(Math.hypot(x, z - 0.012) - 0.09, 0.44 - y);
     return carve(carve(shell, -open, 0.012), -throat, 0.012);
@@ -126,7 +130,15 @@ const crease = (x: number, y: number, z: number, at: number, reach: number) =>
   Math.sin(y * 84 + 2.4 * Math.sin(Math.atan2(x, z) * 1.5 + y * 21) + x * 26);
 
 /** Sleeves down to the wrist, or rolled at the elbow over bare iron. */
-function sleeve(m: Smith, i: number, h: number, cloth: Coat, rolled: boolean, cuff?: Coat) {
+function sleeve(
+  m: Smith,
+  i: number,
+  h: number,
+  cloth: Coat,
+  rolled: boolean,
+  cuff?: Coat,
+  bell = 0,
+) {
   const s = sides[i];
   const { upper, fore } = FRAME.arms[i];
   const bone = LIMBS + i * 3;
@@ -197,8 +209,11 @@ function sleeve(m: Smith, i: number, h: number, cloth: Coat, rolled: boolean, cu
     } else {
       const low = -fore * 0.85;
       const f = body([
-        [rod([0, 0, 0], [0, -fore * 0.5, 0], 0.061, 0.055), 0],
-        [rod([0, -fore * 0.45, 0], [0, -fore, 0], 0.054, 0.047), 0.04],
+        [rod([0, 0, 0], [0, -fore * 0.5, 0], 0.061 + 0.007 * bell, 0.055 + 0.011 * bell), 0],
+        [
+          rod([0, -fore * 0.45, 0], [0, -fore, 0], 0.054 + 0.011 * bell, 0.047 + 0.045 * bell),
+          0.04,
+        ],
       ]);
       // Open at the wrist, with a hem.
       const arm: Solid = (x, y, z) =>
@@ -206,13 +221,17 @@ function sleeve(m: Smith, i: number, h: number, cloth: Coat, rolled: boolean, cu
         crease(x, y, z, -0.05, 0.085) +
         0.5 * crease(x, y, z, low + 0.05, 0.06) -
         0.003 * smooth(low + 0.03, low + 0.02, y);
-      const bore: Solid = (x, y, z) => Math.max(Math.hypot(x, z) - 0.041, y - low - 0.06);
+      const bore: Solid = (x, y, z) =>
+        Math.max(
+          Math.hypot(x, z) - 0.041 - 0.033 * bell * smooth(low + 0.12, low, y),
+          y - low - 0.06 - 0.06 * bell,
+        );
       wool(
         m,
         (x, y, z) => carve(Math.max(arm(x, y, z), low - y), -bore(x, y, z), 0.004),
         [
-          [-0.1, low - 0.02, -0.1],
-          [0.1, 0.09, 0.1],
+          [-0.12, low - 0.02, -0.12],
+          [0.12, 0.09, 0.12],
         ],
         h * 0.9,
         cloth,
@@ -225,7 +244,7 @@ function sleeve(m: Smith, i: number, h: number, cloth: Coat, rolled: boolean, cu
           m.ball(0.0062, B.brass, V(0, low + 0.018 + k * 0.022, -0.054), V(1, 1, 0.6));
       }
     }
-    m.bar(V(0, -0.05, 0), V(0, -fore, 0), 0.024, 0.021, B.blued, 18);
+    if (!bell) m.bar(V(0, -0.05, 0), V(0, -fore, 0), 0.024, 0.021, B.blued, 18);
   });
 }
 
@@ -441,18 +460,32 @@ function deltaBody(m: Smith) {
   );
 }
 
+/** The suede jacket of the electric man: where it ends, and how far it hangs open. */
+const HEM = -0.24;
+const EDGE: P2[] = [
+  [0.1, 0.6],
+  [0.135, 0.36],
+  [0.145, 0.06],
+  [0.165, -0.1],
+  [0.19, HEM],
+];
+
 function afroBody(m: Smith) {
-  const h = m.fine > 0.6 ? 0.0068 : 0.016;
+  // A little coarser on a phone than the other two: his head and hands cost more.
+  const h = m.fine > 0.6 ? 0.0068 : m.fine > 0.5 ? 0.016 : 0.019;
   const shirt: Solid = (x, y, z) => LEAN(x, y, z) - 0.009;
   drape(m, () => {
-    plain(m, (x, y, z) => Math.max(LEAN(x, y, z), -0.08 - y), at3(-0.14), h * 1.5, B.iron);
-    // Open far down over bare iron.
+    // Open far down over his bare chest, which comes with the head (`alien-head.ts`).
     const v: Solid = (x, y, z) =>
       Math.max(Math.abs(x) - 0.062 * smooth(0.27, 0.54, y), 0.26 - y, -z);
     wool(
       m,
       (x, y, z) =>
-        carve(Math.max(shirt(x, y, z), -shirt(x, y, z) - 0.02, -0.17 - y), -v(x, y, z), 0.006),
+        carve(
+          Math.max(shirt(x, y, z), -shirt(x, y, z) - Math.max(0.02, h * 1.9), -0.17 - y),
+          -v(x, y, z),
+          0.006,
+        ),
       at3(-0.2),
       h,
       B.flowers,
@@ -474,36 +507,30 @@ function afroBody(m: Smith) {
       m.bar(V(-0.02, 0, 0), V(0.02, 0, 0), 0.002, 0.002, B.gold, 6);
     });
   });
-  const { worn } = jacket(m, h, B.flannel, -0.2, [
-    [0.1, 0.6],
-    [0.135, 0.36],
-    [0.14, 0.06],
-    [0.16, -0.1],
-    [0.18, -0.2],
-  ]);
+  const { worn } = jacket(m, h, B.velvet, HEM, EDGE);
   drape(m, () => {
+    // Two big pointed collars, the shirt's over the jacket's. Nothing else is sewn on it.
     for (const s of sides) {
-      // The shirt's long collar lies over the jacket's.
       wool(
         m,
         laid(
           worn,
           mirror(
             [
-              [0.1, 0.55],
-              [0.118, 0.44],
-              [0.2, 0.35],
-              [0.235, 0.4],
-              [0.16, 0.56],
+              [0.1, 0.56],
+              [0.125, 0.42],
+              [0.215, 0.315],
+              [0.25, 0.4],
+              [0.17, 0.57],
             ],
             s,
           ),
-          0.012,
+          0.013,
         ),
-        at3(0.28),
+        at3(0.25),
         h * 0.85,
-        B.flannel,
-        (x, y) => x * 0.7 + y * 0.7,
+        B.velvet,
+        round(0.2),
       );
       wool(
         m,
@@ -511,56 +538,117 @@ function afroBody(m: Smith) {
           worn,
           mirror(
             [
-              [0.06, 0.56],
-              [0.085, 0.45],
-              [0.142, 0.36],
-              [0.17, 0.45],
-              [0.12, 0.57],
+              [0.06, 0.57],
+              [0.085, 0.43],
+              [0.15, 0.325],
+              [0.19, 0.44],
+              [0.13, 0.58],
             ],
             s,
           ),
-          0.021,
+          0.022,
         ),
-        at3(0.28),
+        at3(0.26),
         h * 0.8,
         B.flowers,
         (x, y) => x * 0.8 - y * 0.6,
       );
-      wool(
-        m,
-        laid(
-          worn,
-          mirror(
-            [
-              [0.15, 0.27],
-              [0.232, 0.27],
-              [0.232, 0.2],
-              [0.192, 0.18],
-              [0.15, 0.2],
-            ],
-            s,
-          ),
-          0.01,
-          0.004,
-        ),
-        at3(0.1),
-        h * 0.8,
-        B.flannel,
-        round(0.205),
-      );
-      m.ball(0.007, B.brass, V(s * 0.19, 0.245, 0.166), V(1, 1, 0.6));
     }
   });
   sides.forEach((_, i) => {
-    sleeve(m, i, h, B.flannel, false);
+    sleeve(m, i, h, B.velvet, false, undefined, 1);
   });
   belt(m, B.strap, 0.03);
   trousers(
     m,
     FRAME,
-    { wide: [0.1, 0.082, 0.128], ...LEGS, coat: B.rust, shoe: 1.15, spats: false },
+    { wide: [0.1, 0.08, 0.15], ...LEGS, coat: B.tan, shoe: 1.15, spats: false },
     h,
   );
+}
+
+/** Long strings of the same suede: round the hem, down both arms and over the back. */
+function fringes(robot: TowerRobot, env: THREE.Texture | null, fine: boolean): THREE.Mesh[] {
+  // Lighter than the jacket: each string has its own edge in the light.
+  const tone = '#5e1040';
+  const hem: Strand[] = [];
+  const n = 150;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * PI * 2;
+    const [x, z] = [Math.sin(a) * 0.256, 0.012 + Math.cos(a) * 0.214];
+    if (z > 0 && Math.abs(x) < EDGE[EDGE.length - 1][0] + 0.004) continue;
+    hem.push({
+      root: V(x, HEM + 0.012 + FRAME.waist, z),
+      out: V(x, 0, z),
+      long: 0.29 + 0.02 * Math.sin(i * 7.3),
+      // Close to him in front, where the guitar hangs.
+      stand: z > 0 ? 0.02 : 0.14,
+      wide: 0.0062,
+    });
+  }
+  const yoke: Strand[] = [];
+  for (let i = 0; i <= 110; i++) {
+    const x = (i / 55 - 1) * 0.225;
+    const y = 0.3 - 0.07 * (1 - Math.abs(x) / 0.225);
+    for (const face of sides) {
+      // On the back all the way across, in front only where the jacket is.
+      if (face > 0 && Math.abs(x) < 0.15) continue;
+      let z = 0.34 * face;
+      while (z * face > 0 && LEAN(x, y, z) > 0.034) z -= 0.002 * face;
+      yoke.push({ root: V(x, y, z), out: V(0, 0, face), long: 0.18, stand: 0.3, wide: 0.0062 });
+    }
+  }
+  const made = [
+    fringe(robot.bones[HIPS], hem, tone, env, fine),
+    fringe(robot.bones[CHEST], yoke, tone, env, fine),
+  ];
+  sides.forEach((s, i) => {
+    const { upper, fore } = FRAME.arms[i];
+    const bone = LIMBS + i * 3;
+    /** A seam down the arm, on the side that is underneath while he plays. */
+    const line = (
+      b: number,
+      to: number,
+      r: (u: number) => number,
+      count: number,
+      from: number,
+    ): Strand[] => {
+      const under = V(0, -1, 0).applyQuaternion(robot.bones[b].quaternion.clone().invert());
+      const out = under
+        .setY(0)
+        .normalize()
+        .add(V(s * 0.35, 0, -0.2))
+        .normalize();
+      return Array.from({ length: count }, (_, k) => {
+        const u = k / (count - 1);
+        const root = out.clone().multiplyScalar(r(u));
+        root.y = from + (to - from) * u;
+        return { root, out, long: 0.2 + 0.012 * Math.sin(k * 5.1), stand: 0.04, wide: 0.0062 };
+      });
+    };
+    made.push(
+      fringe(
+        robot.bones[bone],
+        line(bone, -upper, (u) => 0.08 - 0.02 * u, 52, -0.04),
+        tone,
+        env,
+        fine,
+      ),
+      fringe(
+        robot.bones[bone + 1],
+        line(bone + 1, -fore * 0.84, (u) => 0.063 + 0.018 * u * u, 46, 0),
+        tone,
+        env,
+        fine,
+      ),
+    );
+  });
+  // The body keeps the light off the strings behind it; they are too thin for a shadow of their own.
+  for (const f of made) {
+    f.receiveShadow = f !== made[1];
+    f.castShadow = false;
+  }
+  return made;
 }
 
 /* ── What moves by itself ─────────────────────────────────── */
@@ -647,8 +735,9 @@ const LOOKS = {
   },
   afro: {
     build: afroBody,
-    head: 'afro',
-    hand: { plate: '#4f3826', joint: '#b98a52', tip: '#c08f52' },
+    /** No robot: the blue alien, with a head and hands of his own. */
+    head: null,
+    hand: null,
   },
 } as const;
 
@@ -656,10 +745,12 @@ export class Player {
   readonly group = new THREE.Group();
   readonly robot: TowerRobot;
   readonly head: BandHead;
-  readonly hands: [Hand, Hand];
+  readonly hands: [Hand, Hand] | [AlienHand, AlienHand];
   readonly horn: Horn | null = null;
   readonly guitar: Guitar | null = null;
   private lungs: ReturnType<typeof bellows> | null = null;
+  /** The fringes of his jacket. */
+  strings: THREE.Mesh[] = [];
   private loud = 0;
   private last = 0;
   private tool: THREE.Group;
@@ -680,11 +771,15 @@ export class Player {
     this.robot = new TowerRobot({ frame, build: look.build, skin: bandSkin }, env, fine);
     this.group.add(this.robot.group);
     this.robot.group.add(this.own);
-    this.head = bandHead(head ?? look.head, env, fine > 0.6);
-    this.head.group.scale.setScalar(HEAD_SIZE);
-    this.head.group.position.copy(HEAD_AT);
-    this.robot.bones[HEAD].add(this.head.group);
-    this.hands = [new Hand(p, 1, look.hand, PALM), new Hand(p, -1, look.hand, PALM)];
+    if (look.head) {
+      this.head = bandHead(head ?? look.head, env, fine > 0.6);
+      this.head.group.scale.setScalar(HEAD_SIZE);
+      this.head.group.position.copy(HEAD_AT);
+      this.robot.bones[HEAD].add(this.head.group);
+    } else this.head = alienHead(this.robot, LEAN, env, fine > 0.5);
+    this.hands = look.hand
+      ? [new Hand(p, 1, look.hand, PALM), new Hand(p, -1, look.hand, PALM)]
+      : [new AlienHand(1, env, fine > 0.5, PALM), new AlienHand(-1, env, fine > 0.5, PALM)];
     if (who === 'solace') {
       this.horn = saxophone(p);
       this.tool = this.horn.group;
@@ -698,7 +793,7 @@ export class Player {
     }
     if (who === 'delta') {
       // The neck of a bottle on his little finger.
-      const o = this.hands[0].finger(3, 1);
+      const o = (this.hands[0] as Hand).finger(3, 1);
       const tube = mesh(
         new THREE.CylinderGeometry(0.0145, 0.0155, 0.052, 28, 1, true),
         p.clear().clone(),
@@ -721,6 +816,7 @@ export class Player {
         o.castShadow = o.receiveShadow = true;
     });
     this.play({ t: 0 });
+    if (who === 'afro') this.strings = fringes(this.robot, env, fine > 0.6);
   }
 
   /** The place of a point in a bone's space, in the space the bones are in. */
@@ -729,7 +825,7 @@ export class Player {
     return at.clone().applyQuaternion(b.quaternion).add(b.position);
   }
   /** Moves a hand, as it is, so that the tip of finger `i` is at `at` on the instrument. */
-  private touch(h: Hand, i: number, at: THREE.Vector3) {
+  private touch(h: Hand | AlienHand, i: number, at: THREE.Vector3) {
     h.group.position.add(at.clone().sub(h.tip(i)));
   }
   private wrists(): [THREE.Vector3, THREE.Vector3] {
@@ -957,7 +1053,7 @@ export class Player {
         ],
       },
       {
-        hang: V(0.0, -0.2, 0.27),
+        hang: V(0.0, -0.2, 0.295),
         tilt: [-0.1 - 0.14 * up, -0.16 - 0.1 * turn, 0.36 + 0.4 * up - 0.1 * down - 0.06 * sway],
         elbow: [1, -0.7 + 0.5 * up, -0.1],
       },
@@ -1051,6 +1147,13 @@ export class Player {
       { at: b, pole: V(-1, 0.05 - 0.4 * off, -0.55 + 0.3 * off).applyQuaternion(chest.quaternion) },
     ];
     this.robot.pose(pose);
+    this.hands.forEach((h, i) => {
+      if (!(h instanceof AlienHand)) return;
+      // The skin of his forearm runs up into the sleeve, to the elbow.
+      h.group.updateMatrix();
+      const into = tool.matrix.clone().multiply(h.group.matrix).invert();
+      h.follow(this.robot.bones[LIMBS + i * 3 + 1].position.clone().applyMatrix4(into));
+    });
     this.head.lids(lids);
     if (this.cord) {
       const m = tool.matrix;
