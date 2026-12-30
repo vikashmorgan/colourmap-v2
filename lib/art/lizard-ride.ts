@@ -7,13 +7,18 @@
 
 import {
   REACH as ARM,
+  CHARGE,
+  type Charge,
   type Fists,
   HUSH,
+  newCharge,
   newFists,
   type Punch,
   punching,
+  stepCharge,
   stepFists,
   throwPunch,
+  WEIGHT,
 } from './combat';
 import { crabYaw, goldGo } from './crab-gait';
 import { settle, withCones } from './foothold';
@@ -30,7 +35,7 @@ import {
   stepRaider,
 } from './raiders';
 import { type Cut, nextWeapon, SABER, type Weapon } from './ride-saber';
-import { startRoll, stepRoll } from './roll';
+import { SLIDE, sliding, startRoll, startSlide, stepRoll } from './roll';
 import {
   denFor,
   densOf,
@@ -124,6 +129,8 @@ export const SPRINT_ON_FOOT = 11;
 /** Nearer than this, somebody to fight keeps you at a walk (m). */
 const WARY = 45;
 const WALK_TURN = 2.6;
+/** So near to where you look you run ahead, and slide; else you roll (radians). */
+const AHEAD = 0.9;
 /** From the shoulders back to where you sit, and up from the sand to your gun. */
 export const SEAT = { back: 1.55, gun: 4 };
 /** How near its side you stand to climb on, and how slow it goes to let you off. */
@@ -393,6 +400,8 @@ export interface Ride {
   fists: Fists;
   /** The world holds its breath, after a blow that counts (s). */
   hush: number;
+  /** What Fire has gathered while you hold it, on foot with the ray gun. */
+  charge: Charge;
   /** Which way your feet last took you, when you look where you like. */
   going: number;
   on: number | null;
@@ -472,6 +481,7 @@ export function newRide(
     sight: null,
     fists: newFists(),
     hush: 0,
+    charge: newCharge(),
     going: yaw,
     on: null,
     jump: null,
@@ -535,7 +545,7 @@ export const mountOf = (r: Ride): Wild | undefined => r.wild.find((w) => w.id ==
 export function muzzleOf(r: Ride): Vec3 {
   const { pos, yaw } = youAt(r);
   const a = yaw + r.aim.yaw;
-  const up = r.riding ? r.lizard.y + SEAT.gun : r.you.y + 2;
+  const up = r.riding ? r.lizard.y + SEAT.gun : r.you.y + (sliding(r.you) ? 1.1 : 2);
   // From the right shoulder, out along the gun.
   return [
     pos[0] - Math.cos(yaw) * 0.45 + Math.sin(a) * 1.8,
@@ -608,12 +618,21 @@ function leave(r: Ride) {
   r.riding = false;
 }
 
-/** You, on your own feet, in a roll: nothing gets hold of you, and you don't fire. */
+/** You, on your own feet, in a roll or a slide: nothing gets hold of you. Rolling you don't fire. */
 export const rollingOnFoot = (r: Ride) => !r.riding && r.on === null && !r.jump && !!r.you.roll;
 
-/** Rolls the way the stick points, when you are on foot. Returns whether you did. */
+/** Running where you look, the same button slides you instead (roll.ts). */
+export const maySlide = (r: Ride) =>
+  onFeet(r) &&
+  !r.over &&
+  !!r.sight &&
+  r.you.speed >= SLIDE.from &&
+  Math.abs(wrap(r.going - r.sight.yaw)) < AHEAD;
+
+/** Rolls the way the stick points, when you are on foot, or slides on. Returns whether you did. */
 export function rollOnFoot(r: Ride, pad: RidePad): boolean {
   if (r.riding || r.on !== null || r.jump || r.over) return false;
+  if (maySlide(r) && startSlide(r.you, r.going)) return true;
   // Alone he already faces the way he goes.
   const turned = r.sight && Math.abs(wrap(r.you.yaw - r.sight.yaw)) > 0.5;
   return startRoll(r.you, turned ? { x: 0, y: 1 } : pad);
@@ -931,7 +950,7 @@ const canHit = (c: Foe) => c.state !== 'pop' && !c.calm;
 const middle = (c: Foe): Vec3 => [c.pos[0], c.y + FOES[c.kind].mid, c.pos[1]];
 
 /** How far along a shot meets a foe, or null. */
-function hits(from: Vec3, dir: Vec3, len: number, c: Foe): number | null {
+function hits(from: Vec3, dir: Vec3, len: number, c: Foe, wide = 0): number | null {
   const m = middle(c);
   const t = clamp(
     (m[0] - from[0]) * dir[0] + (m[1] - from[1]) * dir[1] + (m[2] - from[2]) * dir[2],
@@ -940,7 +959,9 @@ function hits(from: Vec3, dir: Vec3, len: number, c: Foe): number | null {
   );
   const p = along(from, dir, t);
   const { r } = FOES[c.kind];
-  return Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) > r ? null : Math.max(0, t - r * 0.6);
+  return Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) > r + wide
+    ? null
+    : Math.max(0, t - r * 0.6);
 }
 
 /** The crab the gun would shoot: near ones first, and those ahead before those behind. */
@@ -1012,7 +1033,7 @@ function hurt(
   dir: Vec3,
   at: Vec3,
   gun: GunId,
-  g: { damage: number; kick: number } = GUNS[gun],
+  g: { damage: number; kick: number; big?: true } = GUNS[gun],
 ) {
   if (blocked(r, c, dir)) return;
   const twice = c.scorpion && stuck(c, c.scorpion) ? 2 : 1;
@@ -1021,7 +1042,7 @@ function hurt(
   if (gun === 'ray' && !isHeavy(c) && !c.scorpion) c.stun = Math.max(c.stun ?? 0, JOLT);
   const heavy = c.kind === 'nest' || isBoss(c) ? 0 : likeCrab(c.kind) === 'brute' ? 0.25 : 1;
   c.push = [c.push[0] + dir[0] * g.kick * heavy, c.push[1] + dir[2] * g.kick * heavy];
-  r.events.push({ type: 'hit', pos: at, gun, id: c.id });
+  r.events.push({ type: 'hit', pos: at, gun, id: c.id, ...(g.big && { big: true }) });
   if (c.hp <= 0 && !isBoss(c)) burst(c);
 }
 
@@ -1091,7 +1112,26 @@ function aimGun(r: Ride, goal: Vec3 | null, dt: number) {
   r.aim.tilt = ease(r.aim.tilt, clamp(tilt, -0.7, 1), k, dt);
 }
 
-function shoot(r: Ride, land: Land, gun: GunId, goal: Vec3 | null) {
+/** What you gathered goes through everybody in its line, and stops only in the sand. */
+function bigRay(r: Ride, from: Vec3, dir: Vec3, len: number) {
+  r.events.push({ type: 'shot', gun: 'ray', from, to: along(from, dir, len), big: true });
+  const g = {
+    damage: GUNS.ray.damage * CHARGE.harm,
+    kick: GUNS.ray.kick * 1.7,
+    big: true as const,
+  };
+  let met = false;
+  for (const c of r.crabs) {
+    const t = canHit(c) ? hits(from, dir, len, c, CHARGE.wide) : null;
+    if (t === null) continue;
+    met = true;
+    hurt(r, c, dir, along(from, dir, t), 'ray', g);
+  }
+  if (met) r.hush = WEIGHT;
+  if (len < RANGE) r.events.push({ type: 'wall', pos: along(from, dir, len), gun: 'ray' });
+}
+
+function shoot(r: Ride, land: Land, gun: GunId, goal: Vec3 | null, big = false) {
   const g = GUNS[gun];
   const from = muzzleOf(r);
   const a = youAt(r).yaw + r.aim.yaw;
@@ -1108,6 +1148,10 @@ function shoot(r: Ride, land: Land, gun: GunId, goal: Vec3 | null) {
     dir = [dir[0] / l, dir[1] / l, dir[2] / l];
   }
   let len = sandAt(land, from, dir);
+  if (big) {
+    bigRay(r, from, dir, len);
+    return;
+  }
   // Aimed by hand it stays in the first it meets.
   let first: Foe | null = null;
   if (r.sight && g.speed === 0)
@@ -1292,7 +1336,8 @@ function landPunch(r: Ride, c: Foe, p: Punch) {
   const hard = p.id === 'hook';
   r.events.push({ type: 'fist', what: 'hit', pos: at, hard });
   hurt(r, c, dir, at, 'machine', { damage: p.damage * FIST.harm, kick: p.shoves * FIST.sends });
-  if (hard || c.state === 'pop') r.hush = HUSH.time;
+  if (hard) r.hush = WEIGHT;
+  else if (c.state === 'pop') r.hush = HUSH.time;
   if (c.state === 'pop' || c.scorpion || isBoss(c) || c.kind === 'chief') return;
   c.stun = p.stuns * (isHeavy(c) ? FIST.heavy : 1);
   // What he was about to do is lost to him.
@@ -1778,6 +1823,9 @@ const withNests = (r: Ride, land: Land): Land =>
     }),
   );
 
+/** Whether Fire gathers a big ray when you hold it: aimed by hand, with the ray gun. */
+export const gathers = (r: Ride) => r.sight !== null && onFeet(r) && r.gun === 'ray' && !r.over;
+
 /** One step of the ride. Leaps and getting on or off are their own calls, between steps. */
 export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
   // With no life left the lizard only lies there.
@@ -1791,6 +1839,7 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
     if (!r.riding) follow(r, ground, dt);
   } else {
     const you = r.you;
+    const slide = you.roll?.slide;
     const roll = stepRoll(you, dt);
     const { sight } = r;
     if (!roll && !sight) you.yaw = wrap(you.yaw - pad.x * WALK_TURN * dt);
@@ -1821,12 +1870,15 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
         const back = wary && pad.y < 0 ? 1 + 0.25 * pad.y : 1;
         you.speed = toward(you.speed, ahead * back, 34 * dt);
       }
+      // Down on your hip you still turn to where you aim.
+      if (slide !== undefined)
+        you.yaw = wrap(you.yaw + wrap(sight.yaw - you.yaw) * (1 - Math.exp(-16 * dt)));
     } else if (!roll && !boxing) {
       const ahead = paceOf(you, pad, { walk: WALK, run: SPRINT_ON_FOOT }, dt);
       you.speed = toward(you.speed, pad.y < 0 ? pad.y * WALK * 0.5 : ahead, 30 * dt);
     }
-    if (on && on.push > 0.1) r.going = on.yaw;
-    const way = roll || !sight ? you.yaw + (roll?.turn ?? 0) : r.going;
+    if (on && on.push > 0.1 && slide === undefined) r.going = on.yaw;
+    const way = slide ?? (roll || !sight ? you.yaw + (roll?.turn ?? 0) : r.going);
     const by = (roll?.speed ?? (boxing ? 0 : you.speed)) * dt;
     const to: Vec2 = [you.pos[0] + Math.sin(way) * by, you.pos[1] + Math.cos(way) * by];
     you.pos = settle(ground, you.pos, to, 0.6, dt, 'walks');
@@ -1867,10 +1919,24 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
   const ready = !seen || pad.fire || (r.sight?.hot ?? 0) > 0 || target !== null;
   aimGun(r, ready ? goal : null, dt);
   r.cool = Math.max(0, r.cool - dt);
-  const fires = pad.fire && !rollingOnFoot(r) && !punching(r.fists);
-  if (r.gun !== 'saber' && fires && r.cool === 0) {
-    shoot(r, land, r.gun, goal);
-    r.cool = GUNS[r.gun].every;
+  const free = (!rollingOnFoot(r) || sliding(r.you)) && !punching(r.fists);
+  const fires = pad.fire && free;
+  if (gathers(r)) {
+    // A tap shoots; held down it gathers, and letting go gives the big ray.
+    stepCharge(r.charge, pad.fire, dt, r.target !== null);
+    const { owes } = r.charge;
+    if (owes && free && r.cool === 0) {
+      shoot(r, land, 'ray', goal, owes === 'big');
+      r.charge.owes = null;
+      r.cool = GUNS.ray.every;
+      if (r.sight) r.sight.hot = KEEPS_ON;
+    }
+  } else {
+    r.charge = newCharge();
+    if (r.gun !== 'saber' && fires && r.cool === 0) {
+      shoot(r, land, r.gun, goal);
+      r.cool = GUNS[r.gun].every;
+    }
   }
   slash(r, target, fires, dt);
   flyBolts(r, dt);

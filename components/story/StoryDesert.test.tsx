@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Hands } from '@/components/combat/Aim';
+import { type Hands, IDLE } from '@/components/combat/Aim';
 import type { DesertEvent, Step } from '@/lib/art/story';
 import { type Score, WIND } from './score';
 import type { StoryStatus } from './story-scene';
@@ -105,7 +105,7 @@ describe('the desert', () => {
   it('aims with the right thumb, on the Fire button too, and shows the cross', async () => {
     const s = await mount();
     expect(screen.queryByTestId('cross')).toBeNull();
-    act(() => s.onHands({ aims: true, on: false, close: false }));
+    act(() => s.onHands({ ...IDLE, aims: true, on: false, close: false }));
     expect(screen.getByTestId('cross')).toBeTruthy();
     for (const id of ['aim', 'fire']) {
       s.turn.mockClear();
@@ -116,10 +116,20 @@ describe('the desert', () => {
     }
   });
 
+  it('names the Roll button Slide while you run, and shows the big ray when it is ready', async () => {
+    const s = await mount();
+    act(() => s.onHands({ ...IDLE, aims: true }));
+    expect(screen.getByRole('button', { name: 'Roll' })).toBeTruthy();
+    expect(screen.queryByTestId('full')).toBeNull();
+    act(() => s.onHands({ ...IDLE, aims: true, full: true, slides: true }));
+    expect(screen.getByRole('button', { name: 'Slide' })).toBeTruthy();
+    expect(screen.getByTestId('full')).toBeTruthy();
+  });
+
   it('shows Punch only up close, and has a key for it', async () => {
     const s = await mount();
     expect(screen.queryByTestId('punch')).toBeNull();
-    act(() => s.onHands({ aims: true, on: true, close: true }));
+    act(() => s.onHands({ ...IDLE, aims: true, on: true, close: true }));
     fireEvent.click(screen.getByTestId('punch'));
     fireEvent.keyDown(window, { key: 'e' });
     expect(s.punch).toHaveBeenCalledTimes(2);

@@ -513,7 +513,7 @@ export default function LizardRide({
         style={{ position: 'absolute', left: 0, top: '40%', bottom: 0, width: '50%' }}
       />
       {afoot && <div data-testid="aim" {...aim(false)} style={AIM_ZONE} />}
-      {afoot && hands.aims && <Cross on={hands.on} />}
+      {afoot && hands.aims && <Cross on={hands.on} full={hands.full} />}
       {(touch || stick) && !status.scene && (
         <div
           aria-hidden
@@ -724,7 +724,7 @@ export default function LizardRide({
               {...tap(() => sceneRef.current?.roll())}
               style={{ ...round(72), fontSize: 16 }}
             >
-              Roll
+              {hands.slides ? 'Slide' : 'Roll'}
             </button>
           )}
           <button

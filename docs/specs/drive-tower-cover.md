@@ -19,7 +19,7 @@ the first mission, before there is a light blade.
 - He walks and runs freely. Nothing hides him by itself (asked 2026-12-30: "I get stuck … I only like crouch
   if I press a button that says crouch and hide"). His steps go round stones by themselves.
 - One button, key C: **Crouch** in the open, **Hide** beside a stone or a scrap wall, **Stand** to get up. Hidden,
-  he has his back against a high one or crouches behind a low one; hold **Fire** and he comes out round its edge or over
+  he has his back against a high one or crouches behind a low one; press **Fire** and he comes out round its edge or over
   its top, let go and he is behind it again. Any push of the thumb away from it and he is off.
 - No row holds him up: he may run past anybody, all the way to the top. Who is left behind comes after him or
   loses him. The place to begin again moves on with him.

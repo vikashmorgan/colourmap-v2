@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { OnFoot } from './on-foot';
-import { curlOf, dropRoll, ROLL, startRoll, stepRoll, wayOf } from './roll';
+import {
+  curlOf,
+  dropRoll,
+  lowOf,
+  ROLL,
+  SLIDE,
+  slideOf,
+  sliding,
+  startRoll,
+  startSlide,
+  stepRoll,
+  wayOf,
+} from './roll';
 
 const DT = 1 / 60;
 /** Rolls to the end, and gives how far it went and which way. */
@@ -79,5 +91,39 @@ describe('the roll', () => {
       if (round > 0.25 && round < 0.75) expect(tuck).toBeGreaterThan(0.95);
       was = round;
     }
+  });
+});
+
+describe('the slide', () => {
+  it('needs you running, and your feet under you', () => {
+    expect(startSlide({ speed: 2 }, 0)).toBe(false);
+    expect(startSlide({ speed: 6, rested: 0 }, 0)).toBe(false);
+    const who: OnFoot = { speed: 6 };
+    expect(startSlide(who, 1)).toBe(true);
+    expect(slideOf(who)?.slide).toBe(1);
+    expect(startSlide(who, 1)).toBe(false);
+  });
+
+  it('goes its length, fast at first, and comes out of it at the pace you had', () => {
+    const who: OnFoot = { speed: 5 };
+    startSlide(who, 0);
+    const pace: number[] = [];
+    while (sliding(who)) pace.push(stepRoll(who, DT)?.speed ?? 0);
+    expect(pace.length * DT).toBeCloseTo(SLIDE.time, 1);
+    expect(pace.reduce((a, b) => a + b * DT, 0)).toBeGreaterThan(SLIDE.far - 0.1);
+    expect(pace[0]).toBeGreaterThan(10);
+    expect(pace.at(-1)).toBeCloseTo(5);
+  });
+
+  it('takes him down, along, and up again', () => {
+    expect(lowOf({ t: 0 })).toBe(0);
+    expect(lowOf({ t: 0.5 })).toBe(1);
+    expect(lowOf({ t: 1 })).toBe(0);
+  });
+
+  it('is no slide when he only rolls', () => {
+    const who: OnFoot = { speed: 6 };
+    startRoll(who, { x: 0, y: 1 });
+    expect(slideOf(who)).toBeNull();
   });
 });

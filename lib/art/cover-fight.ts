@@ -10,14 +10,18 @@
 
 import type { Vec2 } from './blade-duel';
 import {
+  CHARGE,
+  type Charge,
   type Fists,
   GUNS,
   type Gun,
   type GunId,
+  newCharge,
   newFists,
   punching,
   REACH,
   STAGGER,
+  stepCharge,
   stepFists,
   throwPunch,
 } from './combat';
@@ -43,6 +47,8 @@ import {
   wayAt,
   youAt,
 } from './cover-ground';
+import type { OnFoot } from './on-foot';
+import { dropRoll, sliding, startSlide, stepRoll } from './roll';
 import { HATCH, onTop, VIEW, wayUp } from './tower-fight';
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -60,6 +66,8 @@ export const YOU = {
   aims: 3,
   creep: 2.4,
   sidle: 1.9,
+  /** Going at least so fast, Crouch slides you. */
+  slides: 4.4,
   life: 100,
   /** Out of trouble this long (s), you mend this much a second. */
   rest: 3,
@@ -156,6 +164,9 @@ export type You = {
   out: number;
   gun: GunId;
   fists: Fists;
+  /** What Fire has gathered (combat.ts), and your legs when they slide (roll.ts). */
+  charge: Charge;
+  legs: OnFoot;
   life: number;
   since: number;
   shots: number;
@@ -250,10 +261,12 @@ export type Second =
   | { mode: 'play'; picks: Choice[]; at: number; t: number; landed: boolean };
 
 export type CoverEvent =
-  | { type: 'shot'; from: V3; to: V3; hit: boolean }
+  /** `big`: what you gathered by holding Fire, straight through everybody in its line. */
+  | { type: 'shot'; from: V3; to: V3; hit: boolean; big?: true }
+  | { type: 'slide' }
   | { type: 'bolt'; id: number; from: V3 }
   | { type: 'chip'; at: V3 }
-  | { type: 'hit'; id: number; part: Part; at: V3; broke: boolean; fist?: boolean }
+  | { type: 'hit'; id: number; part: Part; at: V3; broke: boolean; fist?: boolean; big?: true }
   | { type: 'swing' }
   | { type: 'fell'; id: number }
   | { type: 'crash'; id: number; at: V3 }
@@ -452,6 +465,8 @@ export function newCoverFight(at = 0, rand: () => number = Math.random): CoverFi
       out: 0,
       gun: armed ? 'laser' : 'pistol',
       fists: newFists(),
+      charge: newCharge(),
+      legs: { speed: 0 },
       life: YOU.life,
       since: 99,
       shots: GUNS[armed ? 'laser' : 'pistol'].holds,
@@ -701,7 +716,7 @@ export const dirOf = (yaw: number, pitch: number): V3 => [
 export function gunOf(you: You): V3 {
   const [f, l] = [ahead(you.aim.yaw), leftOf(you.aim.yaw)];
   const kind = spotOf(you)?.kind;
-  const low = kind === 'low' ? 1.35 : you.low && !kind ? 1.05 : 1.45;
+  const low = sliding(you.legs) ? 0.8 : kind === 'low' ? 1.35 : you.low && !kind ? 1.05 : 1.45;
   return [
     you.pos[0] + f[0] * 0.7 - l[0] * 0.12,
     floorAt(you.pos) + low,
@@ -713,7 +728,13 @@ export function gunOf(you: You): V3 {
 function yours(you: You): { at: V3; r: number }[] {
   const y = floorAt(you.pos);
   const spot = spotOf(you);
-  const low = spot?.kind === 'low' ? mix(0.42, 0.74, you.out) : you.low && !spot ? 0.64 : 1;
+  const low = sliding(you.legs)
+    ? 0.45
+    : spot?.kind === 'low'
+      ? mix(0.42, 0.74, you.out)
+      : you.low && !spot
+        ? 0.64
+        : 1;
   // Leaning, he is out past the edge by half of himself.
   const l = leftOf(spot ? spot.yaw + (you.face < 0 ? 0 : Math.PI) : you.yaw);
   const lean = spot ? you.side * you.out * 0.45 : 0;
@@ -730,6 +751,35 @@ function yours(you: You): { at: V3; r: number }[] {
 /* ── Hitting ───────────────────────────────────────────────── */
 
 /** The first part of a robot on a line, before anything stops it. */
+/** Whether somebody is where the cross points. */
+function underCross(d: CoverFight): boolean {
+  const { aim } = d.you;
+  const eye = eyeOf(d);
+  const dir = dirOf(aim.yaw, aim.pitch);
+  const start: V3 = [eye[0] + dir[0] * 2.6, eye[1] + dir[1] * 2.6, eye[2] + dir[2] * 2.6];
+  return firstOn(d, start, dir, reachOf(start, dir, AIM.reach)) !== null;
+}
+
+/** Everybody the big ray goes through, each where it meets him best. */
+function allOn(d: CoverFight, a: V3, dir: V3, far: number) {
+  const met: { robot: Robot; part: Part }[] = [];
+  for (const robot of d.robots) {
+    if (!alive(robot)) continue;
+    let best: { part: Part; off: number } | null = null;
+    for (const part of PARTS) {
+      if (gone(robot, part)) continue;
+      const { at, r } = partAt(robot, part);
+      const v: V3 = [at[0] - a[0], at[1] - a[1], at[2] - a[2]];
+      const t = v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2];
+      if (t < 0 || t > far) continue;
+      const off = Math.hypot(v[0] - dir[0] * t, v[1] - dir[1] * t, v[2] - dir[2] * t) - r;
+      if (off < Math.min(CHARGE.wide * 0.6, best?.off ?? 9)) best = { part, off };
+    }
+    if (best) met.push({ robot, part: best.part });
+  }
+  return met;
+}
+
 function firstOn(d: CoverFight, a: V3, dir: V3, far: number) {
   let best: { robot: Robot; part: Part; t: number } | null = null;
   for (const r of d.robots) {
@@ -749,6 +799,7 @@ function firstOn(d: CoverFight, a: V3, dir: V3, far: number) {
 interface Blow {
   tears?: number;
   fist?: { shoves: number; stuns: number };
+  big?: true;
 }
 /** This stretch's robots know of you. */
 function wake(d: CoverFight) {
@@ -764,7 +815,7 @@ export function harm(
   part: Part,
   damage: number,
   at: V3,
-  { tears = 1, fist }: Blow = {},
+  { tears = 1, fist, big }: Blow = {},
 ) {
   wake(d);
   r.life -= damage * (fist ? 1 : WORTH[part]);
@@ -775,7 +826,15 @@ export function harm(
   const broke = !was && broken(r, part) && part !== 'heart';
   r.hurt = 1;
   r.blow = Math.atan2(r.pos[0] - d.you.pos[0], r.pos[1] - d.you.pos[1]);
-  d.events.push({ type: 'hit', id: r.id, part, at, broke, ...(fist && { fist: true }) });
+  d.events.push({
+    type: 'hit',
+    id: r.id,
+    part,
+    at,
+    broke,
+    ...(fist && { fist: true }),
+    ...(big && { big }),
+  });
   if (r.life <= 0) {
     r.fall = fallOf(d, r, part);
     r.act = 'down';
@@ -805,7 +864,11 @@ export function harm(
   // takes longer.
   r.act = 'reel';
   r.t = 0;
-  r.hold = broke ? 0.95 : 0.5;
+  r.hold = broke || big ? 0.95 : 0.5;
+  if (big && !heavy(r)) {
+    r.shove = [Math.sin(r.blow) * CHARGE.shoves, Math.cos(r.blow) * CHARGE.shoves];
+    r.spot = null;
+  }
 }
 
 /** With half his life gone he calls, and more of them come running round the tower. */
@@ -829,12 +892,13 @@ function call(d: CoverFight, r: Robot) {
   }
 }
 
-function shoot(d: CoverFight) {
+function shoot(d: CoverFight, big = false) {
   const { you } = d;
   const gun = gunHeld(you);
   you.wait = gun.again;
   you.fired = 0;
-  you.shots--;
+  // The big ray is light you gathered: it takes nothing out of the drum.
+  if (!big) you.shots--;
   const eye = eyeOf(d);
   let dir = dirOf(you.aim.yaw, you.aim.pitch);
   // A thumb is not a mouse: what you very nearly aim at, you aim at.
@@ -858,6 +922,18 @@ function shoot(d: CoverFight) {
   // From behind your own shoulder nothing nearer than you is meant.
   const start: V3 = [eye[0] + dir[0] * 2.6, eye[1] + dir[1] * 2.6, eye[2] + dir[2] * 2.6];
   const stop = reachOf(start, dir, AIM.reach);
+  if (big) {
+    const all = allOn(d, start, dir, stop);
+    const end: V3 = [start[0] + dir[0] * stop, start[1] + dir[1] * stop, start[2] + dir[2] * stop];
+    d.events.push({ type: 'shot', from: gunOf(you), to: end, hit: all.length > 0, big: true });
+    for (const { robot, part } of all)
+      harm(d, robot, part, gun.damage * CHARGE.harm, partAt(robot, part).at, {
+        tears: CHARGE.tears,
+        big: true,
+      });
+    if (stop < AIM.reach) d.events.push({ type: 'chip', at: end });
+    return;
+  }
   const met = firstOn(d, start, dir, stop);
   const t = met?.t ?? stop;
   const at: V3 = [start[0] + dir[0] * t, start[1] + dir[1] * t, start[2] + dir[2] * t];
@@ -898,13 +974,22 @@ export function coverNear(d: CoverFight, within = HIDES): { spot: Spot; face: 1 
 }
 
 /** The button: down, behind the stone beside you if there is one; and up again. */
+export const maySlide = (d: CoverFight) =>
+  !d.you.low && !onTop(d.you.pos) && Math.hypot(...d.you.vel) >= YOU.slides && !coverNear(d);
+
 export function crouch(d: CoverFight) {
   const { you } = d;
-  if (d.second || d.over !== 'none' || onTop(you.pos)) return;
+  if (d.second || d.over !== 'none' || onTop(you.pos) || sliding(you.legs)) return;
+  const slides = maySlide(d);
   you.low = !you.low;
   you.spot = null;
   you.push = 0;
   if (!you.low) return;
+  if (slides) you.legs.speed = Math.hypot(...you.vel);
+  if (slides && startSlide(you.legs, Math.atan2(you.vel[0], you.vel[1]), YOU.slides)) {
+    d.events.push({ type: 'slide' });
+    return;
+  }
   const near = coverNear(d);
   if (near) hide(d, near.spot, near.face);
 }
@@ -962,6 +1047,7 @@ export function punch(d: CoverFight) {
   if (!throwPunch(you.fists, inReach(d, REACH.finds)?.id ?? null)) return;
   you.spot = null;
   you.low = false;
+  dropRoll(you.legs);
   d.events.push({ type: 'swing' });
 }
 
@@ -1007,15 +1093,33 @@ function stepYou(d: CoverFight, dt: number, pad: CoverPad) {
     if (you.fill <= 0) you.shots = gun.holds;
   }
   const lunge = strike(d, dt);
-  const want = pad.fire && !lunge && !onTop(you.pos) && you.fill <= 0 && you.shots > 0;
+  // With the ray gun a tap shoots; held down it gathers, and letting go gives the big ray.
+  const { charge } = you;
+  const gathers = you.gun === 'pistol';
+  if (gathers) stepCharge(charge, pad.fire, dt, charge.held >= CHARGE.full && underCross(d));
+  else you.charge = newCharge();
+  // A tap that found the drum empty is forgotten; what you gathered waits for you.
+  if (you.fill > 0 && !charge.down && charge.owes === 'tap') charge.owes = null;
+  const holds = gathers && (charge.owes === 'big' || (charge.down && charge.owes === null));
+  const pulls = gathers ? charge.down || charge.owes !== null : pad.fire;
+  // Topping it up waits; only an empty drum has to be filled.
+  if (pulls && you.shots > 0) you.fill = 0;
+  const able = !lunge && !onTop(you.pos) && you.fill <= 0;
+  const want = pulls && able && (you.shots > 0 || holds);
   let spot = spotOf(you);
   // With somebody behind you, you turn round where you crouch.
   if (spot && want && Math.abs(wrap(you.aim.yaw - facing(you, spot))) > 1.3) you.spot = spot = null;
   const open = want || (you.fired < 0.4 && !lunge);
   you.out = toward(you.out, open ? 1 : 0, dt * 6.5);
-  if (want && you.wait <= 0 && you.out > 0.85) shoot(d);
+  if (want && you.wait <= 0 && you.out > 0.85) {
+    if (!gathers) shoot(d);
+    else if (charge.owes) {
+      shoot(d, charge.owes === 'big');
+      charge.owes = null;
+    }
+  }
   const rests = you.gun === 'laser' ? 1.6 : 0.9;
-  if (you.shots <= 0 && you.fill <= 0) {
+  if (you.shots <= 0 && you.fill <= 0 && !holds) {
     you.fill = gun.fill;
     d.events.push({ type: 'fill' });
   } else if (you.out === 0 && you.shots < gun.holds && you.fill <= 0 && you.fired > rests) {
@@ -1057,8 +1161,16 @@ function stepYou(d: CoverFight, dt: number, pad: CoverPad) {
     you.push = 0;
   }
 
+  if (!sliding(you.legs)) you.legs.speed = Math.hypot(...you.vel);
+  const slide = you.legs.roll?.slide;
+  const slid = stepRoll(you.legs, dt);
   let to: Vec2 = [0, 0];
-  if (lunge) to = lunge;
+  if (slid && slide !== undefined) {
+    const way = stepRound(you.pos, ahead(slide));
+    to = [way[0] * slid.speed, way[1] * slid.speed];
+    // Out of it you run on, if your thumb says so; else you stay down.
+    if (!sliding(you.legs) && thumb > 0.6) you.low = false;
+  } else if (lunge) to = lunge;
   else if (thumb > 0.12) {
     // Up there your steps find the gangway by themselves.
     if (onTop(you.pos) && pad.y > 0.4)
@@ -1072,7 +1184,7 @@ function stepYou(d: CoverFight, dt: number, pad: CoverPad) {
     const most = you.low ? YOU.creep : you.out > 0.3 ? YOU.aims : thumb > 0.92 ? YOU.run : YOU.walk;
     to = [way[0] * most * thumb, way[1] * most * thumb];
   }
-  const k = 1 - Math.exp(-(lunge ? 30 : 12) * dt);
+  const k = 1 - Math.exp(-(lunge || slid ? 30 : 12) * dt);
   you.vel = [mix(you.vel[0], to[0], k), mix(you.vel[1], to[1], k)];
   let step: Vec2 = [you.pos[0] + you.vel[0] * dt, you.pos[1] + you.vel[1] * dt];
   // Nobody walks through anybody.
@@ -1097,7 +1209,7 @@ function stepYou(d: CoverFight, dt: number, pad: CoverPad) {
     you.yaw = wrap(you.yaw + wrap(face - you.yaw) * (1 - Math.exp(-12 * dt)));
   }
   // Crouched, with your thumb at rest beside a stone, you lean against it.
-  if (!you.low || you.calm < 0.2 || pad.fire || you.out > 0.1) return;
+  if (!you.low || slid || you.calm < 0.2 || pad.fire || you.out > 0.1) return;
   const near = coverNear(d, 0.9);
   if (near) hide(d, near.spot, near.face);
 }
@@ -1462,6 +1574,7 @@ export function freeze(d: CoverFight): boolean {
     })
     .reduce((a, b) => (b.k > a.k ? b : a)).r;
   d.second = { mode: 'choose', robot: best.id, part: bestPart(d, best), picks: [], t: 0 };
+  d.you.charge = newCharge();
   d.events.push({ type: 'freeze', on: true });
   return true;
 }
@@ -1683,7 +1796,15 @@ function stepChest(d: CoverFight, dt: number): boolean {
   } else if (chest.state === 'hums') {
     if (gap > CHEST.opens) return false;
     enter('opens');
-    Object.assign(you, { vel: [0, 0], spot: null, low: false, out: 0, fists: newFists() });
+    Object.assign(you, {
+      vel: [0, 0],
+      spot: null,
+      low: false,
+      out: 0,
+      fists: newFists(),
+      charge: newCharge(),
+      legs: { speed: 0 },
+    });
     d.bolts = [];
     d.events.push({ type: 'opens' });
   } else {

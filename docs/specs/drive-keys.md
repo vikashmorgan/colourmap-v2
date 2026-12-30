@@ -33,7 +33,8 @@ the text, and you can also program your own buttons on the menu to change some b
 | Delta Clash | dodge | block | F slash, R heavy, Q and E roll, C hop back |
 | Space Race | boost | double boost | F handbrake, Q and E push, X weapon, C camera, R mirror |
 
-On foot, R rolls the way you hold: W, A, S or D with it; with none of them, forward.
+On foot, R rolls the way you hold: W, A, S or D with it; with none of them, forward. In the desert, on the run
+ahead, it slides you, and so does C on the way up (drive-combat.md).
 
 Twice quickly: left or right rolls the ship in the space battle, Q or E the car in Space Race.
 

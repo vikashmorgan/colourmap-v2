@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GUN_IDS } from '@/lib/art/space-crabs';
 import {
+  BEAM_LIFE,
   BEAMS,
   buildGun,
   faceRibbon,
@@ -41,6 +42,34 @@ describe('the ray guns', () => {
     expect(fx.counts.sparks).toBeLessThan(9);
     for (let t = 0; t < IMPACT_LIFE + 0.6; t += 1 / 60) fx.update(1 / 60, [], eye);
     expect(fx.counts).toMatchObject({ beams: 0, impacts: 0, sparks: 0 });
+    fx.dispose();
+  });
+
+  it('shows what you gather at the mouth of the gun, and a big ray that stays longer', () => {
+    const fx = new RayFx();
+    const glow = () =>
+      Math.max(
+        ...fx.group.children.flatMap((o) =>
+          o instanceof THREE.Sprite && o.position.distanceTo(tip) < 0.01
+            ? [o.material.opacity]
+            : [],
+        ),
+        0,
+      );
+    fx.gather(tip, 0, 0);
+    expect(glow()).toBe(0);
+    fx.gather(tip, 0.5, 0);
+    const half = glow();
+    fx.gather(tip, 1, 0);
+    expect(glow()).toBeGreaterThan(half);
+    const far = [0, 1, 90] as [number, number, number];
+    fx.on({ type: 'shot', gun: 'ray', from: [0, 2, 62], to: far, big: true }, tip);
+    fx.on({ type: 'hit', pos: [0, 1, 80], gun: 'ray', id: 1, big: true }, tip);
+    expect(fx.counts.sparks).toBeGreaterThan(8);
+    fx.update(BEAM_LIFE + 0.05, [], eye);
+    expect(fx.counts.beams).toBe(1);
+    fx.update(BEAM_LIFE, [], eye);
+    expect(fx.counts.beams).toBe(0);
     fx.dispose();
   });
 
