@@ -150,6 +150,8 @@ export function pilot(env: THREE.Texture | null, fine: boolean): Dressed {
   const h = fine ? 0.0068 : 0.009;
   const b = bones();
   b.chest.position.y = 0.13;
+  // Where his neck bends (GUNMAN), for whoever turns his head by its joint.
+  b.head.position.set(0, 0.58, 0.02);
   const man = new TowerRobot(
     {
       frame: GUNMAN,

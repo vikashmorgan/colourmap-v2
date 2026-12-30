@@ -10,7 +10,8 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const { PI } = Math;
 function rust(env: THREE.Texture | null) {
   const m = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
+    // As it is from far away; up close it is drawn below.
+    color: '#6e3a1c',
     metalness: 0.45,
     roughness: 0.8,
     envMap: env,

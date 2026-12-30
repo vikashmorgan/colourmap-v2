@@ -251,14 +251,16 @@ important". So a town is composed as you walk in it, not only in its pictures.
   … a lot of the same cowboys, so we can decorate them with cool rebel robots"): eight robots with
   painted heads (numbers 23 to 34 of `drive-robot-heads.md`; never the two slanted slots, which
   Vikash took out of the game on 2026-12-27), each with a paint, clothes, stance and
-  gait of their own (`components/town/folk.ts`).
+  gait of their own (`components/town/folk.ts`). Among them live three blue aliens
+  (`drive-blue-aliens.md`; asked 2026-12-30: "and some in the rebels town"): one with the tuft of a
+  pineapple, one with a single eye and three antennas, one red with long roots (the first two on a phone).
   - The first of them do what there is to do (`REBEL_DEEDS`): a cigar, a drink, hands over the fire, a
     stew to stir, a spanner on a pipe, each with the thing in their hand
     (`components/mothership/rebel-deeds.ts`). They stand where the street sees their faces.
   - The rest talk in twos and threes, or walk the street in pairs, stop a while at each end, and turn
     about. Whoever is not at work looks at you when you come within 9 m.
   - In all three places, within 30 m the nearest five are drawn in full (two on a phone), those at work first; farther off the
-    same person is a small shape of the same colours in the same pose
+    same person is a small shape of the same colours in the same pose (a printed shirt in the middling colour of its print)
     (`components/town/statue.ts`, `folk-out.ts`).
 - **Memory**: a town gives back the page's copy of its shapes once the graphics card has them, and
   everything when you leave. It steps its sharpness down when frames come slowly, like the other games.

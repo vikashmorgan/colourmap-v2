@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { AlienHand } from '@/components/band/alien-hand';
 import { alienHead, EYE } from '@/components/band/alien-head';
 import type { Curl, HandShape } from '@/components/band/hands';
+import { smooth } from '@/components/dali/solids';
 import type { Dressed } from '@/components/mothership/cowboy';
 import { rebelRobot } from '@/components/mothership/rebel-robot';
 import { CHEST, HEAD, type TowerRobot } from '@/components/tower/robots';
@@ -23,7 +24,8 @@ const FIST: HandShape = {
   thumb: [0.75, 0.75, 0.6],
 };
 
-export function velvet(env: THREE.Texture | null, fine: boolean): Dressed {
+/** In the saddle; or where he `stands`, his gown hanging down. */
+export function velvet(env: THREE.Texture | null, fine: boolean, stands = false): Dressed {
   // The trousers and boots of the riders' suit, in camel; everything above is his own.
   const d = rebelRobot(
     'plain',
@@ -39,6 +41,7 @@ export function velvet(env: THREE.Texture | null, fine: boolean): Dressed {
   for (const j of joints) for (const o of [...j.children]) if (!joints.has(o)) o.removeFromParent();
 
   const neck = new THREE.Group();
+  neck.name = 'neck';
   neck.position.copy(NECK);
   d.chest.add(neck);
   const bones: THREE.Object3D[] = [];
@@ -46,7 +49,8 @@ export function velvet(env: THREE.Texture | null, fine: boolean): Dressed {
   bones[CHEST] = d.chest;
   const { group } = alienHead(
     { bones, frame: { neck: NECK }, group: d.root } as unknown as TowerRobot,
-    TRUNK,
+    // Thinner behind, where the gown covers him.
+    (x, y, z) => TRUNK(x, y, z) + 0.05 * smooth(0.02, -0.06, z),
     env,
     fine,
   );
@@ -65,7 +69,7 @@ export function velvet(env: THREE.Texture | null, fine: boolean): Dressed {
     );
     arm.tip.add(hand.group);
   });
-  const blow = robe(d, fine);
+  const blow = robe(d, fine, stands);
 
   d.root.traverse((o) => {
     if (!(o instanceof THREE.SkinnedMesh)) return;

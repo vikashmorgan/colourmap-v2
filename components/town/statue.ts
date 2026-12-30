@@ -15,6 +15,22 @@ const LIT = { finer: 8, swell: 0.18 };
 /** `aShine` of what gives light of its own. */
 export const GLOWS = 2;
 
+/** The middling colour of a print, for cloth whose colour is all in its picture. */
+const middling = new WeakMap<THREE.Texture, THREE.Color>();
+function printed(map: THREE.Texture | null | undefined): THREE.Color | null {
+  if (!(map instanceof THREE.DataTexture)) return null;
+  const had = middling.get(map);
+  if (had) return had;
+  const data = map.image.data as ArrayLike<number>;
+  const [mean, one] = [new THREE.Color(0, 0, 0), new THREE.Color()];
+  // One texel in 61 is plenty, and never the same column twice running.
+  let n = 0;
+  for (let i = 0; i < data.length; i += 4 * 61, n++)
+    mean.add(one.setRGB(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255, map.colorSpace));
+  middling.set(map, mean.multiplyScalar(1 / n));
+  return mean;
+}
+
 /** What a point goes with when they walk: the left leg, the right one, or neither. */
 const LEG = /trousers|shin|foot|boot|knee/;
 
@@ -23,12 +39,14 @@ const LEG = /trousers|shin|foot|boot|knee/;
  * −1 for its right and 0 elsewhere; `aShine` is how much of a mirror a point is, or GLOWS.
  *
  * With `joints`, it can still move: `aJoint` says which two of them a point goes with, and `aShare`
- * how much of it goes with the first.
+ * how much of it goes with the first. With `prints`, cloth has the middling colour of its picture; the
+ * people baked to a file (components/canyon) were drawn without.
  */
 export function statue(
   body: THREE.Object3D,
   cell: number,
   joints?: THREE.Object3D[],
+  prints = false,
 ): THREE.BufferGeometry {
   body.updateMatrixWorld(true);
   const home = body.matrixWorld.clone().invert();
@@ -51,6 +69,7 @@ export function statue(
     // The glow in the air round a lamp is for up close.
     if (mat.blending === THREE.AdditiveBlending) return;
     const lit = mat instanceof THREE.MeshBasicMaterial;
+    const print = prints ? printed(mat.map) : null;
     const size = lit ? cell / LIT.finer : cell;
     const leg = LEG.test(o.userData.part ?? '');
     const { position, color, normal: face, aOn } = g.attributes;
@@ -89,6 +108,7 @@ export function statue(
       } else if (joints) shares[k][own - 1] += 1;
       if (color && mat.vertexColors) c.fromBufferAttribute(color, i).multiply(mat.color);
       else c.copy(mat.color);
+      if (print) c.multiply(print);
       const s = sum[k];
       const all = [p.x, p.y, p.z, c.r, c.g, c.b, side, lit ? GLOWS : (mat.metalness ?? 0), 1];
       for (let j = 0; j < 9; j++) s[j] += all[j];

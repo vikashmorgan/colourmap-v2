@@ -73,8 +73,20 @@ function flow(u: number, v: number, t: number) {
   );
 }
 
-/** Puts it on somebody; gives back what the wind does to it, each frame, after they have moved. */
-export function robe(d: Pick<Dressed, 'chest' | 'hips' | 'arms'>, fine: boolean) {
+/** The same place while he stands: they hang down round his legs, open in front. */
+function hang(u: number, v: number) {
+  const a = (u * 2 - 1) * 2.5;
+  const pleat = 1 + 0.07 * v * Math.sin(u * 50);
+  return V(
+    (0.215 + 0.13 * v) * pleat * Math.sin(a),
+    0.13 - 0.84 * v,
+    -(0.165 + 0.13 * v) * pleat * Math.cos(a),
+  );
+}
+
+/** Puts it on somebody; gives back what the wind does to it, each frame, after they have moved.
+ * Where he `stands` there is no wind. */
+export function robe(d: Pick<Dressed, 'chest' | 'hips' | 'arms'>, fine: boolean, stands = false) {
   const h = fine ? 0.0095 : 0.0205;
   const velvet = cloth('#ffffff', 700);
   velvet.vertexColors = true;
@@ -197,7 +209,10 @@ export function robe(d: Pick<Dressed, 'chest' | 'hips' | 'arms'>, fine: boolean)
   const blow = (t: number) => {
     for (let i = 0; i <= rows; i++)
       for (let j = 0; j <= cells; j++)
-        flow(j / cells, i / rows, t).toArray(at, (i * (cells + 1) + j) * 3);
+        (stands ? hang(j / cells, i / rows) : flow(j / cells, i / rows, t)).toArray(
+          at,
+          (i * (cells + 1) + j) * 3,
+        );
   };
   blow(0);
   for (let i = 0; i <= rows; i++)

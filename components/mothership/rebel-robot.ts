@@ -8,6 +8,8 @@
  */
 
 import * as THREE from 'three';
+import type { AlienName } from '@/components/aliens/looks';
+import { alienFlesh, alienTone } from '@/components/aliens/worn';
 import {
   type ArmyWear,
   armyBoot,
@@ -625,6 +627,8 @@ export function pirateLeg(
 
 /** What can be chosen for one of them: its head's, another chest with its arms, and its jacket. */
 export interface RobotChoice extends HeadChoice {
+  /** No robot at all: one of the blue aliens in these clothes, with a head, chest and arms of flesh. */
+  alien?: AlienName;
   /** One of rebel-body.ts, whose arms show: the jacket's sleeves are rolled up, or it is off. */
   body?: BodyKind;
   bare?: boolean;
@@ -723,8 +727,10 @@ export function rebelRobot(
 ): Dressed {
   const { crate, hands } = choice;
   const recipe = choice.lamp ?? choice.head;
+  const { alien } = choice;
   const tone: Tone | undefined =
     choice.own?.tone ??
+    (alien && alienTone(alien)) ??
     (recipe && (typeof recipe.tone === 'string' ? TONES[recipe.tone] : recipe.tone));
   const own = LOOKS[kind];
   const look: Look = {
@@ -754,7 +760,9 @@ export function rebelRobot(
   const shut = !!army && armyCut(army.kind).closed;
   const cloak = dressed ? undefined : (choice.cloak ?? (choice.poncho && PONCHOS[choice.poncho]));
   const paints = tone ?? { ...TONES.rebel, plate: look.metal, second: look.second, painted: false };
+  let fist: THREE.Object3D = b.root;
   if (suit) riderSuit(b, mats, suit);
+  else if (alien) fist = alienFlesh(b, alien, env, fine);
   else if (!shut && choice.torso) b.chest.add(robotTorso(choice.torso, { p, t: paints }));
   else if (!shut && crate) b.chest.add(crateChest(mats, paint, look, !choice.noPack));
   else if (!shut && !cloak)
@@ -772,7 +780,7 @@ export function rebelRobot(
       ? forearmsShow(groovy)
       : army
         ? armyRolled(army)
-        : !suit && !choice.coat && (!!body || !!crate || !!choice.torso || !!hands);
+        : !suit && !choice.coat && (!!alien || !!body || !!crate || !!choice.torso || !!hands);
   if (suit) tails = [];
   else if (biker) {
     if (!choice.sewn) bikerJacket(b.chest, b.arms, mats, biker, fine);
@@ -799,7 +807,6 @@ export function rebelRobot(
     trousers(b.hips, b.legs, cloths, look.cut, TROUSERS[look.cloth]);
   }
   if (slim) takeIn(b);
-  let fist: THREE.Object3D = b.root;
   let close: Dressed['close'];
   ([1, -1] as const).forEach((side, i) => {
     if (suit) {
@@ -812,6 +819,7 @@ export function rebelRobot(
     else if (!thin && look.cut === 'army') armyBoot(b.legs[i], side, mats, fine);
     else if (!thin && look.cut === 'space') spaceBoot(b.legs[i], side, mats, fine);
     else robotLeg(b.legs[i], painted, look, thin ? THIN_LEG[1] : LEG[1]);
+    if (alien) return;
     if (rolled || cloak)
       robotArm(
         b.arms[i],
@@ -843,7 +851,8 @@ export function rebelRobot(
   });
   b.head.position.set(0, 0.8, 0.018);
   const made = choice.own?.head(env, fine) ?? (recipe && robotHead(recipe, env, fine));
-  b.head.add(made ? made.group : rebelHead(kind, mats, choice, fine));
+  if (made) b.head.add(made.group);
+  else if (!alien) b.head.add(rebelHead(kind, mats, choice, fine));
   if (choice.dome) glassBubble({ ...site, g: b.head });
   if (choice.hood) robotHood(b.head, mats, choice.hood, choice.seed);
   if (choice.pack) {
