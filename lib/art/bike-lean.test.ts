@@ -40,3 +40,10 @@ describe('leaning into a curve', () => {
     expect(Math.abs(hangs(later)) + Math.abs(later.bike)).toBeLessThan(0.01);
   });
 });
+
+it('goes over sooner on a quick bike', () => {
+  const [slow, quick] = [upright(), upright()];
+  stepLean(slow, 0.8, 0.8, 0.1);
+  stepLean(quick, 0.8, 0.8, 0.1, 2);
+  expect(quick.bike).toBeGreaterThan(slow.bike * 1.5);
+});

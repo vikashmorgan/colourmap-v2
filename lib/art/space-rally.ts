@@ -33,7 +33,7 @@ import {
   type TumbleKind,
   thrown,
 } from './ride-flow';
-import { AIR_STEER, leanTo, swingTo } from './ship-feel';
+import { AIR_STEER, type Handling, leanTo, SHIP_HANDLING, swingTo } from './ship-feel';
 import {
   type BattleEvent,
   type Craft,
@@ -242,6 +242,8 @@ export type RallyPhase = 'grid' | 'race' | 'done';
 
 export interface Rally {
   track: RaceTrack;
+  /** How what you ride turns; the others have their own way. */
+  handling: Handling;
   phase: RallyPhase;
   /** Seconds left of the count. */
   count: number;
@@ -284,8 +286,13 @@ const say = (what: RallyNews, text: string | null = null): BattleEvent => ({
 /** How far each stands behind the start: a row for each of the first four, you in the last. */
 const ROWS = [26, 39, 52, 65, 26, 65];
 
-/** Everybody lined up behind the start. `as` is who you are: that one does not race against itself. */
-export function newRally(track: RaceTrack = RALLY_TRACK, as = ''): Rally {
+/** Everybody lined up behind the start. `as` is who you are: that one does not race against itself;
+ * `handling` is how what you ride turns. */
+export function newRally(
+  track: RaceTrack = RALLY_TRACK,
+  as = '',
+  handling: Handling = SHIP_HANDLING,
+): Rally {
   const start = track.gates[0];
   const [second, third, first, ...more] = track.rivals;
   const grid = [first, second, third, 'you' as const, ...more].map((id, i) => ({ id, i }));
@@ -323,6 +330,7 @@ export function newRally(track: RaceTrack = RALLY_TRACK, as = ''): Rally {
   });
   return {
     track,
+    handling,
     phase: 'grid',
     count: GRID_TIME,
     time: 0,
@@ -528,10 +536,11 @@ function drive(
     ? Math.max(0, c.tank - dt / FLAME_BURNS)
     : Math.min(1, c.tank + dt / FLAME_FILLS);
   const you = c.id === 'you';
+  const h = you ? r.handling : SHIP_HANDLING;
   if (you) {
     // The Drive game's feel: the turn swings in and out, and a jump bends with it.
-    const want = turn * t.turn * (c.air ? AIR_STEER : brake ? 1.35 : 1);
-    c.swing = swingTo(c.swing, want, c.air, dt);
+    const want = turn * t.turn * h.turn * (c.air ? AIR_STEER : brake ? 1.35 : 1);
+    c.swing = swingTo(c.swing, want, c.air, dt, h.quick);
     c.yaw = wrapAngle(c.yaw - c.swing * dt);
     if (c.air) c.heading = wrapAngle(c.heading - c.swing * AIR_STEER * dt);
   }
@@ -542,14 +551,15 @@ function drive(
   }
   if (you && c.air && Math.abs(turn) < 0.3) toNextHull(track, c, dt);
   const slide = wrapAngle(c.yaw - c.heading);
-  if (!c.air) c.heading = wrapAngle(c.heading + slide * Math.min(1, dt * (brake ? 1.9 : 3.4)));
+  if (!c.air)
+    c.heading = wrapAngle(c.heading + slide * Math.min(1, dt * (brake ? 1.9 : 3.4) * h.grip));
   // The flame pushes harder than the engine pulls; a slide scrubs speed off.
   const hill = you ? hillPace(Math.atan2(c.vy, Math.max(30, c.speed))) * flowPace(c.flow) : 1;
   const want =
     (brake ? 45 : c.flame ? t.flame : t.pace) * pace * k * hill * (c.wet && !c.air ? t.wet : 1) +
     (you && !brake ? c.flow.sling : 0);
   if (!c.air) c.speed += (want - c.speed) * Math.min(1, dt * (c.speed > want ? 0.9 : 1.1));
-  if (!c.air) c.speed *= 1 - Math.min(0.5, Math.abs(slide) * 0.35) * dt;
+  if (!c.air) c.speed *= 1 - Math.min(0.5, Math.abs(slide) * 0.35 * h.scrub) * dt;
 
   const before: Vec3 = [...c.pos];
   let x = c.pos[0] + Math.sin(c.heading) * c.speed * dt;
@@ -716,7 +726,8 @@ function drive(
         c.yaw = wrapAngle(c.yaw + by);
       }
     }
-    c.roll = leanTo(c.roll, c.air || !you ? turn : (c.swing / t.turn) * lean, c.air, dt, tip);
+    const by = c.air || !you ? turn : (c.swing / (t.turn * h.turn)) * lean;
+    c.roll = leanTo(c.roll, by, c.air, dt, tip, h.quick);
   } else c.roll += (turn * -0.09 - c.roll) * Math.min(1, dt * 6);
 
   // The finish has to be driven through; the others forgive a wide line.

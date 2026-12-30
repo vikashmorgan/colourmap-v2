@@ -19,6 +19,7 @@ import type { RideWorld } from '@/components/ride/world';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
+import { landingLine } from '@/lib/art/bike-ride';
 import { bikeCue, bikeTone } from '@/lib/art/bike-sound';
 import { type BikeId, bikeOf, loadBike } from '@/lib/art/bikes';
 import type { Begin } from '@/lib/art/lizard-land';
@@ -45,6 +46,13 @@ export default function BikeRide({ roam }: { roam?: { begin: Begin } }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<BikeScene | null>(null);
   const [status, setStatus] = useState<BikeStatus>(START);
+  /** What it says of your last landing, for a moment. */
+  const [feat, setFeat] = useState<string | null>(null);
+  useEffect(() => {
+    if (!feat) return;
+    const done = setTimeout(() => setFeat(null), 2200);
+    return () => clearTimeout(done);
+  }, [feat]);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   // You begin in the garage, with the one you rode last; the dunes are made when you first ride out.
@@ -109,7 +117,10 @@ export default function BikeRide({ roam }: { roam?: { begin: Begin } }) {
         sceneRef.current = scene;
         scene.onStatus = setStatus;
         scene.onEvents = (events) => {
-          for (const e of events) sound.play(bikeCue(e));
+          for (const e of events) {
+            sound.play(bikeCue(e));
+            if (e.type === 'landing') setFeat(landingLine(e));
+          }
         };
         scene.onRun = (b, gas) => sound.engine(bikeTone(b, gas));
         scene.start();
@@ -307,6 +318,25 @@ export default function BikeRide({ roam }: { roam?: { begin: Begin } }) {
           </Link>
         </div>
       </header>
+      <p
+        aria-live="polite"
+        data-testid="feat"
+        style={{
+          position: 'absolute',
+          top: '30%',
+          left: 16,
+          right: 16,
+          margin: 0,
+          textAlign: 'center',
+          textWrap: 'balance',
+          fontSize: 20,
+          color: '#F5ECDC',
+          textShadow: SHADE,
+          pointerEvents: 'none',
+        }}
+      >
+        {feat}
+      </p>
       <div
         data-testid="bike-stick"
         onPointerDown={stickDown}

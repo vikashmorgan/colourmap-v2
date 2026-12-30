@@ -23,10 +23,11 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const needs = (speed: number, turn: number) =>
   clamp(Math.atan2(speed * turn, 24), -OVER, OVER);
 
-/** `asked`: the curve you steer for; `now`: the one the bike is in. */
-export function stepLean(l: Lean, asked: number, now: number, dt: number) {
-  l.body += (asked - l.body) * (1 - Math.exp(-QUICK.body * dt));
-  l.bike += (now - l.bike) * (1 - Math.exp(-QUICK.bike * dt));
+/** `asked`: the curve you steer for; `now`: the one the bike is in; `quick`: this
+ * bike's own flick (bikes.ts). */
+export function stepLean(l: Lean, asked: number, now: number, dt: number, quick = 1) {
+  l.body += (asked - l.body) * (1 - Math.exp(-QUICK.body * quick * dt));
+  l.bike += (now - l.bike) * (1 - Math.exp(-QUICK.bike * quick * dt));
 }
 
 /** How far the rider leans against his bike: out ahead of it, and a little past it all the way round. */

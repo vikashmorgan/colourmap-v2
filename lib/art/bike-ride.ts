@@ -1,7 +1,8 @@
 /**
  * Riding the hover bike over the dunes of Mars (docs/specs/drive-bike.md). Pure rules: no three.js.
- * It floats over the sand on a cushion that gives, slides a little in the turns, flies off the
- * crests, leaps, and has a boost. It is there to travel: it also knows the way to the towns.
+ * It floats over the sand on a cushion that gives and lies along every slope: slower up, faster down.
+ * It slides a little in the turns, flies off the crests, leaps, turns over in the air, and has a
+ * boost. It is there to travel: it also knows the way to the towns.
  */
 
 import { type BikeFeel, bikeOf } from './bikes';
@@ -18,7 +19,18 @@ const PUSH = 46;
 const BRAKE = 46;
 const COAST = 9;
 const FALL = 17;
-const TURN = { slow: 1.9, fast: 0.85, air: 0.45 };
+/** How hard it holds on to ground that drops away, and comes down over the top of a climb. A leap or
+ * the boost only falls: that is how it flies far off a crest. */
+const HOLD = 40;
+const CREST = 28;
+/** No slope throws it up faster than this (m/s). */
+const THROW = 24;
+/** What a slope does: how much of its pace it gives or takes, and how hard it pulls. */
+const HILL = { up: 0.6, down: 0.95, pull: 12 };
+const TURN = { slow: 1.9, fast: 1, air: 0.45 };
+/** How soon it is in the turn you steer, and what a slide costs it in speed. */
+const INTO = 6;
+const SCRUB = 0.3;
 /** The cushion: how stiff, and how soon it stops bouncing. */
 const SPRING = 62;
 const DAMP = 11;
@@ -30,6 +42,11 @@ const WIDE = 1.1;
 const LOOSE = 0.7;
 /** Half its length: the ground is felt here before and behind (m). */
 export const REACH = 1.7;
+/** A turn over in the air: how long it takes (s). */
+export const TRICK = 0.7;
+/** In the air this long (s), coming down is a landing: soft under `soft`, it gives your boost back. */
+const FLOWN = 0.75;
+const LANDING = { soft: 0.6, kick: 8, rough: 0.6 };
 /** How near a town you must be to go in (m). */
 export const NEAR_TOWN = 45;
 
@@ -40,9 +57,13 @@ export interface BikePad {
 }
 export const STILL: BikePad = { x: 0, y: 0 };
 
+export type TrickId = 'flip' | 'roll';
 export type BikeEvent =
   | { type: 'boost' }
   | { type: 'leap' }
+  | { type: 'trick'; id: TrickId }
+  /** Down from a real flight: `clean` gave the boost back; `did` is what you turned on the way. */
+  | { type: 'landing'; clean: boolean; secs: number; did: TrickId[] }
   | { type: 'touch'; pos: Vec3; hard: number }
   | { type: 'bump'; hard: number };
 
@@ -59,6 +80,14 @@ export interface Bike {
   /** Radians a second, + to the left. */
   turn: number;
   air: boolean;
+  /** Seconds in the air, the turn it is in (`u` 0 to 1, `way` 1 left or -1 right), and those done. */
+  flown: number;
+  /** It leapt: that flight is a light one. */
+  leapt: boolean;
+  trick: { id: TrickId; way: number; u: number } | null;
+  did: TrickId[];
+  /** How steep the ground goes up ahead of it (rise over run). */
+  grade: number;
   /** Seconds of boost left, and until it can go again. */
   boost: number;
   rest: number;
@@ -71,11 +100,22 @@ const toward = (v: number, to: number, by: number) => v + clamp(to - v, -by, by)
 const ease = (v: number, to: number, k: number, dt: number) =>
   v + (to - v) * (1 - Math.exp(-k * dt));
 
-/** The ground its cushion feels: the highest of what lies under its nose, its middle and its tail. */
-export function feel(land: Land, [x, z]: Vec2, yaw: number): number {
+/** The ground its cushion feels, the highest of what lies under its nose, its middle and its tail;
+ * and how steep that goes up ahead. */
+function under(land: Land, [x, z]: Vec2, yaw: number): { y: number; grade: number } {
   const [s, c] = [Math.sin(yaw) * REACH, Math.cos(yaw) * REACH];
   const [front, back] = [land.floor(x + s, z + c), land.floor(x - s, z - c)];
-  return Math.max(land.floor(x, z), (front + back) / 2);
+  return {
+    y: Math.max(land.floor(x, z), (front + back) / 2),
+    grade: (front - back) / (2 * REACH),
+  };
+}
+export const feel = (land: Land, at: Vec2, yaw: number): number => under(land, at, yaw).y;
+
+/** How far the ground leans over sideways (radians, + where the left is higher). */
+export function across(land: Land, [x, z]: Vec2, yaw: number): number {
+  const [s, c] = [Math.sin(yaw) * WIDE, Math.cos(yaw) * WIDE];
+  return Math.atan2(land.floor(x + c, z - s) - land.floor(x - c, z + s), 2 * WIDE);
 }
 
 export function newBike(
@@ -94,6 +134,11 @@ export function newBike(
     speed: 0,
     turn: 0,
     air: false,
+    flown: 0,
+    leapt: false,
+    trick: null,
+    did: [],
+    grade: 0,
     boost: 0,
     rest: 0,
     events: [],
@@ -112,8 +157,19 @@ export function fireBoost(b: Bike): boolean {
 export function leap(b: Bike): boolean {
   if (b.air) return false;
   b.air = true;
-  b.vy = b.feel.leap + clamp(b.vy, 0, 5);
+  b.leapt = true;
+  // Off a rising slope it goes higher.
+  b.vy = b.feel.leap + clamp(b.vy, 0, 9);
   b.events.push({ type: 'leap' });
+  return true;
+}
+
+/** Turns it over in the air: backwards, or round to the side you steer to. */
+export function turnOver(b: Bike, x: number): boolean {
+  if (!b.air || b.trick) return false;
+  const id = Math.abs(x) > 0.4 ? 'roll' : 'flip';
+  b.trick = { id, way: x < 0 ? 1 : -1, u: 0 };
+  b.events.push({ type: 'trick', id });
   return true;
 }
 
@@ -144,9 +200,13 @@ function drive(b: Bike, pad: BikePad, dt: number) {
     }
   } else b.rest = Math.max(0, b.rest - dt);
 
-  if (b.boost > 0) b.speed = toward(b.speed, b.feel.boost.speed, PUSH * dt);
+  // On the ground a hill takes some of its pace, and gives more of it back on the way down.
+  const climb = b.air ? 0 : Math.sin(Math.atan(b.grade));
+  const hill = 1 - climb * (climb > 0 ? HILL.up : HILL.down);
+  if (b.speed > 2) b.speed = Math.max(2, b.speed - HILL.pull * climb * dt);
+  if (b.boost > 0) b.speed = toward(b.speed, b.feel.boost.speed * hill, PUSH * dt);
   else {
-    const want = y >= 0 ? y * b.feel.cruise : y * BACK_UP;
+    const want = y >= 0 ? y * b.feel.cruise * hill : y * BACK_UP;
     const hard =
       y < -0.2 && b.speed > 0 ? BRAKE : Math.abs(want) < Math.abs(b.speed) ? COAST : b.feel.pickUp;
     b.speed = toward(b.speed, want, hard * (b.air ? 0.3 : 1) * dt);
@@ -155,15 +215,16 @@ function drive(b: Bike, pad: BikePad, dt: number) {
   const rate = b.feel.turn * (b.air ? TURN.air : TURN.slow + (TURN.fast - TURN.slow) * pace);
   // Backing up it steers the other way; standing, its jets still turn it slowly on the spot.
   const way = b.speed < -0.5 ? -1 : 0.45 + 0.55 * clamp(Math.abs(b.speed) / 6, 0, 1);
-  b.turn = ease(b.turn, -x * rate * way, 6, dt);
+  b.turn = ease(b.turn, -x * rate * way, INTO * b.feel.flick, dt);
   b.yaw = wrap(b.yaw + b.turn * dt);
   const slip = wrap(b.yaw - b.heading);
   b.heading = wrap(b.heading + slip * (1 - Math.exp(-(b.air ? 0.8 : b.feel.grip) * dt)));
   // What it slides away sideways costs it speed.
-  if (!b.air) b.speed *= 1 - Math.min(0.5, Math.abs(slip)) * 0.5 * dt;
+  if (!b.air) b.speed *= 1 - Math.min(0.5, Math.abs(slip)) * SCRUB * dt;
 }
 
-function move(b: Bike, land: Land, dt: number) {
+/** Gives back how fast it really went along its nose (m/s): held up by a rock, not at all. */
+function move(b: Bike, land: Land, dt: number): number {
   const from = b.pos;
   const to: Vec2 = [
     from[0] + Math.sin(b.heading) * b.speed * dt,
@@ -181,26 +242,60 @@ function move(b: Bike, land: Land, dt: number) {
     if (gone > 8) b.events.push({ type: 'bump', hard: clamp(gone / 40, 0.2, 1) });
   }
   b.pos = at;
+  const went = (at[0] - from[0]) * Math.sin(b.yaw) + (at[1] - from[1]) * Math.cos(b.yaw);
+  return went / Math.max(dt, 1e-3);
 }
 
-function float(b: Bike, land: Land, dt: number) {
-  const rest = feel(land, b.pos, b.yaw) + FLOAT;
+/** Down again. A soft landing gives the boost back and a push; one in the middle of a turn is rough. */
+function comeDown(b: Bike, hard: number) {
+  const half = b.trick !== null;
+  const { flown, did } = b;
+  b.air = false;
+  b.flown = 0;
+  b.leapt = false;
+  b.trick = null;
+  b.did = [];
+  if (!half && did.length === 0 && flown < FLOWN) return;
+  const clean = !half && (did.length > 0 || hard < LANDING.soft);
+  if (clean) {
+    b.rest = 0;
+    b.speed = Math.min(b.speed + LANDING.kick, Math.max(b.speed, b.feel.boost.speed));
+  } else if (half) b.speed *= LANDING.rough;
+  b.events.push({ type: 'landing', clean, secs: flown, did });
+}
+
+function float(b: Bike, land: Land, went: number, dt: number) {
+  const ground = under(land, b.pos, b.yaw);
+  const rest = ground.y + FLOAT;
+  b.grade = clamp(ground.grade, -1.5, 1.5);
+  // How fast the ground itself rises or drops under it as it goes.
+  const rise = clamp(b.grade * went, -THROW * 1.5, THROW);
   if (b.air) {
-    b.vy -= FALL * dt;
+    b.flown += dt;
+    if (b.trick) {
+      b.trick.u += dt / TRICK;
+      if (b.trick.u >= 1) {
+        b.did.push(b.trick.id);
+        b.trick = null;
+      }
+    }
+    b.vy -= (b.leapt || b.boost > 0 ? FALL : CREST) * dt;
     b.y += b.vy * dt;
-    if (b.y > rest || b.vy > 6) return;
-    b.air = false;
-    const hard = clamp(-b.vy / 16, 0.1, 1.3);
+    if (b.y > rest || b.vy > rise + 6) return;
+    // Coming down along a slope that drops too is soft.
+    const hard = clamp((rise - b.vy) / 16, 0.1, 1.3);
     b.events.push({ type: 'touch', pos: [b.pos[0], rest - FLOAT, b.pos[1]], hard });
+    comeDown(b, hard);
   }
-  // The cushion pushes up as it is pressed, and pulls down only as hard as its weight.
-  const push = Math.max(-FALL, (rest - b.y) * SPRING - b.vy * DAMP);
-  b.vy += push * dt;
+  // The cushion goes with the ground, up and down. Over a crest it lets go, downhill it holds on.
+  const pull = b.vy < 5 ? HOLD : b.boost > 0 ? FALL : CREST;
+  const push = Math.max(-pull, (rest - b.y) * SPRING - (b.vy - rise) * DAMP);
+  b.vy = Math.min(THROW, b.vy + push * dt);
   b.y += b.vy * dt;
   // It never touches the sand.
   const low = rest - FLOAT * 0.7;
   if (b.y < low) {
-    b.vy = Math.max(b.vy, (low - b.y) / Math.max(dt, 1e-3) / 6, 0);
+    b.vy = Math.max(b.vy, Math.min(rise, THROW));
     b.y = low;
   }
   if (b.y > rest + LOOSE) b.air = true;
@@ -213,8 +308,8 @@ export function stepBike(b: Bike, land: Land, pad: BikePad, dt: number) {
   const n = Math.max(1, Math.ceil(dt / STEP - 0.01));
   for (let i = 0; i < n; i++) {
     drive(b, pad, dt / n);
-    move(b, land, dt / n);
-    float(b, land, dt / n);
+    const went = move(b, land, dt / n);
+    float(b, land, went, dt / n);
   }
 }
 
@@ -223,6 +318,19 @@ export function takeEvents(b: Bike): BikeEvent[] {
   const e = b.events;
   b.events = [];
   return e;
+}
+
+/** What the page says of a landing. */
+export function landingLine({ clean, secs, did }: Extract<BikeEvent, { type: 'landing' }>): string {
+  if (!clean) return 'Hard landing';
+  const what = { flip: 'Backflip', roll: 'Barrel roll' };
+  const turns =
+    did.length === 0
+      ? 'Clean landing'
+      : did.length === 1
+        ? what[did[0]]
+        : `${did.length} turns in one flight`;
+  return `${turns}, ${secs.toFixed(1)} s in the air. Boost is back`;
 }
 
 /* ── Where you can go ──────────────────────────────────────── */

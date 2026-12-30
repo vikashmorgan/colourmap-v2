@@ -20,7 +20,7 @@ the text, and you can also program your own buttons on the menu to change some b
 | Lizard | fire | superboost | C leap, X kickflip, Q fireball, G weapon, R stand up (on foot: roll), E on and off (on foot, up close: punch), F door |
 | Megalodon | laser eyes | lunge | |
 | Petit vélo | bell | rockets | E hop |
-| Hover bikes | leap | boost | |
+| Hover bikes | leap, and again in the air: turn over | boost | |
 | Free roam: megalodon, seahorse | climb, while held | dash | |
 | Free roam: your ship | fire | boost, without end | |
 | Mothership | fire | run | E talk and open, G gun, R roll, Q and F the ship |
