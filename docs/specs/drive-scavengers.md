@@ -39,6 +39,15 @@ Asked 2026-12-29 by Vikash, on those who fight in the story: "there's no need fo
 - **Treads** has an engine for a head, one amber eye, motorbike exhausts at his ears and a crest of black tyre (his pick of 2026-12-29), and is rusty all over.
 - The skulls and the beasts stay in the code, for elsewhere; none of them fights.
 
+## Robot heads
+
+Asked 2026-12-30 by Vikash, with eight pictures: "the robotic helmets are just ideas for the raiders, for the scavengers, for different more skull and more like robot heads. Don't imagine new robot shapes." Raiders and Scavengers are one group, called only Scavengers. The heads they already had stay.
+
+- `helms.ts`: six heads on necks, one idea each: a slot visor over a bumper, steel with two portholes, a white ball with ringed eyes, an orange cap over a pale jaw, black glass under half a shell, a welder's shield.
+- The slot visor is eaten by rust, the others have the desert's dust on them, and so has the rest of the robot under them (`rust.ts`).
+- Taken off the same day, on his word ("not good and can just be taken off"): the riveted skull with red eyes and the tall bald one.
+- `masked.ts` (`HELMED`) shows each on a body that was there before. Which ones fight in the story is Vikash's choice.
+
 ## How they fight
 
 `lib/art/raiders.ts` (rules), `raid.ts` (bodies), `components/ride/raider-men.ts` (in the ride).

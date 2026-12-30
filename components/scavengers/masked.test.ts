@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildRebel } from '@/components/mothership/rebels';
-import { MASKED } from './masked';
+import { HELMED, MASKED } from './masked';
 
-describe('Scavengers under a skull or a beast', () => {
+const ALL = { ...MASKED, ...HELMED };
+
+describe('Scavengers under a skull, a beast or a helm', () => {
   it.each(
-    Object.keys(MASKED) as (keyof typeof MASKED)[],
+    Object.keys(ALL) as (keyof typeof ALL)[],
   )('%s stands on the floor, whole, light enough for a phone', (name) => {
-    const { kind, choice } = MASKED[name];
+    const { kind, choice } = ALL[name];
     const v = buildRebel(kind, null, choice, false);
     let triangles = 0;
     for (const [t, walk] of [

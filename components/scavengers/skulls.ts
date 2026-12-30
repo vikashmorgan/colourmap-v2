@@ -59,7 +59,7 @@ const BIG = 1.2;
 /** A real hole, all the way in, its edge `k` round. */
 export const hole = (d: number, g: number, k: number) => carve(d, -g, k);
 /** A thin line all round, over the crown. */
-const groove = (d: number, g: number) => cut(d, Math.abs(g) - 0.0014, 0.003);
+export const groove = (d: number, g: number) => cut(d, Math.abs(g) - 0.0014, 0.003);
 
 export const both = (make: (q: number) => [Solid, number][]) => [-1, 1].flatMap(make);
 
@@ -190,7 +190,7 @@ function sunk(s: Site, g: THREE.Object3D, at: THREE.Vector3, r: number) {
 }
 
 /** A light deep in a hole. */
-function ember(s: Site, g: THREE.Object3D, at: THREE.Vector3, r: number, k = 3) {
+export function ember(s: Site, g: THREE.Object3D, at: THREE.Vector3, r: number, k = 3) {
   if (!s.t.light) return;
   bead(s, g, r, at, s.p.glow(s.t.light, k));
   bead(s, g, r * 2.4, at, s.p.aura(s.t.light, 0.55)).castShadow = false;

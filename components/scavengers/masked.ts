@@ -1,6 +1,7 @@
 /**
- * Scavengers under a skull or a beast (docs/specs/drive-scavengers.md): each head of skulls.ts and each
- * skin of pelts.ts on a body, so it can be judged where it will be seen. Any of them fits any body.
+ * Scavengers under a skull, a beast or a helm (docs/specs/drive-scavengers.md): each head of skulls.ts and
+ * helms.ts and each skin of pelts.ts on a body, so it can be judged where it will be seen. Any of them
+ * fits any body.
  */
 
 import type * as THREE from 'three';
@@ -12,6 +13,7 @@ import type { Tone } from '@/components/robots/kit';
 import { kilt, type Moves, stolenArm, wield } from './body';
 import { all, BLOOD, COAL, free, SACK, scavenger } from './cast';
 import { OLIVE, PAINT } from './heads';
+import { HELM_TONES, type HelmName, helmHead, weather } from './helms';
 import { hoodOf, mantleOf, type PeltName } from './pelts';
 import { SKULL_TONES, type SkullName, skullHead } from './skulls';
 
@@ -126,5 +128,58 @@ export const MASKED: Record<SkullName | PeltName, Part> = {
     { crouch: 0.34, hunch: 0.28, wide: 0.16, tilt: 0.08, late: 11.4 },
     skinned('jaguar', armed('saw', BLOOD, SACK, '#a8702c', 29)),
     { torso: 'coin', cut: 'straight', cloth: 'sand' },
+  ),
+};
+
+const helm = (name: HelmName): Own => ({
+  tone: HELM_TONES[name],
+  head: (env, fine) => helmHead(name, env, fine),
+});
+
+const worn =
+  (name: HelmName, wears: (b: Fitted) => Moves) =>
+  (b: Fitted): Moves => {
+    const moves = wears(b);
+    weather(name, b.root);
+    return moves;
+  };
+
+/** The robot heads of helms.ts, on the bodies there were. */
+export const HELMED: Record<HelmName, Part> = {
+  letterbox: scavenger(
+    helm('letterbox'),
+    { crouch: 0.24, hunch: 0.24, wide: 0.17, tilt: 0, late: 4.6 },
+    worn('letterbox', armed('maul', COAL, SACK, '#7c3423', 32)),
+    { torso: 'twin', cut: 'boots', cloth: 'sand' },
+  ),
+  porthole: scavenger(
+    helm('porthole'),
+    { crouch: 0.22, hunch: 0.22, wide: 0.14, tilt: -0.06, late: 7.5 },
+    worn('porthole', armed('harpoon', SACK, BLOOD, '#7a4a28', 33)),
+    { torso: 'pebble', cut: 'straight', cloth: 'dark' },
+  ),
+  owl: scavenger(
+    helm('owl'),
+    { crouch: 0.3, hunch: 0.24, wide: 0.15, tilt: 0.14, late: 10.4 },
+    worn('owl', armed('saw', COAL, BLOOD, '#4a6058', 34)),
+    { torso: 'coin', cut: 'straight', cloth: 'striped' },
+  ),
+  muzzle: scavenger(
+    helm('muzzle'),
+    { crouch: 0.28, hunch: 0.26, wide: 0.16, tilt: 0.06, late: 16.2 },
+    worn('muzzle', armed('saw', COAL, SACK, '#a89a7c', 36)),
+    { torso: 'twin', cut: 'boots', cloth: 'dark' },
+  ),
+  canopy: scavenger(
+    helm('canopy'),
+    { crouch: 0.2, hunch: 0.2, wide: 0.13, tilt: 0.05, late: 19.1 },
+    worn('canopy', armed('harpoon', SACK, BLOOD, '#8a5a24', 37)),
+    { torso: 'coin', cut: 'boots', cloth: 'sand' },
+  ),
+  welder: scavenger(
+    helm('welder'),
+    { crouch: 0.24, hunch: 0.26, wide: 0.17, tilt: -0.05, late: 22.0 },
+    worn('welder', armed('maul', BLOOD, COAL, '#a86a24', 38)),
+    { torso: 'motor', cut: 'boots', cloth: 'dark' },
   ),
 };
