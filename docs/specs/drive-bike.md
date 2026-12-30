@@ -109,8 +109,23 @@ the rally the bike leans as the race says, and your robot goes before it in the 
 
 ## The ride
 
-- The dunes, rocks and towns of the lizard ride (`drive-lizard.md`), without its fights. It floats on a cushion
-  that gives, slides a little, flies off crests, leaps, and boosts.
+Asked 2026-12-30: "when I ride around the world on a motorbike, I need to find ways to make it more satisfying,
+more playful. Right now sometimes the slope goes up and down, but the bike still goes straight forward as if it was flat."
+
+- The dunes, rocks and towns of the lizard ride (`drive-lizard.md`), without its fights; in free roam, all of Mars.
+- **It goes with the ground.** Its cushion rises and drops with the slope, so at full pace it stays on the sand
+  down the far side of a dune. The bike lies along the ground, nose and sides. The camera goes with it: low behind you
+  on the way up, over your shoulder on the way down, a little late, and tipped with the hillside.
+- **Hills count.** Slower up, faster down, and more so the steeper. No wall of rock throws it into the sky.
+- **Crests are jumps.** At its usual pace it comes down soon after a crest; on the boost, or leaping as the ground rises,
+  it flies far.
+- **Turn over in the air**: press Leap again. A backflip, or a barrel roll to the side you steer to; it takes 0.7 s, and a
+  long flight has room for several.
+- **Landings.** Bring a turn home, or come down softly from 0.75 s in the air or more, and the boost is ready again at
+  once, with a push of speed; a line says so for two seconds. Down in the middle of a turn costs two fifths of the speed.
+  Nobody falls off.
+- The bikers' race of the story (`drive-story-rebels.md`) is ridden by these same rules. The Mars Rally and the
+  Canyon Race have rules of their own and are unchanged.
 - A thin light stands over each town. The top of the page says how far the nearest one is and which way;
   there, a button takes you in.
 - Touch: left thumb steers and gives gas; Boost and Leap on the right. Keys: `drive-keys.md`.

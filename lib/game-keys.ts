@@ -141,7 +141,12 @@ export const GAME_KEYS = {
     move: 'ride',
     actions: [
       ...riding,
-      { id: 'leap', label: 'Leap', hint: 'leap', key: 'Space' },
+      {
+        id: 'leap',
+        label: 'Leap, and turn over in the air',
+        hint: 'leap (again: flip)',
+        key: 'Space',
+      },
       { id: 'boost', label: 'Boost', hint: 'boost', key: 'ShiftLeft' },
     ],
   },
