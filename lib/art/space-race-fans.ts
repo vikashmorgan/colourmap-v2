@@ -11,6 +11,7 @@
  */
 
 import type { RaceTrack } from './race-track';
+import { DECK, STATIONS } from './space-race-stations';
 
 /** What is painted on a flag: plain, checks for the start, a sun, stripes, a cross of two paints. */
 export type FlagKind = 'plain' | 'checks' | 'sun' | 'stripes' | 'cross';
@@ -43,10 +44,14 @@ interface Ground {
   back: number;
   /** What stands among them already: along, left, and how much room it takes. */
   clear: [number, number, number][];
+  /** Ways up to the teams' stations: along, and which side. Nobody stands before them, ever. */
+  doors: { along: number; side: 1 | -1 }[];
 }
+/** Half of the way they leave free there (m). */
+const DOOR = DECK.broad / 2 + 1;
 export const GROUNDS: Record<RaceTrack['id'], Ground> = {
-  canyon: { close: 36, back: 79, clear: [[13, 33, 6]] },
-  rally: { close: 42, back: 62, clear: [] },
+  canyon: { close: 36, back: 44, clear: [[13, 33, 6]], doors: [...STATIONS] },
+  rally: { close: 42, back: 62, clear: [], doors: [] },
 };
 
 /** From where to where they stand along the way, how far apart, and how many rows. */
@@ -76,10 +81,14 @@ export function fansAt(id: RaceTrack['id'], phone = false): Fan[] {
         const lean = 5 * Math.max(0, Math.min(1, along / 40));
         const left = side * (g.close - lean + row * CROWD.deep + (b - 0.5) * 1.3);
         if (g.clear.some(([s, o, r]) => Math.hypot(along - s, left - o) < r)) continue;
+        if (g.doors.some((d) => d.side === side && Math.abs(along - d.along) < DOOR)) continue;
         const u = (along - CROWD.from) / (CROWD.to - CROWD.from);
+        let home = -108 + 120 * u;
+        const door = g.doors.find((d) => d.side === side && Math.abs(home - d.along) < DOOR);
+        if (door) home = door.along + (home < door.along ? -1 : 1) * (DOOR + 1.5 * a);
         out.push({
           close: [along, left],
-          back: [-108 + 120 * u, side * (g.back + row * 2.2 + b * 1.4)],
+          back: [home, side * (g.back + row * 2.2 + b * 1.4)],
           mood: c < 0.55 ? 'cheer' : 'wave',
           torch: row < 2 && d > 0.88,
           look: a,

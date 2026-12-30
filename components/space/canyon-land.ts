@@ -35,6 +35,7 @@ import {
   HALL,
   hallAt,
   inCave,
+  inPits,
   PASSAGE,
   PORTALS,
   passageRoof,
@@ -1009,6 +1010,7 @@ export function fallen(n = 900, small = false): THREE.Group {
     o.rotation.z *= 0.12;
     o.scale.set(size, size * (0.38 + 0.42 * r()), size * (0.8 + 0.6 * r()));
     o.updateMatrix();
+    if (inPits(s, off)) continue;
     all.push({ s, at: o.matrix.clone(), lit: lightAt([x, y + 1, z], s, off, 0) });
   }
   return stretches(geo, canyonSkin(), all, 'stones');
@@ -1104,6 +1106,7 @@ export function bushes(n = 420): THREE.Group {
       o.rotation.set(0, r() * 6.28, 0);
       o.scale.set(size, size * (0.8 + 0.4 * r()), size);
       o.updateMatrix();
+      if (inPits(at, off)) continue;
       all.push({
         s: roundCanyon(at),
         at: o.matrix.clone(),

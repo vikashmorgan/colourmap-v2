@@ -10,6 +10,7 @@
 import type { Part } from './race-finale';
 import type { RaceTrack } from './race-track';
 import { MARS_GROUND } from './space';
+import { fromLine, type Spot, type TeamId } from './space-race-stations';
 
 type Place = [along: number, left: number, up: number];
 type Vec3 = [number, number, number];
@@ -21,17 +22,27 @@ export interface DroneKey {
   lens: number;
 }
 
+export type Says = 'race' | 'riders' | TeamId;
+
 export interface DroneShot {
   /** The film before a race, or a part of the one after it (race-finale.ts). */
-  id: 'flight' | 'above' | 'crowd' | 'army' | 'riders' | 'down' | Part;
+  id: 'flight' | 'above' | 'crowd' | 'army' | 'riders' | 'down' | TeamId | Part;
   secs: number;
   /** Evenly spread over the shot. */
   keys: DroneKey[];
-  /** What is written over it: the name of the race, or who rides. */
-  says?: 'race' | 'riders';
+  /** What is written over it: the name of the race, who rides, or whose station it is. */
+  says?: Says;
 }
 
 const key = (from: Place, to: Place, lens: number): DroneKey => ({ from, to, lens });
+
+/** Four seconds in a team's station; places as in space-race-stations.ts. */
+const inside = (id: TeamId, ...keys: [from: Spot, to: Spot, lens: number][]): DroneShot => ({
+  id,
+  secs: 4,
+  says: id,
+  keys: keys.map(([from, to, lens]) => key(fromLine(id, from), fromLine(id, to), lens)),
+});
 
 /** The first time: down the track, over the whole scene, through the fans, along the riders, and down. */
 export const SHOTS: Record<RaceTrack['id'], DroneShot[]> = {
@@ -56,15 +67,43 @@ export const SHOTS: Record<RaceTrack['id'], DroneShot[]> = {
         key([-30, -34, 82], [-14, 2, 0], 50),
       ],
     },
-    {
-      id: 'crowd',
-      secs: 2.9,
-      keys: [
-        key([-92, 27, 7.5], [-52, 41, 4], 46),
-        key([-62, 29, 5.6], [-26, 40, 5], 46),
-        key([-34, 27, 6.4], [4, 36, 6], 46),
-      ],
-    },
+    // Through all six stations, left and right in turn; over the heads of the fans into the first.
+    inside(
+      'communist',
+      [[-23, 6.6, -9], [-3, 5.2, 0], 52],
+      [[-14.5, 4.6, -5.6], [-4, 3.8, 0.6], 48],
+      [[-11.8, 3.7, -4.4], [-5.6, 3.3, 0.2], 42],
+    ),
+    inside(
+      'aliens',
+      [[-17, 5.4, -7], [-1, 4.6, 0.5], 52],
+      [[-11.6, 4, -4.4], [-3, 3.6, 0.5], 50],
+      [[-9.6, 3.6, -2], [-2.6, 3.4, 1.4], 48],
+    ),
+    inside(
+      'miners',
+      [[-17, 4, -2.2], [-2, 5, 0.4], 54],
+      [[-11.8, 3, -1], [-3, 3.2, 0.6], 52],
+      [[-9.4, 2.7, -0.4], [-2.6, 2.7, 1.2], 48],
+    ),
+    inside(
+      'bikers',
+      [[-17, 3.4, 5], [-2, 5.4, 0], 54],
+      [[-11.6, 3.2, 3], [-3, 4, 0], 52],
+      [[-9.2, 3.2, -1], [-3, 3.4, 0.6], 48],
+    ),
+    inside(
+      'mafia',
+      [[-17, 4.2, -2], [0, 4.2, 0.6], 52],
+      [[-12, 3.8, -2.4], [-2, 3.6, 0.6], 48],
+      [[-9.4, 3.6, -2.4], [-3.6, 3.5, 1.4], 44],
+    ),
+    inside(
+      'pirates',
+      [[-18, 3.4, 0.5], [0, 6, 0], 54],
+      [[-12, 3.6, -1.4], [0, 4.4, 0], 50],
+      [[-9, 3.8, -3], [1, 3.8, 0], 44],
+    ),
     // The soldiers march up to the drone, halt and salute (space-race-drill.ts); then you see whom.
     {
       id: 'army',

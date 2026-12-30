@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BikeStatus } from '@/components/ride/bike-scene';
+import type { BikeEvent } from '@/lib/art/bike-ride';
 import type { BikeId } from '@/lib/art/bikes';
 
 class FakeScene {
@@ -9,7 +10,7 @@ class FakeScene {
   static broken = false;
   pad = { x: 0, y: 0 };
   onStatus: (s: BikeStatus) => void = () => {};
-  onEvents = () => {};
+  onEvents: (e: BikeEvent[]) => void = () => {};
   onRun = () => {};
   leap = vi.fn();
   fire = vi.fn();
@@ -150,6 +151,16 @@ describe('BikeRide', () => {
     const door = { id: 'rebel', name: 'The hidden outpost', href: '/x', at: [0, 0] } as const;
     act(() => s.onStatus(status({ door: door as never })));
     expect(screen.getByTestId('door').textContent).toBe('Go into the hidden outpost');
+  });
+
+  it('tells of a landing for a moment', async () => {
+    const s = await mount();
+    vi.useFakeTimers();
+    act(() => s.onEvents([{ type: 'landing', clean: true, secs: 1.4, did: ['flip'] }]));
+    expect(screen.getByTestId('feat').textContent).toMatch(/^Backflip, 1.4 s/);
+    act(() => void vi.advanceTimersByTime(2500));
+    expect(screen.getByTestId('feat').textContent).toBe('');
+    vi.useRealTimers();
   });
 
   it('shows the keys on a computer, the thumb stick on a touch screen', async () => {

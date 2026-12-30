@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { ARMY_FILE } from '@/components/canyon/army-pack';
 import { FOLK_FILE, loadFolk } from '@/components/canyon/folk-pack';
 import { glowSprite } from '@/components/drive/vehicles';
+import { bikeOf, raceHandling } from '@/lib/art/bikes';
 import { type Boarding, newBoarding, onHull, stepBoarding } from '@/lib/art/boarders';
 import {
   DEPART_TIME,
@@ -121,6 +122,7 @@ import {
   droneAt,
   HANDOVER,
   lengthOf,
+  type Says,
   shotsFor,
 } from '@/lib/art/space-race-opening';
 import {
@@ -271,7 +273,7 @@ export interface SpaceStatus {
   /** The Mars Rally, while you race (lib/art/space-rally.ts), or null. */
   race: RallyStatus | null;
   /** The film before the race (space-race-opening.ts): what is written over it, or null after it. */
-  film: { says: 'race' | 'riders' | null } | null;
+  film: { says: Says | null } | null;
   /** After it: you roll on over the line, then the party and the cup (finale-show.ts); null before,
    * and once the result is due. */
   finale: 'line' | 'film' | null;
@@ -1574,7 +1576,10 @@ export class SpaceScene {
       this.scene.add(this.rallyBike.group);
     }
     const as = this.rallyRide === 'ship' ? '' : this.rallyAs;
-    this.rally = newRally(this.track, as);
+    this.rally =
+      this.rallyRide === 'ship'
+        ? newRally(this.track)
+        : newRally(this.track, as, raceHandling(bikeOf(this.rallyRide).feel));
     if (this.finale?.track !== this.track || this.finale.as !== as) {
       this.finale?.dispose();
       this.finale = new FinaleShow(this.track, as, this.phone, (group) => {
@@ -2317,7 +2322,7 @@ export class SpaceScene {
       camera: this.camera,
     });
     const plume = this.onBike() ? (this.rallyBike?.plume ?? null) : null;
-    const own = { plume, film: film.on, party: !!party };
+    const own = { plume, film: film.on, into: this.film?.t ?? null, party: !!party };
     this.canyonView?.update(on('canyon'), this.t, dt, tall, this.camera, own);
     // After it: the wind is one, and blows where you race.
     this.rallyView?.update(on('rally'), this.t, dt, tall, this.camera, own);

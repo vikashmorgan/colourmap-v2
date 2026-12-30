@@ -232,9 +232,10 @@ export function mosaic(
   const canvas = document.createElement('canvas');
   canvas.width = wide * px;
   canvas.height = high * px;
-  const c = canvas.getContext('2d') as CanvasRenderingContext2D;
-  c.scale(px, px);
-  draw(c);
+  // None in a test, where nothing is drawn.
+  const c = canvas.getContext('2d');
+  c?.scale(px, px);
+  if (c) draw(c);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const m = worked(
