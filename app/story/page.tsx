@@ -14,7 +14,7 @@ export default async function StoryPage({
 }: {
   searchParams: Promise<{ error?: string; play?: string; from?: string }>;
 }) {
-  // A sign-in that failed comes back here with ?error=…; the main menu opens it with ?play=1.
+  // A sign-in that failed comes back here with ?error=…; ?play=1 plays at once.
   // ?from=… shows the story from that step on, and keeps nothing.
   const { error, play, from } = await searchParams;
   return (
