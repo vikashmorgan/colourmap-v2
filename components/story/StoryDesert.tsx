@@ -34,6 +34,7 @@ import {
   Task,
   ThumbStick,
 } from './hud';
+import { useNarrator } from './narrator';
 import { type Score, WIND } from './score';
 import type { StoryScene, StoryStatus } from './story-scene';
 
@@ -85,6 +86,12 @@ export default function StoryDesert({
   const calls = useRef({ onStep, onAnswer, onEnd });
   calls.current = { onStep, onAnswer, onEnd };
   const first = useRef(step);
+  const narrator = useNarrator();
+  /** You have seen enough of a film: it ends, and so does what is said over it. */
+  const skip = useCallback(() => {
+    if (sceneRef.current?.tale.film) narrator?.hush();
+    sceneRef.current?.skip();
+  }, [narrator]);
 
   useEffect(() => {
     setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
@@ -94,6 +101,7 @@ export default function StoryDesert({
     const keys = new Set<string>();
     // Its effects only: the desert has its own score.
     const sound = new SpaceSound(undefined, undefined, undefined, false);
+    const quieter = narrator?.whileSpeaking((on) => sound.duck(on));
     const wake = () => {
       sound.start();
       score.start();
@@ -106,7 +114,7 @@ export default function StoryDesert({
       const k = e.key.toLowerCase();
       if (!e.repeat && k === 'e') sceneRef.current?.punch();
       if (!e.repeat && k === 'r') sceneRef.current?.roll();
-      if (!e.repeat && k === 'enter') sceneRef.current?.skip();
+      if (!e.repeat && k === 'enter') skip();
       keys.add(k);
       steer();
     };
@@ -182,11 +190,12 @@ export default function StoryDesert({
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', still);
       for (const w of wakes) window.removeEventListener(w, wake);
+      quieter?.();
       sound.dispose();
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [score]);
+  }, [score, narrator, skip]);
 
   const aim = useAim(
     (yaw, pitch) => sceneRef.current?.turn(yaw, pitch),
@@ -289,7 +298,7 @@ export default function StoryDesert({
       {film && !talks && (
         <button
           type="button"
-          {...tap(() => sceneRef.current?.skip())}
+          {...tap(skip)}
           style={{
             ...pill,
             position: 'absolute',

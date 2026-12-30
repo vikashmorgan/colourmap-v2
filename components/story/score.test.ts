@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BAR, nextBar, PARTS, Score } from './score';
+import { BAR, nextBar, PARTS, Score, UNDER_VOICE } from './score';
 
 /** A sound graph that only remembers what it was told. */
 class Param {
@@ -128,6 +128,19 @@ describe('the score', () => {
     expect(gain.calls.at(-1)).toEqual(['line', 1, 21]);
     s.danger(false);
     expect(gain.calls.at(-1)).toEqual(['line', 0, 26]);
+  });
+
+  it('makes room for the narrator, and comes back slowly', () => {
+    const s = make();
+    s.duck(true);
+    s.start();
+    const { gain } = ctx.gains[0];
+    const full = gain.value;
+    s.duck(true);
+    expect(gain.calls.at(-1)?.[1]).toBeCloseTo(full * UNDER_VOICE);
+    s.duck(false);
+    expect(gain.calls.at(-1)?.[1]).toBe(full);
+    expect(gain.calls.at(-1)?.[3]).toBeGreaterThan(Number(gain.calls[0][3]) * 2);
   });
 
   it('roars on the way down and strikes once', () => {
