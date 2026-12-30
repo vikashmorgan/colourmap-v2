@@ -1,16 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import {
   armOut,
+  CHARGE,
+  type Charge,
+  chargeOf,
   FLINCH,
+  FREEZE,
   flinch,
+  flowOf,
   GUNS,
+  HUSH,
   KEEPS,
+  newCharge,
   newFists,
   PUNCHES,
+  pressFire,
   punching,
   SPARKS,
+  stepCharge,
   stepFists,
   throwPunch,
+  WEIGHT,
 } from './combat';
 
 const DT = 1 / 60;
@@ -82,5 +92,74 @@ describe('your guns', () => {
   it('keeps sparks few', () => {
     expect(SPARKS.hit).toBeLessThan(8);
     expect(SPARKS.broke).toBeLessThan(16);
+  });
+});
+
+describe('holding Fire', () => {
+  const hold = (c: Charge, time: number) => {
+    for (let t = 0; t < time; t += DT) {
+      stepCharge(c, true, DT);
+      // The gun gives what is owed at once.
+      if (c.owes === 'tap') c.owes = null;
+    }
+  };
+
+  it('owes a quick shot at once, however short the tap', () => {
+    const c = newCharge();
+    pressFire(c);
+    stepCharge(c, false, DT);
+    expect(c.owes).toBe('tap');
+    expect(chargeOf(c)).toBe(0);
+  });
+
+  it('owes the big ray once it is full and you let go, and nothing before that', () => {
+    const c = newCharge();
+    hold(c, CHARGE.full / 2);
+    expect(chargeOf(c)).toBeGreaterThan(0);
+    expect(chargeOf(c)).toBeLessThan(1);
+    stepCharge(c, false, DT);
+    expect(c.owes).toBeNull();
+    hold(c, CHARGE.full + 0.1);
+    expect(chargeOf(c)).toBe(1);
+    expect(c.owes).toBeNull();
+    stepCharge(c, false, DT);
+    expect(c.owes).toBe('big');
+    expect(chargeOf(c)).toBe(0);
+  });
+
+  it('gathers nothing while the first shot is still to come', () => {
+    const c = newCharge();
+    for (let i = 0; i < 100; i++) stepCharge(c, true, DT);
+    expect(c.held).toBe(0);
+    expect(c.owes).toBe('tap');
+  });
+});
+
+describe('Fire that is never let go', () => {
+  it('sends the big ray by itself with somebody under the cross, and gathers again', () => {
+    const c = newCharge();
+    const step = (time: number, on: boolean) => {
+      for (let t = 0; t < time; t += DT) {
+        stepCharge(c, true, DT, on);
+        if (c.owes === 'tap') c.owes = null;
+      }
+    };
+    step(3, false);
+    expect(chargeOf(c)).toBe(1);
+    expect(c.owes).toBeNull();
+    step(CHARGE.waits + 0.1, true);
+    expect(c.owes).toBe('big');
+    expect(chargeOf(c)).toBe(0);
+    c.owes = null;
+    step(CHARGE.full + 0.1, false);
+    expect(chargeOf(c)).toBe(1);
+  });
+});
+
+describe('the weight of a hit', () => {
+  it('all but stops the world, then lets it go slowly, then as before', () => {
+    expect(flowOf(WEIGHT)).toBe(FREEZE.pace);
+    expect(flowOf(HUSH.time)).toBe(HUSH.pace);
+    expect(flowOf(0)).toBe(1);
   });
 });

@@ -26,7 +26,7 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { type CoverEvent, crouch, freeze, partAt } from '@/lib/art/cover-fight';
+import { type CoverEvent, crouch, eyeOf, freeze, LONG_SECOND, partAt } from '@/lib/art/cover-fight';
 import { alongAt, floorAt, GROUND, hideAt, wayAt } from '@/lib/art/cover-ground';
 import { CoverScene, type CoverStatus } from './scene';
 
@@ -97,6 +97,20 @@ describe('the way up, drawn', () => {
     expect(now()?.second?.picks).toHaveLength(1);
     scene.go();
     expect(now()?.second?.mode).toBe('play');
+    // One line of view, from behind him to where the shot lands: never beside it, never a cut.
+    const eye = eyeOf(scene.fight);
+    const him = partAt(r, 'heart').at;
+    const long = Math.hypot(him[0] - eye[0], him[2] - eye[2]);
+    let was = scene.camera.position.clone();
+    run(LONG_SECOND.first + LONG_SECOND.fly, () => {
+      const c = scene.camera.position;
+      const off = (c.x - eye[0]) * (him[2] - eye[2]) - (c.z - eye[2]) * (him[0] - eye[0]);
+      expect(Math.abs(off) / long).toBeLessThan(1.1);
+      expect(c.distanceTo(was)).toBeLessThan(long / 4);
+      was = c.clone();
+      return false;
+    });
+    expect(Math.hypot(was.x - him[0], was.z - him[2])).toBeLessThan(5);
     run(6, () => scene.fight.second === null);
     expect(now()?.second).toBeNull();
     expect(events.some((e) => e.type === 'shot')).toBe(true);

@@ -3,6 +3,7 @@ import { GUNS, PUNCHES } from './combat';
 import {
   againFrom,
   alive,
+  behindShot,
   bodyAt,
   broken,
   CHEST,
@@ -18,11 +19,14 @@ import {
   freeze,
   gone,
   harm,
+  headless,
+  injured,
   inReach,
   LONG_SECOND,
   lastsOf,
   letGo,
   lookAt,
+  maySlide,
   missOf,
   newCoverFight,
   PARTS,
@@ -30,6 +34,7 @@ import {
   pick,
   punch,
   type Robot,
+  STAYS,
   shotsReady,
   spotOf,
   stepCover,
@@ -62,6 +67,11 @@ const seeded = (n = 7) => {
     s = (s * 16807) % 2147483647;
     return s / 2147483647;
   };
+};
+/** Quick taps on Fire, one after the other. */
+const tapping = () => {
+  let n = 0;
+  return (): CoverPad => ({ x: 0, y: 0, fire: n++ % 6 < 3 });
 };
 /** Runs it, and gives back everything that happened. */
 function run(
@@ -161,11 +171,102 @@ describe('hiding and shooting', () => {
   it('fills his gun by himself after seven shots', () => {
     const d = hidden();
     for (const r of d.robots) r.act = 'wait';
-    const seen = run(d, 4, { x: 0, y: 0, fire: true }, (o) => o.you.fill > 0);
+    const seen = run(d, 6, tapping(), (o) => o.you.fill > 0);
     expect(seen.filter((e) => e.type === 'shot')).toHaveLength(GUNS.pistol.holds);
     expect(seen.some((e) => e.type === 'fill')).toBe(true);
     run(d, GUNS.pistol.fill + 0.1);
     expect(d.you.shots).toBe(GUNS.pistol.holds);
+  });
+
+  it('gathers a big ray while Fire is held, and sends it through all in its line', () => {
+    const d = newCoverFight(0, seeded());
+    const [a, b] = d.robots;
+    d.robots = [a, b];
+    const s = alongAt(d.you.pos);
+    d.you.pos = onPath(s);
+    d.you.aim = { yaw: wayAt(s), pitch: 0 };
+    const [x, z] = [Math.sin(d.you.aim.yaw), Math.cos(d.you.aim.yaw)];
+    // One behind the other, straight under the cross.
+    const line = () => {
+      const [ex, , ez] = eyeOf(d);
+      [a, b].forEach((r, i) => {
+        Object.assign(r, { act: 'wait', t: 0, spot: null, up: 0, life: 500, hold: 99 });
+        r.pos = [ex + x * (6 + i), ez + z * (6 + i)];
+      });
+    };
+    const shots = d.you.shots;
+    d.robots = [];
+    const held = run(d, 1, { x: 0, y: 0, fire: true });
+    expect(held.filter((e) => e.type === 'shot')).toHaveLength(1);
+    d.robots = [a, b];
+    line();
+    d.you.aim.pitch = Math.atan2(partAt(b, 'heart').at[1] - eyeOf(d)[1], 7);
+    const [la, lb] = [a.life, b.life];
+    const seen = run(d, 0.3);
+    expect(seen.filter((e) => e.type === 'shot' && e.big)).toHaveLength(1);
+    expect(la - a.life).toBeGreaterThan(GUNS.pistol.damage * 2);
+    expect(lb - b.life).toBeGreaterThan(GUNS.pistol.damage * 2);
+    // It takes nothing out of the drum.
+    expect(d.you.shots).toBe(shots - 1);
+  });
+
+  it('comes out and shoots for the shortest tap', () => {
+    const d = hidden();
+    run(d, DT, { x: 0, y: 0, fire: true });
+    const seen = run(d, 0.6);
+    expect(seen.filter((e) => e.type === 'shot')).toHaveLength(1);
+  });
+
+  it('slides when you press Crouch on the run, still shooting, and runs on', () => {
+    const d = newCoverFight(0, seeded());
+    d.robots = [];
+    const free = () => {
+      d.you.aim.yaw = wayAt(alongAt(d.you.pos) + 2);
+      return AHEAD;
+    };
+    expect(maySlide(d)).toBe(false);
+    run(d, 6, free, maySlide);
+    expect(maySlide(d)).toBe(true);
+    crouch(d);
+    const from = alongAt(d.you.pos);
+    const seen = run(d, 0.4, () => ({ ...free(), fire: true }));
+    expect(d.you.legs.roll).toBeTruthy();
+    expect(seen.some((e) => e.type === 'shot')).toBe(true);
+    run(d, 0.6, free);
+    expect(alongAt(d.you.pos) - from).toBeGreaterThan(5);
+    expect(d.you.low).toBe(false);
+  });
+
+  it('shoots at once when he was only topping up his gun', () => {
+    const d = hidden();
+    for (const r of d.robots) r.act = 'wait';
+    d.you.shots = 4;
+    d.you.fill = GUNS.pistol.fill;
+    const seen = run(d, 0.5, { x: 0, y: 0, fire: true });
+    expect(seen.filter((e) => e.type === 'shot')).toHaveLength(1);
+    expect(d.you.shots).toBe(3);
+  });
+
+  it('sees a shot of the long second from one line: over your shoulder, after it, to him', () => {
+    const [eye, him]: [number, number, number][] = [
+      [0, 2, 0],
+      [3, 1, 20],
+    ];
+    const far = Math.hypot(3, 1, 20);
+    let last = 0;
+    expect(behindShot(eye, him, -1)).toEqual(eye);
+    for (let u = 0; u <= 1.5; u += 0.1) {
+      const p = behindShot(eye, him, u);
+      const gone = Math.hypot(p[0], p[1] - 2, p[2]);
+      // Never off the line, never back, never past the bullet.
+      expect(p[0] / 3).toBeCloseTo(p[2] / 20, 5);
+      expect(gone).toBeGreaterThanOrEqual(last);
+      expect(gone).toBeLessThanOrEqual(far * Math.max(0, Math.min(1, u)) + 1e-6);
+      last = gone;
+    }
+    expect(last).toBeCloseTo(far - STAYS, 5);
+    // Close by it stays where it is.
+    expect(behindShot(eye, [0, 2, 2], 1)).toEqual(eye);
   });
 
   it('hits what you aim at', () => {
@@ -378,14 +479,63 @@ describe('the Robot Mafia', () => {
     }
   });
 
-  it('takes the head off a gunner with one shot: he aims wild, and nobody can hit it again', () => {
+  /** One in the open, his head just shot off, as the `n`th of the fight. */
+  const beheaded = (n: number, how: Partial<Robot> = {}) => {
     const d = hidden();
-    const r = shown(d);
+    const r = Object.assign(shown(d), { spot: null, pos: onPath(30, 0), up: 0, ...how });
+    d.heads = n;
     harm(d, r, 'head', GUNS.pistol.damage, [0, 0, 0]);
-    expect(alive(r)).toBe(true);
+    return { d, r };
+  };
+
+  it('beats a gunner with one shot in the head, and the body wanders about before it falls', () => {
+    const { d, r } = beheaded(0);
     expect(gone(r, 'head')).toBe(true);
     expect(chanceOf(d, r, 'head')).toBe(0);
-    expect(chanceOf(d, r, 'heart')).toBeGreaterThan(0);
+    expect(alive(r)).toBe(false);
+    expect(d.events.some((e) => e.type === 'fell')).toBe(true);
+    const was = r.pos;
+    expect(run(d, 1.5).some((e) => e.type === 'crash')).toBe(false);
+    expect(headless(r)).toBe(true);
+    expect(bodyAt(r)[1] - floorAt(r.pos)).toBeGreaterThan(0.7);
+    expect(Math.hypot(r.pos[0] - was[0], r.pos[1] - was[1])).toBeGreaterThan(0.4);
+    expect(run(d, 3).filter((e) => e.type === 'crash')).toHaveLength(1);
+    const [x, y, z] = bodyAt(r);
+    expect(y - floorAt([x, z])).toBeLessThan(0.4);
+  });
+
+  it('never lets two heads in a row go alike, and all of them fall in the end', () => {
+    const seen = [0, 1, 2, 3, 4].map((n) => {
+      const { d, r } = beheaded(n);
+      const how = r.fall?.lost?.how;
+      expect(run(d, 5).filter((e) => e.type === 'crash')).toHaveLength(1);
+      return how;
+    });
+    expect(new Set(seen).size).toBe(5);
+  });
+
+  it('ends a headless one with another shot, and nobody wanders on one leg', () => {
+    const { d, r } = beheaded(0);
+    run(d, 0.5);
+    harm(d, r, 'heart', GUNS.pistol.damage, [0, 0, 0]);
+    expect(headless(r)).toBe(false);
+    expect(run(d, 1).some((e) => e.type === 'crash')).toBe(true);
+    const lame = beheaded(0, { hits: { head: 0, heart: 0, arm: 0, legs: 9 } });
+    expect(lame.r.fall?.lost?.how).toBe('feels');
+  });
+
+  it('hurts an arm or a leg first, and takes it off with the next', () => {
+    const d = hidden();
+    for (const part of ['arm', 'legs'] as const) {
+      const r = Object.assign(shown(d), { life: 900 });
+      harm(d, r, part, 1, [0, 0, 0]);
+      expect(injured(r, part)).toBe(true);
+      expect(broken(r, part)).toBe(false);
+      expect(r.sting).toBe(part);
+      harm(d, r, part, 1, [0, 0, 0]);
+      expect(injured(r, part)).toBe(false);
+      expect(broken(r, part)).toBe(true);
+    }
   });
 
   it('needs more for the Boss, and leaves the Boxer his head', () => {

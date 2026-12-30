@@ -114,6 +114,7 @@ export class Gunman {
   /** The gun goes off. */
   shoot() {
     this.since.kick = 0;
+    this.since.reload = TIMES.reload;
     this.fired++;
     this.spent++;
   }

@@ -79,6 +79,8 @@ const status = (o: Partial<CoverStatus> = {}): CoverStatus => ({
   hidden: true,
   behind: true,
   low: false,
+  full: false,
+  slides: false,
   cover: false,
   close: false,
   laser: false,
@@ -311,12 +313,20 @@ describe('the way up to the tower', () => {
 });
 
 describe('its few words', () => {
+  it('calls the Crouch button by what it does now', () => {
+    const now = { low: false, cover: false, slides: false };
+    expect(crouchWord(now)).toBe('Crouch');
+    expect(crouchWord({ ...now, slides: true })).toBe('Slide');
+    expect(crouchWord({ ...now, cover: true })).toBe('Hide');
+    expect(crouchWord({ ...now, low: true })).toBe('Stand');
+  });
+
   it('says what to do next', () => {
     expect(hintOf(status(), false)).toBe('');
     expect(hintOf(status({ chest: 'hums' }), true)).toMatch(/iron chest/);
     expect(hintOf(status({ chest: 'opens' }), true)).toBe('');
     expect(hintOf(status(), true)).toMatch(/freeze time/);
-    expect(hintOf(status({ charge: 0 }), true)).toMatch(/Hold Fire/);
+    expect(hintOf(status({ charge: 0 }), true)).toMatch(/^Fire to come out/);
     expect(hintOf(status({ hidden: false }), true)).toBe('');
     expect(hintOf(status({ hidden: false, behind: false }), true)).toBe('');
     expect(hintOf(status({ hidden: false, cover: true }), true)).toMatch(/^Hide/);

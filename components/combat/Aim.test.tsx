@@ -61,4 +61,11 @@ describe('aiming on foot', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Punch' }));
     expect(onPunch).toHaveBeenCalled();
   });
+
+  it('closes a circle round the cross when the big ray is ready', () => {
+    const { rerender } = render(<Cross />);
+    expect(screen.queryByTestId('full')).toBeNull();
+    rerender(<Cross full />);
+    expect(screen.getByTestId('full')).toBeTruthy();
+  });
 });

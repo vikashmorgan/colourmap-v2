@@ -134,6 +134,8 @@ export function buildGun(id: GunId, env: THREE.Texture | null = null): GunView {
 
 export const BEAMS = 3;
 export const BEAM_LIFE = 0.26;
+/** The big ray next to a plain one: how much wider, and how much longer it stays. */
+export const BIG_BEAM = { wide: 3.2, stays: 1.7 };
 export const MUZZLE_RINGS = 4;
 export const BOLT_POOL = 24;
 /** How long a laser of the machine gun is (m). */
@@ -183,7 +185,10 @@ interface Beam {
   from: THREE.Vector3;
   to: THREE.Vector3;
   age: number;
+  /** The big ray: how much wider it is, and how much longer it stays. */
+  big: number;
 }
+const lifeOf = (b: Beam) => BEAM_LIFE * (b.big > 1 ? BIG_BEAM.stays : 1);
 interface Impact {
   flash: THREE.Sprite;
   age: number;
@@ -261,7 +266,14 @@ export class RayFx {
         return r;
       });
       this.group.add(mesh, ...rings);
-      this.beams.push({ mesh, rings, from: new THREE.Vector3(), to: new THREE.Vector3(), age: 9 });
+      this.beams.push({
+        mesh,
+        rings,
+        from: new THREE.Vector3(),
+        to: new THREE.Vector3(),
+        age: 9,
+        big: 1,
+      });
     }
     // A white-hot thread, and a little warm light close round it.
     const thread = (wide: number, mat: THREE.Material) => {
@@ -330,7 +342,7 @@ export class RayFx {
   /** How many of each are in the air now. */
   get counts() {
     return {
-      beams: this.beams.filter((b) => b.age < BEAM_LIFE).length,
+      beams: this.beams.filter((b) => b.age < lifeOf(b)).length,
       impacts: this.impacts.filter((i) => i.age < IMPACT_LIFE).length,
       sparks: this.sparks.length,
       shards: this.shards.length,
@@ -339,9 +351,12 @@ export class RayFx {
 
   /** Shows what just happened; `tip` is where the light leaves the gun. */
   on(e: CrabEvent, tip: THREE.Vector3) {
-    if (e.type === 'shot') this.shot(e.gun, tip, new THREE.Vector3(...e.to));
-    else if (e.type === 'hit') this.impact(new THREE.Vector3(...e.pos), e.gun, 1);
-    else if (e.type === 'wall') {
+    if (e.type === 'shot') this.shot(e.gun, tip, new THREE.Vector3(...e.to), e.big);
+    else if (e.type === 'hit') {
+      const at = new THREE.Vector3(...e.pos);
+      this.impact(at, e.gun, e.big ? 1.5 : 1);
+      if (e.big) this.fling(at, FLIES.broke, 7);
+    } else if (e.type === 'wall') {
       const at = new THREE.Vector3(...e.pos);
       this.impact(at, e.gun, 0.6);
       if (at.y - this.floor(at.x, at.z) < 0.2) this.scar(at, e.gun === 'ray' ? 2.6 : 1);
@@ -352,16 +367,28 @@ export class RayFx {
     } else if (e.type === 'pop') this.pop(new THREE.Vector3(...e.pos), e.kind);
   }
 
-  private shot(gun: GunId, from: THREE.Vector3, to: THREE.Vector3) {
+  /** What you gather by holding Fire glows at the mouth of the gun: 0 nothing, 1 ready, and it beats. */
+  gather(tip: THREE.Vector3, k: number, t: number) {
+    if (k <= 0) return;
+    const beat = k < 1 ? 1 : 1 + 0.14 * Math.sin(t * 22);
+    this.muzzle.position.copy(tip);
+    this.muzzle.material.opacity = 0.35 + 0.6 * k;
+    this.muzzle.scale.setScalar((0.35 + 1.15 * k * k) * beat * this.mouth);
+    this.muzzleLight.position.copy(tip);
+    this.muzzleLight.intensity = 16 * k * beat;
+  }
+
+  private shot(gun: GunId, from: THREE.Vector3, to: THREE.Vector3, big = false) {
     this.muzzle.position.copy(from);
     this.muzzle.material.opacity = 1;
-    this.muzzle.scale.setScalar((gun === 'ray' ? 2.2 : 1.2) * this.mouth);
+    this.muzzle.scale.setScalar((big ? 3.6 : gun === 'ray' ? 2.2 : 1.2) * this.mouth);
     this.muzzleLight.position.copy(from);
-    this.muzzleLight.intensity = gun === 'ray' ? 26 : 12;
+    this.muzzleLight.intensity = big ? 48 : gun === 'ray' ? 26 : 12;
     if (gun !== 'ray') return;
     const b = this.beams[this.nextBeam++ % BEAMS];
     b.to.copy(to);
     b.age = 0;
+    b.big = big ? BIG_BEAM.wide : 1;
     this.leave(b, from);
   }
 
@@ -442,12 +469,12 @@ export class RayFx {
   update(dt: number, bolts: GunBolt[], eye: THREE.Vector3) {
     for (const b of this.beams) {
       b.age += dt;
-      const u = Math.min(1, b.age / BEAM_LIFE);
+      const u = Math.min(1, b.age / lifeOf(b));
       const on = u < 1;
       b.mesh.visible = on;
       if (on) {
         b.mesh.material.uniforms.uFade.value = (1 - u) ** 1.3;
-        faceRibbon(b.mesh, b.from, b.to, 0.3 * (1 - u * 0.5), eye);
+        faceRibbon(b.mesh, b.from, b.to, 0.3 * b.big * (1 - u * 0.5), eye);
       }
       // Big by the gun, closing onto the beam further out, each a beat after the last.
       b.rings.forEach((r, i) => {
