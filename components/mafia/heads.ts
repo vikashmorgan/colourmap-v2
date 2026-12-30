@@ -138,9 +138,9 @@ function head(
 
 /* ── Sunglasses ───────────────────────────────────────────── */
 
-export type Shape = 'round' | 'square';
+export type Shape = 'round' | 'square' | 'aviator';
 
-function glasses(m: Smith, f: Face, shape: Shape, w: number, rim: Coat) {
+export function glasses(m: Smith, f: Face, shape: Shape, w: number, rim: Coat) {
   const z = leaves(f.skull, V(0, f.eyes + 0.004, 0), V(0, 0, 1), 0.4).z + 0.012;
   m.at(V(0, f.eyes, z), [0, 0, 0], () => {
     if (shape === 'round') {
@@ -155,26 +155,31 @@ function glasses(m: Smith, f: Face, shape: Shape, w: number, rim: Coat) {
         sides: 8,
       });
     } else {
-      // Wider above than below, with round corners.
+      // Wider above than below, with round corners; a pilot's hang down and outward like drops.
+      const drop = shape === 'aviator';
       m.both((s) =>
         m.at(V(s * (w + 0.0095), 0, -0.006), [0.02, s * 0.2, 0], () => {
           const edge = Array.from({ length: 32 }, (_, i): [number, number] => {
             const t = (i / 32) * PI * 2;
             const [c, u] = [Math.cos(t), Math.sin(t)];
-            const k = (Math.abs(c) ** 4.5 + Math.abs(u) ** 4.5) ** (-1 / 4.5);
-            const y = u * k * w * 0.72;
-            return [c * k * w * (1 + y * 3.2), y];
+            const p = drop ? 2.6 : 4.5;
+            const k = (Math.abs(c) ** p + Math.abs(u) ** p) ** (-1 / p);
+            const y = u * k * w * (drop ? (u < 0 ? 0.98 : 0.62) : 0.72);
+            return drop
+              ? [c * k * w * (1 + y * 5) - s * y * 0.28, y]
+              : [c * k * w * (1 + y * 3.2), y];
           });
           m.cut(edge, 0.006, M.glass);
           m.tube(
             edge.map(([x, y]) => V(x, y, 0)),
-            0.0062,
+            drop ? 0.0036 : 0.0062,
             rim,
             { seg: 96, sides: 8, closed: true },
           );
         }),
       );
       m.bar(V(-0.013, 0.012, 0), V(0.013, 0.012, 0), 0.005, 0.005, rim, 10);
+      if (drop) m.bar(V(-0.026, 0.024, 0), V(0.026, 0.024, 0), 0.0034, 0.0034, rim, 10);
     }
   });
 }
@@ -182,7 +187,7 @@ function glasses(m: Smith, f: Face, shape: Shape, w: number, rim: Coat) {
 /* ── The hat ──────────────────────────────────────────────── */
 
 /** A plain black fedora pulled down to his glasses. `tip` is how far it leans, and it is never much. */
-function fedora(m: Smith, f: Face, tip: number) {
+export function fedora(m: Smith, f: Face, tip: number) {
   const [rx, rz] = [f.head[0] + 0.012, f.head[1] + 0.012];
   const tall = 0.152;
   const h = m.fine > 0.6 ? 0.0062 : 0.015;

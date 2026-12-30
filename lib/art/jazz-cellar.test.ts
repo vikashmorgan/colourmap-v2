@@ -5,6 +5,7 @@ import {
   BAR,
   backFrom,
   COMES_IN,
+  CREW,
   closedAt,
   LAMP,
   REACH,
@@ -71,6 +72,17 @@ describe('walking in it', () => {
     expect(near(0, STAGE.z + STAGE.r)).toBeLessThan(2);
     expect(near(BAR.x - 1.3, 4)).toBeLessThan(1);
     expect(been.some((p) => atStair(p))).toBe(true);
+  });
+
+  it('has the Miami crew on free ground, and you go round them', () => {
+    for (const c of CREW) {
+      const others = solids().filter(([x, z]) => x !== c.x * SIZE || z !== c.z * SIZE);
+      expect(others).toHaveLength(solids().length - 1);
+      for (const [x, z, r] of others)
+        expect(Math.hypot(c.x * SIZE - x, c.z * SIZE - z), c.who).toBeGreaterThan(r + 0.3);
+      expect(closedAt(c.x * SIZE, c.z * SIZE), c.who).toBe(false);
+      expect(map().free(c.x * SIZE, c.z * SIZE)).toBe(false);
+    }
   });
 
   it('never walks through a table', () => {

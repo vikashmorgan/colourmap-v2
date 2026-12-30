@@ -154,7 +154,7 @@ export function cellarGuests(): Guest[] {
 }
 
 /** Who is there when the machine can carry fewer: some at every side of the room, and the barman. */
-const FEWER = { most: [0, 1, 3, 5, 7, 8, 9, 11, 13, 14, 16, 17], few: [4, 6, 9, 14, 17] };
+const FEWER = { most: [0, 1, 3, 5, 7, 8, 9, 11, 13, 14, 16, 17], few: [4, 6, 9, 17] };
 
 export const cellarFolk = (
   env: ConstructorParameters<typeof Company>[1],
