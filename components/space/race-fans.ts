@@ -38,10 +38,15 @@ type Moment = {
   film: boolean;
   /** The film is about to end: the way before the riders belongs to the little ones. */
   clear: boolean;
+  /** After the race: nobody runs about with flags where the winners are. */
+  party?: boolean;
   t: number;
   dt: number;
   camera: THREE.Camera;
 };
+
+/** Where the shadow of somebody who is not there goes. */
+const BELOW: [number, number, number] = [0, -1e4, 0];
 
 export interface FansView {
   group: THREE.Group;
@@ -210,7 +215,7 @@ export function fansView(track: RaceTrack, phone = false): FansView {
     get loud() {
       return loud;
     },
-    update({ rally, film, clear, t, dt, camera }) {
+    update({ rally, film, clear, party, t, dt, camera }) {
       camera.getWorldPosition(eye);
       const far = eye.distanceTo(line);
       group.visible = far < SEEN;
@@ -265,8 +270,10 @@ export function fansView(track: RaceTrack, phone = false): FansView {
       });
       people.update(camera);
       kids.update({ rally, film, clear, back, dt, eye });
+      if (party) kids.group.visible = false;
       smoke.update(burn);
-      dark.put([...all.map((a) => a.person.at), ...kids.at]);
+      const off = party ? kids.at.map(() => BELOW) : kids.at;
+      dark.put([...all.map((a) => a.person.at), ...off]);
     },
   };
 }
