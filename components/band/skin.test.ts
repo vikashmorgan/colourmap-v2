@@ -5,7 +5,7 @@ import { B } from './skin';
 
 describe("the band's cloth", () => {
   it('gives each new cloth a paint of its own, beyond those of the mafia', () => {
-    const own = [B.ivory, B.flannel, B.flowers].map((c) => c.paint);
+    const own = [B.ivory, B.velvet, B.flowers].map((c) => c.paint);
     expect(new Set(own).size).toBe(3);
     const old = Math.max(...Object.values(M).map((c) => c.paint));
     for (const paint of own) expect(paint).toBeGreaterThan(old);

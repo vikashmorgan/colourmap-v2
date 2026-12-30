@@ -1,6 +1,6 @@
 # Drive: the three musicians
 
-Three robots who play: a saxophonist, an old Delta blues man and an electric guitarist. The saxophonist is the lost genius the story looks for.
+Three who play: two robots, a saxophonist and an old Delta blues man, and a blue alien with an electric guitar. The saxophonist is the lost genius the story looks for.
 
 ## Asked
 
@@ -14,16 +14,21 @@ After the first pictures, the same day:
 
 - "improve the hands, the arms, the gesture of the saxophone player, so there's a much more gesture. Better gesture. And also the guitar guy, guitar a bit lower, a bit more loose, and more gesture as well."
 
+2026-12-30, with a picture of blue alien head 47:
+
+- "Make Jimi Hendrix guy be a guy like this. Even a bit more afro. Like a little bit longer hair still. And more groovy retro. His jacket had too much details. I don't like the checkerboard jacket. … it had to look more like velvet. Like velvet, cowboy, veste en daim. … with the strings at the bottom … Purple red or something."
+
 ## Who they are
 
 - **Solace** (the name is a proposal). Blue paint, chipped. Sleepy round glass eyes in brass rings, with lids that shut when he plays. A black pork pie hat with a cream band. No mouth: a brass socket that the horn plugs into. His chest is open iron, and in it hang red leather bellows, so he is the robot that breathes. A ruined white dinner jacket with black lapels, a dark red bow tie undone, two-tone shoes, a black silk band round his middle. His old tenor horn has lost its lacquer and glows inside when it is loud. Three other heads exist to choose from: `beret`, `valve`, `hammer`.
 - **The Delta man.** A tan tin head whose lid opens over a line of light when he sings. A road hat bleached by the sun, a linen shirt with braces, sleeves rolled over iron arms. He sits. A steel guitar with a round resonator, the neck of a bottle on his little finger.
-- **The electric man.** A bronze head with a black glass face; six lines of light in it shake like strings. An afro of copper wire springs (robots have no hair), an orange cloth round it, a purple check flannel jacket, a flower shirt open over a chain, rust flared trousers, a white guitar of its own shape.
-- All faces are plainly machines: no nose, no lips, no teeth. Nobody is a copy of a real musician.
+- **The electric man.** A blue alien, not a robot: a round friendly violet blue face without a nose, big black eyes with a turquoise ring, a smile. A long afro of soft arms from blue to purple, a ball at the end of each and a small light in some. He blinks, and in a solo he shuts his eyes now and then. Four fingers and a thumb, a light on every knuckle. A plain purple red suede jacket with a soft velvet shine and long fringes (hem, arms, chest and back), a mustard flower shirt with a big pointed collar open over a chain, camel flared trousers, a white guitar of its own shape.
+- The two robots' faces are plainly machines: no nose, no lips, no teeth. Nobody is a copy of a real musician.
 
 ## How they are built
 
 - `components/band/`: `players.ts` (clothes, bellows, how they play), `heads.ts`, `horn.ts`, `guitars.ts`, `hands.ts`, `skin.ts` (their cloth).
+- The alien: `alien-head.ts` (face, neck, chest, lids), `alien-hair.ts` (the afro is one shape that swings in the shader and swings back when his head stops), `alien-hand.ts` (one skin over all its joints, from the fingertips up into the sleeve; laid out like the robots' `Hand`, so the same playing moves both). On a phone about 125,000 triangles, all of him.
 - They stand on the bones of the Robot Mafia (`components/tower/robots.ts`). Their hands hang on the instrument and the arms follow, so a finger never leaves its key.
 - `musician(who, env, fine, head?)`: `fine` 1 for a portrait, 0.4 for a phone. Facing +z, feet at y 0, about 4.4 high.
 - `man.play({ t, breath, level, keys, fret, strum, lids })` sets one moment. The bellows sink as he blows and fill when he rests; six keys go down one by one. The guitarists' hands move along the neck and over the strings; when an arm is too short, the instrument comes to it.
