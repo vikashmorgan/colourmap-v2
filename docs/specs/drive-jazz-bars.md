@@ -14,7 +14,7 @@ Vikash, 2026-12-29:
 ## The cellar
 
 - It was the room the city was pumped dry from. A brick vault, a black and cream tiled floor, a great iron wheel that still turns, one turn to two bars of the music. "The Sump", its name in red neon, is a proposal.
-- The band plays in the mouth of the great copper pipe: Solace with his saxophone, the Delta man on the steel guitar, the electric man (`drive-band.md`). The pipe carries them under every street.
+- The band plays in the mouth of the great copper pipe: Solace with his saxophone, the Delta man on the steel guitar, the blue alien on the electric guitar (`drive-band.md`). The pipe carries them under every street.
 - A bar with lit bottles along the right wall, six small tables with lamps, benches, a lamp made of horns, sepia photographs on the end wall. The lost saxophonist is in one of them.
 - Robots at the tables and at the bar. Their heads go with the beat and turn to the band. A barman.
 - Four of the Miami crew on their feet, two at the end of the bar and two by the pump (`drive-miami-crew.md`). On a phone two.

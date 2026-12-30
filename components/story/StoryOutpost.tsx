@@ -14,6 +14,7 @@ import { COATS } from '@/lib/art/talk';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
 import { Bars, Goal, pill, round, Said, Stage, ThumbStick } from './hud';
+import { useNarrator } from './narrator';
 import type { OutpostScene, OutpostStatus } from './outpost-scene';
 import type { Score } from './score';
 
@@ -37,6 +38,7 @@ export default function StoryOutpost({
   const end = useRef(onEnd);
   end.current = onEnd;
   const heard = useRef(told);
+  const narrator = useNarrator();
 
   useEffect(() => {
     setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
@@ -74,7 +76,9 @@ export default function StoryOutpost({
         scene.onStory = setStatus;
         scene.onStage = (stage) => {
           if (stage === 'light') score.play('wide');
-          if (stage === 'over') end.current();
+          if (stage !== 'over') return;
+          narrator?.hush();
+          end.current();
         };
         if (!score.playing) score.play('walk');
       })
@@ -97,7 +101,7 @@ export default function StoryOutpost({
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [score]);
+  }, [score, narrator]);
 
   const mouth = useCallback(() => sceneRef.current?.mouth() ?? null, []);
   const goOn = useCallback(() => sceneRef.current?.goOn(), []);

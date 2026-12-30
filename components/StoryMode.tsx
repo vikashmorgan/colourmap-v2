@@ -33,6 +33,7 @@ import CoverFight from './CoverFight';
 import JackFloat from './JackFloat';
 import JackLake from './JackLake';
 import { AMBER, CREAM, ink, pill, Stage } from './story/hud';
+import { loadNarrator, Narrator, NarratorHere, saveNarrator, useNarrator } from './story/narrator';
 import StoryDesert from './story/StoryDesert';
 import StoryFight from './story/StoryFight';
 import StoryLamp from './story/StoryLamp';
@@ -105,17 +106,37 @@ const page: CSSProperties = {
 /** How long the account may take to say where you are, before the story goes on without it (ms). */
 export const PATIENCE = 2500;
 
-export default function StoryMode({
-  error = false,
-  play = false,
-  only,
-}: {
+/** The story, and he who tells it. */
+export default function StoryMode(props: StoryProps) {
+  const [narrator] = useState(() => new Narrator());
+  useEffect(() => {
+    // Whichever tap comes first: the main menu may have begun the story without one here.
+    const wake = () => narrator.start();
+    const wakes = ['pointerdown', 'keydown'] as const;
+    for (const w of wakes) window.addEventListener(w, wake);
+    return () => {
+      for (const w of wakes) window.removeEventListener(w, wake);
+      narrator.dispose();
+    };
+  }, [narrator]);
+  return (
+    <NarratorHere.Provider value={narrator}>
+      <Told {...props} />
+    </NarratorHere.Provider>
+  );
+}
+
+interface StoryProps {
   error?: boolean;
   /** Go straight on from the save, or begin, without the first screen. */
   play?: boolean;
   /** Show the story from this step on, and keep nothing of it. */
   only?: Step;
-}) {
+}
+
+function Told({ error = false, play = false, only }: StoryProps) {
+  const narrator = useNarrator();
+  const [spoken, setSpoken] = useState(true);
   const [phase, setPhase] = useState<Phase>(play || only ? 'wait' : 'title');
   const [save, setSave] = useState<StorySave | null>(null);
   const [account, setAccount] = useState(false);
@@ -129,6 +150,8 @@ export default function StoryMode({
   const looking = useRef(only !== undefined);
   const score = useRef<Score | null>(null);
   score.current ??= new Score();
+  useEffect(() => narrator?.whileSpeaking((on) => score.current?.duck(on)), [narrator]);
+  useEffect(() => setSpoken(loadNarrator()), []);
 
   const straight = useRef<(saved: StorySave | null) => void>(() => {});
   useEffect(() => {
@@ -172,6 +195,7 @@ export default function StoryMode({
   };
   /** Back to the first screen; what was reached is saved already. */
   const leave = () => {
+    narrator?.hush();
     hush();
     setLight(false);
     setSure(false);
@@ -187,6 +211,7 @@ export default function StoryMode({
     looking.current = false;
     // A tap: the only moment a browser lets sound begin.
     score.current?.start();
+    narrator?.start();
     at.current = null;
     keep({ step: 'fight', run: Date.now() });
     setPhase('fight');
@@ -195,6 +220,7 @@ export default function StoryMode({
     at.current = saved;
     setFrom(saved.step);
     const next = phaseOf(saved.step);
+    narrator?.start();
     if (next === 'fight' || next === 'desert' || next === 'outpost' || next === 'lamp') {
       hush();
       score.current?.start();
@@ -429,6 +455,18 @@ export default function StoryMode({
               Free roam
             </WaitLink>
           )}
+          <button
+            type="button"
+            aria-pressed={spoken}
+            {...tap(() => {
+              if (spoken) narrator?.dispose();
+              saveNarrator(!spoken);
+              setSpoken(!spoken);
+            })}
+            style={{ ...wide, fontSize: 16 }}
+          >
+            {spoken ? 'Narrator on' : 'Narrator off'}
+          </button>
           {account ? (
             <p style={{ margin: 0, fontSize: 14, textAlign: 'center' }}>
               Signed in. Your story is kept in your account.
@@ -458,6 +496,11 @@ export default function StoryMode({
 
 /** A page of words between two places, and the way on. */
 function Words({ text, go, onGo }: { text: string[]; go: string; onGo: () => void }) {
+  const narrator = useNarrator();
+  useEffect(() => {
+    narrator?.read(text);
+    return () => narrator?.hush();
+  }, [narrator, text]);
   return (
     <Stage>
       <div aria-hidden style={behind} />

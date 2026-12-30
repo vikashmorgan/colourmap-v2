@@ -5,6 +5,7 @@
 import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState } from 'react';
 import { NO_SELECT, walkOf } from '@/components/Mothership';
 import { STICK_REACH } from '@/components/SpaceFlight';
+import { useSpoken } from './narrator';
 
 export const ink = 'rgba(245,236,220,';
 export const serif = 'var(--font-serif), Georgia, serif';
@@ -94,6 +95,7 @@ export function Bar({ label, value }: { label: string; value: number }) {
 
 /** What is said: low in a film, higher up while your thumbs are at work. */
 export function Said({ text, who, film }: { text: string; who?: string; film: boolean }) {
+  useSpoken(text, who);
   return (
     <p
       data-testid="line"

@@ -1,10 +1,10 @@
 /**
- * The three musicians' heads (docs/specs/drive-band.md), out of the shared parts: old blue paint under a
- * flat hat, a rusty tin that opens to sing, and black glass under a great ball of copper wire.
+ * The heads of the two robots in the band (docs/specs/drive-band.md), out of the shared parts: old blue
+ * paint under a flat hat, and a rusty tin that opens to sing. The third man's is in `alien-head.ts`.
  */
 
 import * as THREE from 'three';
-import { sheet, V } from '@/components/dali/solids';
+import { V } from '@/components/dali/solids';
 import { mesh } from '@/components/pirates/paint';
 import { type AnyHead, robotHead } from '@/components/robots/head';
 import {
@@ -20,7 +20,7 @@ import {
 } from '@/components/robots/kit';
 import { SKULLS, type SkullKind } from '@/components/robots/skulls';
 
-export type HeadKind = 'solace' | 'beret' | 'valve' | 'hammer' | 'delta' | 'afro';
+export type HeadKind = 'solace' | 'beret' | 'valve' | 'hammer' | 'delta';
 
 export interface BandHead {
   group: THREE.Group;
@@ -44,7 +44,6 @@ const tone = (t: Partial<Tone>): Tone => ({
 });
 const BLUE = tone({});
 const BARN = tone({ plate: '#9a7f56', second: '#4a2c1c' });
-const BRONZE = tone({ plate: '#7a5633', second: '#33241a', painted: false });
 
 /** A brass socket where a mouth would be: the horn screws into it. */
 function socket(p: Shop, g: THREE.Group, skull: SkullKind): THREE.Vector3 {
@@ -284,125 +283,6 @@ function roadHat(p: Shop, g: THREE.Group, colour: string, band: string) {
   );
 }
 
-/**
- * Copper wire wound into some hundreds of springs, and six lines of light on his black glass that shake
- * as his strings do. A spark on a few of the springs while he plays.
- */
-function afro(p: Shop, g: THREE.Group) {
-  const o = new THREE.Group();
-  o.position.set(0, 0.085, -0.042);
-  g.add(o);
-  const core = mesh(new THREE.SphereGeometry(0.128, 32, 24), p.pad('#4a1f0c'), o);
-  core.scale.set(0.98, 0.94, 0.7);
-  core.position.z = -0.02;
-  const steps = p.fine ? 64 : 26;
-  const wire = new THREE.TubeGeometry(
-    new THREE.CatmullRomCurve3(
-      Array.from({ length: steps + 1 }, (_, i) => {
-        const u = i / steps;
-        const a = u * 4.4 * Math.PI * 2;
-        const r = 0.0098 * (0.5 + 0.6 * Math.sin(Math.PI * Math.min(1, u * 1.1)));
-        return V(Math.cos(a) * r, Math.sin(a) * r, u * 0.066);
-      }),
-    ),
-    steps,
-    0.0019,
-    p.fine ? 5 : 3,
-  );
-  const ways: THREE.Vector3[] = [];
-  const N = p.fine ? 1500 : 620;
-  for (let i = 0; i < N; i++) {
-    const y = 1 - (2 * (i + 0.5)) / N;
-    const a = i * 2.399963;
-    const r = Math.sqrt(1 - y * y);
-    const w = V(Math.cos(a) * r, y, Math.sin(a) * r);
-    // His face stays free up to the cloth round his brow, and his neck.
-    if (w.z > 0.1 && w.y < 0.1 && Math.abs(w.x) < 0.68) continue;
-    if (w.y < -0.7) continue;
-    ways.push(w);
-  }
-  const all = new THREE.InstancedMesh(wire, p.worn('#96502a', false, 0.26), ways.length);
-  const m = new THREE.Matrix4();
-  const tint = new THREE.Color();
-  const tips: THREE.Vector3[] = [];
-  ways.forEach((w, i) => {
-    const wild = (k: number) => Math.sin(i * 12.9898 * k + k * 78.2) * 0.5;
-    const way = w
-      .clone()
-      .add(V(wild(1), wild(2.3), wild(3.1)).multiplyScalar(0.55))
-      .normalize();
-    if (w.z > 0.25) way.y = Math.abs(way.y) + 0.25;
-    const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), way.normalize());
-    q.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), i));
-    const k = 1 + 0.45 * wild(5.7);
-    const from = w.clone().multiply(V(0.126, 0.119, 0.108));
-    m.compose(from, q, V(1.15, 1.15, k));
-    all.setMatrixAt(i, m);
-    all.setColorAt(i, tint.setScalar(0.7 + 0.7 * (wild(4.4) + 0.5)));
-    if (i % 23 === 3) tips.push(from.clone().addScaledVector(way, 0.067 * k));
-  });
-  o.add(all);
-  const spark = new THREE.MeshBasicMaterial({ color: '#ffb35a', toneMapped: false });
-  const sparks = tips.map((at) => {
-    const b = mesh(new THREE.SphereGeometry(0.0034, 8, 6), spark, o);
-    b.position.copy(at);
-    return b;
-  });
-  // A wide cloth tied round his brow, right over the glass.
-  const { whole } = SKULLS.bell;
-  const cloth = p.pad('#a8431a').clone();
-  cloth.side = THREE.DoubleSide;
-  const rows = Array.from({ length: 7 }, (_, j) =>
-    Array.from({ length: 49 }, (_, i) => {
-      const a = (i / 48 - 0.5) * Math.PI * 1.5;
-      const y = 0.07 + j * 0.0052 + 0.006 * Math.sin(a * 1.5);
-      const way = V(Math.sin(a), 0, Math.cos(a));
-      let r = 0.05;
-      while (whole(way.x * r, y, way.z * r - 0.012) < 0 && r < 0.2) r += 0.0015;
-      return V(way.x * r, y, way.z * r - 0.012).addScaledVector(
-        way,
-        0.0045 + 0.0035 * Math.sin((j / 6) * Math.PI) + 0.0012 * Math.sin(a * 23 + j * 1.7),
-      );
-    }),
-  );
-  mesh(sheet(rows), cloth, g);
-  // Six lines on the glass.
-  const time = { value: 0 };
-  const loud = { value: 0 };
-  const { eye: y0 } = SKULLS.bell;
-  const lines = new THREE.ShaderMaterial({
-    uniforms: { t: time, k: loud },
-    vertexShader:
-      'varying vec2 q; void main() { q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec2 q; uniform float t; uniform float k;
-      void main() { float s = 0.; float w = sin(q.x * 3.14159);
-        for (int i = 0; i < 6; i++) { float f = float(i);
-          float y = .17 + f * .132 + w * k * .055 * sin(q.x * (9. + f * 2.) + t * (31. + f * 7.)) * (.4 + .6 * sin(t * (3. + f) + f * 2.));
-          s += exp(-pow((q.y - y) / .011, 2.)) + .16 * exp(-pow((q.y - y) / .045, 2.)); }
-        gl_FragColor = vec4(vec3(1., .42, .1) * s * (.25 + k) * smoothstep(0., .12, w), 1.); }`,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  const pane = Array.from({ length: 9 }, (_, j) =>
-    Array.from({ length: 17 }, (_, i) => {
-      const [x, y] = [(i / 8 - 1) * 0.046, y0 + (j / 4 - 1) * 0.036];
-      return V(x, y, ahead(whole, x, y) - 0.0018);
-    }),
-  );
-  mesh(sheet(pane), lines, g);
-  return (k: number, t: number) => {
-    time.value = t;
-    loud.value = k;
-    sparks.forEach((b, i) => {
-      b.scale.setScalar(
-        Math.max(0.001, k * Math.max(0, Math.sin(t * (7 + (i % 5) * 2.3) + i * 1.7)) ** 3 * 1.6),
-      );
-    });
-  };
-}
-
 const RECIPES: Record<HeadKind, AnyHead & { skull: SkullKind }> = {
   solace: {
     skull: 'bell',
@@ -446,22 +326,19 @@ const RECIPES: Record<HeadKind, AnyHead & { skull: SkullKind }> = {
     covered: true,
     tone: BARN,
   },
-  afro: { skull: 'bell', face: 'glass', neck: 'bellows', covered: true, tone: BRONZE },
 };
 
 export function bandHead(kind: HeadKind, env: THREE.Texture | null, fine = true): BandHead {
   const r = RECIPES[kind];
   const p = shop(env, fine);
   const { group: g } = robotHead(r, env, fine, p);
-  const plays = kind !== 'delta' && kind !== 'afro';
+  const plays = kind !== 'delta';
   const mouth = plays ? socket(p, g, r.skull) : V(0, SKULLS[r.skull].mouth, 0.1);
   const t = r.tone as Tone;
-  const eyes = kind === 'afro' ? [] : lids(p, g, r.skull, t.plate);
-  let shine: BandHead['shine'] = () => {};
+  const eyes = lids(p, g, r.skull, t.plate);
   if (kind === 'solace' || kind === 'hammer') porkpie(p, g, '#241c19', '#c9b994');
   if (kind === 'beret') beret(p, g, '#191517');
   if (kind === 'delta') roadHat(p, g, '#a5814f', '#3a1d10');
-  if (kind === 'afro') shine = afro(p, g);
   g.traverse((o) => {
     if (o instanceof THREE.Mesh && !(o.material as THREE.Material).transparent)
       o.castShadow = o.receiveShadow = true;
@@ -472,7 +349,7 @@ export function bandHead(kind: HeadKind, env: THREE.Texture | null, fine = true)
     lids: (shut) => {
       for (const o of eyes) o.rotation.x = -1.75 * (1 - shut);
     },
-    shine,
+    shine: () => {},
   };
   head.lids(0.45);
   head.shine(0, 0);

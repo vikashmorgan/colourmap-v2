@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { bandHead, type HeadKind } from './heads';
 
-const KINDS: HeadKind[] = ['solace', 'beret', 'valve', 'hammer', 'delta', 'afro'];
+const KINDS: HeadKind[] = ['solace', 'beret', 'valve', 'hammer', 'delta'];
 
 describe('the heads of the band', () => {
   it.each(KINDS)('%s is whole, about one head high, and takes every moment', (kind) => {
