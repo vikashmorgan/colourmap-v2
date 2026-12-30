@@ -41,3 +41,20 @@ describe('the fire it spits', () => {
     f.dispose();
   });
 });
+
+describe('a flame out of a mouth', () => {
+  it('goes the way it is blown, and dies away', () => {
+    const f = new FireBreath(80);
+    const at = new THREE.Vector3(0, 2, 0);
+    for (let i = 0; i < 12; i++) {
+      f.blow(at, new THREE.Vector3(0, 1, 0), 1, 1 / 30);
+      f.update(1 / 30, [], 700);
+    }
+    expect(f.light.intensity).toBeGreaterThan(0);
+    const { y } = f.light.position;
+    expect(y).toBeGreaterThan(1.9);
+    for (let i = 0; i < 120; i++) f.update(1 / 30, [], 700);
+    expect(f.light.intensity).toBeLessThan(0.1);
+    f.dispose();
+  });
+});

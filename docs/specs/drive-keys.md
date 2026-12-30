@@ -6,7 +6,7 @@ the text, and you can also program your own buttons on the menu to change some b
 
 ## The rule
 
-- **Left hand**: W A S D moves in every game, and Space, Shift, E, Q, F, R, C, X and G around it do
+- **Left hand**: W A S D moves in every game where you move, and Space, Shift, E, Q, F, R, C, X and G around it do
   the rest. The arrows always move too. The keys that were there before (J, K, L, Enter) still work.
 - **E** acts: it talks, opens and steps in where a game has something to act on.
 - **A key is a place, not a letter.** On a French keyboard the same four places read Z Q S D, and
@@ -28,6 +28,7 @@ the text, and you can also program your own buttons on the menu to change some b
 | Story: the fight | fire | boost | R roll |
 | Story: the desert | fire | | R roll, G weapon, Enter skips a film |
 | Story: the outpost | goes on in a talk or a film | run | R roll, Enter goes on too |
+| Story: the bikers | push at the drum, while held; punch in the pit | | S or down ducks, E wrecks him (when its button is up), Enter goes on. No moving keys: you stand where you stand |
 | Way up to the radio tower | fire | | Q freeze (F fires, V freezes too); 1 to 4 pick a part |
 | Delta Clash | dodge | block | F slash, R heavy, Q and E roll, C hop back |
 | Space Race | boost | double boost | F handbrake, Q and E push, X weapon, C camera, R mirror |

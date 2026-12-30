@@ -2,8 +2,8 @@
 
 /**
  * Story mode (docs/specs/drive-story.md): the first screen, the fight above Mars, the desert, the first
- * mission up the mountain, Jack's lake, and the old biker's station. One scene at a time; the step you
- * reach is kept as you go.
+ * mission up the mountain, Jack's lake, the old biker's station, and the bikers he belongs
+ * to. One scene at a time; the step you reach is kept as you go.
  */
 
 import Link from 'next/link';
@@ -15,7 +15,10 @@ import {
   type Answer,
   CLIMB,
   DISH_LINES,
+  isRebelStep,
   LAMP,
+  ONE_OF_US,
+  type RebelStep,
   RIDDEN_OUT,
   ROAD,
   SOUTH,
@@ -33,6 +36,8 @@ import StoryDesert from './story/StoryDesert';
 import StoryFight from './story/StoryFight';
 import StoryLamp from './story/StoryLamp';
 import StoryOutpost from './story/StoryOutpost';
+import StoryRace from './story/StoryRace';
+import StoryRebels, { type RebelPlace } from './story/StoryRebels';
 import { Score } from './story/score';
 
 type Phase =
@@ -47,6 +52,8 @@ type Phase =
   | 'lake'
   | 'water'
   | 'lamp'
+  | 'ridden'
+  | 'rebels'
   | 'end';
 /** Where a step is played. */
 const phaseOf = (step: Step): Phase => {
@@ -56,8 +63,15 @@ const phaseOf = (step: Step): Phase => {
   if (step === 'lake') return 'south';
   if (step === 'guest') return 'water';
   if (isLampStep(step)) return 'lamp';
-  if (step === 'rebels') return 'end';
+  if (isRebelStep(step)) return 'rebels';
+  if (step === 'downed') return 'end';
   return stretchOf(step) > 0 ? 'tower' : 'desert';
+};
+/** Where the bikers are at a step: in their bar, their shop, or round their pit. */
+const placeOf = (step: RebelStep, first = false): RebelPlace => {
+  if (step === 'shop') return { at: 'shop' };
+  if (step === 'pit') return { at: 'pit', won: first };
+  return { at: 'bar', step: step === 'drinks' ? 'drinks' : 'rebels' };
 };
 /** One picture of the wide view, behind the first and the last screen. */
 export const PICTURE = '/story/wide-view.webp';
@@ -194,7 +208,7 @@ export default function StoryMode({
     if (at.current) keep({ ...at.current, step });
   };
   /** What you said or did, for what comes later. */
-  const note = (what: Pick<StorySave, 'who' | 'fate'>) => {
+  const note = (what: Pick<StorySave, 'who' | 'fate' | 'tune' | 'first'>) => {
     if (!at.current) return;
     at.current = { ...at.current, ...what };
     setSave(at.current);
@@ -302,12 +316,47 @@ export default function StoryMode({
         onFate={(fate) => note({ fate })}
         onEnd={() => {
           reached('rebels');
+          setFrom('rebels');
           hush();
+          setPhase('ridden');
+        }}
+        onLeave={leave}
+      />
+    );
+
+  if (phase === 'ridden')
+    return <Words text={[RIDDEN_OUT]} go="To the Rebel town" onGo={() => setPhase('rebels')} />;
+  if (phase === 'rebels') {
+    const on = (step: Step) => {
+      reached(step);
+      setFrom(step);
+    };
+    if (from === 'lap')
+      return (
+        <StoryRace
+          tune={at.current?.tune ?? 'steady'}
+          onEnd={(place) => {
+            note({ first: place === 1 });
+            on('pit');
+          }}
+          onLeave={leave}
+        />
+      );
+    return (
+      <StoryRebels
+        key={placeOf(from as RebelStep).at}
+        place={placeOf(from as RebelStep, at.current?.first)}
+        onStep={reached}
+        onTune={(tune) => note({ tune })}
+        onEnd={() => {
+          if (from !== 'pit') return on(from === 'shop' ? 'lap' : 'shop');
+          on('downed');
           setPhase('end');
         }}
         onLeave={leave}
       />
     );
+  }
 
   if (phase === 'road')
     return (
@@ -344,7 +393,7 @@ export default function StoryMode({
             {end ? 'To be continued' : 'Story'}
           </h1>
           <p style={{ margin: '0 0 16px', fontSize: 20, lineHeight: 1.5 }}>
-            {end ? RIDDEN_OUT : 'He comes down on Mars with a man’s memories and no name.'}
+            {end ? ONE_OF_US : 'He comes down on Mars with a man’s memories and no name.'}
           </p>
           {error && (
             <p role="alert" style={{ margin: 0, fontSize: 16 }}>

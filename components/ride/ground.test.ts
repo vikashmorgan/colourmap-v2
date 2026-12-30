@@ -116,3 +116,19 @@ describe('the sand in the rocks’ clefts', () => {
     geo.dispose();
   });
 });
+
+describe('a lake dug into it', () => {
+  it('is deep in the middle, flat and moist round it, and the dunes are as they were farther off', () => {
+    const dug = new Ground();
+    const [x, z, r] = [75, 2925, 48];
+    const was = dug.floor(x + 400, z);
+    const water = dug.sink(x, z, r);
+    expect(dug.floor(x, z)).toBeLessThan(water - 1);
+    const shore = Array.from({ length: 12 }, (_, i) =>
+      dug.floor(x + Math.sin(i) * (r + 6), z + Math.cos(i) * (r + 6)),
+    );
+    for (const y of shore) expect(y).toBeGreaterThan(water - 0.2);
+    expect(dug.floor(x + 400, z)).toBe(was);
+    dug.dispose();
+  }, 30000);
+});

@@ -150,7 +150,13 @@ Rules: `lib/art/red-lamp.ts` (place, steps), `toll-talk.ts` (the talk), `lamp-fi
    nine nights and blinked his lamp. Under a sheet in the yard is the first bike he ever had, and it is yours. You
    ride out together.
 
-Then `rebels`, the end of what is made so far. Next: the bike gang, and whether they join Jack or go against him.
+Then a page of words, and the bikers.
+
+## The bikers of the Rebel town
+
+`drive-story-rebels.md`: you bring the bird back to the bar (`rebels`), arm wrestling, the shots (`drinks`), the bike
+shop (`shop`), the first race (`lap`) and the first fight with fists (`pit`). Then `downed`, the end of what is made so
+far. Next: whether the gang joins Jack or goes against him.
 
 - He is not named yet: "The old biker".
 - No other lights than the ride's own, always the same number, and every shader is made before the first picture.
@@ -212,7 +218,8 @@ them at the foot of the screen (`docs/specs/drive-keys.md`).
 
 - The step you have reached is kept on the device after every step (`drive.story`). On the mountain every
   stretch you win is a step of its own, and so are the lake, Jack's morning and the seven parts of the Red Lamp
-  Station. A story that had
+  Station and the five of the bikers. With it are kept the postman's fate, how the mechanic built your bike (`tune`)
+  and whether you were first home (`first`). A story that had
   already won the tower goes on to the lake. **Leave**, there from
   the first fight on, goes back to the first screen and loses nothing but the stretch you are in.
   Coming back, the first screen says **Continue**, with the step's name, and offers to start over;

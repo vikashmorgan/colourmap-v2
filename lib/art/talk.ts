@@ -134,6 +134,12 @@ export const COATS = {
   jack: '#3d5238',
   keeper: '#6e3a26',
   detective: '#5b4632',
+  leader: '#7a4530',
+  bird: '#8a4f2c',
+  anvil: '#62624a',
+  bulldog: '#6e3d34',
+  hammer: '#4a6a66',
+  mechanic: '#3f5a70',
 } as const;
 /** Your own: the yellow of the main robot and his bike. */
 export const YOURS = '#d2933a';

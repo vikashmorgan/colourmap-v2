@@ -16,9 +16,11 @@ import {
 const games = Object.keys(GAME_KEYS) as GameId[];
 
 describe('the usual keys', () => {
-  it.each(games)('%s: WASD moves, Space is used, no key does two things', (game) => {
-    const { actions } = keySet(game);
-    expect(actions.slice(0, 4).map((a) => a.key)).toEqual(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
+  it.each(games)('%s: WASD moves where you move, Space is used, no key does two things', (game) => {
+    const { actions, move } = keySet(game);
+    // The bikers' fight has nothing to walk with.
+    if (move)
+      expect(actions.slice(0, 4).map((a) => a.key)).toEqual(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
     const all = actions.flatMap((a) => [a.key, ...(a.also ?? [])]);
     expect(new Set(all).size).toBe(all.length);
     expect(all.every(bindable)).toBe(true);
@@ -83,6 +85,8 @@ describe('names', () => {
       'Space, A, S, D or arrows ride · W bell · E hop · Shift rockets',
     );
     expect(hintLine('velo', {}, null, ['hop'])).toBe('WASD or arrows ride · E hop');
+    // Where nothing moves, no moving keys.
+    expect(hintLine('rebels', {})).toBe('Space punch · S duck · E wreck him');
   });
 
   it('gives each key the value a keyboard event has', () => {
