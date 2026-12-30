@@ -210,6 +210,8 @@ export interface Legs {
   coat: Coat;
   shoe: number;
   spats: boolean;
+  /** Bell bottoms: narrow to under the knee, then wide over the shoe, without a turn-up. */
+  bell?: boolean;
 }
 
 /**
@@ -293,6 +295,10 @@ export function trousers(m: Smith, F: Frame, L: Legs, h: number) {
   sides.forEach((s, i) => {
     const bone = LEGS + i * 3;
     m.on(bone + 1, () => {
+      if (L.bell) {
+        bellLeg(m, F, L, h);
+        return;
+      }
       const hem = -F.shin * 0.93;
       const leg = pressed(rod([0, 0, 0], [0, -F.shin, 0], w1, w2));
       const cuff: Solid = (x, y, z) =>
@@ -312,6 +318,31 @@ export function trousers(m: Smith, F: Frame, L: Legs, h: number) {
     });
     m.on(LEGS + 6 + i, () => shoe(m, s, L.shoe, L.spats, h));
   });
+}
+
+function bellLeg(m: Smith, F: Frame, L: Legs, h: number) {
+  const [, w1, w2] = L.wide;
+  const hem = -F.shin - 0.012;
+  const leg: Solid = (x, y, z) => {
+    const u = Math.min(1, Math.max(0, y / hem));
+    const a = Math.atan2(x, z);
+    const r = w1 + (w2 - w1) * u ** 1.9 + 0.007 * u * u * Math.sin(a * 6 + 0.4);
+    return Math.hypot(x, z * (1 - 0.12 * u), Math.max(0, y)) - r;
+  };
+  const crease: Solid = (x, y, z) => leg(x, y, z) - 0.01 * Math.exp(-((x / 0.02) ** 2));
+  const r = Math.max(w1, w2) + 0.045;
+  wool(
+    m,
+    // Cut a little higher ahead, where it breaks over the shoe.
+    (x, y, z) => carve(crease(x, y, z), hem + 0.14 * Math.max(0, z) - y, 0.014),
+    [
+      [-r, hem - 0.02, -r],
+      [r, w1 + 0.02, r],
+    ],
+    h * 1.2,
+    L.coat,
+    round(w1),
+  );
 }
 
 /** A long leather shoe; the boss's are in two colours. */
@@ -786,12 +817,18 @@ const BOSS_LEGS: Legs = {
   spats: true,
 };
 /** The Boss's own suit on another as broad, without the overcoat and in plain shoes. */
-export function broadSuit(m: Smith, F: Frame, h: number, holds: [Hold, Hold]) {
+export function broadSuit(
+  m: Smith,
+  F: Frame,
+  h: number,
+  holds: [Hold, Hold],
+  legs: Partial<Legs> = {},
+) {
   bossSuit(m, h, false);
   holds.forEach((hold, i) => {
     bossArm(m, i, F, h, hold);
   });
-  trousers(m, F, { ...BOSS_LEGS, spats: false }, h);
+  trousers(m, F, { ...BOSS_LEGS, spats: false, ...legs }, h);
 }
 
 /** The Boss; at table he leaves his gun with his men. */
@@ -911,8 +948,79 @@ export function gunmanChest(m: Smith, h: number) {
   });
 }
 
+/** The robot's own forearm, from the elbow to the wrist. */
+export function bareForearm(m: Smith, s: number, fore: number, h: number) {
+  // The elbow: a black drum with a brass cap on each side.
+  m.at(V(), [0, 0, PI / 2], () => {
+    m.turned(
+      [
+        [0, -0.046],
+        [0.036, -0.044],
+        [0.045, -0.034],
+        [0.045, 0.034],
+        [0.036, 0.044],
+        [0, 0.046],
+      ],
+      M.iron,
+      32,
+    );
+    for (const y of [-0.045, 0.045])
+      m.turned(
+        [
+          [0, y - 0.004],
+          [0.022, y - 0.003],
+          [0.022, y + 0.003],
+          [0, y + 0.004],
+        ],
+        M.brass,
+        24,
+      );
+  });
+  const shell = body([
+    [rod([0, -0.07, 0], [0, -fore * 0.82, 0], 0.05, 0.034), 0],
+    [egg([0, -fore * 0.36, -0.006], [0.056, 0.095, 0.058]), 0.04],
+  ]);
+  // Open along the inside, where the rods run.
+  const cut: Solid = (x, y, z) =>
+    carve(
+      shell(x, y, z),
+      -box([-s * 0.06, -fore * 0.5, 0], [0.034, fore * 0.24, 0.0135], 0.012)(x, y, z),
+      0.007,
+    );
+  plain(
+    m,
+    cut,
+    [
+      [-0.09, -fore - 0.02, -0.09],
+      [0.09, 0.0, 0.09],
+    ],
+    h * 0.7,
+    M.iron,
+  );
+  for (const z of [-0.0065, 0.0065])
+    m.bar(
+      V(-s * 0.03, -fore * 0.24, z),
+      V(-s * 0.028, -fore * 0.78, z),
+      0.0052,
+      0.0052,
+      M.steel,
+      10,
+    );
+  m.bar(V(0, 0, 0), V(0, -fore, 0), 0.025, 0.024, M.blued, 18);
+  m.at(V(0, -fore * 0.88, 0), [PI / 2, 0, 0], () => m.ring(0.036, 0.0065, M.brass));
+  m.at(V(0, -fore * 0.93, 0), [PI / 2, 0, 0], () => m.ring(0.031, 0.006, M.blued));
+}
+
 /** White sleeves rolled above the elbow, and under them the robot. */
-export function gunmanArm(m: Smith, i: number, F: Frame, h: number, hold: Hold = 'gun') {
+/** `sleeve`: only the shirt's, for an arm that somebody else makes. */
+export function gunmanArm(
+  m: Smith,
+  i: number,
+  F: Frame,
+  h: number,
+  hold: Hold = 'gun',
+  sleeve = false,
+) {
   const s = sides[i];
   const { upper, fore } = F.arms[i];
   const bone = LIMBS + i * 3;
@@ -946,67 +1054,8 @@ export function gunmanArm(m: Smith, i: number, F: Frame, h: number, hold: Hold =
       m.at(V(0, roll + y, 0), [PI / 2 + 0.05, 0, 0], () => m.ring(r, t, M.shirt));
     m.bar(V(0, roll + 0.03, 0), V(0, -upper, 0), 0.044, 0.036, M.iron, 24);
   });
-  m.on(bone + 1, () => {
-    // The elbow: a black drum with a brass cap on each side.
-    m.at(V(), [0, 0, PI / 2], () => {
-      m.turned(
-        [
-          [0, -0.046],
-          [0.036, -0.044],
-          [0.045, -0.034],
-          [0.045, 0.034],
-          [0.036, 0.044],
-          [0, 0.046],
-        ],
-        M.iron,
-        32,
-      );
-      for (const y of [-0.045, 0.045])
-        m.turned(
-          [
-            [0, y - 0.004],
-            [0.022, y - 0.003],
-            [0.022, y + 0.003],
-            [0, y + 0.004],
-          ],
-          M.brass,
-          24,
-        );
-    });
-    const shell = body([
-      [rod([0, -0.07, 0], [0, -fore * 0.82, 0], 0.05, 0.034), 0],
-      [egg([0, -fore * 0.36, -0.006], [0.056, 0.095, 0.058]), 0.04],
-    ]);
-    // Open along the inside, where the rods run.
-    const cut: Solid = (x, y, z) =>
-      carve(
-        shell(x, y, z),
-        -box([-s * 0.06, -fore * 0.5, 0], [0.034, fore * 0.24, 0.0135], 0.012)(x, y, z),
-        0.007,
-      );
-    plain(
-      m,
-      cut,
-      [
-        [-0.09, -fore - 0.02, -0.09],
-        [0.09, 0.0, 0.09],
-      ],
-      h * 0.7,
-      M.iron,
-    );
-    for (const z of [-0.0065, 0.0065])
-      m.bar(
-        V(-s * 0.03, -fore * 0.24, z),
-        V(-s * 0.028, -fore * 0.78, z),
-        0.0052,
-        0.0052,
-        M.steel,
-        10,
-      );
-    m.bar(V(0, 0, 0), V(0, -fore, 0), 0.025, 0.024, M.blued, 18);
-    m.at(V(0, -fore * 0.88, 0), [PI / 2, 0, 0], () => m.ring(0.036, 0.0065, M.brass));
-    m.at(V(0, -fore * 0.93, 0), [PI / 2, 0, 0], () => m.ring(0.031, 0.006, M.blued));
-  });
+  if (sleeve) return;
+  m.on(bone + 1, () => bareForearm(m, s, fore, h));
   m.on(bone + 2, () => hand(m, s, GUNMAN_HAND, hold));
 }
 

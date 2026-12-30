@@ -142,6 +142,20 @@ export class Smith {
     build(-1);
   }
 
+  /** Something made elsewhere that already has its `color` and `aLook`: it goes with this bone. */
+  ready(g: THREE.BufferGeometry) {
+    g.applyMatrix4(this.here);
+    const n = g.attributes.position.count;
+    const [si, sw] = [new Uint16Array(n * 4), new Float32Array(n * 4)];
+    for (let i = 0; i < n; i++) {
+      si[i * 4] = this.bone;
+      sw[i * 4] = 1;
+    }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    this.lots.push(g);
+  }
+
   /** `tint` is a colour of its own for every point, for skins that are not one colour. */
   add(
     geo: THREE.BufferGeometry,

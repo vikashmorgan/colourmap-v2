@@ -27,7 +27,8 @@ Vikash, 2026-12-27:
 - Beachwear and evening wear side by side: crop tops, wide high trousers, open shirts, swim shorts, one-pieces with a wrap, a retro two-piece under an open shirt. Nothing skimpy, no suggestive pose, no camera that goes over a body.
 - Everybody does something: four dance in a ring, two and two talk, some drink the golden juice, one leans at the rail, others come by boat. They turn their heads to you when you pass.
 
-- Two bodyguards stand behind Jack, a crocodile and a black robot, both in black suits with a coiled wire at the ear (`drive-bodyguards.md`). On a phone only the crocodile, and the woman who dances alone behind the house is left out to keep it light.
+- Two bodyguards stand behind Jack, a crocodile and a black robot, both in black suits with a coiled wire at the ear (`drive-bodyguards.md`). On a phone only the crocodile, and four of the twelve guests are left out to keep it light.
+- The Miami crew parties with them: eight in pastel suits, printed shirts, bell bottoms and bandanas (`drive-miami-crew.md`). On a phone two.
 
 ## What happens
 

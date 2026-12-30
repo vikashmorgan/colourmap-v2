@@ -4,12 +4,15 @@
  */
 
 import type * as THREE from 'three';
+import { crewTall } from '@/components/mafia/miami';
+import { CrewGuest } from '@/components/mafia/miami-moves';
 import { later } from '@/components/space/slices';
 import { TUNE } from '@/lib/art/cellar-band';
 import {
   atStair,
   backFrom,
   COMES_IN,
+  CREW,
   closedAt,
   REACH,
   ROOM,
@@ -54,6 +57,7 @@ export class CellarScene extends BarScene<CellarStatus> {
   private bar: Bar | null = null;
   private folk: Company | null = null;
   private band: CellarBand | null = null;
+  private crew: CrewGuest[] = [];
 
   constructor(canvas: HTMLCanvasElement, opts: BarSceneOpts = {}) {
     super(canvas, CELLAR, opts);
@@ -70,6 +74,16 @@ export class CellarScene extends BarScene<CellarStatus> {
       this.folk = cellarFolk(this.env, false, few);
       inside.add(this.folk.group);
     });
+    CREW.slice(0, this.phone ? 2 : CREW.length).forEach(({ who, act, x, z, yaw }, i) => {
+      later(() => {
+        const man = new CrewGuest(who, act, this.env, this.phone ? 0.3 : 0.4, i * 5.3);
+        man.group.position.set(x, 0, z);
+        man.group.rotation.y = yaw;
+        man.group.scale.setScalar(crewTall(who));
+        inside.add(man.group);
+        this.crew.push(man);
+      });
+    });
     later(() => {
       this.band = new CellarBand(this.env, this.phone ? 0.4 : 0.55);
       inside.add(this.band.group);
@@ -77,10 +91,10 @@ export class CellarScene extends BarScene<CellarStatus> {
   }
 
   protected people() {
-    return [this.folk?.group, this.band?.group];
+    return [this.folk?.group, this.band?.group, ...this.crew.map((c) => c.group)];
   }
   protected seats() {
-    return this.folk?.seats ?? [];
+    return [...(this.folk?.seats ?? []), ...this.crew.map((c) => c.group)];
   }
   /** Never: the band's gestures count on through every time the tune comes round. */
   protected loop() {
@@ -90,6 +104,7 @@ export class CellarScene extends BarScene<CellarStatus> {
     this.bar?.update(tune);
     this.folk?.update(tune, TUNE.beat);
     this.band?.update(tune);
+    for (const c of this.crew) c.update(tune);
   }
   protected near() {
     const [x, z] = this.walker.pos;
