@@ -81,7 +81,7 @@ export interface Feel {
 /** For each place of a lever toward its second end, how much each changes; toward the first the same
  * the other way. */
 const BY: Record<LeverId, Partial<Feel>> = {
-  line: { pace: -0.025, turn: 0.1, quick: 0.16 },
+  line: { pace: -0.018, turn: 0.14, quick: 0.18 },
   flame: { flame: -0.03, burns: 0.3 },
   weight: { start: -0.09, hop: -0.1, weight: 0.4, rock: -0.2 },
 };

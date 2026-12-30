@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { TEAM_IDS } from '@/lib/art/race-teams';
 import { CANYON_TRACK } from '@/lib/art/race-track';
+import { SHIP_HANDLING } from '@/lib/art/ship-feel';
 import { pitSpot } from '@/lib/art/space-race-pit';
 import { newRally, yourRacer } from '@/lib/art/space-rally';
 import { type PitLook, PitView, SEE } from './pit-view';
@@ -13,7 +14,7 @@ const SCREENS = [
 ] as const;
 
 describe('you at the station', () => {
-  const rally = newRally(CANYON_TRACK, '', true);
+  const rally = newRally(CANYON_TRACK, '', SHIP_HANDLING, true);
   const make = (team: (typeof TEAM_IDS)[number], calm = false) => {
     const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 5000);
     return { camera, pit: new PitView(camera, pitSpot(team), rally, calm) };

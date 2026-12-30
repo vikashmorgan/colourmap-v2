@@ -10,6 +10,7 @@ import { ARMY_FILE } from '@/components/canyon/army-pack';
 import { FOLK_FILE, loadFolk } from '@/components/canyon/folk-pack';
 import { glowSprite } from '@/components/drive/vehicles';
 import type { Tune } from '@/lib/art/bike-tune';
+import { bikeOf, raceHandling } from '@/lib/art/bikes';
 import { type Boarding, newBoarding, onHull, stepBoarding } from '@/lib/art/boarders';
 import {
   DEPART_TIME,
@@ -1574,12 +1575,16 @@ export class SpaceScene {
       this.rallyBike = new RallyBike(this.rallyRide, this.env, !this.phone, this.rallyAs);
       this.scene.add(this.rallyBike.group);
     }
-    this.rally = newRally(
-      this.track,
-      this.rallyRide === 'ship' ? '' : this.rallyAs,
-      // Only a bike has a team, and their stations stand in the canyon.
-      this.rallyRide !== 'ship' && this.track.id === 'canyon',
-    );
+    // Only a bike has a team, and their stations stand in the canyon.
+    this.rally =
+      this.rallyRide === 'ship'
+        ? newRally(this.track)
+        : newRally(
+            this.track,
+            this.rallyAs,
+            raceHandling(bikeOf(this.rallyRide).feel),
+            this.track.id === 'canyon',
+          );
     shipFollows(playerOf(b), yourRacer(this.rally));
     this.trails.clear();
     this.smoke.clear();

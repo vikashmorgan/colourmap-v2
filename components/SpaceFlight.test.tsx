@@ -41,6 +41,10 @@ const { made, FakeScene } = vi.hoisted(() => {
     depart = vi.fn((_out?: () => void) => {});
     endRally = vi.fn();
     endFilm = vi.fn();
+    pitMouth = vi.fn(() => null);
+    tunePit = vi.fn();
+    lookPit = vi.fn();
+    goOn = vi.fn();
     setLockOn = vi.fn((on: boolean) => {
       this.battle.lockOn = on;
     });
@@ -967,6 +971,19 @@ describe('the Mars Rally screen', () => {
     expect(screen.queryByTestId('rally-film')).toBeNull();
     fireEvent.keyDown(window, { code: 'Enter' });
     expect(made[0].endFilm).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows your team while the race holds still, and neither flame nor brake', async () => {
+    fly();
+    const tune = { line: 0, flame: 0, weight: 0 };
+    act(() => made[0].onStatus(status({ race: race({ pit: true, tune, phase: 'pit' }) })));
+    expect(await screen.findByTestId('line', {}, { timeout: 5000 })).toBeDefined();
+    expect(made[0].lookPit).toHaveBeenCalledWith('talk');
+    expect(button('Flame')).toBeNull();
+    expect(button('Brake')).toBeNull();
+    act(() => made[0].onStatus(status({ race: race({ pit: false, tune }) })));
+    expect(screen.queryByTestId('line')).toBeNull();
+    expect(button('Flame')).not.toBeNull();
   });
 
   it('listens only to the race keys', () => {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { setTo } from './bike-tune';
+import { BIKES, bikeOf, raceHandling } from './bikes';
 import { deckOff, deckTop } from './race-decks';
 import { CANYON_TRACK, RALLY_TRACK } from './race-track';
+import { SHIP_HANDLING } from './ship-feel';
 import { type BattleEvent, IDLE_PAD, MARS_GROUND, newBattle, playerOf, wrapAngle } from './space';
 import {
   canyonEdge,
@@ -255,6 +257,58 @@ describe('your ship drives like the Drive game', () => {
     expect(c.air).toBe(true);
     expect(c.heading).toBeLessThan(from);
     expect(c.roll).toBeGreaterThan(0.6);
+  });
+});
+
+describe('on a hover bike', () => {
+  const on = (handling = SHIP_HANDLING, track = RALLY_TRACK) => {
+    const r = newRally(track, '', handling);
+    while (r.phase === 'grid') stepRally(r, IDLE_PAD, DT);
+    return r;
+  };
+  const hold = (r: Rally, turn: number, secs: number) => {
+    for (let t = 0; t < secs; t += DT) stepRally(r, { ...IDLE_PAD, turn }, DT);
+    return yourRacer(r);
+  };
+  /** Seconds from leaning well over to the one side to well over to the other. */
+  const flick = (handling = SHIP_HANDLING) => {
+    const r = on(handling);
+    hold(r, 0, 1.5);
+    hold(r, 1, 0.8);
+    let t = 0;
+    while (yourRacer(r).roll > -0.6 && t < 3) {
+      stepRally(r, { ...IDLE_PAD, turn: -1 }, DT);
+      t += DT;
+    }
+    return t;
+  };
+
+  it('goes over from side to side quicker than your ship, on every bike', () => {
+    const ship = flick();
+    for (const b of BIKES) expect(flick(raceHandling(b.feel))).toBeLessThan(ship);
+    expect(flick(raceHandling(bikeOf('racer').feel))).toBeLessThan(ship * 0.75);
+    expect(flick(raceHandling(bikeOf('nomad').feel))).toBeLessThan(
+      flick(raceHandling(bikeOf('chopper').feel)),
+    );
+  });
+
+  it('comes out of a hard turn faster, and is as fast down a straight', () => {
+    const bike = raceHandling(bikeOf('racer').feel);
+    const paceIn = (h: typeof bike, turn: number) => {
+      const r = on(h);
+      hold(r, 0, 3);
+      return hold(r, turn, 1).speed;
+    };
+    expect(paceIn(bike, 1)).toBeGreaterThan(paceIn(SHIP_HANDLING, 1));
+    expect(paceIn(bike, 0)).toBeCloseTo(paceIn(SHIP_HANDLING, 0), 0);
+  });
+
+  it.each(BIKES.map((b) => b.id))('%s: a careful player still holds the rally to its end', (id) => {
+    const r = on(raceHandling(bikeOf(id).feel));
+    const seen = drive(r, 400, true);
+    expect(r.phase).toBe('done');
+    expect(said(seen, 'lost')).toHaveLength(0);
+    expect(standings(r)[0]).toBe('you');
   });
 });
 
@@ -745,7 +799,7 @@ describe('the grid of the Canyon Race', () => {
 describe('the stop after lap one', () => {
   /** On the way to the line for the `passed`th gate, in a race with a team or without. */
   function near(passed: number, stops = true) {
-    const r = newRally(CANYON_TRACK, '', stops);
+    const r = newRally(CANYON_TRACK, '', SHIP_HANDLING, stops);
     while (r.phase === 'grid') stepRally(r, IDLE_PAD, DT);
     const p = CANYON_TRACK.at(CANYON_TRACK.gates[0].s - 30);
     const c = yourRacer(r);

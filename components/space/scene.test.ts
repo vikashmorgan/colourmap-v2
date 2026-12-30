@@ -82,6 +82,7 @@ import { HALL, MOUTH, onCanyon, wallHigh } from '@/lib/art/space-canyon-land';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
 import { lengthOf, shotsFor } from '@/lib/art/space-race-opening';
+import { pitSpot } from '@/lib/art/space-race-pit';
 import { GRID_TIME, yourRacer } from '@/lib/art/space-rally';
 import { GATES } from '@/lib/art/space-rally-land';
 import type { RallyBike } from './rally-bike';
@@ -1462,6 +1463,49 @@ describe('the Mars Rally in the scene', () => {
     scene.endRally();
     const { s, off } = onCanyon(you()[0], you()[2]);
     expect(you()[1] + 320).toBeGreaterThan(wallHigh(s, off < 0 ? -1 : 1));
+  });
+
+  it('stands at your team after lap one on a bike, and goes on when you are done', () => {
+    const scene = overMars();
+    const said: string[] = [];
+    scene.onEvent = (e) => e.type === 'rally' && said.push(e.what);
+    const { camera } = scene as unknown as { camera: THREE.PerspectiveCamera };
+    // A ship has no team at the side of the way.
+    const start = (ride: 'ship' | 'nomad') => {
+      scene.endRally();
+      scene.startRally(ride, 'canyon', 'ram');
+      for (let i = 0; scene.status().landing && i < 9000; i++) scene.frame(1 / 30);
+    };
+    start('ship');
+    expect(scene.rally?.stops).toBe(false);
+    start('nomad');
+    const rally = scene.rally as NonNullable<typeof scene.rally>;
+    expect(rally.stops).toBe(true);
+    expect(scene.pitMouth()).toBeNull();
+    scene.endFilm();
+    rally.phase = 'pit';
+    run(scene, 1);
+    expect(scene.status().race).toMatchObject({ pit: true, speed: 0 });
+    // The camera is at the place of your team, not at the line where you crossed it.
+    const { at } = pitSpot('communist').bike;
+    expect(Math.hypot(camera.position.x - at[0], camera.position.z - at[2])).toBeLessThan(25);
+    expect(scene.pitMouth()).not.toBeNull();
+    scene.lookPit('levers');
+    scene.tunePit({ line: 2, flame: -1, weight: 0 });
+    run(scene, 0.5);
+    expect(scene.status().race?.tune).toEqual({ line: 2, flame: -1, weight: 0 });
+    said.length = 0;
+    scene.goOn();
+    expect(said).toEqual(['count']);
+    run(scene, GRID_TIME + 0.5);
+    expect(rally.phase).toBe('race');
+    expect(scene.pitMouth()).toBeNull();
+    // Nothing left to leave.
+    said.length = 0;
+    scene.goOn();
+    expect(said).toEqual([]);
+    scene.onEvent = () => {};
+    scene.endRally();
   });
 
   it('takes you into the canyon when you fly low through the passage in the wall', () => {

@@ -11,7 +11,7 @@ import type { BikeView } from '@/components/ride/bike-kit';
 import { buildHoverBike } from '@/components/ride/hover-bike';
 import { racerBody } from '@/components/riders/cast';
 import { hangs, type Lean, needs, stepLean, upright } from '@/lib/art/bike-lean';
-import type { BikeCoat, BikeId } from '@/lib/art/bikes';
+import { type BikeCoat, type BikeId, bikeOf } from '@/lib/art/bikes';
 import { coatFor, type RacerId } from '@/lib/art/racers';
 import { tumbled } from '@/lib/art/ride-flow';
 import { RACERS, type Racer } from '@/lib/art/space-rally';
@@ -102,7 +102,7 @@ export class RallyBike {
     this.burn += (0.15 + 0.7 * Math.min(1, pace) - this.burn) * soft;
     this.boost += (Math.max(c.flame ? 1 : 0, this.rev) - this.boost) * soft;
     // Your robot goes over with the wheel; the bike with the race's own lean, which comes after.
-    stepLean(this.lean, needs(c.speed, -turn * STEERS), -c.roll, dt);
+    stepLean(this.lean, needs(c.speed, -turn * STEERS), -c.roll, dt, bikeOf(this.id).feel.flick);
     this.lean.bike = -c.roll;
     this.group.position.set(...c.pos);
     // Leaning, its lower jet stays off the sand.
