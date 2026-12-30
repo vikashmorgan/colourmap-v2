@@ -16,6 +16,8 @@ class FakeScene {
   swapGun = vi.fn();
   standUp = vi.fn();
   roll = vi.fn();
+  punch = vi.fn();
+  turn = vi.fn();
   kickflip = vi.fn();
   boost = vi.fn();
   breathe = vi.fn();
@@ -336,6 +338,16 @@ describe('LizardRide', () => {
     fireEvent.blur(window);
     expect(s.leap).toHaveBeenCalledTimes(2);
     expect(s.pad).toEqual({ x: 0, y: 0, fire: false });
+  });
+
+  it('punches with E when there is nothing to get on or off', async () => {
+    const s = await mount();
+    s.act.mockReturnValue(true);
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(s.punch).not.toHaveBeenCalled();
+    s.act.mockReturnValue(false);
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(s.punch).toHaveBeenCalledTimes(1);
   });
 
   it('shows the keys on a computer, the thumb stick on a touch screen', async () => {
