@@ -22,8 +22,9 @@ What was found, on a computer:
 
 ## The atom
 
-- **The red halo of the main menu as an atom of neon**, in 3D: the halo sways from side to side, three paths
-  turn inside it, a light runs round each, and a red heart glows in the middle. Under it a few words say what is
+- **The halo of the main menu as an atom of neon**, in 3D: the halo sways from side to side, three paths
+  turn inside it, a light runs round each, and a heart glows in the middle. All in the warm
+  orange neon of the menu (`drive-main-menu.md`, asked 2026-12-30). Under it a few words say what is
   being got ready ("Saddling the lizard"). Dark background, the menu's.
 - **It comes up the moment you press a door**, over the whole screen, and the next place shows the same
   atom at the same turn, so the change of page is not seen. When the place is there it thins away over it
