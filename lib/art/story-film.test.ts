@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DUNE_CACTI } from './mars-cacti';
 import { FILM_TIME, type Film, WRECK } from './story';
-import { CRASH, clearOf, from, shipAt, shotOf, wreckAt } from './story-film';
+import { CRASH, clearOf, from, HITS, shipAt, shotOf, wreckAt } from './story-film';
 
 const floor = (x: number, z: number) => Math.sin(x / 90) * 6 + Math.cos(z / 70) * 5;
 const seen = { you: [0, floor(0, 0), 0] as [number, number, number], yaw: 0.4, floor };
@@ -23,8 +23,38 @@ describe('the ship coming down', () => {
 
   it('slows down as it slides', () => {
     const at = (t: number) => shipAt(t, floor).slide;
-    expect(at(CRASH.hit + 0.1)).toBeGreaterThan(at(CRASH.along + 0.5));
+    expect(at(HITS[2] + 0.2)).toBeGreaterThan(at(CRASH.along + 0.5));
     expect(at(CRASH.along + 0.5)).toBeGreaterThan(at(CRASH.along + 2));
+  });
+});
+
+describe('the crash', () => {
+  const high = (t: number) => {
+    const { pos } = shipAt(t, floor);
+    return pos[1] - floor(pos[0], pos[2]);
+  };
+  it('comes down nose first, is thrown up again, and hits a second time', () => {
+    expect(shipAt(CRASH.hit - 0.05, floor).pitch).toBeLessThan(-0.3);
+    expect(high(CRASH.hit - 0.05)).toBeLessThan(4);
+    expect(high((CRASH.hit + HITS[2]) / 2)).toBeGreaterThan(6);
+    expect(high(HITS[2] + 0.01)).toBeLessThan(2);
+  });
+
+  it('is thrown right over by the rock', () => {
+    const roll = (t: number) => shipAt(t, floor).roll;
+    expect(roll(HITS[0]) - roll(CRASH.ground - 0.05)).toBeGreaterThan(5);
+  });
+
+  it('ends with its nose dug in, on its side', () => {
+    const { pitch, roll, yaw } = wreckAt(floor);
+    expect(pitch).toBeLessThan(-0.2);
+    expect(roll).toBeGreaterThan(0.3);
+    expect(yaw).not.toBeCloseTo(WRECK.yaw, 1);
+  });
+
+  it('takes its blows in order, before it lies still', () => {
+    expect([...HITS].sort((a, b) => a - b)).toEqual(HITS);
+    expect(HITS.at(-1)).toBeLessThan(CRASH.still);
   });
 });
 

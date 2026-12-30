@@ -143,8 +143,8 @@ export interface RebelView {
    */
   ride(pose: RidePose | null): void;
   /** The whole of him bent, in a film of the story, over update(); null, or a figure without knees:
-   * nothing. */
-  pose(p: BodyPose | null): void;
+   * nothing. `k`: how much of it shows. */
+  pose(p: BodyPose | null, k?: number): void;
   /** Something to do with the hands, over whatever the legs do: call it after update(). null stops. */
   act(deed: Deed | null, t: number, late?: number): void;
   /**
@@ -697,8 +697,8 @@ function viewOf(
       looks += (THREE.MathUtils.clamp(turn, -NECK_TURN, NECK_TURN) - looks) * 0.06;
       r.head.rotation.y += looks;
     },
-    pose(p) {
-      if (p && j) layPose({ hips: r.hips, chest: r.chest, head: r.head, ...j }, p);
+    pose(p, k = 1) {
+      if (p && j) layPose({ hips: r.hips, chest: r.chest, head: r.head, ...j }, p, k);
       if (p) r.sway?.(0, 0);
     },
     act(deed, t, late = 0) {

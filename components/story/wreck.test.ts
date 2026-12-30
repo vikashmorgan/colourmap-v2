@@ -1,8 +1,8 @@
 import type * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { WRECK } from '@/lib/art/story';
-import { CRASH, shipAt, wreckAt } from '@/lib/art/story-film';
-import { FURROW, furrow, noseOf, scraps, Wreck } from './wreck';
+import { CRASH, HITS, shipAt, wreckAt } from '@/lib/art/story-film';
+import { FURROW, furrow, scraps, Wreck } from './wreck';
 
 const floor = () => 4;
 /** What of the furrow and the fire shows. */
@@ -44,11 +44,34 @@ describe('the wreck', () => {
     w.dispose();
   });
 
-  it('is in your way, with its nose out in front', () => {
+  it('says every blow once, with smoke, sand and pieces that stay lying', () => {
+    const w = new Wreck(null, floor);
+    let blows = 0;
+    for (let t = 0; t < CRASH.still + 1.5; t += 0.05)
+      if (w.update(t, 0.05, shipAt(t, floor), true)) blows++;
+    expect(blows).toBe(HITS.length);
+    expect(w.pieces.list.length).toBeGreaterThan(50);
+    expect(w.pieces.list.filter((p) => p.lies).length).toBeGreaterThan(30);
+    expect(w.clouds.alive).toBeGreaterThan(0);
+    // Lying there, it takes no more blows, and the air clears.
+    for (let t = 0; t < 6; t += 0.05)
+      expect(w.update(20 + t, 0.05, wreckAt(floor), false)).toBe(false);
+    expect(w.clouds.alive).toBe(0);
+    w.dispose();
+  });
+
+  it('shows no cut edge where the furrow is being ploughed', () => {
+    const w = new Wreck(null, floor);
+    w.update(CRASH.along + 1, 0.05, shipAt(CRASH.along + 1, floor), true);
+    const [track] = w.rest.children as THREE.Mesh[];
+    const { position } = track.geometry.attributes;
+    const row = track.geometry.drawRange.count / 84;
+    for (let j = 0; j < 15; j++) expect(position.getY(row * 15 + j)).toBeLessThan(4);
+    w.dispose();
+  });
+
+  it('is in your way where it lies', () => {
     const post = Wreck.post(floor);
     expect(Math.hypot(post.x - WRECK.at[0], post.z - WRECK.at[1])).toBeLessThan(1);
-    const p = wreckAt(floor);
-    const [x, z] = noseOf(p);
-    expect(Math.hypot(x - p.pos[0], z - p.pos[2])).toBeCloseTo(7);
   });
 });

@@ -5,25 +5,28 @@
  */
 
 import * as THREE from 'three';
+import { RISE, RockCloth, rockClothMaterial } from '@/components/desert-lizards/rock-cloth';
 import { buildLizardMan, type LizardManView } from '@/components/ride/lizard-men';
 import { RideScene } from '@/components/ride/scene';
 import type { RideWorld } from '@/components/ride/world';
 import { AIR } from '@/components/space/mars-air';
 import { fires } from '@/components/space/mars-fire';
 import { MARS_SUNLIGHT } from '@/components/space/mars-props';
+import { mouthOf } from '@/components/talk/framing';
 import { canyonPosts, TORCHES } from '@/lib/art/canyon';
 import type { ShipParts } from '@/lib/art/drive-design';
 import { holdIn, type Post } from '@/lib/art/lizard-land';
-import { ambush, type Foe, LIFE, STILL, type Vec2 } from '@/lib/art/lizard-ride';
+import { ambush, FOES, type Foe, LIFE, STILL, type Vec2 } from '@/lib/art/lizard-ride';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { FALLEN_RING } from '@/lib/art/mars-ring';
 import { dropRoll } from '@/lib/art/roll';
+import { SNAP_AT, SNAP_TIME } from '@/lib/art/space-crabs';
 import type { SpaceDesign } from '@/lib/art/space-design';
 import {
   type Answer,
   begin,
   CAMP,
-  CHIEF_NAME,
+  CHIEF_TALK,
   type Danger,
   type Desert,
   type DesertEvent,
@@ -33,37 +36,48 @@ import {
   type Film,
   GAP,
   goalOf,
+  isAnswer,
   lineAt,
   newDesert,
   PEAK,
   RADIO,
+  RUSH_LINES,
+  RUSHES,
   STEP_LINES,
   type Step,
   startOf,
   stepDesert,
-  TALK,
+  type Task,
   taskOf,
 } from '@/lib/art/story';
 import { CRASH, from, type Shot, shipAt, shotOf } from '@/lib/art/story-film';
+import { type Mouth, type TalkChoice, TalkRun } from '@/lib/art/talk';
 import { Camp, campPosts } from './camp';
 import { Canyon } from './canyon';
 import { wreckRadio } from './dead-radio';
 import { farTower } from './far-tower';
+import { FoeMarks } from './foe-marks';
 import { Marker } from './marker';
 import { Plume, THREAD } from './plume';
 import { withSkirts } from './skirts';
-import { noseOf, Wreck } from './wreck';
+import { Wreck } from './wreck';
 
 export interface StoryStatus {
   step: Step;
   film: Film | null;
   /** What is said now, and by whom; no name is you. */
   line: { text: string; who?: string } | null;
-  /** The chief waits for your answer. */
-  asks: boolean;
-  goal: { name: string; far: number /** + to your right (radians). */; side: number } | null;
+  /** What you can say to the chief now. */
+  choices: readonly TalkChoice[];
+  goal: {
+    name: string;
+    why: string;
+    far: number;
+    /** + to your right (radians). */
+    side: number;
+  } | null;
   /** What to do while there is nowhere you have to go. */
-  task: string | null;
+  task: Task | null;
   life: number;
   gun: string;
   lost: boolean;
@@ -73,10 +87,29 @@ export interface StoryStatus {
 const WALKED = { x: -960, z: 2240, wide: 570, long: 700, cell: 2.5 };
 /** At most this many lizard men come at you at once. */
 const UP = { phone: 3, computer: 4 };
-/** Seconds: the chief's two questions, his answer to yours, and that you may come. */
-const SPEAKS = { ask: 4.2, reply: 5, comes: 4.6 };
+/** The rocks that are lizard men lie round you, this near and this far (m). */
+const ROCKS = { near: 8, far: 11.5 };
+/** Seconds: how long they are only rocks, and then from one who stands up to the next. */
+const STIRS = { first: 1.9, next: 0.35 };
+/** How deep each crouches in the sand under his cloth (m), and how much bigger the chief's is. */
+const SUNK = { lizardman: 1.35, chief: 2 };
+const CHIEF_CLOTH = 1.4;
+/** The chief: how far off he rises (m), when; when you begin to fire at him, and how long you see
+ * yourself fall before he speaks (s). He knocks you back this far (m). */
+const CHIEF = { off: 14, rises: 1, fire: 3, falls: 1.3, back: 1.6 };
+/** His face, over his feet, and his head's size against a robot's. */
+const CHIEF_FACE = { up: 2.72, size: 1.4 };
+/** How high over its feet the mark of each one hangs (m). */
+const MARK = { lizardman: 2.75, scorpion: 3.4, other: 2 };
 /** You, from your feet to your head (m). */
 const TALL = 2.3;
+/** One rock: the cloth, who is under it once he stirs, and how long until he does (s). */
+interface Rock {
+  cloth: RockCloth;
+  at: Vec2;
+  foe: Foe | null;
+  wait: number;
+}
 /** How far you lie from the chief. */
 const FELLED = 3.6;
 /** Who is at home in their camp, by the angle from the fire and how far (m): some look at the fire, two
@@ -125,7 +158,15 @@ export class StoryScene extends RideScene {
   readonly camp: Camp;
   private seen: Film | null = null;
   private shotAt = -1;
-  private answer: { id: Answer; t: number } | null = null;
+  private talk: TalkRun | null = null;
+  private clothing = rockClothMaterial();
+  private cloths: RockCloth[] = [];
+  private rocks: Rock[] = [];
+  private stirs = 0;
+  private marks = new FoeMarks();
+  /** When the chief's blow landed, and when the lizard men's rush began for you. */
+  private struck: number | null = null;
+  private rushed = 0;
   /** Lizard men still to come up in this rush. */
   private due: Danger[] = [];
   /** The chief's men, who stand by; and the chief himself once he has spoken. */
@@ -143,7 +184,6 @@ export class StoryScene extends RideScene {
   private thread = new Plume(THREAD);
   private beacon: THREE.Mesh;
   private late: number;
-  private hit = false;
   private told = -1;
   private middleAt: Vec2 | null = null;
   gone = false;
@@ -173,7 +213,7 @@ export class StoryScene extends RideScene {
     this.world.land.floor = withSkirts(this.world.land.floor, this.world.group, WALKED);
     const { floor } = this.world.land;
     this.tale = newDesert(step);
-    this.wreck = new Wreck(this.env, floor, opts.ship, opts.parts);
+    this.wreck = new Wreck(this.env, floor, opts.ship, opts.parts, this.phone);
     // Out here it is only sand, stone and sky: the golden eggs belong to the ride.
     const eggs = this.world.group.getObjectByName('eggs');
     if (eggs) eggs.visible = false;
@@ -190,7 +230,7 @@ export class StoryScene extends RideScene {
     const base = this.land;
     this.land = {
       floor: base.floor,
-      hold: (p, r, y) => holdIn(this.men, holdIn(stands, base.hold(p, r, y), r, y), r, y),
+      hold: (p, r, y) => holdIn(this.stones(), holdIn(stands, base.hold(p, r, y), r, y), r, y),
     };
     const inside: Vec2 = [GAP[0] - 74, GAP[1] + 10];
     this.thread.mesh.position.set(inside[0], floor(...inside) + 4, inside[1]);
@@ -206,6 +246,7 @@ export class StoryScene extends RideScene {
       this.radio.group,
       this.canyon.group,
       this.marker.group,
+      this.marks.group,
       this.thread.mesh,
       this.beacon,
       this.paint,
@@ -215,6 +256,14 @@ export class StoryScene extends RideScene {
     const up = this.phone ? UP.phone : UP.computer;
     for (let i = 0; i < up; i++) this.shelve(buildLizardMan('lizardman', this.env, i, !this.phone));
     this.shelve(buildLizardMan('chief', this.env, 0, !this.phone));
+    const rocks = (RUSHES.ambush ?? []).reduce((n, r) => n + r.foes.length, 0);
+    for (let i = 0; i <= rocks; i++) {
+      // The last one is the chief's.
+      const size = i === rocks ? CHIEF_CLOTH : 0.92 + 0.07 * (i % 4);
+      const cloth = new RockCloth(this.clothing, i * 1.7 + 1, size, !this.phone);
+      this.cloths.push(cloth);
+      this.scene.add(cloth.mesh);
+    }
     this.late = DUSK[step] ?? 1;
     this.enter(step);
     this.ready = opts.autoplay === false ? Promise.resolve() : this.open();
@@ -240,10 +289,23 @@ export class StoryScene extends RideScene {
     this.tell(endFilm(this.tale));
   }
 
-  say(id: Answer) {
-    if (this.tale.film?.id !== 'talk' || this.answer) return;
-    this.answer = { id, t: 0 };
-    this.onAnswer(id);
+  /** Your answer to the chief. The first one is kept. */
+  say(id: string) {
+    if (this.talk?.answer(id) && isAnswer(id)) this.onAnswer(id);
+  }
+
+  /** You want his next words. */
+  goOn() {
+    this.talk?.goOn();
+  }
+
+  /** Where the chief's face is on the screen, while he talks. */
+  face(): Mouth | null {
+    const c = this.ride.crabs.find((x) => x.kind === 'chief');
+    if (!c || !this.talk) return null;
+    const at = new THREE.Vector3(c.pos[0], c.y + CHIEF_FACE.up, c.pos[1]);
+    const { clientWidth: w, clientHeight: h } = this.renderer.domElement;
+    return mouthOf(this.camera, { at, size: CHIEF_FACE.size }, w, h);
   }
 
   private enter(step: Step, { at, yaw } = startOf(step)) {
@@ -251,6 +313,7 @@ export class StoryScene extends RideScene {
     r.crabs = [];
     r.bolts = [];
     this.due = [];
+    this.clearRocks();
     this.place(at, yaw);
     this.world.ground.around(...at, true);
     this.tell(begin(this.tale, step));
@@ -284,6 +347,7 @@ export class StoryScene extends RideScene {
       if (e.type === 'film') this.filmed(e.film);
       // You turn from it, to the desert.
       if (e.type === 'over' && e.film === 'radio') this.ride.you.yaw = startOf('walk').yaw;
+      if (e.type === 'over' && e.film === 'rise') this.rushed = this.t;
       this.onTale(e);
     }
   }
@@ -295,6 +359,7 @@ export class StoryScene extends RideScene {
     if (step === 'walk' || step === 'crash' || step === 'camp') {
       this.place(startOf(step).at, startOf(step).yaw);
       r.crabs = [];
+      this.clearRocks();
     }
     if (step === 'chief') this.stand();
     else if (step === 'camp') this.camped(false);
@@ -306,8 +371,8 @@ export class StoryScene extends RideScene {
     this.pad = { ...STILL };
     r.you.speed = 0;
     r.target = null;
-    this.hit = false;
-    this.answer = null;
+    this.talk = null;
+    this.struck = null;
     // Whoever was in the middle of a blow stands and looks.
     for (const c of r.crabs) if (c.state === 'snap' || c.state === 'back') c.state = 'run';
     if (film === 'radio') {
@@ -315,15 +380,18 @@ export class StoryScene extends RideScene {
       r.you.yaw = Math.atan2(RADIO[0] - pos[0], RADIO[1] - pos[1]);
     }
     if (film === 'talk') {
+      this.talk = new TalkRun(CHIEF_TALK, CHIEF_TALK[0].id);
       const c = r.crabs.find((x) => x.kind === 'chief');
       if (!c) return;
+      // Skipped or not, he stands there, out of his cloth.
+      Object.assign(c, { state: 'run', since: 0, calm: true, sunk: 0 });
+      const rock = this.rocks.find((x) => x.foe === c);
+      if (rock?.cloth.t === null) rock.cloth.hide();
       const yaw = Math.atan2(c.pos[0] - r.you.pos[0], c.pos[1] - r.you.pos[1]);
       r.you.yaw = yaw;
       c.pos = from(r.you.pos, yaw, FELLED);
       c.y = this.land.floor(...c.pos);
       c.yaw = yaw + Math.PI;
-      this.shake = 1.2;
-      this.burst([r.you.pos[0], r.you.y, r.you.pos[1]], 16, 2.4, 4);
     }
     if (film === 'lights') {
       // You stand where the way in meets the fire, and look where he looks.
@@ -341,28 +409,128 @@ export class StoryScene extends RideScene {
   private send(foes: Danger[]) {
     const { you } = this.ride;
     if (foes.includes('lizardman')) {
+      // The rocks of all who will come lie there from the first moment.
+      if (this.tale.rush === 0) this.layRocks();
       this.due.push(...foes);
-      this.rouse();
+      this.stirs = this.tale.rush === 0 ? STIRS.first : 0;
+      return;
+    }
+    if (foes.includes('chief')) {
+      const rock = this.lay(this.cloths[this.cloths.length - 1], from(you.pos, you.yaw, CHIEF.off));
+      this.stir(rock, 'chief', CHIEF.rises);
       return;
     }
     foes.forEach((kind, i) => {
-      const off = kind === 'chief' ? 11 : 17 + i * 3;
-      const a = kind === 'chief' ? 0 : (i % 2 ? 1 : -1) * (0.25 + 0.3 * i);
-      ambush(this.ride, this.land, kind, from(you.pos, you.yaw + a, off));
+      ambush(
+        this.ride,
+        this.land,
+        kind,
+        from(you.pos, you.yaw + (i % 2 ? 1 : -1) * (0.25 + 0.3 * i), 17 + i * 3),
+      );
     });
   }
 
-  /** As many as may be up at once. */
-  private rouse() {
+  /* ── The rocks that are none ──────────────────────────────── */
+
+  private lay(cloth: RockCloth, to: Vec2): Rock {
+    const at = this.land.hold(to, 1.6);
+    const { pos } = this.ride.you;
+    cloth.lay(at, Math.atan2(pos[0] - at[0], pos[1] - at[1]), this.world.land.floor);
+    const rock: Rock = { cloth, at, foe: null, wait: 0 };
+    this.rocks.push(rock);
+    return rock;
+  }
+
+  /** All round you, the nearest ones before you and at your sides. */
+  private layRocks() {
+    this.clearRocks();
+    const { pos, yaw } = this.ride.you;
+    const men = this.cloths.slice(0, -1);
+    men.forEach((cloth, i) => {
+      const a = yaw + 0.1 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * ((Math.PI * 2) / men.length);
+      const off = ROCKS.near + ((i * 2.7) % (ROCKS.far - ROCKS.near));
+      this.lay(cloth, from(pos, a, off));
+    });
+  }
+
+  private clearRocks() {
+    for (const { cloth } of this.rocks) cloth.hide();
+    this.rocks = [];
+  }
+
+  /** What you walk round: those who stand still at home, and the rocks. */
+  private stones(): Post[] {
+    const still = this.rocks.filter((x) => x.foe === null);
+    return [...this.men, ...still.map(({ at }) => ({ x: at[0], z: at[1], r: 1.2 }))];
+  }
+
+  /** Somebody is under this one, and stands up in a moment. */
+  private stir(rock: Rock, kind: 'lizardman' | 'chief', wait = 0) {
+    const foe = ambush(this.ride, this.land, kind, rock.at);
+    Object.assign(foe, {
+      state: 'run',
+      calm: true,
+      sunk: SUNK[kind],
+      y: this.land.floor(...rock.at),
+    });
+    foe.pos = [...rock.at];
+    rock.foe = foe;
+    rock.wait = wait;
+  }
+
+  /** They stand up one after the other, as many as may be up at once, the nearest to you first. */
+  private rouse(dt: number) {
     const r = this.ride;
+    this.stirs -= dt;
     const most = this.phone ? UP.phone : UP.computer;
-    let up = r.crabs.filter((c) => c.state !== 'pop').length;
-    while (this.due.length > 0 && up < most) {
-      const kind = this.due.shift() as Danger;
-      const a = r.you.yaw + [0.1, -0.75, 0.85, -1.7][up % 4];
-      ambush(r, this.land, kind, from(r.you.pos, a, 9.5 + (up % 3) * 1.4));
-      up++;
+    const up = r.crabs.filter((c) => c.state !== 'pop').length;
+    if (this.due.length === 0 || up >= most || this.stirs > 0) return;
+    this.stirs = STIRS.next;
+    const far = ({ at }: Rock) => Math.hypot(at[0] - r.you.pos[0], at[1] - r.you.pos[1]);
+    const next = this.rocks.filter((x) => x.foe === null).sort((a, b) => far(a) - far(b))[0];
+    const kind = this.due.shift() as Danger;
+    if (next) this.stir(next, 'lizardman');
+    else ambush(r, this.land, kind, from(r.you.pos, r.you.yaw, ROCKS.near));
+  }
+
+  /** The cloths, and whoever stands up under them. */
+  private stepRocks(dt: number) {
+    for (const rock of this.rocks) {
+      const { cloth, foe } = rock;
+      if (!foe) continue;
+      rock.wait -= dt;
+      if (rock.wait > 0) continue;
+      if (cloth.t === null) {
+        cloth.t = 0;
+        this.burst([rock.at[0], foe.y, rock.at[1]], this.phone ? 5 : 9, 1.6 * cloth.size, 2.4);
+      }
+      const deep = SUNK[foe.kind === 'chief' ? 'chief' : 'lizardman'];
+      const tall = TALL * (foe.kind === 'chief' ? 1.3 : 1);
+      if (foe.sunk) foe.sunk = deep * (1 - ease(cloth.t / RISE.up));
+      const here = cloth.t < RISE.off + 0.3;
+      const feet = -(foe.sunk ?? 0);
+      cloth.step(dt, here ? { feet, top: feet + tall } : null);
+      if (foe.calm && cloth.t >= RISE.off && this.tale.film?.id !== 'talk') foe.calm = false;
     }
+  }
+
+  /** He walks up to you through your shots, and one blow is enough (asked 2026-12-30: "it's better that he
+   * just beats me"). */
+  private beaten(dt: number) {
+    const film = this.tale.film;
+    if (film?.id !== 'chief') return;
+    const c = this.ride.crabs.find((x) => x.kind === 'chief');
+    if (!c || this.struck === null) return;
+    c.since = Math.min(SNAP_TIME, c.since + dt);
+    const { you } = this.ride;
+    const s = this.t - this.struck;
+    if (s < 0.45) {
+      const [x, z] = from(you.pos, you.yaw, (-CHIEF.back / 0.45) * dt);
+      you.pos = this.land.hold([x, z], 0.6);
+      you.y = this.land.floor(...you.pos);
+      if (s + dt >= 0.45) this.burst([you.pos[0], you.y, you.pos[1]], this.phone ? 10 : 18, 2.4, 4);
+    }
+    if (s > CHIEF.falls) this.tell(endFilm(this.tale));
   }
 
   private add(kind: 'lizardman' | 'chief', pos: Vec2, look: number, eyes: Vec2) {
@@ -449,14 +617,21 @@ export class StoryScene extends RideScene {
 
   /* ── A frame ──────────────────────────────────────────────── */
 
-  /** In a film nothing comes at you; but whoever comes up out of the sand does come up. */
+  /** In a film nothing comes at you, but for the chief in his. */
   protected flow(dt: number): number {
     if (!this.tale) return dt;
     if (this.tale.lost) return 0;
     const film = this.tale.film?.id;
     if (!film) return dt;
-    const rises = this.ride.crabs.some((c) => c.state === 'drop');
-    return (film === 'rise' || film === 'chief') && rises ? dt : 0;
+    if (film !== 'chief' || this.struck !== null) return 0;
+    const c = this.ride.crabs.find((x) => x.kind === 'chief');
+    if (c?.state === 'snap' && c.since + dt >= SNAP_TIME * SNAP_AT) {
+      this.struck = this.t;
+      this.shake = 1.4;
+      this.onHit();
+      return 0;
+    }
+    return dt;
   }
 
   override roll(): boolean {
@@ -464,19 +639,24 @@ export class StoryScene extends RideScene {
   }
 
   step(dt: number) {
-    if (this.tale.film || this.tale.lost) {
-      this.pad = { ...STILL };
+    const { film } = this.tale;
+    if (film || this.tale.lost) {
+      const fire = film?.id === 'chief' && film.t > CHIEF.fire && this.struck === null;
+      this.pad = { ...STILL, fire };
+      if (fire) this.faceChief();
       dropRoll(this.ride.you);
     }
+    this.stepRocks(dt);
     super.step(dt);
     const r = this.ride;
     const d = this.tale;
-    if (!d.film && this.due.length > 0) this.rouse();
-    if (this.answer) {
-      this.answer.t += dt;
-      if (this.answer.t > SPEAKS.reply + SPEAKS.comes) this.tell(endFilm(d));
+    if (!d.film || d.film.id === 'rise') this.rouse(dt);
+    this.beaten(dt);
+    if (this.talk) {
+      this.talk.step(dt);
+      if (!this.talk.beat) this.tell(endFilm(d));
     }
-    const foes = r.crabs.filter((c) => c.state !== 'pop').length + this.due.length;
+    const foes = this.foes();
     const open = d.step === 'walk' && this.viewIsOpen();
     this.tell(stepDesert(d, { you: r.you.pos, foes, down: r.life <= 0, open }, dt));
     this.fall(dt);
@@ -484,6 +664,7 @@ export class StoryScene extends RideScene {
     this.makeReady();
     this.marker.show(goalOf(d)?.at ?? null, this.world.land.floor);
     this.marker.update(this.camera);
+    this.marks.update(this.camera, this.marked(), this.height);
     this.canyon.update(this.camera);
     const near = this.crowd.filter(
       ({ foe }) => Math.hypot(foe.pos[0] - r.you.pos[0], foe.pos[1] - r.you.pos[1]) < 90,
@@ -496,6 +677,33 @@ export class StoryScene extends RideScene {
       this.told = this.t;
       this.onStory(this.now());
     }
+  }
+
+  /** In his film your robot aims for itself: at the chief, wherever you looked last. */
+  private faceChief() {
+    const { crabs, sight, you } = this.ride;
+    const him = crabs.find((x) => x.kind === 'chief');
+    if (!him || !sight) return;
+    const [dx, dz] = [him.pos[0] - you.pos[0], him.pos[1] - you.pos[1]];
+    const up = him.y + FOES.chief.mid - (you.y + 2);
+    const yaw = Math.atan2(dx, dz);
+    Object.assign(sight, { yaw, pitch: Math.atan2(up, Math.hypot(dx, dz)), eye: null, dir: null });
+  }
+
+  /** How many are still to take down in this rush. */
+  private foes() {
+    return this.ride.crabs.filter((c) => c.state !== 'pop').length + this.due.length;
+  }
+
+  /** Over whose heads a mark hangs: everybody who can be hit. */
+  private marked(): THREE.Vector3[] {
+    if (this.tale.film || this.tale.lost) return [];
+    return this.ride.crabs
+      .filter((c) => c.state !== 'pop' && !c.calm)
+      .map((c) => {
+        const up = c.kind === 'lizardman' || c.kind === 'scorpion' ? MARK[c.kind] : MARK.other;
+        return new THREE.Vector3(c.pos[0], c.y + up, c.pos[1]);
+      });
   }
 
   /** No dune stands between you and the ring with the moon in it. */
@@ -537,12 +745,9 @@ export class StoryScene extends RideScene {
     const crash = d.film?.id === 'crash' ? d.film.t : null;
     const { floor } = this.world.land;
     const pose = shipAt(crash ?? CRASH.still, floor);
-    this.wreck.update(crash ?? this.t, dt, pose, crash !== null);
-    if (crash !== null && crash > CRASH.hit && !this.hit) {
-      this.hit = true;
+    if (this.wreck.update(crash ?? this.t, dt, pose, crash !== null)) {
       this.onHit();
-      this.wreck.blasts.burst(pose.pos, 34, 2.2);
-      this.shake = 1.4;
+      this.shake = crash !== null && crash < CRASH.hit ? 1.8 : 3;
     }
     // Far off at first, loudest right behind it, and dying away with the slide.
     if (crash !== null)
@@ -553,10 +758,6 @@ export class StoryScene extends RideScene {
             ? 1
             : Math.min(0.8, pose.slide / 50),
       );
-    if (pose.slide > 1 && dt > 0) {
-      const [x, z] = noseOf(pose);
-      this.burst([x, floor(x, z), z], this.phone ? 5 : 11, 4.5, 6 + pose.slide * 0.22);
-    }
     const [cx, cz] = [this.camera.position.x - GAP[0], this.camera.position.z - GAP[1]];
     this.thread.update(this.t, 0.35 + 0.65 * this.late);
     this.beacon.visible = Math.hypot(cx, cz) < 700;
@@ -573,34 +774,28 @@ export class StoryScene extends RideScene {
     const base = {
       step: d.step,
       film,
-      asks: false,
+      choices: this.talk?.choices ?? [],
       life: this.ride.life,
       gun: this.ride.gun,
       lost: d.lost,
-      task: taskOf(d),
+      task: taskOf(d, this.foes()),
       goal: goal && {
         name: goal.name,
+        why: goal.why,
         far: Math.round(Math.hypot(goal.at[0] - you.pos[0], goal.at[1] - you.pos[1])),
         side: this.sideOf(goal.at),
       },
     };
-    if (film === 'talk' && d.film) {
-      const who = CHIEF_NAME;
-      const a = this.answer;
-      if (a) {
-        const text = a.t < SPEAKS.reply ? TALK.replies[a.id] : TALK.comes;
-        return { ...base, line: { text, who } };
-      }
-      const asks = d.film.t > SPEAKS.ask;
-      return { ...base, asks, line: { text: TALK.asks[asks ? 1 : 0], who } };
-    }
-    const line = d.film ? lineAt(FILM_LINES[d.film.id], d.film.t) : lineAt(STEP_LINES[d.step], d.t);
-    return { ...base, line };
+    if (this.talk) return { ...base, line: this.talk.line };
+    if (d.film) return { ...base, line: lineAt(FILM_LINES[d.film.id], d.film.t) };
+    const rushed = d.out ? lineAt(RUSH_LINES[d.step], this.t - this.rushed) : null;
+    return { ...base, line: rushed ?? lineAt(STEP_LINES[d.step], d.t) };
   }
 
   private sideOf(at: Vec2): number {
-    const { pos, yaw } = this.ride.you;
-    const a = yaw - Math.atan2(at[0] - pos[0], at[1] - pos[1]);
+    const { you, sight } = this.ride;
+    const { pos } = you;
+    const a = (sight?.yaw ?? you.yaw) - Math.atan2(at[0] - pos[0], at[1] - pos[1]);
     return Math.atan2(Math.sin(a), Math.cos(a));
   }
 
@@ -625,20 +820,6 @@ export class StoryScene extends RideScene {
   /** In a film the fine sand lies round what the camera sees, not round you. */
   protected middle(you: Vec2): Vec2 {
     return this.middleAt ?? you;
-  }
-
-  /** Low and close behind you: more sky, and you are small under it. */
-  protected camWant() {
-    const { you } = this.ride;
-    const { floor } = this.world.land;
-    const { pos, yaw, y } = you;
-    const [bx, bz] = from(pos, yaw, -6.4, -0.95);
-    const [lx, lz] = from(pos, yaw, 12);
-    const rise = Math.max(-4, Math.min(5, floor(lx, lz) - y));
-    return {
-      at: new THREE.Vector3(bx, Math.max(y + 2.5, floor(bx, bz) + 1.3), bz),
-      look: new THREE.Vector3(lx, y + 2.5 + rise * 0.6, lz),
-    };
   }
 
   private shade(half: number) {
@@ -708,7 +889,9 @@ export class StoryScene extends RideScene {
         ? 1
         : film?.id === 'wake'
           ? 1 - ease((film.t - 5.4) / 2.6)
-          : 0;
+          : film?.id === 'chief' && this.struck !== null
+            ? Math.min(1, (this.t - this.struck) / 0.45) ** 1.6
+            : 0;
     if (down <= 0) return;
     const { you } = this.ride;
     // Flat along the slope: your head as low as the sand there lets it.
@@ -719,10 +902,13 @@ export class StoryScene extends RideScene {
     g.position.set(you.pos[0], you.y + 0.06 * down, you.pos[1]);
   }
 
-  /** Guns only: the light blade comes later in the story. */
+  /** One ray gun is all he has: the laser waits on the mountain, the light blade after it. */
   swapGun() {
-    const gun = super.swapGun();
-    return gun === 'saber' ? super.swapGun() : gun;
+    return this.ride.gun;
+  }
+
+  punch(): boolean {
+    return !this.tale.film && !this.tale.lost && super.punch();
   }
 
   dispose() {
@@ -734,6 +920,10 @@ export class StoryScene extends RideScene {
     this.camp.dispose();
     this.canyon.dispose();
     this.marker.dispose();
+    this.marks.dispose();
+    for (const c of this.cloths) c.dispose();
+    this.clothing.map?.dispose();
+    this.clothing.dispose();
     this.wreck.dispose();
     this.thread.dispose();
     super.dispose();

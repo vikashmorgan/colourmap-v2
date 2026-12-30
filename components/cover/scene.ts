@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { Rings, Sparks, Streaks } from '@/components/blade/light';
+import { Sparks, Streaks } from '@/components/blade/light';
 import { glowSprite } from '@/components/drive/vehicles';
 import { Gunman } from '@/components/mothership/detective-gunman';
 import { YellowPuppet } from '@/components/mothership/yellow-puppet';
@@ -18,6 +18,7 @@ import { rebelTown } from '@/components/space/rebel-town';
 import { mountain } from '@/components/tower/mountain';
 import { TURN } from '@/components/tower/place';
 import { radioTower } from '@/components/tower/radio-tower';
+import { armOut, HUSH, LASER, PUNCHES, SPARKS } from '@/lib/art/combat';
 import {
   againFrom,
   alive,
@@ -28,23 +29,26 @@ import {
   type CoverPad,
   canFreeze,
   chanceOf,
+  coverNear,
+  crouch,
   dirOf,
   eyeOf,
   freeze,
-  GUN,
   gone,
+  gunHeld,
+  inReach,
   LONG_SECOND,
   leaves,
   letGo,
   lookAt,
   missOf,
   newCoverFight,
-  nextSpot,
   PARTS,
   type Part,
   paceOf,
   partAt,
   pick,
+  punch,
   type Robot,
   shotsReady,
   spotOf,
@@ -61,16 +65,18 @@ import {
   clear,
   floorAt,
   GROUND,
-  hideAt,
   leftOf,
+  reachOf,
   SHACK,
   type V3,
+  youAt,
 } from '@/lib/art/cover-ground';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { DISH, DISH_WON, LOOKOUT, PEAK } from '@/lib/art/radio-tower';
 import { MARS_GROUND } from '@/lib/art/space';
 import { standing } from '@/lib/art/stand-still';
 import { onTop, SIZE, towerShift } from '@/lib/art/tower-fight';
+import { ChestView, laserGun, OPENS } from './chest';
 import { barricades, rocks, shacks } from './ground';
 import { RobotView } from './robot';
 import { Shards } from './wreck';
@@ -80,6 +86,7 @@ const of = (p: V3) => V(...p);
 const ease = (u: number) => THREE.MathUtils.smoothstep(u, 0, 1);
 const MINE = new THREE.Color(1, 0.62, 0.22);
 const RED = new THREE.Color(1, 0.12, 0.04);
+const LINE = new THREE.Color(1, 0.42, 0.1);
 const DUST = new THREE.Color(0.75, 0.42, 0.22);
 const MARK = new THREE.Color(1, 0.66, 0.3);
 /** How late in the day it is. */
@@ -104,8 +111,14 @@ export interface CoverStatus {
   hidden: boolean;
   /** You have a rock, whether you lean out of it or not. */
   behind: boolean;
-  /** Whether pushing ahead runs somewhere. */
-  next: boolean;
+  /** Crouched; and whether the button would hide you behind something, here. */
+  low: boolean;
+  cover: boolean;
+  /** Somebody is near enough for your fists. */
+  close: boolean;
+  /** The ray gun is in your hand; and how it stands with the chest it comes out of. */
+  laser: boolean;
+  chest: CoverFight['chest']['state'];
   /** What stands still: null while time goes. */
   second: null | {
     mode: 'choose' | 'play';
@@ -127,11 +140,19 @@ export interface CoverStatus {
   tower: 'theirs' | 'wakes' | 'yours' | 'top';
 }
 
+/** Whose bodies are made: as many of each as can be about at once, those you ran past with them. */
+const CAST: Robot['kind'][] = [
+  ...(['mask', 'mask', 'mask', 'mask', 'hat', 'hat', 'bell', 'bell'] as const),
+  ...(['boxer', 'boss', 'tommy'] as const),
+];
+
 interface Tracer {
   from: THREE.Vector3;
   to: THREE.Vector3;
   t: number;
   time: number;
+  /** A line of the ray gun: there all at once, and gone. */
+  laser?: boolean;
 }
 
 /** What takes longest to make: all of Mars, and the town in the crashed ship. */
@@ -170,11 +191,17 @@ export class CoverScene {
   private world: CoverLand['world'];
   private tower = radioTower();
   private you: Gunman;
+  private laser: ReturnType<typeof laserGun>;
+  private pistol: Gunman['gun'];
+  private chest: ChestView;
+  /** How far the camera has stepped to the side, for his fists. */
+  private round = 0;
+  /** Seconds the world still holds its breath, after a blow that ended somebody. */
+  private hush = 0;
   private views: RobotView[] = [];
   private seats = new Map<number, RobotView>();
   private light = new Streaks(420);
   private sparks = new Sparks(170);
-  private rings = new Rings(10);
   private shards: Shards;
   /** The flash of a shot that lands. */
   private struck = glowSprite('#ffc070', 0.6, 1);
@@ -239,14 +266,7 @@ export class CoverScene {
         m.castShadow = false;
         m.receiveShadow = o === hill;
       });
-    this.field.add(
-      this.light.mesh,
-      this.rings.group,
-      this.lamp,
-      this.paint,
-      this.flash,
-      this.burst,
-    );
+    this.field.add(this.light.mesh, this.lamp, this.paint, this.flash, this.burst);
     this.burst.renderOrder = 7;
     this.sparks.thick = 0.4;
     this.light.mesh.renderOrder = 6;
@@ -267,10 +287,16 @@ export class CoverScene {
     this.you =
       opts.who === 'yellow' ? new Gunman(env, new YellowPuppet(env, !opts.light)) : new Gunman(env);
     if (opts.who === 'yellow') this.paint.intensity = 9;
+    this.laser = laserGun(env, !opts.light);
+    this.laser.group.visible = false;
+    this.pistol = this.you.gun;
+    this.you.group.add(this.laser.group);
+    this.chest = new ChestView(env, !opts.light);
+    this.field.add(this.chest.group, this.chest.gun.group);
     this.shards = new Shards(env);
     this.struck.renderOrder = 7;
     this.field.add(this.you.group, this.shards.mesh, this.struck);
-    for (const kind of ['mask', 'mask', 'mask', 'hat', 'bell', 'boxer', 'boss', 'tommy'] as const) {
+    for (const kind of CAST) {
       const v = new RobotView(kind, env, opts.light ? 0.4 : 0.5);
       v.group.visible = false;
       this.views.push(v);
@@ -306,6 +332,13 @@ export class CoverScene {
       return;
     }
     turnHead(this.fight, yaw, pitch);
+  }
+  crouch() {
+    crouch(this.fight);
+    this.tell();
+  }
+  punch() {
+    punch(this.fight);
   }
   freeze() {
     if (freeze(this.fight)) this.tell();
@@ -349,8 +382,10 @@ export class CoverScene {
     this.raf = requestAnimationFrame(tick);
   }
 
-  frame(dt: number) {
+  frame(real: number) {
     const d = this.fight;
+    this.hush = Math.max(0, this.hush - real);
+    const dt = this.hush > 0 && !d.second ? real * HUSH.pace : real;
     stepCover(d, dt, this.pad);
     const { events } = d;
     for (const e of events) this.happens(e);
@@ -368,16 +403,17 @@ export class CoverScene {
         from,
         to: of(e.to),
         t: 0,
-        time: slow ? LONG_SECOND.fly : from.distanceTo(of(e.to)) / 210,
+        time: slow ? LONG_SECOND.fly : this.fast ? LASER.stays : from.distanceTo(of(e.to)) / 210,
+        laser: this.fast && !slow,
       });
       this.you.shoot();
       this.flash.position.copy(from);
-      this.flash.intensity = 10;
-      this.jolt = 1;
+      this.flash.intensity = this.fast ? 6 : 10;
+      this.jolt = Math.max(this.jolt, this.fast ? 0.35 : 1);
     } else if (e.type === 'chip') {
       const at = of(e.at);
-      this.sparks.burst(at, 7, 4.5, null, DUST);
-      this.puff(at, 0.5);
+      this.sparks.burst(at, SPARKS.chip, 3.6, null, DUST);
+      this.puff(at, 0.4);
     } else if (e.type === 'hit') {
       const r = this.fight.robots.find((o) => o.id === e.id);
       if (r) this.strikes(r, of(e.at), e);
@@ -393,7 +429,7 @@ export class CoverScene {
         [0.1, -0.6],
       ])
         this.puff(at.clone().add(V(x * big, 0.25, z * big)), 1.5 * big);
-      this.sparks.burst(at.clone().add(V(0, 0.2, 0)), 16, 5 * big, V(0, 1, 0));
+      this.sparks.burst(at.clone().add(V(0, 0.2, 0)), 6, 4 * big, V(0, 1, 0));
       this.shards.burst(at.clone().add(V(0, 0.25, 0)), 7, 2.6, V(0, 0.9, 0), big);
       const far = at.distanceTo(V(this.fight.you.pos[0], at.y, this.fight.you.pos[1]));
       this.jolt = Math.max(this.jolt, (2.2 * big) / (1 + far / 14));
@@ -401,37 +437,37 @@ export class CoverScene {
       this.jolt = 2.4;
       this.you.hit(this.field.localToWorld(of(e.from)));
       if (this.fight.over === 'lost') this.you.fall();
-    } else if (e.type === 'fill') this.you.reload();
+    } else if (e.type === 'fell') {
+      if (!this.fight.second) this.hush = HUSH.time;
+    } else if (e.type === 'opens') this.fresh = true;
+    else if (e.type === 'fill') this.you.reload();
     else if (e.type === 'land') this.jolt = 1.6;
     else if (e.type === 'rise') this.fresh = true;
   }
 
-  /** A shot lands: light, sparks and plates out of the wound, and the body thrown about by it. */
-  private strikes(r: Robot, at: THREE.Vector3, e: { part: Part; broke: boolean }) {
+  /** The ray gun is in his hand. */
+  private get fast() {
+    return this.fight.you.gun === 'laser';
+  }
+
+  /** A shot or a fist lands: the body is thrown back by it, and a few sparks leave the wound. More only
+   * when something breaks. */
+  private strikes(r: Robot, at: THREE.Vector3, e: { part: Part; broke: boolean; fist?: boolean }) {
     const slow = !!this.fight.second;
-    const hard = (e.broke ? 1.7 : 1) * (slow ? 1.35 : 1);
+    const light = this.fast && !slow && !e.fist && !e.broke && alive(r);
+    const hard = (e.broke ? 1.5 : 1) * (slow ? 1.25 : 1) * (e.fist ? 1.3 : light ? 0.4 : 1);
     this.seats.get(r.id)?.hit(e.part, hard);
     const on = V(Math.sin(r.blow), 0.35, Math.cos(r.blow));
     // Most of it comes back at you, the rest goes through.
     const back = V(-on.x, 0.5, -on.z);
-    this.sparks.burst(at, e.broke ? 34 : 16, e.broke ? 9 : 6, back);
-    if (e.broke) this.sparks.burst(at, 16, 8, on);
-    this.shards.burst(at, alive(r) ? (e.broke ? 14 : 4) : 22, e.broke ? 3.6 : 2.8, back);
-    if (!alive(r) || e.broke) this.shards.burst(at, 8, 4.4, on, 1.4);
-    this.puff(at.clone(), e.broke ? 0.9 : 0.45);
-    if (e.broke || slow || !alive(r))
-      this.rings.open(
-        at,
-        e.broke ? RED : MINE,
-        0.08,
-        e.broke ? 0.85 : 0.5,
-        0.4,
-        this.camera.position.clone().sub(at),
-        0.6,
-      );
+    if (!light || Math.random() < 0.5)
+      this.sparks.burst(at, e.broke ? SPARKS.broke : light ? 2 : SPARKS.hit, e.broke ? 6 : 4, back);
+    if (e.broke || !alive(r)) this.shards.burst(at, e.broke ? 9 : 5, 3.2, back);
+    else if (!light) this.shards.burst(at, 1, 2.4, back);
+    if (!light) this.puff(at.clone(), e.fist ? 0.5 : e.broke ? 0.6 : 0.3);
     this.struck.position.copy(at).addScaledVector(back, 0.12);
-    this.blaze = e.broke ? 1.5 : 1;
-    this.jolt = Math.max(this.jolt, slow ? 2.4 : e.broke || !alive(r) ? 0.9 : 0.35);
+    this.blaze = Math.max(this.blaze, e.fist ? 0 : e.broke ? 0.75 : light ? 0.22 : 0.42);
+    this.jolt = Math.max(this.jolt, slow ? 2 : e.fist ? 1.1 : light ? 0 : e.broke ? 0.9 : 0.35);
   }
 
   /** The end of his gun, in the fight's metres. */
@@ -476,18 +512,19 @@ export class CoverScene {
     const yaw = spot ? spot.yaw + (you.face < 0 ? Math.PI : 0) : you.yaw;
     g.group.rotation.y = yaw;
     const [f, l] = [ahead(yaw), leftOf(yaw)];
+    const given = d.chest.state === 'opens' && d.chest.t > OPENS.held;
+    const waits = d.chest.state === 'opens' && d.chest.t > OPENS.goes;
+    g.hold(this.fast || given ? this.laser : this.pistol);
+    if (!given) g.gun.group.visible = !waits;
+    const blow = PUNCHES[you.fists.n];
     g.update(dt * (s?.mode === 'play' ? 0.5 : slow), {
-      stance: spot
-        ? spot.kind === 'wall'
-          ? 'wall'
-          : 'low'
-        : you.goal !== null
-          ? 'crouch'
-          : 'stand',
+      stance: spot ? (spot.kind === 'wall' ? 'wall' : 'low') : you.low ? 'crouch' : 'stand',
       // Seen with his back to the stone, his left is your left's other side.
       side: spot ? (you.side === 0 ? 0 : (-you.side as 1 | -1)) : 0,
-      out: you.out,
-      aim: you.aim,
+      // It has come to him: he holds it up before him.
+      out: waits ? 1 : you.out,
+      aim: waits ? { yaw: you.yaw, pitch: 0.55 } : you.aim,
+      punch: blow ? { id: blow.id, out: armOut(blow, you.fists.t) } : null,
       move: [-(you.vel[0] * l[0] + you.vel[1] * l[1]), you.vel[0] * f[0] + you.vel[1] * f[1]],
     });
 
@@ -518,6 +555,16 @@ export class CoverScene {
         this.seats.delete(id);
       }
 
+    const hand = this.gunEnd();
+    this.chest.update(this.t, dt, d.chest, {
+      at: hand,
+      turn: this.you.group.quaternion,
+    });
+    if (d.chest.state === 'opens') {
+      // What burns in there lights the two of them.
+      this.flash.position.copy(this.chest.over(0.5));
+      this.flash.intensity = 9 * Math.min(1, d.chest.t);
+    }
     this.jolt *= Math.exp(-7 * dt);
     this.flash.intensity *= Math.exp(-(s ? 5 : 22) * dt);
     // What flies about goes on where you watch it, more slowly.
@@ -530,9 +577,17 @@ export class CoverScene {
   private glow(dt: number, slow: number, flies: number) {
     const d = this.fight;
     const { light } = this;
+    const { you } = d;
     light.clear();
     this.tracers = this.tracers.filter((x) => {
       x.t += dt;
+      if (x.laser) {
+        // Thin and straight, from end to end: white in its middle, with a tight skin of its colour.
+        const k = 1 - x.t / x.time;
+        if (k <= 0) return false;
+        light.add(x.from, x.to, LASER.wide * (0.7 + 0.3 * k), LINE, 3 * k, LASER.core);
+        return true;
+      }
       const u = x.t / Math.max(0.03, x.time);
       const long = Math.min(0.5, 5 / Math.max(5, x.from.distanceTo(x.to)));
       if (u - long > 1) return false;
@@ -542,39 +597,38 @@ export class CoverScene {
       return true;
     });
     const k = Math.min(1, this.flash.intensity / 10);
-    this.burst.visible = k > 0.03;
+    this.burst.visible = k > 0.03 && d.chest.state !== 'opens';
     this.burst.position.copy(this.flash.position);
-    this.burst.scale.setScalar(0.25 + 0.55 * k);
+    this.burst.scale.setScalar(this.fast ? 0.16 + 0.2 * k : 0.25 + 0.55 * k);
     this.burst.material.opacity = k;
     for (const b of d.bolts) {
       const at = of(b.at);
-      light.add(at.clone().addScaledVector(of(b.dir), -1.5), at, 0.14, RED, 1.6, 0.35);
+      light.add(at.clone().addScaledVector(of(b.dir), -1.8), at, 0.07, RED, 2, 0.4);
     }
     // Before it shoots, a thin red line finds you and grows sure of itself.
     for (const r of d.robots) {
-      if (r.act !== 'aim') continue;
+      if (r.act !== 'aim' && r.act !== 'stalk') continue;
       const a = of(partAt(r, 'arm').at);
       const to = V(d.you.pos[0], floorAt(d.you.pos) + 1.1, d.you.pos[1]);
       const u = Math.min(1, r.t / (TRAITS[r.kind].gun?.aim ?? 1));
       light.add(a, a.clone().lerp(to, ease(u * 2.5)), 0.018 + 0.02 * u, RED, 0.2 + 0.7 * u ** 3);
     }
-    // Where pushing ahead takes you: a low line of light along the foot of that stone.
-    const next = d.second || d.over !== 'none' ? null : nextSpot(d);
-    if (next) {
-      const k = 0.45 + 0.2 * Math.sin(this.t * 4);
+    // What the button would hide you behind: a low line of light along the foot of that stone.
+    const near = d.second || d.over !== 'none' || you.low || !d.on ? null : coverNear(d);
+    if (near) {
+      const k = 0.3 + 0.12 * Math.sin(this.t * 4);
       const p = (u: number) => {
-        const [x, z] = hideAt(next, -1, u * next.half);
+        const [x, z] = youAt(near.spot, near.face, u * near.spot.half);
         return V(x, floorAt([x, z]) + 0.05, z);
       };
       for (let i = 0; i < 8; i++) light.add(p(-1 + i / 4), p(-0.86 + i / 4), 0.05, MARK, k, 0.2);
     }
     this.sparks.draw(dt * flies, light);
     light.flush();
-    this.rings.update(dt * flies);
     this.shards.draw(dt * flies, floorAt);
     this.blaze *= Math.exp(-(d.second ? 7 : 16) * dt);
     this.struck.visible = this.blaze > 0.03;
-    this.struck.scale.setScalar(0.35 + 0.9 * this.blaze);
+    this.struck.scale.setScalar(0.15 + 0.6 * this.blaze);
     this.struck.material.opacity = Math.min(1, this.blaze);
     const m = new THREE.Matrix4();
     const q = this.camera.quaternion;
@@ -671,6 +725,52 @@ export class CoverScene {
           rate = far > 0 ? 60 : 18;
         }
       }
+    }
+    // For a fist fight it steps out to the side: his arms, and whom they hit.
+    this.round +=
+      ((you.fists.n >= 0 || you.fists.keeps > 0 ? 1 : 0) - this.round) * (1 - Math.exp(-12 * dt));
+    if (this.round > 0.01 && !s) {
+      const a = you.aim.yaw + 0.95;
+      const mid = V(you.pos[0], floorAt(you.pos) + 1.35, you.pos[1]).add(
+        V(Math.sin(you.aim.yaw), 0, Math.cos(you.aim.yaw)).multiplyScalar(0.6),
+      );
+      const out = tall ? 4.1 : 3;
+      const by = V(-Math.sin(a) * out, 0.45, -Math.cos(a) * out);
+      const free = reachOf(mid.toArray(), by.clone().normalize().toArray(), out);
+      if (free > out - 0.05) {
+        pos.lerp(mid.clone().add(by), this.round);
+        look.lerp(mid, this.round);
+        fov += ((tall ? 64 : 48) - fov) * this.round;
+      }
+    }
+    if (d.chest.state === 'opens') {
+      // Close before the chest while the gun rises out of it; then round to him, as it comes to him.
+      const { t } = d.chest;
+      const him = V(you.pos[0], floorAt(you.pos), you.pos[1]);
+      const way = him.clone().sub(this.chest.group.position).setY(0).normalize();
+      const side = V(way.z, 0, -way.x);
+      // Then a cut to him, as it comes to his hand.
+      const his = t > OPENS.goes - 0.1;
+      if (his && t - dt <= OPENS.goes - 0.1) this.fresh = true;
+      const rise = ease(t / OPENS.risen);
+      const mid = this.chest.over(0);
+      pos = mid
+        .clone()
+        .addScaledVector(way, 1.35 + 0.25 * rise)
+        .addScaledVector(side, 1.25)
+        .add(V(0, 0.55 + 0.3 * rise, 0));
+      look = mid.clone().add(V(0, 0.1 + 0.45 * rise, 0));
+      const back = him
+        .clone()
+        .addScaledVector(way, -1.75)
+        .addScaledVector(side, 0.95)
+        .add(V(0, 1.35, 0));
+      if (his) {
+        pos = back;
+        look = him.clone().add(V(0, 1.32, 0));
+      }
+      fov = tall ? 62 : 44;
+      rate = 14;
     }
     const won = d.over === 'won' ? null : this.dishShot(tall);
     if (won) {
@@ -845,13 +945,17 @@ export class CoverScene {
     }
     return {
       life: d.you.life / YOU.life,
-      shots: d.you.shots / GUN.holds,
+      shots: d.you.shots / gunHeld(d.you).holds,
       filling: d.you.fill > 0,
       charge: d.charge / LONG_SECOND.shots,
       canFreeze: canFreeze(d),
       hidden: d.you.spot !== null && d.you.out < 0.2,
       behind: d.you.spot !== null,
-      next: nextSpot(d) !== null,
+      low: d.you.low,
+      cover: coverNear(d) !== null,
+      close: d.second === null && d.over === 'none' && inReach(d) !== null,
+      laser: d.you.gun === 'laser',
+      chest: d.chest.state,
       second,
       over: d.over,
       tower:

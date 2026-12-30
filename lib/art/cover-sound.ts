@@ -8,6 +8,12 @@ import type { CoverEvent, CoverFight, RobotKind } from './cover-fight';
 
 export type CoverSound =
   | 'gun'
+  | 'laser'
+  | 'swing'
+  | 'fist'
+  | 'hums'
+  | 'opens'
+  | 'armed'
   | 'drum'
   | 'rifle'
   | 'chip'
@@ -63,7 +69,8 @@ export function coverCue(e: CoverEvent, d: CoverFight): CoverCue | null {
   });
   switch (e.type) {
     case 'shot':
-      return own('gun', 0.62, slow);
+      // The laser is lighter, and there are many of them.
+      return d.you.gun === 'laser' ? own('laser', 0.3, 1.25 * slow) : own('gun', 0.62, slow);
     case 'bolt': {
       const by = d.bolts.find((b) => b.id === e.id)?.by;
       const kind: RobotKind | undefined = by === undefined ? undefined : who(by)?.kind;
@@ -72,6 +79,7 @@ export function coverCue(e: CoverEvent, d: CoverFight): CoverCue | null {
     case 'chip':
       return at('chip', [e.at[0], e.at[2]], 0.5, 1.2);
     case 'hit':
+      if (e.fist) return at('fist', [e.at[0], e.at[2]], 1.2, e.broke ? 0.8 : 1);
       return at(e.broke ? 'broke' : 'metal', [e.at[0], e.at[2]], 1.3);
     case 'crash': {
       const r = who(e.id);
@@ -86,6 +94,14 @@ export function coverCue(e: CoverEvent, d: CoverFight): CoverCue | null {
       const r = who(e.id);
       return r ? at('land', r.pos, 1, r.kind === 'boxer' ? 0.8 : 1.1) : null;
     }
+    case 'swing':
+      return own('swing', 0.4, 1.3);
+    case 'hums':
+      return own('hums', 0.4);
+    case 'opens':
+      return own('opens', 0.6, 0.7);
+    case 'armed':
+      return own('armed', 0.6);
     case 'hurt':
       return own('hurt', 0.8);
     case 'cover':

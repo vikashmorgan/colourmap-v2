@@ -26,8 +26,8 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { type CoverEvent, freeze, partAt } from '@/lib/art/cover-fight';
-import { alongAt, wayAt } from '@/lib/art/cover-ground';
+import { type CoverEvent, crouch, freeze, partAt } from '@/lib/art/cover-fight';
+import { alongAt, floorAt, GROUND, hideAt, wayAt } from '@/lib/art/cover-ground';
 import { CoverScene, type CoverStatus } from './scene';
 
 const DT = 1 / 30;
@@ -59,8 +59,20 @@ describe('the way up, drawn', () => {
     run(12, () => {
       const { you } = scene.fight;
       you.aim.yaw = wayAt(alongAt(you.pos) + 2);
-      return !!now()?.hidden && scene.fight.on;
+      return scene.fight.on;
     });
+    expect(now()?.hidden).toBe(false);
+    // Behind a stone, because you press for it.
+    const { you } = scene.fight;
+    const stone = GROUND.spots.find((x) => x.yours && x.kind === 'low');
+    if (!stone) throw new Error('no stone');
+    you.pos = hideAt(stone, -1);
+    you.aim.yaw = stone.yaw;
+    scene.pad = { x: 0, y: 0, fire: false };
+    scene.frame(DT);
+    expect(now()?.cover).toBe(true);
+    scene.crouch();
+    run(0.3);
     expect(now()?.hidden).toBe(true);
     expect(now()?.behind).toBe(true);
 
@@ -89,6 +101,25 @@ describe('the way up, drawn', () => {
     expect(now()?.second).toBeNull();
     expect(events.some((e) => e.type === 'shot')).toBe(true);
     for (const v of [...scene.camera.position]) expect(Number.isFinite(v)).toBe(true);
+
+    // The iron chest gives up the ray gun, and he holds it; then his fists.
+    crouch(scene.fight);
+    Object.assign(scene.fight.chest, { state: 'opens', t: 0 });
+    const held = () => scene.scene.getObjectByName('laser-gun');
+    run(5, () => scene.fight.you.gun === 'laser');
+    run(0.2);
+    expect(now()?.laser).toBe(true);
+    expect(held()).toBeTruthy();
+    const near = you.pos;
+    r.life = 60;
+    Object.assign(r, { act: 'hide', t: 0, hold: 9, spot: null, up: 0, fall: null });
+    r.pos = [near[0] + Math.sin(you.aim.yaw) * 1.8, near[1] + Math.cos(you.aim.yaw) * 1.8];
+    expect(floorAt(r.pos)).toBeTypeOf('number');
+    scene.frame(DT);
+    expect(now()?.close).toBe(true);
+    scene.punch();
+    run(0.4);
+    expect(events.some((e) => e.type === 'hit' && e.fist)).toBe(true);
 
     scene.resize(390, 780);
     expect(scene.fight.beside).toBeLessThan(1);

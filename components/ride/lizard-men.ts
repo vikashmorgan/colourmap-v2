@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { buildDesertLizard } from '@/components/desert-lizards/crew';
+import { reelOf } from '@/components/ride/reel';
 import { inAir } from '@/components/space/mars-air';
 import type { DesertLizard } from '@/lib/art/desert-lizards';
 import { PACE } from '@/lib/art/lizard-manner';
@@ -64,7 +65,7 @@ export function buildLizardMan(
       const down = c.state === 'pop' ? Math.min(1, c.since / (FALL_TIME * 0.45)) : 0;
       // Once it lies there the sand takes it back.
       const under = c.state === 'pop' ? Math.max(0, c.since / FALL_TIME - 0.6) * 2 : 0;
-      group.position.set(c.pos[0], c.y - under, c.pos[1]);
+      group.position.set(c.pos[0], c.y - under - (c.sunk ?? 0), c.pos[1]);
       group.rotation.y = c.yaw;
       const way = aim && Math.atan2(aim[0] - c.pos[0], aim[1] - c.pos[1]) - c.yaw;
       man.update(
@@ -73,6 +74,7 @@ export function buildLizardMan(
         c.state === 'snap' ? Math.min(1, c.since / SNAP_TIME) : null,
         down,
         way === null ? null : Math.atan2(Math.sin(way), Math.cos(way)),
+        reelOf(c),
       );
     },
     dispose: man.dispose,

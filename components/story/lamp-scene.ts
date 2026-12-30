@@ -405,6 +405,10 @@ export class LampScene extends RideScene {
     return !this.frozen && super.roll();
   }
 
+  punch(): boolean {
+    return !this.frozen && super.punch();
+  }
+
   /** Nothing you press moves you now. */
   private get frozen(): boolean {
     const d = this.tale;
@@ -1033,18 +1037,6 @@ export class LampScene extends RideScene {
 
   protected middle(you: Vec2): Vec2 {
     return this.middleAt ?? you;
-  }
-
-  /** Low and close behind you, as in the desert before. */
-  protected camWant() {
-    const { pos, yaw, y } = this.ride.you;
-    const { floor } = this.world.land;
-    const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-    const [bx, bz] = [pos[0] - s * 6.4 - c * 0.95, pos[1] - c * 6.4 + s * 0.95];
-    return {
-      at: new THREE.Vector3(bx, Math.max(y + 2.5, floor(bx, bz) + 1.3), bz),
-      look: new THREE.Vector3(pos[0] + s * 12, y + 2.5, pos[1] + c * 12),
-    };
   }
 
   protected moveCamera(dt: number) {

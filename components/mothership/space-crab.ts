@@ -193,7 +193,7 @@ export function snapPose(c: Pick<Crab, 'state' | 'since'>): number {
 
 /** The shell's flare: a quick flash when hit, and white-hot as it is about to burst. */
 export const flareOf = (c: Pick<Crab, 'state' | 'since' | 'hurt'>) =>
-  c.state === 'pop' ? 1 + 3 * Math.min(1, c.since / POP_TIME) : c.hurt * 0.9;
+  c.state === 'pop' ? 1 + 3 * Math.min(1, c.since / POP_TIME) : c.hurt * 0.45;
 
 const swell = (c: Crab) => (c.state === 'pop' ? 1 + 0.3 * Math.min(1, c.since / POP_TIME) : 1);
 

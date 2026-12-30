@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { weaponName } from '@/lib/art/ride-saber';
+import type { Hands } from '@/components/combat/Aim';
 import type { DesertEvent, Step } from '@/lib/art/story';
 import { type Score, WIND } from './score';
 import type { StoryStatus } from './story-scene';
@@ -9,8 +9,8 @@ const base: StoryStatus = {
   step: 'sand',
   film: null,
   line: null,
-  asks: false,
-  goal: { name: 'Their fire', far: 120, side: 0.4 },
+  choices: [],
+  goal: { name: 'Their fire', why: 'Hear the chief', far: 120, side: 0.4 },
   life: 60,
   gun: 'ray',
   task: null,
@@ -28,10 +28,14 @@ class FakeScene {
   onRoar: (k: number) => void = () => {};
   onHit = () => {};
   onAnswer: (a: string) => void = () => {};
-  swapGun = vi.fn();
+  onHands: (h: Hands) => void = () => {};
+  turn = vi.fn();
+  punch = vi.fn();
   roll = vi.fn();
   skip = vi.fn();
   say = vi.fn();
+  goOn = vi.fn();
+  face = () => null;
   retry = vi.fn();
   resize = vi.fn();
   dispose = vi.fn();
@@ -70,7 +74,7 @@ const calls = { onStep: vi.fn(), onAnswer: vi.fn(), onEnd: vi.fn(), onLeave: vi.
 async function mount(step: Step = 'sand') {
   render(<StoryDesert step={step} score={score as unknown as Score} {...calls} />);
   await waitFor(() => expect(FakeScene.made).toHaveLength(1));
-  await screen.findByRole('button', { name: /Change weapon/ });
+  await screen.findByRole('button', { name: 'Roll' });
   return FakeScene.made[0];
 }
 const show = (s: FakeScene, o: Partial<StoryStatus>) => act(() => s.onStory({ ...base, ...o }));
@@ -84,9 +88,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the desert', () => {
-  it('shows your life, where to go and your weapon, and walks and fires', async () => {
+  it('shows your life and where to go, and walks and fires', async () => {
     const s = await mount();
-    expect(screen.getByTestId('goal').textContent).toBe('Their fire120 m');
+    expect(screen.getByTestId('goal').textContent).toBe('Their fire120 mHear the chief');
     expect(screen.getByRole('meter').getAttribute('value')).toBe('0.6');
     fireEvent.pointerDown(screen.getByTestId('fire'), { pointerId: 3 });
     expect(s.pad.fire).toBe(true);
@@ -94,12 +98,31 @@ describe('the desert', () => {
     fireEvent.pointerDown(zone, { pointerId: 1, clientX: 90, clientY: 300 });
     fireEvent.pointerMove(zone, { pointerId: 1, clientX: 90, clientY: 200 });
     expect(s.pad.y).toBeGreaterThan(0.9);
-    fireEvent.click(screen.getByRole('button', { name: /Change weapon/ }));
-    expect(s.swapGun).toHaveBeenCalled();
-    show(s, { gun: 'machine' });
-    expect(
-      screen.getByRole('button', { name: `Change weapon, now ${weaponName('machine')}` }),
-    ).toBeTruthy();
+    // One gun is all he has out here.
+    expect(screen.queryByRole('button', { name: /weapon/ })).toBeNull();
+  });
+
+  it('aims with the right thumb, on the Fire button too, and shows the cross', async () => {
+    const s = await mount();
+    expect(screen.queryByTestId('cross')).toBeNull();
+    act(() => s.onHands({ aims: true, on: false, close: false }));
+    expect(screen.getByTestId('cross')).toBeTruthy();
+    for (const id of ['aim', 'fire']) {
+      s.turn.mockClear();
+      fireEvent.pointerDown(screen.getByTestId(id), { pointerId: 5, clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(screen.getByTestId(id), { pointerId: 5, clientX: 20, clientY: -20 });
+      expect(s.turn.mock.calls[0][0]).toBeLessThan(0);
+      expect(s.turn.mock.calls[0][1]).toBeGreaterThan(0);
+    }
+  });
+
+  it('shows Punch only up close, and has a key for it', async () => {
+    const s = await mount();
+    expect(screen.queryByTestId('punch')).toBeNull();
+    act(() => s.onHands({ aims: true, on: true, close: true }));
+    fireEvent.click(screen.getByTestId('punch'));
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(s.punch).toHaveBeenCalledTimes(2);
   });
 
   it('keeps its own evening, whatever the hour is on Mars', async () => {
@@ -109,7 +132,7 @@ describe('the desert', () => {
 
   it('says to walk any way you like while there is nowhere you have to go', async () => {
     const s = await mount();
-    show(s, { goal: null, task: 'Walk, any way you like' });
+    show(s, { goal: null, task: { text: 'Walk, any way you like' } });
     expect(screen.getByText('Walk, any way you like')).toBeTruthy();
     expect(screen.queryByTestId('goal')).toBeNull();
   });
@@ -130,9 +153,7 @@ describe('the desert', () => {
     expect(s.pad.fire).toBe(false);
     fireEvent.blur(window);
     expect(s.pad.y).toBe(0);
-    fireEvent.keyDown(window, { key: 'g' });
     fireEvent.keyDown(window, { key: 'Enter' });
-    expect(s.swapGun).toHaveBeenCalled();
     expect(s.skip).toHaveBeenCalled();
     expect(score.start).toHaveBeenCalled();
     fireEvent(window, new Event('resize'));
@@ -143,7 +164,7 @@ describe('the desert', () => {
     localStorage.setItem('games.keys', '{"story":{"fire":"KeyP"}}');
     const s = await mount();
     expect((await screen.findByTestId('keys')).textContent).toBe(
-      'WASD or arrows walk · P fire · R roll · G weapon',
+      'WASD or arrows walk · P fire · R roll · E punch',
     );
     fireEvent.keyDown(window, { code: 'KeyP', key: 'p' });
     expect(s.pad.fire).toBe(true);
@@ -163,14 +184,31 @@ describe('the desert', () => {
     expect(s.skip).toHaveBeenCalled();
   });
 
-  it('lets you answer the chief, and only that', async () => {
+  it('lets you read what the chief asks while you choose, and answer him', async () => {
     const s = await mount('chief');
-    show(s, { film: 'talk', asks: true, line: { text: 'Who are you?', who: 'The chief' } });
+    show(s, {
+      film: 'talk',
+      line: { text: 'So who are you?', who: 'The chief' },
+      choices: [
+        { id: 'man', text: 'A man.' },
+        { id: 'unknown', text: 'I don’t know.' },
+      ],
+    });
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'I don’t know.' }));
-    expect(s.say).toHaveBeenCalledWith('unknown');
+    // On the plates, not in the line of a film as well.
+    expect(screen.getAllByTestId('line')).toHaveLength(1);
+    const yes = await screen.findByRole('button', { name: 'I don’t know.' }, { timeout: 5000 });
+    expect(document.body.textContent).toContain('So who are you?');
+    fireEvent.click(yes);
+    await waitFor(() => expect(s.say).toHaveBeenCalledWith('unknown'));
     s.onAnswer('unknown');
     expect(calls.onAnswer).toHaveBeenCalledWith('unknown');
+  });
+
+  it('says whom to take down, and how many are left', async () => {
+    const s = await mount('ambush');
+    show(s, { goal: null, task: { text: 'Take down the lizard men', left: 5 } });
+    expect(screen.getByTestId('task').textContent).toBe('Take down the lizard men5 left');
   });
 
   it('plays as the yellow robot, whoever is chosen elsewhere', async () => {

@@ -26,6 +26,8 @@ import {
   type ScorpionAct,
   SNIP,
   STING,
+  stuck,
+  stuckFor,
   UNDER,
 } from './scorpion';
 
@@ -149,6 +151,28 @@ describe('its claws and its tail', () => {
     leap(up);
     expect(whats(run(up, 0.6))).toContain('stab');
     expect(up.life).toBe(LIFE);
+  });
+
+  it('stays stuck in the sand when it missed, and every shot then counts twice', () => {
+    const at = (since: number, missed: boolean) => {
+      const r = start();
+      put(r, 6, 'sting');
+      const c = r.crabs[0];
+      c.since = since;
+      if (!c.scorpion) throw new Error('no scorpion');
+      c.scorpion.missed = missed;
+      return { r, c, s: c.scorpion };
+    };
+    const down = STING.wind + STING.stab + 0.05;
+    expect(stuckFor(at(down, true).s)).toBeGreaterThan(stuckFor(at(down, false).s) + 0.5);
+    const cost = (since: number) => {
+      const { r, c, s } = at(since, true);
+      expect(stuck(c, s)).toBe(since === down);
+      const was = c.hp;
+      run(r, 0.2, { fire: true });
+      return was - c.hp;
+    };
+    expect(cost(down)).toBe(2 * cost(0.1));
   });
 
   it('costs only speed in the quiet ride', () => {
