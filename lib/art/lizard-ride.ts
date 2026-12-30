@@ -9,6 +9,16 @@ import { crabYaw, goldGo } from './crab-gait';
 import { settle, withCones } from './foothold';
 import { PLAN, REST, spineAt, strideAt } from './lizard';
 import { brokeStride, type OnFoot, paceOf } from './on-foot';
+import {
+  DOWN_TIME,
+  newRaider,
+  RAIDER_BITE,
+  RAIDERS,
+  type RaiderKind,
+  type RaiderMind,
+  type RaiderWhat,
+  stepRaider,
+} from './raiders';
 import { type Cut, nextWeapon, SABER, type Weapon } from './ride-saber';
 import { startRoll, stepRoll } from './roll';
 import {
@@ -169,7 +179,9 @@ export type FoeKind =
   | 'emperor'
   // The lizard men of the desert, and their chief whom nothing hurts: only in the story.
   | 'lizardman'
-  | 'chief';
+  | 'chief'
+  // The Scavengers of the toll road and the Red Lamp Station (raiders.ts): only in the story too.
+  | RaiderKind;
 export const FOES: Record<FoeKind, CrabSpec> = {
   ...CRABS,
   mason: { hp: 4, speed: 5.6, r: 1.5, mid: 1.4, reach: 3.2, shove: 2.5 },
@@ -180,6 +192,7 @@ export const FOES: Record<FoeKind, CrabSpec> = {
   emperor: { hp: 50, speed: 0, r: 1.5, mid: 1.7, reach: 0, shove: 4 },
   lizardman: { hp: 16, speed: 4.6, r: 1.1, mid: 1.5, reach: 2.6, shove: 1.6 },
   chief: { hp: 100, speed: 4.4, r: 1.3, mid: 2, reach: 3.2, shove: 5 },
+  ...RAIDERS,
 };
 /** Seconds a lizard man takes to go down and into the sand. */
 export const FALL_TIME = 1.8;
@@ -200,6 +213,8 @@ export interface Foe extends Omit<Crab, 'kind' | 'state'> {
   /** The life the boss began with. */
   full?: number;
   scorpion?: Scorpion;
+  /** One of the Scavengers: what he is about. */
+  raider?: RaiderMind;
 }
 /** What a foe sounds and bursts like: the small crab or the big one. */
 export const likeCrab = (k: FoeKind): CrabKind =>
@@ -226,6 +241,7 @@ export const BITE: Record<FoeKind, number> = {
   emperor: 10,
   lizardman: 9,
   chief: 26,
+  ...RAIDER_BITE,
 };
 export const MEND = 25;
 /** After a bite, seconds before the next can cost life. */
@@ -280,6 +296,8 @@ export type RideEvent =
   | { type: 'snail'; what: 'tuck' | 'roll' | 'touch' | 'out'; pos: Vec3 }
   | { type: 'scorpion'; what: ScorpionWhat; pos: Vec3 }
   | { type: 'boss'; what: BossWhat; pos: Vec3 }
+  /** A Scavenger's gun goes off, from where to where. */
+  | { type: 'raider'; what: RaiderWhat; from: Vec3; to: Vec3 }
   | { type: 'dismount' };
 
 export interface RidePad {
@@ -1241,6 +1259,14 @@ export function ambush(r: Ride, land: Land, kind: FoeKind, at: Vec2): Foe {
   return c;
 }
 
+/** A Scavenger steps out from behind something: on his feet, no sand about it. */
+export function stepsOut(r: Ride, land: Land, kind: RaiderKind, at: Vec2): Foe {
+  const c = bury(r, land, kind, land.hold(at, 1), 0);
+  c.state = 'run';
+  c.raider = newRaider();
+  return c;
+}
+
 /** Something has its jaws in you: it costs you ground, and in the game some life. */
 function bite(r: Ride, land: Land, c: Foe, cost = BITE[c.kind]) {
   // It snaps where you were.
@@ -1356,6 +1382,24 @@ function stepCrab(r: Ride, land: Land, c: Foe, dt: number) {
   const spec = FOES[c.kind];
   if (c.scorpion && c.state !== 'pop') {
     stepScorpion(c, c.scorpion, land, preyOf(r, land, c), dt);
+    return;
+  }
+  if (c.raider && c.state !== 'pop') {
+    stepRaider(
+      c,
+      c.raider,
+      land,
+      {
+        pos: youAt(r).pos,
+        y: r.you.y,
+        over: r.over,
+        others: r.crabs,
+        rand: r.rand,
+        bite: (cost) => bite(r, land, c, cost),
+        tell: (what, from, to) => r.events.push({ type: 'raider', what, from, to }),
+      },
+      dt,
+    );
     return;
   }
   // What he and his lobster do is their own (tantrum-boss.ts).
@@ -1614,7 +1658,8 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
         r.popped++;
         return false;
       }
-      if (c.since < (c.kind === 'lizardman' ? FALL_TIME : POP_TIME)) return true;
+      if (c.since < (c.kind === 'lizardman' ? FALL_TIME : c.raider ? DOWN_TIME : POP_TIME))
+        return true;
       r.popped++;
       r.events.push({ type: 'pop', pos: middle(c), kind: likeCrab(c.kind), id: c.id });
       return false;

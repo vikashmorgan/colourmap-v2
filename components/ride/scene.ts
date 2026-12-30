@@ -78,6 +78,7 @@ import {
 import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import { isRaider, type RaiderWhat } from '@/lib/art/raiders';
 import { PLAY_SPOTS, TRAIL_HEAD } from '@/lib/art/rebel-trail';
 import type { Weapon } from '@/lib/art/ride-saber';
 import type { ScorpionWhat } from '@/lib/art/scorpion';
@@ -97,6 +98,7 @@ import { type BossWhat, bossFoe, type Sighting, watching, whereIs } from '@/lib/
 import { FireBreath } from './fire';
 import { buildLizard, type LizardView } from './lizard';
 import { buildLizardMan } from './lizard-men';
+import { buildRaiderMan } from './raider-men';
 import { RideSaber, saberAim } from './saber';
 import { buildScorpion } from './scorpion';
 import { buildSnail, type SnailView, snailTrail, type TrailView } from './snail';
@@ -253,7 +255,9 @@ export class RideScene {
   /** It has told you once that there are wild snails, and what moves under the sand. */
   private toldWild = false;
   private toldStir = false;
-  private spare: FoeView[] = [];
+  protected spare: FoeView[] = [];
+  /** A gun is in your hand; in some films it is not. */
+  protected armed = true;
   /** Emperor Tantrum and his lobster; only the game has them. */
   readonly tantrum: TantrumView | null = null;
   private staged = false;
@@ -396,7 +400,12 @@ export class RideScene {
     this.tracks = new Tracks(this.phone ? 500 : 1200, this.world.ground.sand);
     this.tail = new Trail(this.tracks, 'tail', 1);
     const { floor, sand } = this.world.ground;
-    this.feet = new Walker(this.you.build, { floor, sand, tracks: this.tracks, dust: this.dust });
+    this.feet = new Walker(this.you.build, {
+      floor: (x, z) => this.deck(x, z) ?? floor(x, z),
+      sand: (x, z) => (this.deck(x, z) === null ? sand(x, z) : null),
+      tracks: this.tracks,
+      dust: this.dust,
+    });
     this.scene.add(this.saber.group);
     this.scene.add(this.fx.group, this.dust.points, this.fire.group, this.tracks.mesh);
     // The first wave's crabs are made now, while the desert loads.
@@ -969,6 +978,7 @@ export class RideScene {
         g.position.sub(hips).y += HIPS;
       } else g.rotation.order = 'XYZ';
     }
+    this.film();
     this.you.flow(dt, r.riding || r.on !== null ? saddle : undefined);
     if (cut) this.saber.point(cut.way);
     this.saber.update(dt, saber, r.cut, {
@@ -978,9 +988,17 @@ export class RideScene {
     });
     this.spin += dt * (this.sinceShot < 0.25 ? 26 : 1.5);
     for (const id of GUN_IDS) {
-      this.guns[id].group.visible = id === r.gun;
+      this.guns[id].group.visible = this.armed && id === r.gun;
       this.guns[id].update(Math.max(0, 1 - this.sinceShot * 4), this.spin);
     }
+  }
+
+  /** The story bends you in its films, before your cape falls over you. */
+  protected film() {}
+
+  /** Something built that you stand on, high over the sand: how high it is there, or null. */
+  protected deck(_x: number, _z: number): number | null {
+    return null;
   }
 
   /** How far the lizard's back is tipped nose down, so the gun stays on its crab. */
@@ -997,7 +1015,7 @@ export class RideScene {
     this.spare.push(v);
   }
 
-  private takeCrab(kind: Parameters<typeof buildFoe>[0], look: number): FoeView {
+  protected takeCrab(kind: Parameters<typeof buildFoe>[0], look: number): FoeView {
     const i = this.spare.findIndex((v) => v.kind === kind);
     const v = i >= 0 ? this.spare.splice(i, 1)[0] : buildFoe(kind, this.env, look, !this.phone);
     if (!v.group.parent) this.scene.add(v.group);
@@ -1090,6 +1108,7 @@ export class RideScene {
         this.shake = Math.max(this.shake, 0.4 * e.hard);
       } else if (e.type === 'scorpion') this.drawScorpion(e.what, e.pos);
       else if (e.type === 'boss') this.drawBoss(e.what, e.pos, tip);
+      else if (e.type === 'raider') this.drawRaider(e.what, e.from, e.to);
       else if (e.type === 'dig') this.burst(e.pos, this.phone ? 8 : 14, 2.6, 6);
       else if (e.type === 'leap') {
         const { pos, y } = this.ride.lizard;
@@ -1146,6 +1165,29 @@ export class RideScene {
         );
     const near = Math.hypot(pos[0] - this.camAt.x, pos[2] - this.camAt.z);
     this.shake = Math.max(this.shake, 0.8 * hard * Math.max(0, 1 - near / 70));
+  }
+
+  /** Where a Scavenger's shot goes into the sand, and what comes down out of the air. */
+  private drawRaider(
+    what: RaiderWhat,
+    from: [number, number, number],
+    to: [number, number, number],
+  ) {
+    if (what === 'shot') this.shake = Math.max(this.shake, 0.4);
+    if (what === 'miss') {
+      const { pos } = youAt(this.ride);
+      const far = Math.hypot(pos[0] - from[0], pos[1] - from[2]) + 6;
+      const l = Math.hypot(to[0] - from[0], to[2] - from[2]) || 1;
+      const [x, z] = [
+        from[0] + ((to[0] - from[0]) / l) * far,
+        from[2] + ((to[2] - from[2]) / l) * far,
+      ];
+      this.burst([x, this.world.land.floor(x, z), z], this.phone ? 5 : 10, 1.4, 4);
+    }
+    if (what === 'slam') {
+      this.burst(to, this.phone ? 14 : 28, 3.2, 7);
+      this.shake = Math.max(this.shake, 0.7);
+    }
   }
 
   /** Sparks off his claws, and the sand he throws up. */
@@ -1356,6 +1398,7 @@ function buildFoe(
   if (kind === 'scorpion') return buildScorpion(env, look);
   if (kind === 'mason' || kind === 'warden') return buildTermite(kind, env, look);
   if (kind === 'lizardman' || kind === 'chief') return buildLizardMan(kind, env, look, fine);
+  if (isRaider(kind)) return buildRaiderMan(kind, env, look, fine);
   const v = buildSpaceCrab(kind, env, look);
   // It throws a shadow on the sand, all but its glass and its glow.
   v.group.traverse((o) => {

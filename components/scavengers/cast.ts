@@ -11,6 +11,7 @@ import type { Fitted, RobotChoice } from '@/components/mothership/rebel-robot';
 import { bead, hang, pipe, ring, type Site } from '@/components/robots/kit';
 import { kilt, type Moves, type Stance, shut, stance, stolenArm, streamer, wield } from './body';
 import { PAINT, SCAVENGER_HEADS, type ScavengerName } from './heads';
+import { rusty } from './rust';
 import { chain, hatch, tyre } from './scrap';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -58,10 +59,30 @@ export const scavenger = (
   manner: { sway: 1.5, arms: 1.4, lean: 1.8, late: how.late },
 });
 
-const own = (name: ScavengerName) => ({
+export const own = (name: ScavengerName) => ({
   tone: PAINT[name],
   head: (env: THREE.Texture | null, fine: boolean) => SCAVENGER_HEADS[name](PAINT[name], env, fine),
 });
+
+/** Treads in his clothes: the tyre round his neck, the chain across him, and rust all over. */
+export function treadsRags(b: Fitted): Moves {
+  b.root.scale.multiplyScalar(1.17);
+  const collar = hang(b.chest, V(0, 0.585, 0.015));
+  collar.rotation.x = Math.PI / 2 + 0.2;
+  tyre(b.site, b.mats, collar, 0.205, 0.062);
+  const g = hang(b.chest, V(0, 0, 0));
+  // A chain across him, over one shoulder and under the other arm.
+  chain(
+    on(b, g),
+    g,
+    [V(0.2, 0.5, 0.12), V(0.1, 0.4, 0.225), V(-0.04, 0.26, 0.24), V(-0.17, 0.12, 0.2)],
+    0.05,
+  );
+  const cloth = kilt(b, COAL, 0.44);
+  wound(b.hips, b.mats, [[0.06, 0.2, 0.04, 0.008]], COAL, 2);
+  rusty(b.root);
+  return cloth;
+}
 
 export const SCAVENGERS: Record<ScavengerName, Part> = {
   /** The fast one, who runs at you first. */
@@ -88,20 +109,7 @@ export const SCAVENGERS: Record<ScavengerName, Part> = {
     own('treads'),
     { crouch: 0.22, hunch: 0.26, wide: 0.17, tilt: 0, late: 3.7 },
     (b) => {
-      b.root.scale.multiplyScalar(1.17);
-      const collar = hang(b.chest, V(0, 0.585, 0.015));
-      collar.rotation.x = Math.PI / 2 + 0.2;
-      tyre(b.site, b.mats, collar, 0.205, 0.062);
-      const g = hang(b.chest, V(0, 0, 0));
-      // A chain across him, over one shoulder and under the other arm.
-      chain(
-        on(b, g),
-        g,
-        [V(0.2, 0.5, 0.12), V(0.1, 0.4, 0.225), V(-0.04, 0.26, 0.24), V(-0.17, 0.12, 0.2)],
-        0.05,
-      );
-      const cloth = kilt(b, COAL, 0.44);
-      wound(b.hips, b.mats, [[0.06, 0.2, 0.04, 0.008]], COAL, 2);
+      const cloth = treadsRags(b);
       const arm = wield(b, 1, 'maul', {
         arm: [-0.35, 0.42, -1.75],
         way: [-0.32, 1, -0.55],

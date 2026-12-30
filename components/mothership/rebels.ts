@@ -41,11 +41,13 @@ import type { Weather } from '@/components/robots/cape';
 import { TONES } from '@/components/robots/tones';
 import { amberGlass } from '@/components/space/amber';
 import type { Build, Walker } from '@/components/space/walker';
+import type { BodyPose } from '@/lib/art/body-pose';
 import { ANKLE, TOP_SPEED } from '@/lib/art/detective-walk';
 import type { Deed } from '@/lib/art/faction-towns';
 import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { detective } from './detective';
+import { layPose } from './rebel-pose';
 import { yourBody, yourBuild, yourCape } from './your-robot';
 
 export type RebelKind =
@@ -140,6 +142,9 @@ export interface RebelView {
    * it after update(); null gets back on its feet.
    */
   ride(pose: RidePose | null): void;
+  /** The whole of him bent, in a film of the story, over update(); null, or a figure without knees:
+   * nothing. */
+  pose(p: BodyPose | null): void;
   /** Something to do with the hands, over whatever the legs do: call it after update(). null stops. */
   act(deed: Deed | null, t: number, late?: number): void;
   /**
@@ -691,6 +696,10 @@ function viewOf(
     look(turn) {
       looks += (THREE.MathUtils.clamp(turn, -NECK_TURN, NECK_TURN) - looks) * 0.06;
       r.head.rotation.y += looks;
+    },
+    pose(p) {
+      if (p && j) layPose({ hips: r.hips, chest: r.chest, head: r.head, ...j }, p);
+      if (p) r.sway?.(0, 0);
     },
     act(deed, t, late = 0) {
       if (busy && busy.deed !== deed) {

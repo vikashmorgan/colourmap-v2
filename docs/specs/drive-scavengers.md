@@ -30,7 +30,25 @@ Asked 2026-12-29 by Vikash: "a few skull-looking heads … more like robot ones,
 - **Beasts** (`pelts.ts`): a grey, a black and a white wolf, and a jaguar. The beast's face lies on the crown with its teeth over the brow and empty eyes; the rest of the skin lies on the shoulders, the front paws hanging on the chest. Any head of the robot pack, a skull too, looks out from under it.
 - `masked.ts` shows each of the nine on a body. Which are kept is Vikash's choice; the hair on them is an animal's, the robots still have none.
 
+## Plain faces
+
+Asked 2026-12-29 by Vikash, on those who fight in the story: "there's no need for the guy with the wolf head. And the skulls are not good for me, they're too aggressive still. They're too overloaded with information. I was looking for something more simple … And I don't like that their head is floating in the air … all like rusty metal or dusty chrome."
+
+- `calm-heads.ts`: smooth heads on necks, with one feature each: a slit, a seam, a ridge, one eye, or nothing. No teeth.
+- Two paints only: rust, or chrome with dust on it (`rust.ts`).
+- **Treads** has an engine for a head, one amber eye, motorbike exhausts at his ears and a crest of black tyre (his pick of 2026-12-29), and is rusty all over.
+- The skulls and the beasts stay in the code, for elsewhere; none of them fights.
+
+## How they fight
+
+`lib/art/raiders.ts` (rules), `raid.ts` (bodies), `components/ride/raider-men.ts` (in the ride).
+
+- Bats, wrenches, saws; one with a gun. They warn before each blow: the weapon goes up, then it lands. Who moves away in time is not hit.
+- The gunner keeps his distance and shows a line of light before he fires.
+- **Treads** is slow and hits hard, and he and the chief leap at you from further off, once they have gathered themselves. The **chief** of those in the station has a saw, and the old biker's jacket.
+- They stay down where they fall.
+
 ## Rules
 
 - Under 150,000 triangles each on a phone (`fine` off).
-- They are only characters so far. Where they live, how they fight and what they sound like is not decided.
+- The story's Red Lamp Station is held by them (`drive-story.md`). Where else they live is not decided.

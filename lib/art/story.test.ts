@@ -17,6 +17,7 @@ import {
   goalOf,
   isAnswer,
   isStep,
+  LAMP,
   type Line,
   lineAt,
   newDesert,
@@ -210,6 +211,9 @@ describe('the steps', () => {
     for (const [i, s] of CLIMB.entries()) expect(beyond(s, CLIMB[i - 1] ?? 'gap')).toBe(true);
     expect(beyond('lake', 'top')).toBe(true);
     expect(beyond('guest', 'lake')).toBe(true);
+    // Then the station, and the way to the Rebel town.
+    for (const [i, s] of LAMP.entries()) expect(beyond(s, LAMP[i - 1] ?? 'guest')).toBe(true);
+    expect(beyond('rebels', 'bike')).toBe(true);
   });
 
   it('do nothing for a skip when no film runs', () => {

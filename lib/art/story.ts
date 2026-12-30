@@ -23,6 +23,14 @@ export const STEPS = [
   'top',
   'lake',
   'guest',
+  'signs',
+  'stinger',
+  'toll',
+  'yard',
+  'lamps',
+  'mast',
+  'bike',
+  'rebels',
 ] as const;
 export type Step = (typeof STEPS)[number];
 export const STEP_NAMES: Record<Step, string> = {
@@ -41,10 +49,28 @@ export const STEP_NAMES: Record<Step, string> = {
   boss: 'The Boss',
   top: 'Up the tower',
   lake: 'The house on the lake',
-  guest: 'A tape for Crocodile Jack',
+  guest: 'Crocodile Jack’s morning',
+  signs: 'The road to the red lamp',
+  stinger: 'What lives under the road',
+  toll: 'The toll road',
+  yard: 'The Red Lamp Station',
+  lamps: 'Three switches',
+  mast: 'The roof',
+  bike: 'The first motorbike',
+  rebels: 'The road to the Rebel town',
 };
 /** The first mission, by the stretches of the way up (lib/art/cover-fight.ts): a save for each. */
 export const CLIMB = ['tower', 'bend', 'ledge', 'boss', 'top'] as const satisfies Step[];
+/** The second mission, the old biker's station (lib/art/red-lamp.ts): a save for each of its parts. */
+export const LAMP = [
+  'signs',
+  'stinger',
+  'toll',
+  'yard',
+  'lamps',
+  'mast',
+  'bike',
+] as const satisfies Step[];
 /** Which stretch a step begins, or -1 for one that is not on the mountain. */
 export const stretchOf = (step: Step) => CLIMB.indexOf(step as (typeof CLIMB)[number]);
 export const isStep = (v: unknown): v is Step => STEPS.includes(v as Step);
@@ -356,7 +382,7 @@ export interface Line {
   who?: string;
 }
 
-/** Between the pirates' fire and the mountain; between the tower and the lake; and after Jack. */
+/** Between the pirates' fire and the mountain; between the tower and the lake; and at the end of the road. */
 export const ROAD = [
   'He went back in to his lamp. Somebody has to be home when people turn up.',
   'I had no name, a small gun and a red light to walk at. Men have started with less.',
@@ -366,8 +392,8 @@ export const SOUTH = [
   'Sold, it said there. To Crocodile Jack, at the house on the lake.',
   'The saxophone had a line in it too, and no name either. It said the same house.',
 ];
-export const JACK_MET =
-  'One tape of a man who broke everything he had and went on playing. The Scavengers have it. I looked at the water and could not think of anybody I wanted to hear more.';
+export const RIDDEN_OUT =
+  'He rode on my left, because she pulls to the left and he wanted to be there when she did. The gang in the Rebel town was one bird short. We went to tell them which one.';
 
 /** While the great dish plays what it caught, in time with /sounds/tower/dish.mp3. */
 export const DISH_LINES: Line[] = [

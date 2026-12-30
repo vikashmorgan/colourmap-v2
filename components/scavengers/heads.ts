@@ -20,6 +20,7 @@ import {
   turned,
 } from '@/components/robots/kit';
 import { NECKS } from '@/components/robots/necks';
+import { leaderHead } from './leader-heads';
 import { saw } from './scrap';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -34,10 +35,13 @@ const worn = (plate: string, second: string, light: string | null = null): Tone 
   painted: true,
 });
 
+/** The paint Treads had before he rusted; two under a wolf still wear it. */
+export const OLIVE = worn('#5c5a3c', '#33291c');
+
 /** Old paints, none of them clean, and nobody's uniform. */
 export const PAINT = {
   sawtooth: worn('#7a3a28', '#3f332a'),
-  treads: worn('#5c5a3c', '#33291c'),
+  treads: worn('#80603e', '#4a2a1a', '#ff7a1e'),
   hubcap: worn('#9a6c2c', '#56291f'),
   siren: worn('#a89a7c', '#6a2c20'),
   magpie: worn('#4a6058', '#7a5232', '#ff7a1e'),
@@ -93,8 +97,8 @@ export const SCAVENGER_HEADS: Record<
     }
   }),
 
-  /** A digger's jaw, and a tyre where a neck should be (that one is on his chest). */
-  treads: fitted({ skull: 'crate', face: 'slot', ears: 'exhaust', jaw: 'scoop' }, () => {}),
+  /** An engine with the tread of a tyre for a crest; the tyre itself is round his neck. */
+  treads: (t, env, fine) => leaderHead('engine', t, env, fine),
 
   /** A hubcap for a face, wired on, with one hole to look out of. */
   hubcap: fitted({ skull: 'bell', face: 'lone', ears: 'gears' }, (s) => {

@@ -13,6 +13,7 @@ import {
   LONE_IDS,
   type LoneId,
   letterBirds,
+  PIPES_LONG,
   SCRAP_GATE,
   STILTS,
   TANK,
@@ -26,6 +27,9 @@ import { thin } from './far-town';
 import { AIR, inAir } from './mars-air';
 import { chance } from './mars-land';
 import { marsRock, noMoss } from './mars-rock';
+import { forecourt, pipelines } from './red-lamp-forecourt';
+import { LampLight } from './red-lamp-light';
+import { scrapyard } from './scrapyard';
 import { later } from './slices';
 import {
   barrel,
@@ -57,6 +61,8 @@ const VERDIGRIS = '#4f7264';
 const MINT = '#7f9c87';
 const OCHRE = '#b4862c';
 const MOSS = '#4d5b49';
+/** Rust of many years. Asked 2026-12-29: "it's not green in color, it's more like old rust". */
+const RUSTED = '#743f29';
 const RED = '#ff3a20';
 
 type Spot = [number, number, number];
@@ -447,8 +453,8 @@ export function skyPost(f: CampForge) {
 export function redStation(f: CampForge): Smoke[] {
   const c = chance(19);
   const { x: tx, z: tz, r, low, top } = TANK;
-  // The hall: moss green on the left, ochre where the door is, a lean-to on the right.
-  f.dyed(MOSS, () => f.box([25, 14, 18], [-10.5, -3, -1], 'copper', { plate: 8 }));
+  // The hall: old rust on the left, ochre where the door is, a lean-to on the right.
+  f.dyed(RUSTED, () => f.box([25, 14, 18], [-10.5, -3, -1], 'copper', { plate: 8 }));
   f.dyed(OCHRE, () => f.box([14.8, 14, 18.8], [9, -3, -1.2], 'copper', { plate: 7 }));
   f.box([42, 0.7, 23], [-2.6, 11, 0], 'iron', { plate: 3 });
   for (const [x, w, tilt] of [
@@ -509,8 +515,8 @@ export function redStation(f: CampForge): Smoke[] {
     12,
   );
 
-  // The round tower, dull teal with the old ochre showing through in patches.
-  f.dyed('#5b7168', () =>
+  // The round tower, rust all the way up, with the old ochre showing through in patches.
+  f.dyed('#8a4e30', () =>
     f.turned(
       [
         [r * 1.1, low - 2],
@@ -541,7 +547,7 @@ export function redStation(f: CampForge): Smoke[] {
   for (let i = 0; i < 22; i++) {
     const h = 1.6 + 4.6 * c();
     const y = low + 11 + (top - low - 20) * c();
-    f.dyed(['#b58f34', '#c5a24a', '#8d8f58'][i % 3], () =>
+    f.dyed(['#b58f34', '#c5a24a', '#a5673a'][i % 3], () =>
       f.turned(
         [
           [r + 0.07, y],
@@ -687,7 +693,9 @@ export function redStation(f: CampForge): Smoke[] {
     'burnt',
     { seg: 14 },
   );
-  f.dyed(MOSS, () => f.box([8.6, 6.4, 7], [-18.4, low, -2], 'copper', { plate: 2.2, taper: 0.92 }));
+  f.dyed(RUSTED, () =>
+    f.box([8.6, 6.4, 7], [-18.4, low, -2], 'copper', { plate: 2.2, taper: 0.92 }),
+  );
   for (let i = 0; i < 6; i++) f.box([7.4, 0.24, 0.5], [-18.4, low + 0.8 + i * 0.85, 1.55], 'iron');
   f.box([6.6, 4.4, 6], [14.2, low, -7], 'burnt', { plate: 2 });
   rail(f, [-22.6, low + 0.7, 11], [16.4, low + 0.7, 11], 2.2);
@@ -1297,9 +1305,9 @@ const ROCKS: Record<LoneId, [number, number, number, [number, number, number], n
     [14.4, 10, 1.6, [1, 0.8, 1.2], 33],
   ],
   station: [
-    [-27, 6, 3, [1.3, 0.7, 1], 45],
-    [-30.5, 9.6, 1.5, [1, 0.8, 1.2], 52],
-    [33, -7, 3.6, [1, 0.8, 1.3], 71],
+    [-30, -10, 3, [1.3, 0.7, 1], 45],
+    [-34, -6.4, 1.5, [1, 0.8, 1.2], 52],
+    [34, -10, 3.6, [1, 0.8, 1.3], 71],
   ],
   scrap: [
     [-32, -4, 4.6, [1.3, 0.8, 1], 18],
@@ -1340,9 +1348,21 @@ const SHADES: Record<LoneId, Shade[]> = {
 export interface LoneView {
   group: THREE.Group;
   update(t: number): void;
+  /** The Red Lamp Station's own light, once it is built. */
+  lamp(): LampLight | null;
 }
 
-export function loneBuildings(floor: number): LoneView {
+/** `ids`: which of them; the story has only the station (docs/specs/drive-story.md), turned another
+ * `quarter` into the sun, its old road all along: `road` is from where to where, along its front. */
+export function loneBuildings(
+  floor: number,
+  ids: readonly LoneId[] = LONE_IDS,
+  {
+    road = [-PIPES_LONG, PIPES_LONG],
+    quarter,
+  }: { road?: readonly [number, number]; quarter?: number } = {},
+): LoneView {
+  let lamp: LampLight | null = null;
   const group = new THREE.Group();
   const moving: ((t: number) => void)[] = [];
   const skin = sheetSkin('lone', '1.0, 0.42, 0.13');
@@ -1361,7 +1381,7 @@ export function loneBuildings(floor: number): LoneView {
     return made;
   };
   const build = (id: LoneId) => {
-    const b = LONE[id];
+    const b = { ...LONE[id], quarter: quarter ?? LONE[id].quarter };
     const place = new THREE.Group();
     place.name = `lone-${id}`;
     place.position.set(b.x, floor, b.z);
@@ -1371,14 +1391,18 @@ export function loneBuildings(floor: number): LoneView {
     const sun = V(...MARS_LIGHT).applyAxisAngle(V(0, 1, 0), -b.quarter * HALF);
     const f = new CampForge(TIN);
     let smoke: Smoke[] = [];
+    let leaks: Smoke[] = [];
     const near = new THREE.Group();
     // Close by, all of it; from far off the same building without its small pieces.
     const works = new THREE.LOD();
     place.add(works);
     later(() => {
       if (id === 'post') skyPost(f);
-      else if (id === 'station') smoke = redStation(f);
-      else scrapTower(f);
+      else if (id === 'station') {
+        smoke = redStation(f);
+        forecourt(f);
+        leaks = pipelines(f, PIPES_LONG);
+      } else scrapTower(f);
     });
     later(() => {
       near.add(settle(f, sun, SHADES[id], f.spills));
@@ -1410,6 +1434,9 @@ export function loneBuildings(floor: number): LoneView {
         moving.push(flock.update);
       }
       if (id === 'station') {
+        place.add(smokes(leaks, '#a98a68', '#ffc890', 0.4), scrapyard(road));
+        lamp = new LampLight();
+        place.add(lamp.group);
         const g = new CampForge(TIN);
         fan(g);
         const wheel = settle(g, sun, [], []);
@@ -1422,11 +1449,13 @@ export function loneBuildings(floor: number): LoneView {
       }
     });
   };
-  for (const id of LONE_IDS) build(id);
+  for (const id of ids) build(id);
   return {
     group,
     update(t) {
       for (const go of moving) go(t);
+      lamp?.update(t);
     },
+    lamp: () => lamp,
   };
 }

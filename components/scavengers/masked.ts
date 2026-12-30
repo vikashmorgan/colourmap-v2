@@ -11,13 +11,13 @@ import { type Recipe, type RobotHead, robotHead } from '@/components/robots/head
 import type { Tone } from '@/components/robots/kit';
 import { kilt, type Moves, stolenArm, wield } from './body';
 import { all, BLOOD, COAL, free, SACK, scavenger } from './cast';
-import { PAINT } from './heads';
+import { OLIVE, PAINT } from './heads';
 import { hoodOf, mantleOf, type PeltName } from './pelts';
 import { SKULL_TONES, type SkullName, skullHead } from './skulls';
 
 type Own = NonNullable<RobotChoice['own']>;
 type Arm = Parameters<typeof wield>[3];
-type Weapon = Parameters<typeof wield>[2];
+type Weapon = Exclude<Parameters<typeof wield>[2], 'bat' | 'wrench'>;
 
 const HOLD: Record<Weapon, Arm> = {
   saw: { arm: [-0.75, 0.42, -1.15], way: [-0.25, 1, 0.35], edge: [-1, 0, 0.35], grip: 0.3 },
@@ -116,7 +116,7 @@ export const MASKED: Record<SkullName | PeltName, Part> = {
     { torso: 'motor', cut: 'boots', cloth: 'dark' },
   ),
   whiteWolf: scavenger(
-    beast('whiteWolf', { skull: 'bell', face: 'lone', ears: 'pebble' }, PAINT.treads),
+    beast('whiteWolf', { skull: 'bell', face: 'lone', ears: 'pebble' }, OLIVE),
     { crouch: 0.24, hunch: 0.24, wide: 0.14, tilt: 0.1, late: 8.6 },
     skinned('whiteWolf', armed('harpoon', COAL, SACK, '#9a6c2c', 28)),
     { torso: 'drum', cut: 'straight', cloth: 'striped' },

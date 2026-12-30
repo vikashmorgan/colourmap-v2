@@ -1,18 +1,22 @@
 'use client';
 
 /**
- * Story mode (docs/specs/drive-story.md): the first screen, the fight above Mars, the desert, and the
- * end of the opening. One scene at a time; the step you reach is kept as you go.
+ * Story mode (docs/specs/drive-story.md): the first screen, the fight above Mars, the desert, the first
+ * mission up the mountain, Jack's lake, and the old biker's station. One scene at a time; the step you
+ * reach is kept as you go.
  */
 
 import Link from 'next/link';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { JOB } from '@/lib/art/jack-lake';
+import { isLampStep } from '@/lib/art/red-lamp';
 import { MENU_HREF } from '@/lib/art/space-robots';
 import {
   type Answer,
   CLIMB,
   DISH_LINES,
-  JACK_MET,
+  LAMP,
+  RIDDEN_OUT,
   ROAD,
   SOUTH,
   STEP_NAMES,
@@ -22,10 +26,12 @@ import {
 import { tap } from '@/lib/hooks/tap';
 import { further, loadStory, meetStory, type StorySave, saveStory } from '@/lib/story-save';
 import CoverFight from './CoverFight';
+import JackFloat from './JackFloat';
 import JackLake from './JackLake';
 import { AMBER, CREAM, ink, pill, Stage } from './story/hud';
 import StoryDesert from './story/StoryDesert';
 import StoryFight from './story/StoryFight';
+import StoryLamp from './story/StoryLamp';
 import StoryOutpost from './story/StoryOutpost';
 import { Score } from './story/score';
 
@@ -39,6 +45,8 @@ type Phase =
   | 'tower'
   | 'south'
   | 'lake'
+  | 'water'
+  | 'lamp'
   | 'end';
 /** Where a step is played. */
 const phaseOf = (step: Step): Phase => {
@@ -46,7 +54,9 @@ const phaseOf = (step: Step): Phase => {
   if (step === 'outpost') return 'outpost';
   if (step === 'tower') return 'road';
   if (step === 'lake') return 'south';
-  if (step === 'guest') return 'end';
+  if (step === 'guest') return 'water';
+  if (isLampStep(step)) return 'lamp';
+  if (step === 'rebels') return 'end';
   return stretchOf(step) > 0 ? 'tower' : 'desert';
 };
 /** One picture of the wide view, behind the first and the last screen. */
@@ -72,7 +82,7 @@ const page: CSSProperties = {
   overflowY: 'auto',
   touchAction: 'pan-y',
   display: 'grid',
-  alignContent: 'end',
+  alignContent: 'safe end',
   justifyItems: 'center',
   padding: '24px 24px calc(48px + env(safe-area-inset-bottom))',
 };
@@ -170,7 +180,7 @@ export default function StoryMode({
     at.current = saved;
     setFrom(saved.step);
     const next = phaseOf(saved.step);
-    if (next === 'fight' || next === 'desert' || next === 'outpost') {
+    if (next === 'fight' || next === 'desert' || next === 'outpost' || next === 'lamp') {
       hush();
       score.current?.start();
     }
@@ -183,9 +193,10 @@ export default function StoryMode({
   const reached = (step: Step) => {
     if (at.current) keep({ ...at.current, step });
   };
-  const answered = (who: Answer) => {
+  /** What you said or did, for what comes later. */
+  const note = (what: Pick<StorySave, 'who' | 'fate'>) => {
     if (!at.current) return;
-    at.current = { ...at.current, who };
+    at.current = { ...at.current, ...what };
     setSave(at.current);
     if (!looking.current) void saveStory(at.current);
   };
@@ -215,7 +226,7 @@ export default function StoryMode({
           step={from}
           score={score.current}
           onStep={reached}
-          onAnswer={answered}
+          onAnswer={(who: Answer) => note({ who })}
           onEnd={() => {
             setFrom('outpost');
             setPhase('outpost');
@@ -263,8 +274,38 @@ export default function StoryMode({
         onDone={() => {
           reached('guest');
           hush();
+          setPhase('water');
+        }}
+      />
+    );
+  if (phase === 'water')
+    return (
+      <JackFloat
+        talk={JOB}
+        onLeave={leave}
+        onDone={() => {
+          reached('signs');
+          setFrom('signs');
+          hush();
+          score.current?.start();
+          setPhase('lamp');
+        }}
+      />
+    );
+  if (phase === 'lamp')
+    return (
+      <StoryLamp
+        step={isLampStep(from) ? from : LAMP[0]}
+        fate={at.current?.fate}
+        score={score.current}
+        onStep={reached}
+        onFate={(fate) => note({ fate })}
+        onEnd={() => {
+          reached('rebels');
+          hush();
           setPhase('end');
         }}
+        onLeave={leave}
       />
     );
 
@@ -303,7 +344,7 @@ export default function StoryMode({
             {end ? 'To be continued' : 'Story'}
           </h1>
           <p style={{ margin: '0 0 16px', fontSize: 20, lineHeight: 1.5 }}>
-            {end ? JACK_MET : 'He comes down on Mars with a man’s memories and no name.'}
+            {end ? RIDDEN_OUT : 'He comes down on Mars with a man’s memories and no name.'}
           </p>
           {error && (
             <p role="alert" style={{ margin: 0, fontSize: 16 }}>

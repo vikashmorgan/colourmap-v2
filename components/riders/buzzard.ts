@@ -168,3 +168,11 @@ export const buzzard: RobotChoice = {
   cut: 'straight',
   cloth: 'dark',
 };
+
+/** In the jacket of the Dust Riders: the old biker of the Red Lamp Station, a bird of their gang. */
+export const BIKER_LOOK: RobotChoice = {
+  ...buzzard,
+  biker: { kind: 'road', sign: true, rolled: true },
+  cut: 'biker',
+  cloth: 'leather',
+};

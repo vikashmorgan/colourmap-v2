@@ -299,6 +299,15 @@ export function jackTalk(told?: Answer): Talk {
   };
 }
 
+/** The morning after, at his yoga out on the water: the red lamp, and those who sit in its house. */
+export const JOB: { who: string; text: string }[] = [
+  'Breathe in. Not you. You I can hear from the jetty.',
+  'There is a gas station out in the sand. The Red Lamp. An old bird keeps it. Nine nights now his lamp blinks wrong, and nobody comes back with fuel.',
+  'These damn Scavengers. They are destroying everything. They ate a road sign. Who eats a sign?',
+  'Go and take care of them. And find out what is wrong with that lamp. I count my breathing by it.',
+  'The tape can wait. He is used to it. And breathe out.',
+].map((text) => ({ who: JACK_NAME, text }));
+
 /** What you say to yourself on the way in: from how near, and what. */
 const THOUGHTS: { near: number; text: string }[] = [
   {
