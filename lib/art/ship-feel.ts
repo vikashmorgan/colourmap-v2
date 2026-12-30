@@ -15,14 +15,31 @@ export const CAMERA_LEAN = 0.35;
 /** Share of the steering kept in a jump, and of the turn the flight follows there. */
 export const AIR_STEER = MARS_HANDLING.air ?? 0;
 
+/** How a ride handles in a race, each against your ship's 1: how tight it turns, how quickly it goes over
+ * and into the turn, how soon its way follows its nose, and how much speed a slide costs it. */
+export interface Handling {
+  turn: number;
+  quick: number;
+  grip: number;
+  scrub: number;
+}
+export const SHIP_HANDLING: Handling = { turn: 1, quick: 1, grip: 1, scrub: 1 };
+
 /** The turn rate, easing toward what the stick asks: it swings in and swings out. */
-export function swingTo(rate: number, want: number, air: boolean, dt: number): number {
-  return ease(rate, want, (air ? 3 : 8) * MARS_HANDLING.turn, dt);
+export function swingTo(rate: number, want: number, air: boolean, dt: number, quick = 1): number {
+  return ease(rate, want, (air ? 3 : 8) * MARS_HANDLING.turn * quick, dt);
 }
 
 /** The lean, from the share of its full turn it makes now (-1..1). In a jump it follows the stick
  * and goes a little further; on the ground `slope` tips it with the land under it. */
-export function leanTo(roll: number, turning: number, air: boolean, dt: number, slope = 0): number {
+export function leanTo(
+  roll: number,
+  turning: number,
+  air: boolean,
+  dt: number,
+  slope = 0,
+  quick = 1,
+): number {
   const most = FULL_LEAN * (air ? AIR_LEAN : 1);
-  return ease(roll, clamp(turning, -1, 1) * most + (air ? 0 : slope), air ? 4 : 6, dt);
+  return ease(roll, clamp(turning, -1, 1) * most + (air ? 0 : slope), (air ? 4 : 6) * quick, dt);
 }

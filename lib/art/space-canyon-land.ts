@@ -328,8 +328,23 @@ export const SHACK = { s: CANYON_START + 165, side: 1 as Side };
 const START_YARD = 104;
 /** How much farther it goes back toward the grid, for the round houses. */
 const BACK_YARD = 56;
-/** How much of the ground at a place is that yard. */
-const yard = (s: number, off: number) => {
+/** The pits of the racing teams (lib/art/space-race-stations.ts): flat ground on both sides of the grid,
+ * from here to here along the loop. `edge` is how far from the middle a racer may be beside them (m). */
+export const PITS = { from: CANYON_START - 98, to: CANYON_START - 4, edge: 48 };
+/** A place on the loop as counted there: below 0 where the loop closes just before them. */
+const fromStart = (s: number) => CANYON_START + apart(CANYON_START, s);
+/** How much of the ground at `s` is theirs: gone before the first shop ahead of the line. */
+const pits = (at: number) => {
+  const s = fromStart(at);
+  return smooth(PITS.from - 24, PITS.from, s) * smooth(PITS.to + 24, PITS.to, s);
+};
+/** Whether a place lies where they built, so nothing wild may. */
+const PITS_WIDE = 90;
+export const inPits = (s: number, off: number) =>
+  pits(s) > 0.3 && Math.abs(off) > PITS.edge - 6 && Math.abs(off) < PITS_WIDE;
+/** How much of the ground at a place is a yard. */
+const yard = (s: number, off: number) => Math.max(pits(s), startYard(s, off));
+const startYard = (s: number, off: number) => {
   if (off * SHACK.side <= 0) return 0;
   const far = apart(s, SHACK.s);
   const long = START_YARD + (far > 0 ? BACK_YARD : 0);
@@ -836,7 +851,27 @@ export function canyonFloor(x: number, z: number): number | null {
 }
 
 /** A racer may ride this far up the scree. */
-export const canyonEdge = (s: number) => canyonHalf(s) + SCREE * 0.5;
+export const canyonEdge = (s: number) => mix(canyonHalf(s) + SCREE * 0.5, PITS.edge, besidePits(s));
+/** 0 to 1: how much the pits hold you off. They turn you a good way before the first ramp. */
+const besidePits = (s: number) => {
+  const at = fromStart(s);
+  return smooth(PITS.from - 60, PITS.from - 6, at) * smooth(PITS.to + 24, PITS.to + 12, at);
+};
+/** Higher than this over the ground a ship is over all that stands in the pits (m). */
+const PITS_HIGH = 45;
+/** Where a ship in the canyon that flies into the pits is turned back to, or null: it goes round the
+ * stations as it goes along a wall. Heights from the desert floor. */
+export function outOfPits([x, y, z]: Spot3): Spot3 | null {
+  if (!inLand(x, z)) return null;
+  const { s, off } = onCanyon(x, z);
+  const d = Math.abs(off);
+  // A little inside it, since the way bends.
+  const most = canyonEdge(s) - 1;
+  if (besidePits(s) <= 0 || d <= most || d > PITS_WIDE) return null;
+  if (y > canyonProfile(s, off) + PITS_HIGH) return null;
+  const [px, pz] = besideCanyon(s, Math.sign(off) * most);
+  return [px, y, pz];
+}
 
 /** Where to be beside the middle to pass everything that stands in it (off, as onCanyon counts),
  * for somebody who would like to be at `off`. */

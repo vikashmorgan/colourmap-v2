@@ -22,6 +22,7 @@ that they are seen over the first rank. On a phone too.
 
 ## What they do
 
+0. **Wait** up the way at attention until eleven seconds before the halt, however long the film is.
 1. **March** toward the riders in the parade step: a straight leg up near the belt, held, and down flat;
    one arm bent across the chest, the other straight back. Two steps a second.
 2. **Halt**: the knee comes up and the boot down hard beside the other.

@@ -24,7 +24,7 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import { AIR } from '@/components/space/mars-air';
-import { type BikeEvent, STILL, STOPS } from '@/lib/art/bike-ride';
+import { type BikeEvent, FLOAT, feel, STILL, STOPS } from '@/lib/art/bike-ride';
 import { bikeOf } from '@/lib/art/bikes';
 import { MARS_DAY } from '@/lib/art/mars-night';
 import { BikeScene, type BikeStatus } from './bike-scene';
@@ -68,7 +68,8 @@ describe('the hover bike, drawn', () => {
   it('has your robot lean before the bike does', () => {
     run(2, { y: 1 });
     const pose = vi.spyOn(s.view, 'update');
-    run(0.12, { y: 1, x: -1 });
+    // The Nomad is the quickest of them: its rider's lead is a short one.
+    run(0.06, { y: 1, x: -1 });
     const now = pose.mock.lastCall?.[0];
     expect(now?.bank).toBeGreaterThan(0.15);
     expect(now?.bank).toBeGreaterThan(now?.roll ?? 1);
@@ -85,6 +86,50 @@ describe('the hover bike, drawn', () => {
     expect(s.leap()).toBe(true);
     run(3);
     expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['boost', 'leap', 'touch']));
+  });
+
+  it('turns over in the air when you leap again, and comes round upright', () => {
+    const { land } = s.world;
+    const real = land.floor;
+    const at = real(...s.bike.pos);
+    land.floor = () => at;
+    run(2);
+    s.leap();
+    run(0.1);
+    expect(s.leap()).toBe(true);
+    run(0.33);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(s.view.group.quaternion);
+    expect(up.y).toBeLessThan(0);
+    run(3);
+    up.set(0, 1, 0).applyQuaternion(s.view.group.quaternion);
+    expect(up.y).toBeGreaterThan(0.95);
+    land.floor = real;
+  });
+
+  it('lies along a hillside, and the camera drops with you down a slope', () => {
+    const { land } = s.world;
+    const { pos, y, yaw } = s.bike;
+    const real = land.floor;
+    const at = real(...pos);
+    const tilted = (gx: number, gz: number) => {
+      land.floor = (x, z) => at + (x - pos[0]) * gx + (z - pos[1]) * gz;
+      Object.assign(s.bike, { pos: [...pos], yaw: 0, heading: 0, speed: 0, air: false });
+      s.bike.y = feel(land, pos, 0) + FLOAT;
+    };
+    // Higher on its left, which is +x when it looks along +z.
+    tilted(0.4, 0);
+    run(1.5);
+    expect(s.view.group.rotation.z).toBeGreaterThan(0.25);
+    const looks = () => s.camera.getWorldDirection(new THREE.Vector3()).y;
+    tilted(0, 0);
+    run(2, { y: 1 });
+    const flat = looks();
+    tilted(0, -0.35);
+    run(2, { y: 1 });
+    expect(looks()).toBeLessThan(flat - 0.1);
+    land.floor = real;
+    Object.assign(s.bike, { pos, y, yaw, heading: yaw, speed: 0 });
+    run(1);
   });
 
   it('puts you on another bike where you are', () => {

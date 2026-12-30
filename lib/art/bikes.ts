@@ -3,6 +3,8 @@
  * good at. Pure: no three.js. How they look is components/ride/bikes.
  */
 
+import type { Handling } from './ship-feel';
+
 export const BIKE_IDS = [
   'racer',
   'cruiser',
@@ -26,8 +28,16 @@ export interface BikeFeel {
   turn: number;
   /** How fast its way comes round to where it points: lower slides more. */
   grip: number;
+  /** How quickly it goes over from one side to the other, and into a turn: 1 is your ship. */
+  flick: number;
   /** How high its engine sings, against the Racer's 1. */
   voice: number;
+}
+
+/** How one handles in the two Mars races. Down the straights they are all as fast as your ship; what
+ * differs is how quickly they go over, and how little of their pace a hard turn takes. */
+export function raceHandling({ flick, turn }: Pick<BikeFeel, 'flick' | 'turn'>): Handling {
+  return { turn: 1.1 * (0.7 + 0.3 * turn), quick: flick, grip: 1 + 0.35 * (flick - 1), scrub: 0.6 };
 }
 
 export interface BikeKind {
@@ -68,6 +78,7 @@ export const BIKES: BikeKind[] = [
     leap: 11,
     turn: 1,
     grip: 3.4,
+    flick: 1.7,
     voice: 1,
   }),
   kind(
@@ -83,6 +94,7 @@ export const BIKES: BikeKind[] = [
       leap: 9,
       turn: 0.95,
       grip: 2.2,
+      flick: 1.4,
       voice: 0.7,
     },
   ),
@@ -99,6 +111,7 @@ export const BIKES: BikeKind[] = [
       leap: 8,
       turn: 0.78,
       grip: 2.8,
+      flick: 1.15,
       voice: 0.66,
     },
   ),
@@ -115,6 +128,7 @@ export const BIKES: BikeKind[] = [
       leap: 10,
       turn: 1.15,
       grip: 3.2,
+      flick: 1.8,
       voice: 0.76,
     },
   ),
@@ -131,6 +145,7 @@ export const BIKES: BikeKind[] = [
       leap: 7,
       turn: 0.86,
       grip: 3.8,
+      flick: 1.2,
       voice: 0.62,
     },
   ),
@@ -147,6 +162,7 @@ export const BIKES: BikeKind[] = [
       leap: 10,
       turn: 0.9,
       grip: 3,
+      flick: 1.6,
       voice: 0.84,
     },
   ),
@@ -163,6 +179,7 @@ export const BIKES: BikeKind[] = [
       leap: 15,
       turn: 1.3,
       grip: 4.4,
+      flick: 2,
       voice: 1.25,
     },
   ),
@@ -179,6 +196,7 @@ export const BIKES: BikeKind[] = [
       leap: 10,
       turn: 0.95,
       grip: 3.6,
+      flick: 1.6,
       voice: 0.95,
     },
   ),
@@ -195,6 +213,7 @@ export const BIKES: BikeKind[] = [
       leap: 8,
       turn: 0.85,
       grip: 5,
+      flick: 1.5,
       voice: 0.9,
     },
   ),

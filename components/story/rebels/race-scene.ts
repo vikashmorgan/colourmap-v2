@@ -13,7 +13,7 @@ import { buildHoverBike } from '@/components/ride/hover-bike';
 import type { RideWorld } from '@/components/ride/world';
 import { AIR, inAir } from '@/components/space/mars-air';
 import { later } from '@/components/space/slices';
-import { FLOAT, feel, STILL } from '@/lib/art/bike-ride';
+import { across, FLOAT, feel, STILL } from '@/lib/art/bike-ride';
 import {
   ASTRAY,
   COUNT,
@@ -70,6 +70,8 @@ interface Rival {
   y: number;
   yaw: number;
   lean: number;
+  /** How far the hillside leans it over. */
+  side: number;
   burn: number;
 }
 
@@ -116,7 +118,7 @@ export class RaceScene extends BikeScene {
         view.update(PARKED);
         const far = fromFar(view.group);
         this.scene.add(view.group, far);
-        this.rivals.push({ id, view, far, y: 0, yaw: 0, lean: 0, burn: 0.1 });
+        this.rivals.push({ id, view, far, y: 0, yaw: 0, lean: 0, side: 0, burn: 0.1 });
       });
     if (opts.autoplay) this.start();
   }
@@ -189,8 +191,9 @@ export class RaceScene extends BikeScene {
       );
       const g = r.view.group;
       g.position.set(spot.at[0], r.y + 0.04 * Math.sin(this.t * 2 + r.burn), spot.at[1]);
-      g.rotation.set(-nose, r.yaw, -r.lean, 'YXZ');
       const away = this.camera.position.distanceTo(g.position);
+      if (away < 200) r.side += (across(land, spot.at, r.yaw) - r.side) * k;
+      g.rotation.set(-nose, r.yaw, r.side - r.lean, 'YXZ');
       g.visible = away < PLAIN_FROM[this.phone ? 'phone' : 'fine'];
       r.far.visible = !g.visible && away < 900;
       r.far.position.copy(g.position);

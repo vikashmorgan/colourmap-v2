@@ -125,6 +125,10 @@ export const racerOf = (id: RacerId): RacerKind =>
 /** The bike they stand on when you look at them. */
 export const bikeFor = (id: RacerId): BikeId => racerOf(id).own?.bike ?? loadBike();
 
+/** What moves under them: `ride`, or for a machine of their own the bike it goes like. */
+export const goesLike = (id: RacerId, ride: BikeId | 'own'): BikeId =>
+  ride === 'own' ? bikeFor(id) : ride;
+
 /** What they race on unless you give them another: the machine of their own, or that bike. */
 export const rideOf = (id: RacerId): BikeId | 'own' =>
   racerOf(id).own?.machine ? 'own' : bikeFor(id);

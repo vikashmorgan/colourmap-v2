@@ -15,8 +15,9 @@ export const BANG = 3.4;
 export const ROAR = 3.2;
 
 /** Fire mouths behind the crowd: metres along from the line, the same on both sides, and how far
- * behind the first row. The last ones stand where nobody stands before them, so nearer. */
-const ALONG = [-34, -6, 22, 50, 84, 118];
+ * behind the first row; in the canyon the first pair is between two stations. The last ones stand where
+ * nobody stands before them, so nearer. */
+const ALONG = [-39.5, -6, 22, 50, 84, 118];
 const BEHIND = 11;
 /** How fast the fire runs from one to the next (m/s), and how strong each is, of a full blast. */
 const RUNS = 150;

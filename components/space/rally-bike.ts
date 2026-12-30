@@ -10,8 +10,8 @@ import type { BikeView } from '@/components/ride/bike-kit';
 import { racerBody } from '@/components/riders/cast';
 import { buildMount } from '@/components/riders/machines';
 import { hangs, type Lean, needs, stepLean, upright } from '@/lib/art/bike-lean';
-import type { BikeCoat, BikeId } from '@/lib/art/bikes';
-import { coatFor, type RacerId, racerOf } from '@/lib/art/racers';
+import { type BikeCoat, type BikeId, bikeOf } from '@/lib/art/bikes';
+import { coatFor, goesLike, type RacerId, racerOf } from '@/lib/art/racers';
 import { tumbled } from '@/lib/art/ride-flow';
 import { RACERS, type Racer } from '@/lib/art/space-rally';
 import { inAir } from './mars-air';
@@ -61,6 +61,7 @@ export class RallyBike {
   private burn = 0;
   private boost = 0;
   private lean: Lean = upright();
+  private readonly flick: number;
   private over = new THREE.Vector3();
 
   constructor(
@@ -74,6 +75,7 @@ export class RallyBike {
     yours = true,
   ) {
     this.as = yours ? who : null;
+    this.flick = bikeOf(goesLike(who, id)).feel.flick;
     this.coat = paintOf(id, who, yours);
     this.view = buildMount(who, id, env, fine, this.coat);
     this.plume = { group: this.group, ...rearOf(this.view.jets) };
@@ -110,7 +112,7 @@ export class RallyBike {
     this.burn += (0.15 + 0.7 * Math.min(1, pace) - this.burn) * soft;
     this.boost += (Math.max(c.flame ? 1 : 0, this.rev) - this.boost) * soft;
     // Your robot goes over with the wheel; the bike with the race's own lean, which comes after.
-    stepLean(this.lean, needs(c.speed, -turn * STEERS), -c.roll, dt);
+    stepLean(this.lean, needs(c.speed, -turn * STEERS), -c.roll, dt, this.flick);
     this.lean.bike = -c.roll;
     this.group.position.set(...c.pos);
     // Leaning, its lower jet stays off the sand.

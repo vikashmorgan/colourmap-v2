@@ -45,7 +45,7 @@ describe('the soldiers at the start of the canyon race', () => {
     const v = armyView(track);
     const rally = newRally(track);
     lookFrom(0);
-    expect(film(v, rally, 10, 13)).toBe(6);
+    expect(film(v, rally, 30, 33)).toBe(6);
     expect(Math.max(...offs(v))).toBeLessThan(8);
     for (const p of v.at)
       for (const r of rally.racers)
@@ -54,7 +54,7 @@ describe('the soldiers at the start of the canyon race', () => {
 
   it('are off the way by the go, whether you saw the film or not', () => {
     lookFrom(0);
-    for (const seen of [0.5, 9, 15, lengthOf(shots)]) {
+    for (const seen of [0.5, 9, 15, 34, lengthOf(shots)]) {
       const v = armyView(track);
       const rally = newRally(track);
       film(v, rally, 0, seen);

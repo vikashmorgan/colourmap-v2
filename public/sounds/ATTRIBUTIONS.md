@@ -95,7 +95,7 @@ we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 
   - **Retrieved from:** npm package `game-sound-effects` 0.2.6
 - **The start of a race** (`crowd`, `boots`, `start`, `start-canyon`, `start-short`; 2026-12-29): made by our own
   scripts. The crowd, boots, drums and air horns are made from scratch; the strings and horns are the CC0 orchestra in this folder.
-  `start-canyon` is the short Epic Theme: its brass and strings also play MuseScore General (MIT License, S. Christian Collins).
+  `start-canyon` is the Epic Theme, short and whole cut together: its brass and strings also play MuseScore General (MIT License, S. Christian Collins).
 - **After a race** (`five`, `applause`; 2026-12-30): clapping tin hands, made from scratch by our own script.
 - **Retrieval date:** 2026-12-24
 - **Attribution required:** no (CC0); credited as good practice

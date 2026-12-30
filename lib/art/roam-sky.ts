@@ -16,6 +16,7 @@ import {
   inCanyon,
   onCanyon,
   outOfCanyon,
+  outOfPits,
 } from './space-canyon-land';
 import { rallyCrystalSolids } from './space-rally-crystals';
 import { campSolids, rallySolids } from './space-rally-land';
@@ -55,6 +56,8 @@ export function marsSky(land: Land): Sky {
     hold(p, r) {
       let at = p;
       for (const to of solids.pushes(at, r)) at = to;
+      const past = outOfPits([at[0], at[1] - G, at[2]]);
+      if (past) at = [past[0], past[1] + G, past[2]];
       const free = outOfCanyon([at[0], at[1] - G, at[2]], r);
       if (free) return [free[0], free[1] + G, free[2]];
       // The canyon has answered for its own ground.

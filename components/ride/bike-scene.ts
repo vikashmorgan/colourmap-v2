@@ -14,6 +14,7 @@ import { spaceEnv } from '@/components/space/props';
 import { Dust } from '@/components/space/rally-fx';
 import { hangs, needs, stepLean, upright } from '@/lib/art/bike-lean';
 import {
+  across,
   type Bike,
   type BikeEvent,
   type BikePad,
@@ -29,6 +30,7 @@ import {
   type Stop,
   stepBike,
   takeEvents,
+  turnOver,
   ways,
 } from '@/lib/art/bike-ride';
 import { type BikeCoat, type BikeId, bikeOf, loadCoat } from '@/lib/art/bikes';
@@ -62,6 +64,8 @@ export interface BikeStatus {
 const SHADE = 13;
 /** Left alone this long (s), the camera goes slowly round it. */
 const ALONE = 5;
+/** What it turns over round (m). */
+const MIDDLE = new THREE.Vector3(0, 1.1, 0);
 const SUN = new THREE.Vector3(...MARS_LIGHT);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -120,6 +124,11 @@ export class BikeScene {
   private wide = 58;
   private lean = upright();
   private nose = 0;
+  /** How the ground lies under it: up ahead, and over sideways (radians); the camera's own share. */
+  private side = 0;
+  private hill = 0;
+  /** How far the camera is behind the bike's own height as it rises and drops (m). */
+  private heave = 0;
   private burn = 0.1;
   private boost = 0;
   private shake = 0;
@@ -218,8 +227,9 @@ export class BikeScene {
 
   /* ── What you press ───────────────────────────────────────── */
 
+  /** Off the ground; pressed again up there, it turns over. */
   leap(): boolean {
-    return leap(this.bike);
+    return leap(this.bike) || turnOver(this.bike, this.pad.x);
   }
 
   fire(): boolean {
@@ -285,20 +295,33 @@ export class BikeScene {
         this.shake = Math.max(this.shake, 0.5 * e.hard);
       } else if (e.type === 'boost') this.shake = Math.max(this.shake, 0.5);
       else if (e.type === 'bump') this.shake = 0.7 * e.hard;
+      else if (e.type === 'landing' && !e.clean) this.shake = 1;
     }
     const [s, c] = [Math.sin(b.yaw), Math.cos(b.yaw)];
     const front = floor(b.pos[0] + s * REACH, b.pos[1] + c * REACH);
     const back = floor(b.pos[0] - s * REACH, b.pos[1] - c * REACH);
-    // Close to the sand it lies along it; in the air it points where it flies.
-    const slope = b.air
-      ? clamp(Math.atan2(b.vy, Math.max(12, b.speed)), -0.45, 0.5)
-      : Math.atan2(front - back, REACH * 2);
+    // Close to the sand it lies along it; in the air it points where it flies, and comes round to
+    // the slope it is about to land on.
+    const near = b.air ? clamp(1 - (b.y - FLOAT - floor(...b.pos)) / 3, 0, 1) : 1;
+    const flies = clamp(Math.atan2(b.vy, Math.max(12, b.speed)), -0.45, 0.5);
+    const slope = flies + (Math.atan2(front - back, REACH * 2) - flies) * near;
+    // Never on end, not even against a rock too steep to climb.
+    const lies = clamp(slope, -0.7, 0.7);
     // It lifts its nose as it pulls away, and dips it to brake.
     const pull = b.boost > 0 ? 0.09 : this.pad.y < 0 && b.speed > 4 ? -0.09 : 0.03 * this.pad.y;
     const k = dt > 0 ? 1 - Math.exp(-(b.air ? 3.5 : 10) * dt) : 1;
-    this.nose += (slope + pull - this.nose) * k;
+    this.nose += (lies + pull - this.nose) * k;
+    // On a hillside it lies along it sideways too; in the air it comes level.
+    const over = near * clamp(across(this.world.land, b.pos, b.yaw), -0.6, 0.6);
+    this.side += (over - this.side) * (dt > 0 ? 1 - Math.exp(-(b.air ? 2.5 : 9) * dt) : 1);
     // Your robot goes over as you steer; the bike follows as the curve begins.
-    stepLean(this.lean, needs(b.speed, -this.pad.x * b.feel.turn), needs(b.speed, b.turn), dt);
+    stepLean(
+      this.lean,
+      needs(b.speed, -this.pad.x * b.feel.turn),
+      needs(b.speed, b.turn),
+      dt,
+      b.feel.flick,
+    );
     const roll = this.lean.bike;
     const idle = 1 - clamp(Math.abs(b.speed) / 10, 0, 1);
     const g = this.view.group;
@@ -308,9 +331,10 @@ export class BikeScene {
     g.rotation.set(
       -this.nose + 0.01 * Math.sin(this.t * 1.7) * idle,
       b.yaw,
-      -roll + 0.015 * Math.sin(this.t * 1.3) * idle,
+      -roll + this.side + 0.015 * Math.sin(this.t * 1.3) * idle,
       'YXZ',
     );
+    if (b.trick) this.turned(g, b.trick);
 
     const gas = b.boost > 0 ? 1 : Math.max(0, this.pad.y);
     const soft = 1 - Math.exp(-7 * dt);
@@ -331,9 +355,9 @@ export class BikeScene {
 
     const under = floor(...b.pos);
     this.glow.position.set(b.pos[0], under + 0.12, b.pos[1]);
-    this.glow.rotation.set(-Math.PI / 2 - Math.atan2(front - back, REACH * 2), 0, b.yaw, 'YXZ');
-    this.glow.rotation.y = b.yaw;
-    this.glow.rotation.z = 0;
+    // Laid along the ground, whichever way that leans.
+    this.glow.rotation.set(-Math.atan2(front - back, REACH * 2), b.yaw, this.side, 'YXZ');
+    this.glow.rotateX(-Math.PI / 2);
     (this.glow.material as THREE.MeshBasicMaterial).opacity =
       (0.16 + 0.2 * this.burn) * clamp(1.6 - (b.y - under) / 3, 0, 1);
 
@@ -365,6 +389,15 @@ export class BikeScene {
     this.sun.position.copy(at).addScaledVector(SUN, 60);
   }
 
+  /** All the way round the middle of bike and rider: over backwards, or round to a side. */
+  private turned(g: THREE.Object3D, { id, way, u }: NonNullable<Bike['trick']>) {
+    const a = 2 * Math.PI * u * u * (3 - 2 * u);
+    const middle = MIDDLE.clone().applyQuaternion(g.quaternion);
+    if (id === 'flip') g.rotateX(-a);
+    else g.rotateZ(-way * a);
+    g.position.add(middle.sub(MIDDLE.clone().applyQuaternion(g.quaternion)));
+  }
+
   /** A ring of sand thrown up from a place. */
   private burst(at: [number, number, number], n: number, size: number, speed: number) {
     const p = new THREE.Vector3(...at);
@@ -384,7 +417,9 @@ export class BikeScene {
     const way = b.yaw + Math.PI + 0.12 + e * (0.9 + 0.16 * (this.alone - ALONE));
     const far = 6.6 + 1.6 * this.boost + 0.6 * e;
     const at = new THREE.Vector3(b.pos[0] + Math.sin(way) * far, 0, b.pos[1] + Math.cos(way) * far);
-    at.y = Math.max(b.y + 2.5 - 1.2 * e, floor(at.x, at.z) + 0.8);
+    // It goes with the hill: low behind you on the way up, high over your shoulder on the way down.
+    const hill = this.hill * (1 - e);
+    at.y = Math.max(b.y + 2.5 - 1.2 * e - 0.6 * far * Math.sin(hill), floor(at.x, at.z) + 0.8);
     const [s, c] = [Math.sin(b.yaw), Math.cos(b.yaw)];
     const on = 6 * (1 - e);
     const rise = clamp(
@@ -394,7 +429,7 @@ export class BikeScene {
     );
     const look = new THREE.Vector3(
       b.pos[0] + s * on,
-      b.y + 1.15 + 0.3 * rise * (1 - e),
+      b.y + 1.15 + (0.2 * rise + 0.55 * on * Math.tan(this.hill)) * (1 - e),
       b.pos[1] + c * on,
     );
     // Kept from where it is, so that it eases round but never falls behind.
@@ -413,10 +448,20 @@ export class BikeScene {
   private moveCamera(dt: number) {
     const round = this.alone > ALONE ? 1 : 0;
     this.round = clamp(this.round + (round ? 0.4 : -1.6) * dt, 0, 1);
+    const b = this.bike;
+    // What the ground does at your place, or your own fall once you fly.
+    const hill = b.air ? 0.6 * Math.atan2(b.vy, Math.max(20, b.speed)) : Math.atan(b.grade);
+    this.hill += (clamp(hill, -0.5, 0.5) - this.hill) * (1 - Math.exp(-3.5 * dt));
+    // It comes after you: you rise and drop in the picture, and not only the land round you.
+    this.heave += (clamp(-0.09 * b.vy, -1.1, 0.9) - this.heave) * (1 - Math.exp(-6 * dt));
     const w = this.camWant();
     this.camAt.lerp(w.at, 1 - Math.exp(-4.5 * dt));
     this.look.lerp(w.look, 1 - Math.exp(-9 * dt));
     this.camera.position.copy(w.it).add(this.camAt);
+    this.camera.position.y = Math.max(
+      this.camera.position.y + this.heave * (1 - this.round),
+      this.world.land.floor(this.camera.position.x, this.camera.position.z) + 0.7,
+    );
     const fov = this.wide + 18 * clamp((this.bike.speed - this.bike.feel.cruise * 0.6) / 50, 0, 1);
     if (Math.abs(fov - this.camera.fov) > 0.05) {
       this.camera.fov += (fov - this.camera.fov) * (1 - Math.exp(-4 * dt));
@@ -427,14 +472,15 @@ export class BikeScene {
       this.camera.position.x += Math.sin(this.t * 71) * this.shake * 0.2;
       this.camera.position.y += Math.sin(this.t * 83) * this.shake * 0.2;
     }
-    // It leans a little with you.
-    const tilt = this.lean.bike * 0.18;
+    // It leans a little with you, and with the hillside.
+    const tilt = this.lean.bike * 0.18 - this.side * 0.3;
     const { yaw } = this.bike;
     this.camera.up.set(
       -Math.cos(yaw) * Math.sin(tilt),
       Math.cos(tilt),
       Math.sin(yaw) * Math.sin(tilt),
     );
+    w.it.y += 0.6 * this.heave * (1 - this.round);
     this.camera.lookAt(w.it.add(this.look));
   }
 
