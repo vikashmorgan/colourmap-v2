@@ -23,6 +23,8 @@ import {
   TowerRobot,
 } from '@/components/tower/robots';
 import { type Coat, PI, type Smith, V } from '@/components/tower/smith';
+import { AlienHand } from './alien-hand';
+import { alienHead } from './alien-head';
 import { type Feel, feel } from './feel';
 import { electricGuitar, fret, type Guitar, STRINGS, steelGuitar } from './guitars';
 import { Hand, type HandShape } from './hands';
@@ -110,7 +112,8 @@ function jacket(m: Smith, h: number, cloth: Coat, hem: number, edge: P2[]) {
   };
   const f: Solid = (x, y, z) => {
     const d = worn(x, y, z);
-    const shell = Math.max(d, -d - 0.02, hem - y);
+    // Never thinner than the cells it is made of, or it has holes.
+    const shell = Math.max(d, -d - Math.max(0.02, h * 1.9), hem - y);
     const open = Math.max(Math.abs(x) - wide(y), -z);
     const throat = Math.max(Math.hypot(x, z - 0.012) - 0.09, 0.44 - y);
     return carve(carve(shell, -open, 0.012), -throat, 0.012);
@@ -241,7 +244,7 @@ function sleeve(
           m.ball(0.0062, B.brass, V(0, low + 0.018 + k * 0.022, -0.054), V(1, 1, 0.6));
       }
     }
-    m.bar(V(0, -0.05, 0), V(0, -fore, 0), 0.024, 0.021, B.blued, 18);
+    if (!bell) m.bar(V(0, -0.05, 0), V(0, -fore, 0), 0.024, 0.021, B.blued, 18);
   });
 }
 
@@ -468,17 +471,21 @@ const EDGE: P2[] = [
 ];
 
 function afroBody(m: Smith) {
-  const h = m.fine > 0.6 ? 0.0068 : 0.016;
+  // A little coarser on a phone than the other two: his head and hands cost more.
+  const h = m.fine > 0.6 ? 0.0068 : m.fine > 0.5 ? 0.016 : 0.019;
   const shirt: Solid = (x, y, z) => LEAN(x, y, z) - 0.009;
   drape(m, () => {
-    plain(m, (x, y, z) => Math.max(LEAN(x, y, z), -0.08 - y), at3(-0.14), h * 1.5, B.iron);
-    // Open far down over bare iron.
+    // Open far down over his bare chest, which comes with the head (`alien-head.ts`).
     const v: Solid = (x, y, z) =>
       Math.max(Math.abs(x) - 0.062 * smooth(0.27, 0.54, y), 0.26 - y, -z);
     wool(
       m,
       (x, y, z) =>
-        carve(Math.max(shirt(x, y, z), -shirt(x, y, z) - 0.02, -0.17 - y), -v(x, y, z), 0.006),
+        carve(
+          Math.max(shirt(x, y, z), -shirt(x, y, z) - Math.max(0.02, h * 1.9), -0.17 - y),
+          -v(x, y, z),
+          0.006,
+        ),
       at3(-0.2),
       h,
       B.flowers,
@@ -728,8 +735,9 @@ const LOOKS = {
   },
   afro: {
     build: afroBody,
-    head: 'afro',
-    hand: { plate: '#4f3826', joint: '#b98a52', tip: '#c08f52' },
+    /** No robot: the blue alien, with a head and hands of his own. */
+    head: null,
+    hand: null,
   },
 } as const;
 
@@ -737,7 +745,7 @@ export class Player {
   readonly group = new THREE.Group();
   readonly robot: TowerRobot;
   readonly head: BandHead;
-  readonly hands: [Hand, Hand];
+  readonly hands: [Hand, Hand] | [AlienHand, AlienHand];
   readonly horn: Horn | null = null;
   readonly guitar: Guitar | null = null;
   private lungs: ReturnType<typeof bellows> | null = null;
@@ -763,11 +771,15 @@ export class Player {
     this.robot = new TowerRobot({ frame, build: look.build, skin: bandSkin }, env, fine);
     this.group.add(this.robot.group);
     this.robot.group.add(this.own);
-    this.head = bandHead(head ?? look.head, env, fine > 0.6);
-    this.head.group.scale.setScalar(HEAD_SIZE);
-    this.head.group.position.copy(HEAD_AT);
-    this.robot.bones[HEAD].add(this.head.group);
-    this.hands = [new Hand(p, 1, look.hand, PALM), new Hand(p, -1, look.hand, PALM)];
+    if (look.head) {
+      this.head = bandHead(head ?? look.head, env, fine > 0.6);
+      this.head.group.scale.setScalar(HEAD_SIZE);
+      this.head.group.position.copy(HEAD_AT);
+      this.robot.bones[HEAD].add(this.head.group);
+    } else this.head = alienHead(this.robot, LEAN, env, fine > 0.5);
+    this.hands = look.hand
+      ? [new Hand(p, 1, look.hand, PALM), new Hand(p, -1, look.hand, PALM)]
+      : [new AlienHand(1, env, fine > 0.5, PALM), new AlienHand(-1, env, fine > 0.5, PALM)];
     if (who === 'solace') {
       this.horn = saxophone(p);
       this.tool = this.horn.group;
@@ -781,7 +793,7 @@ export class Player {
     }
     if (who === 'delta') {
       // The neck of a bottle on his little finger.
-      const o = this.hands[0].finger(3, 1);
+      const o = (this.hands[0] as Hand).finger(3, 1);
       const tube = mesh(
         new THREE.CylinderGeometry(0.0145, 0.0155, 0.052, 28, 1, true),
         p.clear().clone(),
@@ -813,7 +825,7 @@ export class Player {
     return at.clone().applyQuaternion(b.quaternion).add(b.position);
   }
   /** Moves a hand, as it is, so that the tip of finger `i` is at `at` on the instrument. */
-  private touch(h: Hand, i: number, at: THREE.Vector3) {
+  private touch(h: Hand | AlienHand, i: number, at: THREE.Vector3) {
     h.group.position.add(at.clone().sub(h.tip(i)));
   }
   private wrists(): [THREE.Vector3, THREE.Vector3] {
@@ -1135,6 +1147,13 @@ export class Player {
       { at: b, pole: V(-1, 0.05 - 0.4 * off, -0.55 + 0.3 * off).applyQuaternion(chest.quaternion) },
     ];
     this.robot.pose(pose);
+    this.hands.forEach((h, i) => {
+      if (!(h instanceof AlienHand)) return;
+      // The skin of his forearm runs up into the sleeve, to the elbow.
+      h.group.updateMatrix();
+      const into = tool.matrix.clone().multiply(h.group.matrix).invert();
+      h.follow(this.robot.bones[LIMBS + i * 3 + 1].position.clone().applyMatrix4(into));
+    });
     this.head.lids(lids);
     if (this.cord) {
       const m = tool.matrix;

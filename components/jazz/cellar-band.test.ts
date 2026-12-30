@@ -46,6 +46,23 @@ describe('drawing somebody in fewer pieces', () => {
 });
 
 describe('the band on the stage', () => {
+  it('has the alien with his afro and two lids that still shut, and no robot in his place', () => {
+    const band = new CellarBand(null, 0.4);
+    const lids: THREE.Object3D[] = [];
+    let hair = 0;
+    band.group.traverse((o) => {
+      if (o.name === 'lid') lids.push(o);
+      if (o.name === 'afro') hair++;
+    });
+    expect([lids.length, hair]).toEqual([2, 1]);
+    const seen = new Set<number>();
+    for (let t = 0; t < 12; t += 0.05) {
+      band.update(t);
+      seen.add(Math.round(lids[0].rotation.x * 10));
+      expect(lids[1].rotation.x).toBe(lids[0].rotation.x);
+    }
+    expect(seen.size).toBeGreaterThan(3);
+  });
   it('is three men on the boards, in few pieces, and they play', () => {
     const band = new CellarBand(null, 0.4);
     expect(band.group.children).toHaveLength(3);
