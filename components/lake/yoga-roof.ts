@@ -127,31 +127,35 @@ function lotus(k: Kit, at: THREE.Matrix4, size: number) {
     petal(a, long, wide);
 }
 
+export type Mat = (typeof MATS)[number];
+/** A yoga mat lying at height `y`, with a lotus drawn on it, or one at each end. */
+export function mat(k: Kit, { x, z, yaw, wide, long, colour }: Mat, y: number, twice = false) {
+  const s = new THREE.Shape();
+  const [w, l, c] = [wide / 2, long / 2, 0.16];
+  s.moveTo(-w + c, -l);
+  s.lineTo(w - c, -l);
+  s.quadraticCurveTo(w, -l, w, -l + c);
+  s.lineTo(w, l - c);
+  s.quadraticCurveTo(w, l, w - c, l);
+  s.lineTo(-w + c, l);
+  s.quadraticCurveTo(-w, l, -w, l - c);
+  s.lineTo(-w, -l + c);
+  s.quadraticCurveTo(-w, -l, -w + c, -l);
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: 0.035,
+    bevelSize: 0.012,
+    bevelThickness: 0.012,
+    bevelSegments: 1,
+    curveSegments: 5,
+  });
+  k.add(g.rotateX(-Math.PI / 2), stuff(colour, 0.93, 0), place(x, y, z, yaw));
+  const at = (d: number) => place(x, y + 0.05, z, yaw).multiply(place(0, 0, d));
+  lotus(k, at(l * 0.2), wide * 0.36);
+  if (twice) lotus(k, at(-l * 0.72), wide * 0.36);
+}
 function mats(k: Kit) {
-  MATS.forEach(({ x, z, yaw, wide, long, colour }, i) => {
-    const s = new THREE.Shape();
-    const [w, l, c] = [wide / 2, long / 2, 0.16];
-    s.moveTo(-w + c, -l);
-    s.lineTo(w - c, -l);
-    s.quadraticCurveTo(w, -l, w, -l + c);
-    s.lineTo(w, l - c);
-    s.quadraticCurveTo(w, l, w - c, l);
-    s.lineTo(-w + c, l);
-    s.quadraticCurveTo(-w, l, -w, l - c);
-    s.lineTo(-w, -l + c);
-    s.quadraticCurveTo(-w, -l, -w + c, -l);
-    const g = new THREE.ExtrudeGeometry(s, {
-      depth: 0.035,
-      bevelSize: 0.012,
-      bevelThickness: 0.012,
-      bevelSegments: 1,
-      curveSegments: 5,
-    });
-    const y = Y + 0.014 + i * 0.002;
-    k.add(g.rotateX(-Math.PI / 2), stuff(colour, 0.93, 0), place(x, y, z, yaw));
-    const at = (d: number) => place(x, y + 0.05, z, yaw).multiply(place(0, 0, d));
-    lotus(k, at(l * 0.2), wide * 0.36);
-    if (i === 0) lotus(k, at(-l * 0.72), wide * 0.36);
+  MATS.forEach((m, i) => {
+    mat(k, m, Y + 0.014 + i * 0.002, i === 0);
   });
   // The next one, still rolled up across the end of his.
   const r = 0.36;
@@ -170,8 +174,8 @@ function mats(k: Kit) {
 
 /* ── Juice and money ──────────────────────────────────────── */
 
-function cart(k: Kit) {
-  const home = place(CART.x, Y, CART.z, CART.yaw);
+/** His juice on wheels, standing at `home`. */
+export function cart(k: Kit, home: THREE.Matrix4) {
   const add = (g: THREE.BufferGeometry, s: Stuff, x: number, y: number, z: number, a = 0) =>
     k.add(g, s, home.clone().multiply(place(x, y, z, a)));
   const [w, d] = [2.7, 1.2];
@@ -230,9 +234,9 @@ function crate(k: Kit, at: THREE.Matrix4, w: number, h: number, d: number) {
       );
 }
 
-function money(k: Kit) {
+/** His money on its crates, at `home`. */
+export function money(k: Kit, home: THREE.Matrix4) {
   const lot = lots(29);
-  const home = place(CASH.x, Y, CASH.z, CASH.yaw);
   const at = (x: number, y: number, z: number, a = 0) => home.clone().multiply(place(x, y, z, a));
   crate(k, at(0, 0, 0), 3.1, 0.95, 1.7);
   crate(k, at(1.5, 0, 1.75, 0.12), 1.6, 0.7, 1.3);
@@ -381,8 +385,8 @@ export function yogaRoof(skin: THREE.Material, fine: boolean): THREE.Group {
   const k = new Kit(fine);
   frame(k);
   mats(k);
-  cart(k);
-  money(k);
+  cart(k, place(CART.x, Y, CART.z, CART.yaw));
+  money(k, place(CASH.x, Y, CASH.z, CASH.yaw));
   plants(k);
   const all = new THREE.Mesh(k.done(), skin);
   all.castShadow = all.receiveShadow = true;

@@ -1,7 +1,7 @@
 /**
  * Bodyguards (docs/specs/drive-bodyguards.md): men in black suits with a coiled wire from the ear into the
  * collar, two fingers on it, the head bent to what they hear. For the Robot Mafia, for Crocodile Jack, and
- * two in heavy coats for the communists.
+ * two in heavy coats for the communists. One carries a suitcase, one a Tommy gun.
  */
 
 import * as THREE from 'three';
@@ -24,29 +24,44 @@ import { jacket } from './family';
 import { BOSS_FACE, broadHead, earOf, GUNMAN_FACE, guestHead } from './heads';
 import {
   along,
+  armed,
   BOSS,
   BOSS_HAND,
   broadSuit,
   button,
   collarAndTie,
   GUNMAN,
+  GUNMAN_GUN,
   GUNMAN_HAND,
   GUNMAN_LEGS,
   type Hold,
   hand,
+  hold as holdGun,
   LEAN,
   laid,
   mirror,
   outline,
   plain,
+  REACH,
   round,
+  STANCES,
   trousers,
   wool,
 } from './made-men';
 import { M, mafiaSkin } from './skin';
 
-export type Guard = 'agent' | 'hat' | 'pale' | 'broad' | 'crocodile' | 'ushanka' | 'leather';
-export const GUARDS: Guard[] = ['agent', 'hat', 'pale', 'broad', 'crocodile', 'ushanka', 'leather'];
+export const GUARDS = [
+  'agent',
+  'hat',
+  'pale',
+  'broad',
+  'crocodile',
+  'ushanka',
+  'leather',
+  'suitcase',
+  'tommy',
+] as const;
+export type Guard = (typeof GUARDS)[number];
 const sides = [1, -1] as const;
 /** The left hand rests, the right one has two fingers for the ear. */
 const HOLDS: [Hold, Hold] = ['easy', 'ear'];
@@ -378,16 +393,54 @@ const PLAIN = {
 const fineness = (m: Smith, wide = false) =>
   (m.fine > 0.6 ? 0.0068 : m.fine > 0.35 ? 0.017 : 0.0275) * (wide ? 1.24 : 1);
 
+/** An old leather case with brass corners, its handle in his closed left hand. */
+function suitcase(m: Smith) {
+  const [long, high, thick] = CASE;
+  const hide: Coat = { colour: '#3a1a10', paint: 7 };
+  // Upright in the hand's own frame: the handle along y, the case hanging along z.
+  m.on(LIMBS + 2, () =>
+    m.at(V(0, 0, REACH * GUNMAN_HAND), [-PI / 2, 0, 0], () => {
+      m.tube(
+        [V(0, -0.04, 0.085), V(0, -0.004, 0.07), V(0, -0.004, -0.07), V(0, -0.04, -0.085)],
+        0.0095,
+        hide,
+        { seg: 24, sides: 8 },
+      );
+      const y = -0.04 - high / 2;
+      m.block([thick, high, long], V(0, y, 0), hide, 0.1);
+      // Where it opens, two straps' locks, and the corners.
+      m.block([0.008, high + 0.006, long + 0.006], V(0, y, 0), M.blued, 0.3);
+      m.both((s) => {
+        m.block([0.034, 0.03, 0.03], V(0, -0.044, s * long * 0.33), M.gold, 0.25);
+        for (const e of sides)
+          for (const f of sides)
+            m.ball(
+              0.017,
+              M.gold,
+              V(e * (thick / 2 - 0.013), y + f * (high / 2 - 0.013), s * (long / 2 - 0.013)),
+            );
+      });
+    }),
+  );
+}
+/** How long, high and thick (m). */
+const CASE = [0.5, 0.34, 0.12] as const;
+
 /** One in a black suit of one row of buttons, or in a heavy coat. */
 const slim =
-  (head: (m: Smith) => void, coat: Great | null, wire = WIRE) =>
+  (
+    head: (m: Smith) => void,
+    coat: Great | null,
+    { wire = WIRE, holds = HOLDS, carries = (_: Smith) => {} } = {},
+  ) =>
   (m: Smith, F: Frame) => {
     const h = fineness(m);
     m.on(HEAD, () => head(m));
     if (coat) greatcoat(m, h, coat);
-    else jacket(m, h, M.black, M.ribbon, HOLDS);
+    else jacket(m, h, M.black, M.ribbon, holds);
     trousers(m, F, GUNMAN_LEGS, h);
     earpiece(m, F, earOf(GUNMAN_FACE, -1), GUNMAN_FACE.neck, 1, wire);
+    carries(m);
   };
 
 const HEADROOM: Frame = { ...BOSS, neck: V(0, 0.57, 0.06) };
@@ -404,7 +457,7 @@ const BODIES: Record<Guard, Body> = {
     build: slim(
       (m) => guestHead(m, { ...PLAIN, shape: 'round', metal: M.steel, ribs: M.iron }),
       null,
-      { colour: '#1a1816', paint: 7 },
+      { wire: { colour: '#1a1816', paint: 7 } },
     ),
   },
   broad: {
@@ -455,6 +508,22 @@ const BODIES: Record<Guard, Body> = {
     frame: GUNMAN,
     skin: mafiaSkin,
     build: slim((m) => guestHead(m, { ...PLAIN, hat: true, shape: 'round' }), LEATHER),
+  },
+  suitcase: {
+    frame: GUNMAN,
+    skin: mafiaSkin,
+    build: slim((m) => guestHead(m, { ...PLAIN, hat: true, shape: 'round' }), null, {
+      holds: ['gun', 'ear'],
+      carries: suitcase,
+    }),
+  },
+  tommy: {
+    frame: GUNMAN,
+    skin: mafiaSkin,
+    build: slim((m) => guestHead(m, PLAIN), null, {
+      holds: ['gun', 'gun'],
+      carries: (m) => m.on(LIMBS + 5, () => armed(m, GUNMAN_HAND, GUNMAN_GUN, M.steel)),
+    }),
   },
 };
 
@@ -521,6 +590,8 @@ const BUILDS: Record<Guard, Build> = {
   crocodile: { ...BROAD, ear: CROC_EAR.clone().multiplyScalar(SNOUT), mouth: [0.04, -0.2, 0.42] },
   ushanka: COAT,
   leather: COAT,
+  suitcase: SLIM,
+  tommy: SLIM,
 };
 /** From the wrist to the tips of his two straight fingers, before `hand`. */
 const TIPS = 0.196;
@@ -538,12 +609,16 @@ export function guardPose(
   look = 0,
   t = 0,
 ): TowerPose {
+  if (who === 'tommy') return gunPose(d, look, t);
+  const carries = who === 'suitcase';
+  // The hand with the case never goes to his mouth: he only listens.
+  if (carries) d = { watch: d.watch, listen: d.listen + d.report, report: 0 };
   const b = BUILDS[who];
   const F = r.frame;
   const busy = 1 - d.watch;
   const breath = 0.006 * Math.sin(t * 1.5);
   const nod = 0.03 * busy * Math.sin(t * 2.3) * Math.sin(t * 0.7);
-  const turn: P3 = [0, mix(d, 0, 0.1, 0.05), 0];
+  const turn: P3 = [0, mix(d, 0.16 * look, 0.1, 0.05), 0];
   const chest: P3 = [mix(d, -0.03, 0.07, 0.1) + breath, 0, mix(d, 0, 0.05, 0.04)];
   // Down, and over toward the hand.
   const head: P3 = [
@@ -577,6 +652,12 @@ export function guardPose(
     grip: V(0.86, -0.42, 0.12),
     up: V(0.2, 0.5, 0.8),
   };
+  if (carries) {
+    low.at.set(F.arms[1].at.x - 0.1, b.hips - 0.1, 0.07);
+    low.pole.set(-1, 0, -1);
+    (low.grip as THREE.Vector3).set(0.08, -1, 0.12).normalize();
+    (low.up as THREE.Vector3).set(0, 0.12, 1).normalize();
+  }
   const up = busy;
   const right: Reach = {
     at: low.at
@@ -591,19 +672,55 @@ export function guardPose(
   const over = V(0.075, fold + 0.035, b.belly + 0.045);
   const hang = V(F.arms[0].at.x + 0.1, b.hips - 0.1, 0.07);
   const cuff = inHead(V(...b.mouth));
-  const left: Reach = {
-    at: V()
-      .addScaledVector(over, d.watch)
-      .addScaledVector(hang, d.listen)
-      .addScaledVector(cuff, d.report),
-    pole: V(1, mix(d, -0.1, 0, -0.45), mix(d, -0.35, -1, 0)),
-  };
+  const left: Reach = carries
+    ? {
+        at: V(F.arms[0].at.x + 0.13, b.hips - 0.09, 0.05),
+        pole: V(1, 0, -1),
+        grip: V(0, -1, 0.05).normalize(),
+        up: V(0, 0.05, 1).normalize(),
+      }
+    : {
+        at: V()
+          .addScaledVector(over, d.watch)
+          .addScaledVector(hang, d.listen)
+          .addScaledVector(cuff, d.report),
+        pole: V(1, mix(d, -0.1, 0, -0.45), mix(d, -0.35, -1, 0)),
+      };
   const foot = (s: number): Reach => ({
     at: V(s * b.wide, 0.05, s * 0.025),
     pole: V(s * 0.28, 0, 1),
   });
   return { hips, turn, chest, head, hands: [left, right], feet: [foot(1), foot(-1)] };
 }
+
+/** Both hands on the gun: he swings it with his eyes, and only bends his head to what he hears. */
+function gunPose(d: Record<Duty, number>, look: number, t: number): TowerPose {
+  const { pose } = STANCES.gunman.ready;
+  const busy = 1 - d.watch;
+  const way = look * (1 - 0.6 * busy);
+  const swing = 0.4 * way;
+  const about = (v: THREE.Vector3 | null | undefined) =>
+    v?.clone().applyAxisAngle(V(0, 1, 0), swing);
+  const breath = 0.006 * Math.sin(t * 1.5);
+  const [hx, hy, hz] = pose.head as P3;
+  const [tx, ty, tz] = pose.turn as P3;
+  const [cx, cy, cz] = pose.chest as P3;
+  return {
+    ...pose,
+    turn: [tx, ty + swing, tz],
+    chest: [cx + breath + 0.05 * busy, cy, cz],
+    head: [hx + 0.24 * busy, hy + 0.6 * way, hz + 0.2 * busy],
+    hands: pose.hands.map((h) => ({
+      ...h,
+      at: about(h.at) as THREE.Vector3,
+      pole: about(h.pole) as THREE.Vector3,
+      grip: about(h.grip as THREE.Vector3),
+    })),
+  };
+}
+
+/** Where he looks when nobody is near: to one side, a while, then to the other. */
+export const scan = (t: number) => 0.8 * Math.tanh(2.2 * Math.sin(t * 1.05));
 
 /** One of them, on his feet, looking along +z, and never quite still. */
 export class Bodyguard {
@@ -629,17 +746,22 @@ export class Bodyguard {
   /** `you`: how far round to his left you are, or null when you are far off. */
   update(t: number, you: number | null = null, dt = 0) {
     const s = t + this.shift;
-    const about = 0.5 * Math.sin(s * 0.31) * Math.sin(s * 0.13 + 1);
-    const want = you === null ? about : Math.max(-0.9, Math.min(0.9, you));
+    const want = you === null ? scan(s) : Math.max(-0.9, Math.min(0.9, you));
     this.look += (want - this.look) * (dt ? Math.min(1, dt * 3) : 1);
-    this.robot.pose(guardPose(this.robot, this.who, dutyAt(s), this.look, s));
+    this.stand(dutyAt(s), this.look, s);
   }
 
   /** Holds him in one thing he does, for a picture. */
   hold(duty: Duty, look = 0) {
     const d: Record<Duty, number> = { watch: 0, listen: 0, report: 0 };
     d[duty] = 1;
-    this.robot.pose(guardPose(this.robot, this.who, d, look));
+    this.stand(d, look);
+  }
+
+  private stand(d: Record<Duty, number>, look: number, t = 0) {
+    const pose = guardPose(this.robot, this.who, d, look, t);
+    if (this.who === 'tommy') holdGun(this.robot, 'gunman', pose, 1);
+    else this.robot.pose(pose);
   }
 
   dispose() {

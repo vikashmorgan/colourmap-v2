@@ -69,6 +69,7 @@ describe("Jack's morning yoga", () => {
     expect(turned(l, 0, 9).up).toBe(REACH.high);
     expect(turned(l, 0, 0, 0.01).far).toBe(REACH.near);
     expect(turned(l, 0, 0, 99).far).toBe(REACH.far);
+    expect(turned({ ...l, far: 23 }, 1, 0).far).toBe(23);
     for (const look of [l, turned(l, 2, -9, 99)]) {
       expect(eyeOf(look)[1]).toBeGreaterThan(ROOF.y + ROOF.rail);
       expect(Math.hypot(...eyeOf(look).map((v, i) => v - look.at[i]))).toBeCloseTo(look.far);

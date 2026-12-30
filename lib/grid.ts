@@ -220,6 +220,11 @@ export const HUBS: Hub[] = [
         line: 'On the roof over his lake, with a banana for a coach',
       },
       {
+        href: '/jacks-lake/platform',
+        label: 'Jack\u2019s Yoga on the Water',
+        line: 'On a wooden platform on his lake, with his men on guard',
+      },
+      {
         href: '/lizard-rider',
         label: 'Lizard Rider',
         line: 'Ride a fire-spitting lizard against crabs and termites',

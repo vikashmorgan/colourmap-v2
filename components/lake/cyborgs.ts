@@ -15,6 +15,7 @@ import {
   box,
   CHEST,
   CLOTH,
+  FAR,
   falls,
   grip,
   HANDS,
@@ -33,7 +34,8 @@ import {
   RIGHT,
   reachOf,
   SOFT,
-  STAND,
+  standOf,
+  stretches,
   torso,
   W,
   WAIST,
@@ -484,6 +486,9 @@ function arm(k: Kit, c: Cyborg, name: Hold, s: number, h: number, fine: boolean)
     rail: [0, -0.4, 1],
     tell: [-s * 0.5, 1, 0.1],
     low: [-s, 0, 0],
+    high: [-s, 0, 0],
+    out: [0, -1, 0],
+    over: [-s * 0.6, -0.6, 0],
   };
   const reach = reachOf(name, s, d);
   const n = v3(looks[name]);
@@ -511,7 +516,11 @@ function arm(k: Kit, c: Cyborg, name: Hold, s: number, h: number, fine: boolean)
 /* ── Legs ─────────────────────────────────────────────────── */
 
 /** A heavy boot: a dark sole, a round toe, a cuff. */
-function boot(k: Kit, { ankle, knee, toes }: Leg, stuff: Stuff, cuff: Stuff, h: number) {
+function boot(k: Kit, leg: Leg, stuff: Stuff, cuff: Stuff, h: number) {
+  const { toes, floor = 0 } = leg;
+  // It is drawn on a floor at 0, and lifted to its own.
+  const [ankle, knee] = [leg.ankle, leg.knee].map((p): P3 => [p[0], p[1] - floor, p[2]]);
+  const up = place(0, floor, 0);
   const at = (far: number, y: number): P3 => [
     ankle[0] + Math.sin(toes) * far,
     y,
@@ -524,8 +533,8 @@ function boot(k: Kit, { ankle, knee, toes }: Leg, stuff: Stuff, cuff: Stuff, h: 
     [rod(at(-0.015, 0.06), top, 0.038, 0.047), 0.035],
   ]);
   const room = box(at(0.05, 0.1), 0.2);
-  k.add(skinOf(between(f, 0.02, top[1]), ...room, h * 0.62), stuff);
-  k.add(skinOf(between(f, 0, 0.022, 0.006), ...room, h * 0.62), DARK);
+  k.add(skinOf(between(f, 0.02, top[1]), ...room, h * 0.62), stuff, up);
+  k.add(skinOf(between(f, 0, 0.022, 0.006), ...room, h * 0.62), DARK, up);
   k.add(
     shell(
       ankle,
@@ -538,11 +547,12 @@ function boot(k: Kit, { ankle, knee, toes }: Leg, stuff: Stuff, cuff: Stuff, h: 
       k.fine ? 22 : 10,
     ),
     cuff,
+    up,
   );
   k.add(
     tube(0.006, 0.006, 0.09, 6).rotateZ(Math.PI / 2),
     STUFF.brass,
-    place(...at(0.03, 0.1), toes),
+    place(...at(0.03, 0.1 + floor), toes),
   );
 }
 
@@ -698,7 +708,7 @@ function panel(k: Kit, c: Cyborg, f: Solid, back: boolean) {
   k.add(under, cloth);
 }
 
-function cargo(k: Kit, c: Cyborg, stand: Leg[], trunk: Solid, h: number) {
+function cargo(k: Kit, c: Cyborg, stand: Leg[], trunk: Solid, h: number, room: [P3, P3]) {
   const cloth: Stuff = { ...CLOTH, colour: c.trousers };
   const accent: Stuff = { ...CLOTH, colour: c.accent };
   const parts: [Solid, number][] = stand.flatMap(({ hip, knee, ankle }, i): [Solid, number][] => {
@@ -712,7 +722,7 @@ function cargo(k: Kit, c: Cyborg, stand: Leg[], trunk: Solid, h: number) {
   });
   const seat: [Solid, number] = [between(trunk, 0.86, 2, 0.013), 0.05];
   const all = body([...parts, seat, [egg([0, 0.835, 0.012], [0.09, 0.075, 0.082]), 0.05]]);
-  k.add(skinOf(between(all, 0.2, WAIST + 0.008), ...W, h), cloth);
+  k.add(skinOf(between(all, (stand[0].floor ?? 0) + 0.2, WAIST + 0.008), ...room, h), cloth);
   belt(k, all, WAIST - 0.02, '#1a130f');
   const buckle = onto(all, 0, WAIST - 0.02, 0.012);
   k.add(new THREE.BoxGeometry(0.044, 0.032, 0.01), c.metal, place(buckle.x, buckle.y, buckle.z));
@@ -1021,7 +1031,8 @@ export function cyborgShape(c: Cyborg, deed: Deed, fine: boolean): THREE.BufferG
   const thin = fine ? 0.0135 : 0.028;
   const kits = [HIPS, CHEST, HEAD, LEFT, RIGHT].map(() => new Kit(fine));
   const trunk = torso(false);
-  const stand = STAND[deed === 'lean' ? 'cross' : 'easy'];
+  const stand = standOf(deed, false);
+  const room = stretches(deed) ? FAR : W;
   const [legA, legB] = stand.map((l) => legOf(l, false));
   const armoured = c.outfit === 'armour';
   const own: Stuff = armoured
@@ -1032,7 +1043,7 @@ export function cyborgShape(c: Cyborg, deed: Deed, fine: boolean): THREE.BufferG
   kits[HIPS].add(skinOf(between(under, 0.93, WAIST + 0.03), ...W, waist), own);
   kits[CHEST].add(skinOf(between(under, WAIST - 0.03, 1.25), ...W, waist), own);
   kits[CHEST].add(skinOf(between(trunk, 1.22, 1.6), ...W, h), own);
-  if (c.legs === 'cargo') cargo(kits[HIPS], c, stand, trunk, h);
+  if (c.legs === 'cargo') cargo(kits[HIPS], c, stand, trunk, h, room);
   else {
     const whole = body([
       [trunk, 0],
@@ -1107,7 +1118,8 @@ export function cyborgShape(c: Cyborg, deed: Deed, fine: boolean): THREE.BufferG
     ears(kits[HEAD], c, on);
   } else if (c.mask)
     mask(kits[HEAD], c.mask, { shell: c.main, accent: c.accent, metal: c.metal }, fine, on);
-  return poised(joined(kits.map((k) => k.done())));
+  const g = joined(kits.map((k) => k.done()));
+  return stretches(deed) ? g : poised(g);
 }
 
 /** Rings in her ears; from the third on, also what is machine in her face. */

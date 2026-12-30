@@ -150,12 +150,13 @@ export function firstLook(aspect: number): Look {
 }
 /** How near and how far you may go (m), and how low and high. */
 export const REACH = { near: 5.5, far: 19, low: 0.03, high: 1.15 } as const;
+/** A picture that begins further off than that does not jump at your first touch. */
 export function turned(l: Look, round: number, up: number, near = 1): Look {
   return {
     ...l,
     round: l.round + round,
     up: Math.max(REACH.low, Math.min(REACH.high, l.up + up)),
-    far: Math.max(REACH.near, Math.min(REACH.far, l.far * near)),
+    far: Math.max(REACH.near, Math.min(Math.max(REACH.far, l.far), l.far * near)),
   };
 }
 export const eyeOf = (l: Look): [number, number, number] => [
