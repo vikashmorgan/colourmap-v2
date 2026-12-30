@@ -1,7 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LampStep } from '@/lib/art/red-lamp';
 import { type Answer, DISH_LINES, type Step } from '@/lib/art/story';
+import type { Fate } from '@/lib/art/toll-talk';
 import type { CoverMount } from './CoverFight';
+import type { FloatMount } from './JackFloat';
 import type { LakeMount } from './JackLake';
 
 const parts = vi.hoisted(() => ({
@@ -17,6 +20,14 @@ const parts = vi.hoisted(() => ({
   down: () => {},
   climb: null as null | CoverMount,
   lake: null as null | LakeMount,
+  water: null as null | FloatMount,
+  lamp: null as null | {
+    step: LampStep;
+    fate?: Fate;
+    onStep: (s: LampStep) => void;
+    onFate: (f: Fate) => void;
+    onEnd: () => void;
+  },
   outpost: null as null | { told?: Answer; onEnd: () => void; onLeave: () => void },
 }));
 vi.mock('./story/StoryOutpost', () => ({
@@ -29,6 +40,18 @@ vi.mock('./CoverFight', () => ({
   default: (p: CoverMount) => {
     parts.climb = p;
     return <p>climb {p.stage}</p>;
+  },
+}));
+vi.mock('./JackFloat', () => ({
+  default: (p: FloatMount) => {
+    parts.water = p;
+    return <p>water</p>;
+  },
+}));
+vi.mock('./story/StoryLamp', () => ({
+  default: (p: NonNullable<typeof parts.lamp>) => {
+    parts.lamp = p;
+    return <p>lamp {p.step}</p>;
   },
 }));
 vi.mock('./JackLake', () => ({
@@ -119,8 +142,19 @@ describe('story mode', () => {
     expect(screen.getByText('lake')).toBeTruthy();
     expect(parts.lake).toMatchObject({ who: 'yellow', told: 'neither' });
     act(() => parts.lake?.onDone?.());
-    expect(screen.getByRole('heading', { name: 'To be continued' })).toBeTruthy();
     expect(loadStory()).toMatchObject({ step: 'guest', who: 'neither' });
+    // The morning after, at his yoga, he sends you to the red lamp.
+    expect(screen.getByText('water')).toBeTruthy();
+    expect(parts.water?.talk?.some((l) => l.text.includes('damn Scavengers'))).toBe(true);
+    act(() => parts.water?.onDone?.());
+    expect(screen.getByText('lamp signs')).toBeTruthy();
+    expect(loadStory()?.step).toBe('signs');
+    act(() => parts.lamp?.onFate('saved'));
+    act(() => parts.lamp?.onStep('yard'));
+    expect(loadStory()).toMatchObject({ step: 'yard', who: 'neither', fate: 'saved' });
+    act(() => parts.lamp?.onEnd());
+    expect(screen.getByRole('heading', { name: 'To be continued' })).toBeTruthy();
+    expect(loadStory()).toMatchObject({ step: 'rebels', fate: 'saved' });
   });
 
   it('goes on where you were, by name', async () => {
@@ -146,11 +180,19 @@ describe('story mode', () => {
   });
 
   it('shows the end again to whoever has been there', async () => {
-    saved({ step: 'guest', run: 1 });
+    saved({ step: 'rebels', run: 1 });
     render(<StoryMode />);
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: /^Continue ?A tape for Crocodile Jack/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The road to the Rebel town/ }));
     expect(screen.getByRole('heading', { name: 'To be continued' })).toBeTruthy();
+  });
+
+  it('goes on in the middle of the station, with what you did on the way', async () => {
+    saved({ step: 'mast', run: 1, fate: 'left' });
+    render(<StoryMode />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The roof/ }));
+    expect(parts.lamp).toMatchObject({ step: 'mast', fate: 'left' });
   });
 
   it('leaves the desert for the first screen, and goes on at the same step', async () => {

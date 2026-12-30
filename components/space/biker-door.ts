@@ -195,8 +195,15 @@ function sign(f: TownForge) {
   });
 }
 
-/** One of theirs, its engine off, in few pieces. */
-function parked(id: BikeId, x: number, z: number, turn: number): THREE.Group {
+/** One of theirs, its engine off, in few pieces. The Red Lamp Station has a row of them too. */
+export function parked(
+  id: BikeId,
+  x: number,
+  z: number,
+  turn: number,
+  /** As big as the people there. */
+  scale = 1.6 / 1.2,
+): THREE.Group {
   const v = buildHoverBike(null, false, id);
   v.update({ ...PARKED, t: 0 });
   const g = v.group;
@@ -215,7 +222,7 @@ function parked(id: BikeId, x: number, z: number, turn: number): THREE.Group {
     if (m.isMeshStandardMaterial && !m.userData.air) inAir(m, { ownSand: true });
   });
   // The town's people are 1.6 times as big as they were drawn, and a bike 1.2 times already.
-  g.scale.setScalar(1.6 / 1.2);
+  g.scale.setScalar(scale);
   g.position.set(x, 0.3, z);
   g.rotation.y = turn;
   return g;

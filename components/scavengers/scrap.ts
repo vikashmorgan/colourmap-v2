@@ -216,8 +216,134 @@ export const WEAPONS = {
         p.worn(t.trim),
       );
   },
+  /** A baseball bat, with nails through the end that hits. */
+  bat(s, g) {
+    const { p } = s;
+    const wood = p.worn('#a9713d', true, 0.7);
+    turned(
+      s,
+      g,
+      [
+        [0, 0],
+        [0.026, 0.002],
+        [0.027, 0.016],
+        [0.0155, 0.03],
+        [0.0145, 0.2],
+        [0.019, 0.38],
+        [0.03, 0.56],
+        [0.036, 0.72],
+        [0.0355, 0.84],
+        [0.028, 0.875],
+        [0, 0.885],
+      ],
+      wood,
+      28,
+    );
+    wrap(s, g, 0.0155, 0.04, 0.24, '#2c2420');
+    ring(s, g, 0.0325, 0.0035, 0.6, p.worn('#6b5f55', false, 0.45));
+    const steel = p.worn('#9a8f82', false, 0.35);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4;
+      const nail = hang(g, V(0, 0, 0.64 + (i % 5) * 0.045), V(Math.cos(a), Math.sin(a), 0.16));
+      bar(s, nail, 0.0036, 0.02, 0.078, steel, 6);
+      bar(s, nail, 0.0085, 0.076, 0.081, steel, 8);
+    }
+  },
+  /** A wrench as long as an arm, for bolts nobody makes any more. */
+  wrench(s, g) {
+    const { p, t } = s;
+    const iron = p.worn('#7d5236', true, 0.5);
+    const at = hang(g, V(0, 0.009, 0));
+    at.rotation.x = Math.PI / 2;
+    const f = new THREE.Shape();
+    const line: [number, number][] = [
+      [-0.018, 0],
+      [-0.022, 0.6],
+      [-0.075, 0.68],
+      [-0.082, 0.78],
+      [-0.05, 0.85],
+      [-0.03, 0.83],
+      [-0.034, 0.745],
+      [0.03, 0.745],
+      [0.034, 0.85],
+      [0.062, 0.86],
+      [0.088, 0.78],
+      [0.075, 0.67],
+      [0.022, 0.6],
+      [0.018, 0],
+    ];
+    line.forEach(([x, y], i) => (i ? f.lineTo(x, y) : f.moveTo(x, y)));
+    f.closePath();
+    slab(s, at, f, 0.018, iron, 0.003);
+    ring(s, g, 0.022, 0.008, 0.004, iron).rotation.x = Math.PI / 2;
+    wrap(s, g, 0.021, 0.05, 0.25, '#5e332a');
+    bar(s, hang(g, V(0, -0.02, 0.655), V(0, 1, 0)), 0.02, 0, 0.04, p.worn(t.trim), 6);
+  },
 } satisfies Record<string, Make>;
 export type Weapon = keyof typeof WEAPONS;
+
+/**
+ * A hand cannon out of a ship's pump: its grip is at 0, 0, 0, it points along +z and its top is +y.
+ * Gives back the end of its barrel.
+ */
+export function cannon(s: Site, g: THREE.Object3D): THREE.Vector3 {
+  const { p, t } = s;
+  const iron = p.worn('#5b4c40', false, 0.45);
+  const brass = p.worn('#a5743a', false, 0.35);
+  const up = 0.085;
+  const barrel = hang(g, V(0, up, 0));
+  turned(
+    s,
+    barrel,
+    [
+      [0, 0.06],
+      [0.03, 0.06],
+      [0.03, 0.2],
+      [0.026, 0.21],
+      [0.026, 0.42],
+      [0.036, 0.43],
+      [0.04, 0.49],
+      [0.026, 0.49],
+      [0.024, 0.3],
+      [0, 0.3],
+    ],
+    iron,
+    28,
+  );
+  for (const z of [0.23, 0.29, 0.35]) ring(s, barrel, 0.028, 0.0045, z, brass);
+  // The drum with its five shells, and the body behind it.
+  bar(s, barrel, 0.054, -0.045, 0.066, brass, 28);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * TURN + 0.3;
+    bar(
+      s,
+      hang(barrel, V(Math.cos(a) * 0.036, Math.sin(a) * 0.036, 0)),
+      0.013,
+      0.05,
+      0.074,
+      iron,
+      12,
+    );
+  }
+  bar(s, barrel, 0.03, -0.12, -0.04, iron, 20);
+  pipe(
+    s,
+    g,
+    [V(0, up - 0.02, -0.1), V(0, 0.02, -0.02), V(0, -0.075, -0.035)],
+    0.02,
+    p.pad('#4b3a2a'),
+  );
+  pipe(s, g, [V(0, 0.045, 0.01), V(0, 0.005, 0.03), V(0, 0.03, 0.075)], 0.005, iron);
+  pipe(
+    s,
+    g,
+    [V(0, up + 0.02, -0.115), V(0, up + 0.055, -0.13), V(0, up + 0.05, -0.15)],
+    0.008,
+    iron,
+  );
+  bar(s, hang(barrel, V(0, 0.036, 0.46), V(0, 1, 0)), 0.005, 0, 0.018, p.worn(t.trim), 8);
+  return V(0, up, 0.49);
+}
 
 /** The round hatch of a ship, for a shield: its wheel is on the outside. */
 export function hatch(s: Site, g: THREE.Object3D, r = 0.31) {

@@ -107,8 +107,53 @@ One line of story runs through these steps. Every step but the crash can be play
    the same house. Then his lake (`drive-jack-lake.md`), as your robot. He
    has heard what you told the chief, and you may ask for the page. Whatever you ask, he tells you what he
    wants for it: the saxophonist was his star once, broke down, and broke everything he had. He still plays.
-   The Scavengers have tapes of him. One tape, and Jack looks for your page. That is the coming third mission.
-   After that you look round as long as you like. **Go on** there ends what is made so far. No fight there yet.
+   The Scavengers have tapes of him. One tape, and Jack looks for your page. That is a later mission.
+   After that you look round as long as you like, and **Go on**.
+11. **Jack sends you.** Chosen by Vikash 2026-12-29: "keep the scene with Crocodile Jack as an in-between. And
+   Crocodile Jack sends us to … understand what … is wrong with … the gas station. And he says like … these damn
+   scavengers are destroying everything. Go take care of them." The morning after, he does his yoga on a
+   wooden platform out on the lake (`drive-jack-float.md`), and tells you between two breaths. No fight.
+12. **The Red Lamp Station**, the old biker's mission: below.
+
+## The Red Lamp Station
+
+Asked 2026-12-29 by Vikash: "one of those towers and there's an old gang member from the motorbikes who … keeps
+it like an old abandoned road with a bit of a motorbike gas station vibes in front of it … a bit of like American
+vintage vibes, maybe Russian, something a bit 60s … old rust … You have to go there and reactivate it … the
+scavengers are keeping the guy hostage on top. And when you take care of them … he gives you like his first
+motorbike, so you can go to the rebels town." The Scavengers took it because it is a stronghold.
+
+Rules: `lib/art/red-lamp.ts` (place, steps), `toll-talk.ts` (the talk), `lamp-film.ts` (the camera), `lamp-poses.ts`
+(your body). View: `components/story/StoryLamp.tsx`, `lamp-scene.ts`. The station and its scrapyard are those of
+`drive-lone-buildings.md`, put down here by an old broken road, 780 m long, which goes by it and on. Each step is a save.
+
+1. **The road** (`signs`). Four painted signs, telegraph poles that lean, the red lamp blinking far down it.
+2. **The scorpion** (`stinger`). It comes up out of the road, with three times the life of the others.
+3. **The toll road** (`toll`). By the half-buried space truck you stop: slow, a gunslinger's view, a look left, a look
+   right, something is not right. Then somebody calls.
+   - **The postman**: one of the small robots, on one little wheel, and they broke it. You kneel and he talks.
+   - From far back you see it: Treads, a big gun at your head. "I'm sorry. They forced me to do it."
+   - Two hold you on your knees by your arms while he talks: rounds of lines, each with a gesture and a strong
+     view of him, and three or four answers to choose from (`drive-talk.md`). What you answer changes the fight: one
+     hides less well, one runs off with your money, they come one by one, and so on.
+   - **The Pulse.** The talk ends slow, the camera turning round you, with one button. No time runs out. Sand,
+     thrown with the energy in it, into their eyes. Then a second button: the **kick**, in slow motion from the
+     side, which sends his gun away. Then the fight, with them round you. Lost, you get up in the fight, not in the talk.
+   - On Treads hangs the **key** to the station's back door.
+   - **The postman's fate**: finish him, leave him, or save him. It is kept in the save (`fate`). Saved, he goes on
+     to the station on a wheel that squeaks, and has the pumps running before you come. More will follow from it later.
+4. **The yard** (`yard`). Four of them, out of the hall and from behind it.
+5. **Three switches** (`lamps`): the pumps, the big fan, the back door, round the hall's end under the pipe that goes up and over. Each lights one floor of the tower, and with
+   the last the red beam goes round again.
+6. **The roof** (`mast`). Their chief, in the old man's jacket. A rail keeps you up there.
+7. **The first motorbike** (`bike`). The old biker is a bird of the gang in the Rebel town. He was tied up there for
+   nine nights and blinked his lamp. Under a sheet in the yard is the first bike he ever had, and it is yours. You
+   ride out together.
+
+Then `rebels`, the end of what is made so far. Next: the bike gang, and whether they join Jack or go against him.
+
+- He is not named yet: "The old biker".
+- No other lights than the ride's own, always the same number, and every shader is made before the first picture.
 
 - **How they hold themselves.** Each lizard man has a stance of his own. The bare one is folded low over
   his front leg, blade back. The one with the scarf has his weight on one hip and his cleaver over his
@@ -166,7 +211,8 @@ them at the foot of the screen (`docs/specs/drive-keys.md`).
 ## Saving
 
 - The step you have reached is kept on the device after every step (`drive.story`). On the mountain every
-  stretch you win is a step of its own, and so are the lake and what comes after it. A story that had
+  stretch you win is a step of its own, and so are the lake, Jack's morning and the seven parts of the Red Lamp
+  Station. A story that had
   already won the tower goes on to the lake. **Leave**, there from
   the first fight on, goes back to the first screen and loses nothing but the stretch you are in.
   Coming back, the first screen says **Continue**, with the step's name, and offers to start over;

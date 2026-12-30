@@ -57,16 +57,16 @@ const FLOAT = 0.012;
 const BIG = 1.2;
 
 /** A real hole, all the way in, its edge `k` round. */
-const hole = (d: number, g: number, k: number) => carve(d, -g, k);
+export const hole = (d: number, g: number, k: number) => carve(d, -g, k);
 /** A thin line all round, over the crown. */
 const groove = (d: number, g: number) => cut(d, Math.abs(g) - 0.0014, 0.003);
 
-const both = (make: (q: number) => [Solid, number][]) => [-1, 1].flatMap(make);
+export const both = (make: (q: number) => [Solid, number][]) => [-1, 1].flatMap(make);
 
 /* ── The solids ───────────────────────────────────────────── */
 
 /** A human skull without its lower jaw: brow, cheekbones, the arch back to the ear, the upper jaw. */
-const human: Solid = body([
+export const human: Solid = body([
   [egg([0, 0.047, -0.028], [0.077, 0.083, 0.1]), 0],
   [egg([0, 0.044, 0.022], [0.065, 0.06, 0.058]), 0.04],
   ...both((q) => [
@@ -80,7 +80,7 @@ const human: Solid = body([
   [box([0, -0.046, 0.043], [0.036, 0.034, 0.036], 0.02), 0.02],
 ]);
 
-const round = (d: number, x: number, y: number, z: number) => {
+export const round = (d: number, x: number, y: number, z: number) => {
   const a = Math.abs(x);
   // The hollow of the temple, behind the cheekbone.
   let q = hole(d, egg([0.09, 0.006, 0.014], [0.023, 0.036, 0.034])(a, y, z), 0.014);
@@ -95,7 +95,7 @@ const round = (d: number, x: number, y: number, z: number) => {
 };
 
 /** Lower jaw of bone: chin, body, and the branch up to the ear. */
-const mandible: Solid = body([
+export const mandible: Solid = body([
   [box([0, -0.112, 0.058], [0.025, 0.016, 0.014], 0.011), 0],
   [rod([-0.018, -0.1, 0.056], [0.018, -0.1, 0.056], 0.011), 0.014],
   ...both((q) => [
@@ -128,7 +128,7 @@ const giant: Solid = body([
 const LO: P3 = [-0.105, -0.14, -0.145];
 const HI: P3 = [0.105, 0.15, 0.115];
 
-const skin = (s: Site, f: Solid, colour: (x: number, y: number, z: number) => THREE.Color) =>
+export const skin = (s: Site, f: Solid, colour: (x: number, y: number, z: number) => THREE.Color) =>
   skinOf(f, LO, HI, s.p.fine ? 0.0026 : 0.0076, colour);
 
 /** Paint, and the second colour behind the line `at`. */
@@ -141,13 +141,13 @@ const twoTone =
       .lerp(C('#1a100a'), smooth(0.004, 0.012, holes(x, y, z)));
 
 /** How deep a point is in what was cut out of a skull. */
-const inside =
+export const inside =
   (whole: Solid): Solid =>
   (x, y, z) =>
     -whole(x, y, z);
 
 /** A row of teeth along the front of a jaw: `n` of them, `w` to each side, their roots at `y`. */
-function teeth(
+export function teeth(
   s: Site,
   g: THREE.Object3D,
   row: { n: number; w: number; y: number; z: number; deep: number; high: number; up?: boolean },
@@ -197,7 +197,7 @@ function ember(s: Site, g: THREE.Object3D, at: THREE.Vector3, r: number, k = 3) 
 }
 
 /** The disc a jaw turns on, both sides. */
-function hinges(s: Site, x: number, y: number, z: number, r: number) {
+export function hinges(s: Site, x: number, y: number, z: number, r: number) {
   const { p, t, g } = s;
   for (const q of [-1, 1]) {
     const o = hang(g, V(q * x, y, z), V(q, 0, 0));
@@ -208,7 +208,7 @@ function hinges(s: Site, x: number, y: number, z: number, r: number) {
 }
 
 /** The lower jaw hangs open by `open` radians, from the ear. */
-const hungOpen = (g: THREE.Group, at: THREE.Vector3, open: number) => {
+export const hungOpen = (g: THREE.Group, at: THREE.Vector3, open: number) => {
   const pin = hang(g, at);
   pin.rotation.x = open;
   return hang(pin, at.clone().negate());

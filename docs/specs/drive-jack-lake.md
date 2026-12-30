@@ -49,6 +49,8 @@ Asked by Vikash, 2026-12-29: "Do the Barry white song in English. Call it crocod
 
 `<JackLake who told onLeave onDone />` (`components/JackLake.tsx`). It saves nothing. In `free` a "Go on" button calls `onDone`; without `onDone` there is no button. Without `onLeave`, Leave goes back to space. Alone it is the page `/jacks-lake`.
 
+The morning after, he sends you to the Red Lamp Station (`JOB` in `lib/art/jack-lake.ts`, `drive-story.md`).
+
 ## How it is built
 
 - `lib/art/jack-lake.ts`: where everything stands, where you can walk, what is said. No three.js.
