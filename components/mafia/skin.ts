@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { FLESH_GLSL } from '@/components/aliens/flesh';
 import { NOISE } from '@/components/space/hull-skin';
 import type { Coat } from '@/components/tower/smith';
 
@@ -101,7 +102,7 @@ export function mafiaSkin(
         '#include <common>',
         `#include <common>
         varying vec3 vLook; varying vec3 vRest; uniform float uHeart;
-        float mRough; float mMetal; float mHigh; float mLit; ${NOISE} ${PRINTS}`,
+        float mRough; float mMetal; float mHigh; float mLit; ${NOISE} ${PRINTS} ${FLESH_GLSL}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -111,7 +112,9 @@ export function mafiaSkin(
           float fine = cFbm(vRest * 60.0); float broad = cFbm(vRest * 5.0 + 3.0); float mid = cFbm(vRest * 17.0 + 8.0);
           float px = 1.0 - smoothstep(0.001, 0.004, length(fwidth(vRest)));
           mMetal = 0.0; mHigh = 0.0; mLit = 0.0;
-          if (k < 0.5) {
+          // The aliens' own skin (components/aliens/flesh.ts).
+          if (k > 19.5) { diffuseColor.rgb = fleshAt(vLook, vRest, own, mRough, mMetal, mHigh, mLit);
+          } else if (k < 0.5) {
             // Blackened iron, oiled: dark brushed steel, and a little bronze where it has rubbed.
             float worn = smoothstep(0.62, 0.74, mid * 0.65 + broad * 0.42);
             diffuseColor.rgb = mix(own, vec3(0.13, 0.065, 0.03), worn * 0.5);
@@ -174,7 +177,10 @@ export function mafiaSkin(
         '#include <normal_fragment_maps>',
         '#include <normal_fragment_maps>\nif (mHigh != 0.0) normal = bumped(normal, -vViewPosition, mHigh);',
       )
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * mLit;');
+      .replace(
+        '#include <emissivemap_fragment>',
+        'totalEmissiveRadiance += (vLook.x > 19.5 ? diffuseColor.rgb : vColor.rgb) * mLit;',
+      );
   };
   mat.customProgramCacheKey = () => 'mafia-made-men';
   return mat;

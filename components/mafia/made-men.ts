@@ -1012,7 +1012,15 @@ export function bareForearm(m: Smith, s: number, fore: number, h: number) {
 }
 
 /** White sleeves rolled above the elbow, and under them the robot. */
-export function gunmanArm(m: Smith, i: number, F: Frame, h: number, hold: Hold = 'gun') {
+/** `sleeve`: only the shirt's, for an arm that somebody else makes. */
+export function gunmanArm(
+  m: Smith,
+  i: number,
+  F: Frame,
+  h: number,
+  hold: Hold = 'gun',
+  sleeve = false,
+) {
   const s = sides[i];
   const { upper, fore } = F.arms[i];
   const bone = LIMBS + i * 3;
@@ -1046,6 +1054,7 @@ export function gunmanArm(m: Smith, i: number, F: Frame, h: number, hold: Hold =
       m.at(V(0, roll + y, 0), [PI / 2 + 0.05, 0, 0], () => m.ring(r, t, M.shirt));
     m.bar(V(0, roll + 0.03, 0), V(0, -upper, 0), 0.044, 0.036, M.iron, 24);
   });
+  if (sleeve) return;
   m.on(bone + 1, () => bareForearm(m, s, fore, h));
   m.on(bone + 2, () => hand(m, s, GUNMAN_HAND, hold));
 }

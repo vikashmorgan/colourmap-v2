@@ -17,7 +17,7 @@ Everything else here is a proposal: who is in it, what stands where, the records
 
 - The ship lies as it fell: its ribs and windows lean, and only the bar is level. The bar is a wing on engine cylinders, red light along under its nose; the stools are bike seats on pistons.
 - Behind it the mouth of a dead engine, the planet in neon before it, bottles on two chrome steps.
-- **The jukebox** draws its power out of the ship. **The pool table** has worn red cloth and stands with one corner on a pot of the engine; a chopper hangs over it on chains, and the lamp is under the chopper. **The poker table** has one low lamp; they play for bike parts. A red leather booth with one asleep in it. A wall of photographs of riders who never came back, and their helmets on nails.
+- **The jukebox** draws its power out of the ship. **The pool table** has worn red cloth and stands with one corner on a pot of the engine; a chopper hangs over it on chains, and the lamp is under the chopper. **The poker table** has one low lamp; they play for bike parts. One of the four is a blue alien of the gang with two gold rings in each ear (`drive-blue-aliens.md`; asked 2026-12-30: "Maybe one of them in the bikers as well, in the biker bar and team"). A red leather booth with one asleep in it. A wall of photographs of riders who never came back, and their helmets on nails.
 - The side is torn open to the evening. One who has just ridden in stands in the hole.
 
 ## What happens

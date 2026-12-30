@@ -8,6 +8,8 @@
  */
 
 import type * as THREE from 'three';
+import { F } from '@/components/aliens/flesh';
+import { ALIENS, type AlienName, alienArm, alienHead } from '@/components/aliens/looks';
 import { jackHead, leaves } from '@/components/croc/head';
 import { JACK } from '@/components/croc/skin';
 import { body, carve, egg, type P3, rod, type Solid, smooth } from '@/components/dali/solids';
@@ -71,6 +73,9 @@ type Top = 'suit' | 'camp' | 'vest' | 'double';
 type Scarf = 'head' | 'band' | 'neck';
 
 interface Look {
+  /** One of the blue aliens (components/aliens) in these clothes: a face, hair and arms of his own, and
+   * no glasses, because his eyes are the best of him. */
+  alien?: AlienName;
   /** What he is made of, and his joints. */
   metal: Coat;
   joints?: Coat;
@@ -85,7 +90,7 @@ interface Look {
   tie?: Coat;
   trousers: Coat;
   shoes: Coat;
-  glasses: Shape;
+  glasses?: Shape;
   lens?: Coat;
   rim?: Coat;
   scarf?: Scarf;
@@ -106,20 +111,22 @@ const BANDANA = (c: string) => of(M.bandana, c);
 const ENAMEL = (c: string) => of(M.enamel, c);
 const WHITE = LEATHER('#d6cbb6');
 
+/** What shows of him under his shirt is his own skin. */
+const alien = (who: AlienName): Pick<Look, 'alien' | 'metal'> => ({
+  alien: who,
+  metal: { colour: ALIENS[who].face.skin, paint: F.skin },
+});
+
 export const CREW = {
-  /** Flamingo pink linen, a turquoise tee, sleeves pushed up. */
+  /** An alien with his leaves combed back: flamingo pink linen, a turquoise tee, sleeves pushed up. */
   flamingo: {
-    metal: ENAMEL('#c4b899'),
+    ...alien('quiff'),
     top: 'suit',
     suit: LINEN('#d9707a'),
     shirt: PLAIN('#1f8f8c'),
     tee: true,
     trousers: LINEN('#d9707a'),
     shoes: WHITE,
-    glasses: 'aviator',
-    lens: LENS('#120a06'),
-    rim: M.gold,
-    moustache: true,
   },
   /** Aqua over a wide white collar, a white hat: the old mafia on holiday. */
   aqua: {
@@ -135,18 +142,15 @@ export const CREW = {
     band: SILK('#0f3f42'),
     chain: true,
   },
-  /** A shirt with palms, white bell bottoms, a red bandana over his head. */
+  /** An alien with gold rings in his fins: a shirt with palms, white bell bottoms, a red bandana. */
   palm: {
-    metal: ENAMEL('#c08a26'),
+    ...alien('finring'),
     top: 'camp',
     shirt: M.palms,
     collar: PLAIN('#0f4a47'),
     trousers: LINEN('#d5c9b2'),
     shoes: LEATHER('#5a2a14'),
-    glasses: 'round',
-    lens: LENS('#0a1a16'),
-    rim: M.gold,
-    scarf: 'head',
+    scarf: 'neck',
     scarfs: BANDANA('#a11d17'),
     chain: true,
   },
@@ -165,31 +169,26 @@ export const CREW = {
     scarf: 'neck',
     scarfs: BANDANA('#c2452a'),
   },
-  /** No jacket: a coral waistcoat, black sleeves rolled, a headband with long ends. */
+  /** A red alien with long veils. No jacket: a coral waistcoat, black sleeves rolled, a neckerchief. */
   coral: {
-    metal: ENAMEL('#4f8c86'),
+    ...alien('veil'),
     top: 'vest',
     suit: LINEN('#cf5f45'),
     shirt: PLAIN('#17131a'),
     tie: SILK('#d79a3a'),
     trousers: LINEN('#6b4a86'),
     shoes: WHITE,
-    glasses: 'square',
-    rim: PLAIN('#d8cdb8'),
-    scarf: 'band',
+    scarf: 'neck',
     scarfs: BANDANA('#d08a2c'),
   },
-  /** The fans of a beach hotel in gold thread, wide open, and plum bell bottoms. */
+  /** An alien with two antennas: the fans of a beach hotel in gold thread, wide open, and plum bell bottoms. */
   deco: {
-    metal: of(M.steel, '#b0a79c'),
+    ...alien('twin'),
     top: 'camp',
     shirt: M.deco,
     collar: PLAIN('#d8cdb8'),
     trousers: LINEN('#7a2f52'),
     shoes: LEATHER('#140d0b'),
-    glasses: 'aviator',
-    lens: LENS('#05181c'),
-    rim: M.gold,
     scarf: 'neck',
     scarfs: BANDANA('#1b5f66'),
   },
@@ -677,20 +676,33 @@ const fineness = (m: Smith, wide = false) =>
 
 const BELL = { wide: [0.1, 0.08, 0.138] as [number, number, number], bell: true };
 
+/** Head and arms of an alien, in the place of a robot's. */
+function alienSelf(m: Smith, F: Frame, who: AlienName, holds: [Hold, Hold]) {
+  m.on(HEAD, () => m.ready(alienHead(who, m.fine).scale(1.38, 1.38, 1.38).translate(0, 0.205, 0)));
+  sides.forEach((s, i) => {
+    const hold = holds[i] === 'gun' ? 'gun' : 'easy';
+    const { forearm, hand: paw } = alienArm(who, s, F.arms[i].fore, hold, m.fine);
+    m.on(LIMBS + i * 3 + 1, () => m.ready(forearm));
+    m.on(LIMBS + i * 3 + 2, () => m.ready(paw));
+  });
+}
+
 function slim(m: Smith, F: Frame, look: Look, holds: [Hold, Hold]) {
   const h = fineness(m);
   const own = dyes(look);
   m.dye = own;
-  m.on(HEAD, () =>
-    guestHead(m, {
-      hat: false,
-      shape: look.glasses,
-      rim: look.rim ?? M.blued,
-      metal: look.metal,
-      ribs: M.blued,
-      pane: look.glasses === 'aviator' ? 0.04 : 0.036,
-    }),
-  );
+  if (look.alien) alienSelf(m, F, look.alien, holds);
+  else
+    m.on(HEAD, () =>
+      guestHead(m, {
+        hat: false,
+        shape: look.glasses ?? 'square',
+        rim: look.rim ?? M.blued,
+        metal: look.metal,
+        ribs: M.blued,
+        pane: look.glasses === 'aviator' ? 0.04 : 0.036,
+      }),
+    );
   if (look.moustache) m.on(HEAD, () => moustache(m));
   if (look.hat) {
     const { hat, band = M.ribbon } = look;
@@ -701,13 +713,14 @@ function slim(m: Smith, F: Frame, look: Look, holds: [Hold, Hold]) {
   if (look.top === 'vest') {
     gunmanChest(m, h);
     sides.forEach((_, i) => {
-      gunmanArm(m, i, F, h, holds[i]);
+      gunmanArm(m, i, F, h, holds[i], !!look.alien);
     });
   } else {
     shirt(m, h, look, look.top === 'suit' ? 0.041 : 0.022);
     if (look.top === 'suit') openJacket(m, h, look.suit as Coat, look.shirt);
     else campShirt(m, h, look.shirt);
     sides.forEach((s, i) => {
+      if (look.alien) return;
       const { fore } = F.arms[i];
       m.on(LIMBS + i * 3 + 1, () => bareForearm(m, s, fore, h));
       m.on(LIMBS + i * 3 + 2, () => hand(m, s, GUNMAN_HAND, holds[i]));

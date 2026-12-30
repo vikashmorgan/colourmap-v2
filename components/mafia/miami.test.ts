@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { F } from '@/components/aliens/flesh';
 import { CHEST, HIPS } from '@/components/tower/robots';
 import { CREW, CREWMEN, crewRobot, crewTall, isBroad } from './miami';
 
@@ -14,12 +15,29 @@ describe('the Miami crew', () => {
     expect(crewTall('lilac')).toBeGreaterThan(crewTall('palm'));
   });
 
-  it('wears bell bottoms and glasses, and five of them a bandana', () => {
+  it('wears bell bottoms, and six of them a bandana', () => {
     const all = Object.values(CREW) as { scarf?: string; trousers: unknown }[];
     for (const l of all) expect(l.trousers).toBeTruthy();
     const worn = all.map((l) => l.scarf).filter(Boolean);
-    expect(new Set(worn)).toEqual(new Set(['head', 'neck', 'band']));
-    expect(worn.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(worn)).toEqual(new Set(['head', 'neck']));
+    expect(worn).toHaveLength(6);
+  });
+
+  it('has four aliens, who show their eyes; all the others wear glasses', () => {
+    const all = Object.entries(CREW) as [string, { alien?: string; glasses?: string }][];
+    expect(all.filter(([, l]) => l.alien).map(([who]) => who)).toEqual([
+      'flamingo',
+      'palm',
+      'coral',
+      'deco',
+    ]);
+    for (const [who, l] of all) expect(!l.alien, who).toBe(!!l.glasses);
+    for (const { who, r } of men) {
+      const { aLook } = geo(r).attributes;
+      let eyes = 0;
+      for (let i = 0; i < aLook.count; i++) if (aLook.getX(i) === F.eye) eyes++;
+      expect(eyes > 0, who).toBe('alien' in CREW[who]);
+    }
   });
 
   it('is one drawing each, light enough for a phone', () => {

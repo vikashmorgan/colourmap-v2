@@ -10,18 +10,18 @@ Vikash, 2026-12-30: "Show me Miami Vice characters. I mean, especially the cloth
 
 ## Who they are
 
-Robots on the Mafia's bones, and one crocodile. No real person and no character of the series is copied. All wear sunglasses, gold and bell bottoms.
+Three robots, four blue aliens (`drive-blue-aliens.md`; asked 2026-12-30: "Make some of them Miami Vice guys around the crocodile") and one crocodile, on the Mafia's bones. No real person and no character of the series is copied. All wear bell bottoms; the robots and the crocodile wear sunglasses, the aliens show their eyes.
 
-- `flamingo`: pink linen suit over a turquoise T-shirt, sleeves pushed up, aviators, a painted moustache, cream enamel.
+- `flamingo`: pink linen suit over a turquoise T-shirt, sleeves pushed up. A blue alien, his leaves combed back.
 - `aqua`: turquoise jacket, wide white collar over it, white trousers, white hat, gold coin on a chain, black iron.
-- `palm`: shirt with palm leaves, red bandana on the head, round glasses, ochre.
+- `palm`: shirt with palm leaves, red bandana at the neck, gold coin on a chain. A blue-green alien with gold rings in his fins.
 - `sunset`: ivory jacket over a black T-shirt with a setting sun, bandana at the neck, orange trousers, steel.
-- `coral`: 60s waistcoat, black shirt with sleeve bands, narrow tie, headband, violet trousers, teal.
-- `deco`: green and gold shirt of fans, white collar, bandana at the neck, plum trousers, steel.
+- `coral`: 60s waistcoat, black shirt with sleeve bands, narrow tie, ochre bandana at the neck, violet trousers. A red alien with long veils.
+- `deco`: green and gold shirt of fans, white collar, bandana at the neck, plum trousers. A light blue alien with two antennas and a gold ring in each ear.
 - `lilac`: the big one, double-breasted in lilac, pink bandana on the head, black iron.
 - `mint`: Jack's kind, double-breasted in mint, bandana at the neck.
 
-As with the rest of the gang the faces are plainly machines: dark ribs to speak through, no nose, no lips.
+The robots' faces, as with the rest of the gang, are plainly machines: dark ribs to speak through, no nose, no lips.
 
 ## What they do
 
@@ -38,7 +38,7 @@ As with the rest of the gang the faces are plainly machines: dark ribs to speak 
 - `components/mafia/miami.ts`: `crewRobot(who, env, fine, glass)`. Jacket, shirt and trousers are soft pieces over the joints; bell bottoms are `Legs.bell` in `made-men.ts`.
 - `components/mafia/miami-moves.ts`: `crewPose(who, act, t, look)` and `new CrewGuest(who, act, env, fine, shift)` with `update(t, you, dt)`.
 - Prints and bandanas are drawn by the Mafia's one shader (`components/mafia/skin.ts`), without image files.
-- `fine` 1 for a portrait, 0.4 on a computer (under 110,000 triangles each), 0.3 on a phone (under 55,000). Each is one drawing.
+- `fine` 1 for a portrait, 0.4 on a computer (under 115,000 triangles each), 0.3 on a phone (under 55,000). Each is one drawing.
 
 ## Not yet
 

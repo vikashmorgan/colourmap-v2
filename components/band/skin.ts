@@ -21,7 +21,7 @@ export const B = {
 } as const satisfies Record<string, Coat>;
 
 const CLOTH = `
-  if (vLook.x > 16.5) {
+  if (vLook.x > 16.5 && vLook.x < 19.5) {
     float k = floor(vLook.x + 0.5); vec3 own = vColor.rgb; mMetal = 0.0; mLit = 0.0; mRough = 0.93;
     float broad = cFbm(vRest * 5.0 + 3.0); float mid = cFbm(vRest * 17.0 + 8.0); float fine = cFbm(vRest * 60.0);
     float px = 1.0 - smoothstep(0.001, 0.004, length(fwidth(vRest)));
