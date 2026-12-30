@@ -1272,7 +1272,7 @@ describe('the Mars Rally in the scene', () => {
       const you = [...yourRacer(scene.rally as never).pos];
       expect(scene.status().film).not.toBeNull();
       let t = 0;
-      for (; scene.status().film && t < 40; t += 1 / 15) {
+      for (; scene.status().film && t < 60; t += 1 / 15) {
         expect(scene.rally?.phase).toBe('grid');
         expect(yourRacer(scene.rally as never).pos).toEqual(you);
         expect(said).toHaveLength(0);
