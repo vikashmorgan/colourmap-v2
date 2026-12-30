@@ -27,6 +27,16 @@ export const STAGGER = 1;
 
 /** The world holds its breath when somebody falls to a blow or a shot: how slowly, how long (s). */
 export const HUSH = { pace: 0.3, time: 0.2 } as const;
+/** Before that, a strong hit all but stops it: the blow has weight. */
+export const FREEZE = { pace: 0.03, time: 0.07 } as const;
+/** What is left of a strong hit when it lands (s of your own time). */
+export const WEIGHT = HUSH.time + FREEZE.time;
+
+/** How fast the world goes with so much of its held breath left. */
+export function flowOf(hush: number): number {
+  if (hush <= 0) return 1;
+  return hush > HUSH.time ? FREEZE.pace : HUSH.pace;
+}
 
 /* ── Your fists ────────────────────────────────────────────── */
 
@@ -141,6 +151,60 @@ export const GUNS: Record<GunId, Gun> = {
   /** The ray gun out of the iron chest: a string of thin lines of light, as long as you hold it. */
   laser: { holds: 40, again: 0.085, fill: 1.5, damage: 7, tears: 0.34 },
 };
+
+/** Fire held on the ray gun: a tap shoots at once; kept down it gathers light, and letting go sends
+ * one big ray through everybody in its line. */
+export const CHARGE = {
+  /** Held so long before you see it gather, and until it is full (s). */
+  shows: 0.22,
+  full: 0.85,
+  /** Full, with somebody under the cross all this while (s), it goes by itself. */
+  waits: 0.6,
+  /** What the big ray does, next to a plain shot, and how much wider it reaches (m). */
+  harm: 4,
+  tears: 3,
+  wide: 0.35,
+  /** How fast a light one flies back from it (m/s). */
+  shoves: 5,
+} as const;
+export interface Charge {
+  held: number;
+  /** Full, and somebody under the cross, for so long (s). */
+  ripe: number;
+  down: boolean;
+  /** A shot is owed: 'tap' or 'big', until the gun can give it. */
+  owes: 'tap' | 'big' | null;
+}
+export const newCharge = (): Charge => ({ held: 0, ripe: 0, down: false, owes: null });
+
+/** You press Fire, however briefly: the shot is owed. */
+export function pressFire(c: Charge) {
+  if (c.down) return;
+  c.down = true;
+  c.held = 0;
+  c.owes ??= 'tap';
+}
+
+/** A step of it, with Fire down or not, and somebody under the cross or not. `held` counts only once
+ * the shot it began with has gone. */
+export function stepCharge(c: Charge, fire: boolean, dt: number, on = false) {
+  if (fire) {
+    pressFire(c);
+    if (c.owes !== null) return;
+    c.held = Math.min(CHARGE.full, c.held + dt);
+    c.ripe = on && c.held >= CHARGE.full ? c.ripe + dt : 0;
+    if (c.ripe < CHARGE.waits) return;
+    // Whoever only ever holds it shoots too, and gathers again.
+    Object.assign(c, { owes: 'big', held: 0, ripe: 0 });
+    return;
+  }
+  if (c.down && c.held >= CHARGE.full) c.owes = 'big';
+  Object.assign(c, { down: false, held: 0, ripe: 0 });
+}
+
+/** How full it looks: 0 until it shows, 1 when the big ray is ready. */
+export const chargeOf = (c: Charge) =>
+  clamp((c.held - CHARGE.shows) / (CHARGE.full - CHARGE.shows));
 
 /** A laser is a line, not a ball: how thick (m), how long it stays (s), how much of it is white. */
 export const LASER = { wide: 0.022, stays: 0.07, core: 0.42 } as const;

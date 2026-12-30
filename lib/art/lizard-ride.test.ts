@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HUSH, PUNCHES } from './combat';
+import { CHARGE, HUSH, PUNCHES } from './combat';
 import {
   act,
   actionOf,
@@ -30,6 +30,7 @@ import {
   LOST,
   leap,
   MEND,
+  maySlide,
   mouthOf,
   muzzleOf,
   NEXT_WAIT,
@@ -58,7 +59,7 @@ import {
 } from './lizard-ride';
 import { SABER } from './ride-saber';
 import { lookBy, newSight, type Sight } from './sight';
-import { CRABS, type Crab, type CrabKind, waveOf } from './space-crabs';
+import { CRABS, type Crab, type CrabKind, GUNS, waveOf } from './space-crabs';
 
 const FLAT: Land = { floor: () => 0, hold: (p) => p };
 const go = (o: Partial<RidePad>): RidePad => ({ ...STILL, ...o });
@@ -1008,10 +1009,59 @@ describe('on foot, aiming by hand', () => {
     c.stun = 9;
     run(r, 0.8, go({ fire: true }));
     expect(c.hp).toBe(999);
+    run(r, 0.2);
     lookBy(r.sight as Sight, Math.PI / 4, -0.1);
     expect(crossOn(r, FLAT)?.foe?.id).toBe(c.id);
     run(r, 0.8, go({ fire: true }));
     expect(c.hp).toBeLessThan(999);
+  });
+
+  it('gathers a big ray while Fire is held, and it goes through all in its line', () => {
+    const r = afoot();
+    const row = [8, 12, 16].map((z) => him(r, [0, z]));
+    for (const c of row) Object.assign(c, { hp: 999, stun: 9 });
+    lookBy(r.sight as Sight, 0, -0.06);
+    expect(shots(run(r, 1.4, go({ fire: true })))).toHaveLength(1);
+    const were = row.map((c) => c.hp);
+    const seen = run(r, 0.02);
+    expect(shots(seen).map((e) => e.big)).toEqual([true]);
+    row.forEach((c, i) => {
+      expect(were[i] - c.hp).toBe(GUNS.ray.damage * CHARGE.harm);
+    });
+    // And the world feels it.
+    expect(r.hush).toBeGreaterThan(HUSH.time);
+  });
+
+  it('gives only the quick shot when you let go too soon', () => {
+    const r = afoot();
+    expect(shots(run(r, 0.5, go({ fire: true })))).toHaveLength(1);
+    expect(shots(run(r, 0.5))).toHaveLength(0);
+  });
+
+  it('slides on when you roll on the run, still shooting, and nothing bites you', () => {
+    const r = afoot();
+    expect(maySlide(r)).toBe(false);
+    run(r, 0.6, go({ y: 1 }));
+    expect(maySlide(r)).toBe(true);
+    const from = r.you.pos[1];
+    expect(rollOnFoot(r, go({ y: 1 }))).toBe(true);
+    expect(r.you.roll?.slide).toBeCloseTo(0);
+    const seen = run(r, 0.4, go({ y: 1, fire: true }));
+    expect(shots(seen)).toHaveLength(1);
+    expect(rollingOnFoot(r)).toBe(true);
+    run(r, 0.5, go({ y: 1 }));
+    expect(rollingOnFoot(r)).toBe(false);
+    expect(r.you.pos[1] - from).toBeGreaterThan(7);
+  });
+
+  it('still rolls sideways, back and from a stand', () => {
+    for (const pad of [go({ x: 1 }), go({ y: -1 }), go({})]) {
+      const r = afoot();
+      him(r, [0, 14]).stun = 9;
+      run(r, 0.6, pad);
+      expect(rollOnFoot(r, pad)).toBe(true);
+      expect(r.you.roll?.slide).toBeUndefined();
+    }
   });
 
   it('draws your look onto somebody almost under it while you hold Fire', () => {

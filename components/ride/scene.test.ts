@@ -577,8 +577,8 @@ describe('the road to the Rebel town, ridden', () => {
 });
 
 describe('on foot, drawn', () => {
+  const hands: Hands[] = [];
   it('looks over your shoulder along your aim, and shows your hands what they can do', () => {
-    const hands: Hands[] = [];
     s.onHands = (h) => hands.push(h);
     s.again();
     s.ride.game = false;
@@ -598,6 +598,29 @@ describe('on foot, drawn', () => {
     // The cross is the middle of the picture.
     const dir = s.ride.sight?.dir ?? [0, 0, 0];
     expect(look().distanceTo(new THREE.Vector3(...dir))).toBeLessThan(0.02);
+  });
+
+  it('shoots for a tap shorter than a frame, and gathers a big ray while Fire is held', () => {
+    events.length = 0;
+    s.pad = { ...STILL, fire: true };
+    run(0.05);
+    expect(events.filter((e) => e.type === 'shot')).toHaveLength(1);
+    run(2, { fire: true });
+    expect(hands.at(-1)?.full).toBe(true);
+    events.length = 0;
+    run(0.05);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'shot', big: true }));
+    expect(hands.at(-1)?.full).toBe(false);
+  });
+
+  it('slides low when you roll on the run', () => {
+    run(1, { y: 1 });
+    expect(hands.at(-1)?.slides).toBe(true);
+    expect(s.roll()).toBe(true);
+    expect(s.ride.you.roll?.slide).toBeDefined();
+    run(1, { y: 1 });
+    expect(s.ride.you.roll).toBeNull();
+    run(0.5);
   });
 
   it('punches whoever is near, with sparks, and he takes it and stands again', () => {

@@ -21,7 +21,7 @@ import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props
 import { spaceEnv } from '@/components/space/props';
 import { Dust } from '@/components/space/rally-fx';
 import { Walker } from '@/components/space/walker';
-import { HUSH, punching } from '@/lib/art/combat';
+import { chargeOf, flowOf, pressFire, punching } from '@/lib/art/combat';
 import {
   type EggEvent,
   type Eggs,
@@ -54,12 +54,14 @@ import {
   type Foe,
   type FoeKind,
   gather,
+  gathers,
   hunt,
   inPunch,
   kickflip,
   type Land,
   LIFE,
   leap,
+  maySlide,
   mountOf,
   mouthOf,
   newRide,
@@ -82,10 +84,11 @@ import {
 import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
-import { fistsBody } from '@/lib/art/punch-pose';
+import { fistsBody, LEANS, SLIDE_BODY } from '@/lib/art/punch-pose';
 import { isRaider, type RaiderWhat } from '@/lib/art/raiders';
 import { PLAY_SPOTS, TRAIL_HEAD } from '@/lib/art/rebel-trail';
 import type { Weapon } from '@/lib/art/ride-saber';
+import { lowOf, slideOf } from '@/lib/art/roll';
 import type { ScorpionWhat } from '@/lib/art/scorpion';
 import { aheadOf, lookBy, newSight, TILT } from '@/lib/art/sight';
 import type { SmallBuild } from '@/lib/art/small-robots';
@@ -227,7 +230,15 @@ export class RideScene {
   readonly band: RoadBand | null = null;
   protected alone = false;
   readonly phone: boolean;
-  pad: RidePad = { ...STILL };
+  private pushed: RidePad = { ...STILL };
+  get pad(): RidePad {
+    return this.pushed;
+  }
+  /** A tap shorter than a frame still shoots. */
+  set pad(to: RidePad) {
+    if (to.fire && !this.pushed.fire && gathers(this.ride)) pressFire(this.ride.charge);
+    this.pushed = to;
+  }
   onStatus: (s: RideStatus) => void = () => {};
   /** What your hands can do on foot, whenever it changes. */
   onHands: (h: Hands) => void = () => {};
@@ -607,7 +618,7 @@ export class RideScene {
   /** Everything of a frame but the drawing of it. */
   step(dt: number) {
     this.t += dt;
-    const live = this.flow(dt) * (this.ride.hush > 0 ? HUSH.pace : 1);
+    const live = this.flow(dt) * flowOf(this.ride.hush);
     if (live > 0) stepRide(this.ride, this.land, this.pad, live);
     this.ride.hush = Math.max(0, this.ride.hush - (dt - live));
     const events = takeEvents(this.ride);
@@ -667,9 +678,10 @@ export class RideScene {
       aims: r.sight !== null && r.gun !== 'saber' && !r.over && !punching(r.fists),
       on: r.target !== null,
       close: r.sight !== null && inPunch(r) !== null,
+      full: chargeOf(r.charge) === 1,
+      slides: maySlide(r),
     };
-    if (h.aims === this.hands.aims && h.on === this.hands.on && h.close === this.hands.close)
-      return;
+    if ((Object.keys(h) as (keyof Hands)[]).every((k) => h[k] === this.hands[k])) return;
     this.hands = h;
     this.onHands(h);
   }
@@ -951,13 +963,16 @@ export class RideScene {
     if (events.some((e) => e.type === 'shot')) this.sinceShot = 0;
     const saber = r.gun === 'saber';
     // A gun is up while there is something to shoot, the blade while it cuts.
-    const up = rollingOnFoot(r)
-      ? false
-      : saber
-        ? r.cut !== null
-        : punching(r.fists)
-          ? false
-          : this.pad.fire || r.target !== null || this.sinceShot < 1;
+    const slide = r.riding ? undefined : slideOf(r.you);
+    const up = slide
+      ? true
+      : rollingOnFoot(r)
+        ? false
+        : saber
+          ? r.cut !== null
+          : punching(r.fists)
+            ? false
+            : this.pad.fire || r.target !== null || this.sinceShot < 1;
     this.aimUp += ((up ? 1 : 0) - this.aimUp) * Math.min(1, dt * 12);
     const kick = r.gun === 'saber' ? 0 : kickOf(r.gun, this.sinceShot);
     const you = youAt(r);
@@ -1005,8 +1020,13 @@ export class RideScene {
       g.rotation.set(0, yaw + (cut ? cut.yaw * this.aimUp : r.aim.yaw * this.aimUp), 0);
       if (r.jump) this.you.update(this.t, 1);
       else {
-        onFoot(this.you, this.feet, r.you.roll, this.t, dt);
-        const { roll } = r.you;
+        onFoot(this.you, this.feet, slide ? null : r.you.roll, this.t, dt);
+        if (slide) {
+          const k = lowOf(slide);
+          this.you.pose(SLIDE_BODY, k);
+          if (Math.random() < dt * 60 * k) this.spray(slide.slide, pos, y);
+        }
+        const roll = slide ? null : r.you.roll;
         // Sand flies up round him while he is on the ground.
         if (roll && roll.t > 0.2 && roll.t < 0.75) {
           const [a, out] = [Math.random() * Math.PI * 2, 0.5 + Math.random()];
@@ -1019,7 +1039,7 @@ export class RideScene {
           );
         }
       }
-      this.you.aim(this.aimUp, arm.tilt, kick);
+      this.you.aim(this.aimUp, arm.tilt + (slide ? LEANS * lowOf(slide) : 0), kick);
       const body = fistsBody(r.fists);
       this.boxes += ((body ? 1 : 0) - this.boxes) * (1 - Math.exp(-(body ? 34 : 12) * dt));
       if (body) this.you.pose(body, this.boxes);
@@ -1167,7 +1187,7 @@ export class RideScene {
       else if (e.type === 'fist') {
         if (e.what === 'swing') continue;
         this.fx.blow(new THREE.Vector3(...e.pos), e.hard);
-        this.shake = Math.max(this.shake, e.hard ? 0.32 : 0.12);
+        this.shake = Math.max(this.shake, e.hard ? 0.5 : 0.12);
       } else if (e.type === 'dig') this.burst(e.pos, this.phone ? 8 : 14, 2.6, 6);
       else if (e.type === 'leap') {
         const { pos, y } = this.ride.lizard;
@@ -1197,6 +1217,9 @@ export class RideScene {
         e.type !== 'over'
       ) {
         this.fx.on(e, tip);
+        // A strong one goes through the ground and through you.
+        if (e.type === 'hit' && e.big) this.shake = Math.max(this.shake, 0.5);
+        else if (e.type === 'shot' && e.big) this.shake = Math.max(this.shake, 0.3);
         if (e.type === 'nip') this.shake = e.kind === 'brute' ? 0.7 : 0.4;
         if (e.type === 'pop') {
           const [x, y, z] = e.pos;
@@ -1205,8 +1228,25 @@ export class RideScene {
         }
       }
     }
+    this.fx.gather(tip, chargeOf(this.ride.charge), this.t);
     this.fx.update(dt, this.ride.bolts, this.camera.position);
     this.fire.update(dt, this.ride.balls, this.height * RATIO_STEPS[this.budget.step]);
+  }
+
+  /** Sand flies up on both sides of your boot as you slide. */
+  private spray(yaw: number, [x, z]: Vec2, y: number) {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const [ax, az] = [Math.sin(yaw), Math.cos(yaw)];
+    this.dust.puff(
+      new THREE.Vector3(x + ax * 0.9, y + 0.1, z + az * 0.9),
+      new THREE.Vector3(
+        ax * 2 + az * side * rand(1.5, 3.5),
+        rand(0.8, 2.2),
+        az * 2 - ax * side * rand(1.5, 3.5),
+      ),
+      rand(0.5, 1.1),
+      rand(0.5, 0.9),
+    );
   }
 
   /** The sand a scorpion throws: most of all when it bursts out. */

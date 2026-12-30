@@ -17,8 +17,11 @@ export function crabCue(e: CrabEvent, ear: Ear): Cue | null {
   const own = (kind: CueKind, gain: number, pitch: number): Cue => ({ kind, gain, pan: 0, pitch });
   switch (e.type) {
     case 'shot':
+      if (e.big) return own('cannon', 0.6, 0.75);
       return e.gun === 'ray' ? own('laser', 0.5, 0.8) : own('laserAlly', 0.28, 1.35);
     case 'hit':
+      // The thump of a strong one: deep, and near.
+      if (e.big) return own('boom', 0.7, 0.45);
       return at('hit', e.pos, e.gun === 'ray' ? 0.5 : 0.25, 1);
     case 'pop':
       return at('boom', e.pos, e.kind === 'brute' ? 0.9 : 0.6, e.kind === 'brute' ? 0.9 : 1.5);

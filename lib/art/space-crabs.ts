@@ -128,8 +128,9 @@ export type CrabEvent =
   | { type: 'wave'; wave: number; count: number }
   | { type: 'clear'; wave: number }
   | { type: 'land'; pos: Vec3; kind: CrabKind }
-  | { type: 'shot'; gun: GunId; from: Vec3; to: Vec3 }
-  | { type: 'hit'; pos: Vec3; gun: GunId; id: number }
+  /** `big`: the ray you gathered by holding Fire, on foot (combat.ts). */
+  | { type: 'shot'; gun: GunId; from: Vec3; to: Vec3; big?: true }
+  | { type: 'hit'; pos: Vec3; gun: GunId; id: number; big?: true }
   | { type: 'wall'; pos: Vec3; gun: GunId }
   | { type: 'pop'; pos: Vec3; kind: CrabKind; id: number }
   | { type: 'nip'; kind: CrabKind };
