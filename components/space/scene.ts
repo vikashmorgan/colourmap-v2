@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { ARMY_FILE } from '@/components/canyon/army-pack';
 import { FOLK_FILE, loadFolk } from '@/components/canyon/folk-pack';
 import { glowSprite } from '@/components/drive/vehicles';
+import { bikeOf, raceHandling } from '@/lib/art/bikes';
 import { type Boarding, newBoarding, onHull, stepBoarding } from '@/lib/art/boarders';
 import {
   DEPART_TIME,
@@ -1565,7 +1566,10 @@ export class SpaceScene {
       this.rallyBike = new RallyBike(this.rallyRide, this.env, !this.phone, this.rallyAs);
       this.scene.add(this.rallyBike.group);
     }
-    this.rally = newRally(this.track, this.rallyRide === 'ship' ? '' : this.rallyAs);
+    this.rally =
+      this.rallyRide === 'ship'
+        ? newRally(this.track)
+        : newRally(this.track, this.rallyAs, raceHandling(bikeOf(this.rallyRide).feel));
     shipFollows(playerOf(b), yourRacer(this.rally));
     this.trails.clear();
     this.smoke.clear();

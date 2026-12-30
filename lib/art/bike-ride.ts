@@ -27,7 +27,10 @@ const CREST = 28;
 const THROW = 24;
 /** What a slope does: how much of its pace it gives or takes, and how hard it pulls. */
 const HILL = { up: 0.6, down: 0.95, pull: 12 };
-const TURN = { slow: 1.9, fast: 0.85, air: 0.45 };
+const TURN = { slow: 1.9, fast: 1, air: 0.45 };
+/** How soon it is in the turn you steer, and what a slide costs it in speed. */
+const INTO = 6;
+const SCRUB = 0.3;
 /** The cushion: how stiff, and how soon it stops bouncing. */
 const SPRING = 62;
 const DAMP = 11;
@@ -212,12 +215,12 @@ function drive(b: Bike, pad: BikePad, dt: number) {
   const rate = b.feel.turn * (b.air ? TURN.air : TURN.slow + (TURN.fast - TURN.slow) * pace);
   // Backing up it steers the other way; standing, its jets still turn it slowly on the spot.
   const way = b.speed < -0.5 ? -1 : 0.45 + 0.55 * clamp(Math.abs(b.speed) / 6, 0, 1);
-  b.turn = ease(b.turn, -x * rate * way, 6, dt);
+  b.turn = ease(b.turn, -x * rate * way, INTO * b.feel.flick, dt);
   b.yaw = wrap(b.yaw + b.turn * dt);
   const slip = wrap(b.yaw - b.heading);
   b.heading = wrap(b.heading + slip * (1 - Math.exp(-(b.air ? 0.8 : b.feel.grip) * dt)));
   // What it slides away sideways costs it speed.
-  if (!b.air) b.speed *= 1 - Math.min(0.5, Math.abs(slip)) * 0.5 * dt;
+  if (!b.air) b.speed *= 1 - Math.min(0.5, Math.abs(slip)) * SCRUB * dt;
 }
 
 /** Gives back how fast it really went along its nose (m/s): held up by a rock, not at all. */

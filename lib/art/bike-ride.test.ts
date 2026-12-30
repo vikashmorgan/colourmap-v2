@@ -53,6 +53,19 @@ describe('riding', () => {
     expect(b.pos[0]).toBeLessThan(0);
   });
 
+  it('is soon in the turn, the quick bikes sooner than the heavy ones', () => {
+    const into = (id: 'nomad' | 'chopper') => {
+      const b = newBike(FLAT, [0, 0], 0, bikeOf(id).feel);
+      run(b, FLAT, 4, { y: 1 });
+      run(b, FLAT, 0.1, { y: 1, x: 1 }, 1 / 60);
+      const soon = b.turn;
+      run(b, FLAT, 2, { y: 1, x: 1 });
+      return soon / b.turn;
+    };
+    expect(into('nomad')).toBeGreaterThan(0.65);
+    expect(into('chopper')).toBeLessThan(into('nomad'));
+  });
+
   it('boosts once, then waits; pulling back stops it', () => {
     const b = newBike(FLAT, [0, 0], 0);
     expect(fireBoost(b)).toBe(true);

@@ -315,7 +315,13 @@ export class BikeScene {
     const over = near * clamp(across(this.world.land, b.pos, b.yaw), -0.6, 0.6);
     this.side += (over - this.side) * (dt > 0 ? 1 - Math.exp(-(b.air ? 2.5 : 9) * dt) : 1);
     // Your robot goes over as you steer; the bike follows as the curve begins.
-    stepLean(this.lean, needs(b.speed, -this.pad.x * b.feel.turn), needs(b.speed, b.turn), dt);
+    stepLean(
+      this.lean,
+      needs(b.speed, -this.pad.x * b.feel.turn),
+      needs(b.speed, b.turn),
+      dt,
+      b.feel.flick,
+    );
     const roll = this.lean.bike;
     const idle = 1 - clamp(Math.abs(b.speed) / 10, 0, 1);
     const g = this.view.group;

@@ -68,7 +68,8 @@ describe('the hover bike, drawn', () => {
   it('has your robot lean before the bike does', () => {
     run(2, { y: 1 });
     const pose = vi.spyOn(s.view, 'update');
-    run(0.12, { y: 1, x: -1 });
+    // The Nomad is the quickest of them: its rider's lead is a short one.
+    run(0.06, { y: 1, x: -1 });
     const now = pose.mock.lastCall?.[0];
     expect(now?.bank).toBeGreaterThan(0.15);
     expect(now?.bank).toBeGreaterThan(now?.roll ?? 1);

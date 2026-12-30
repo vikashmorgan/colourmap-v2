@@ -105,7 +105,12 @@ head up again in front of its chest. The faster, the lower. On the Vintage it do
 Your robot answers the stick at once: it slides over on the saddle, its chest goes out past its hips, the
 knee inside the curve comes out, and its eyes stay level. The bike comes over after it, as the curve
 begins, and stays up to 49 degrees over while it lasts. At the end of the curve the robot is up first. In
-the rally the bike leans as the race says, and your robot goes before it in the same way.
+a race the bike leans as the race says, and your robot goes before it in the same way.
+
+Quick from side to side, asked 2026-12-30: "What matters for me is that the fast turns go a bit faster … if you want to
+tilt more to the right, to the left, you can more quickly do that for most of the bikes." Each bike has a `flick`, how
+quickly it goes over and into a turn: the Nomad, Bobber and Racer most, the Chopper and Bagger least, as heavy
+bikes do. All of them are quicker than they were, everywhere they are ridden, and a hard turn at speed is tighter and costs less.
 
 ## The ride
 
@@ -171,7 +176,9 @@ The garage opens behind the red atom ("Rolling out your bike"), and so do the du
 ## In the Mars Rally
 
 The race begins with a choice: your spaceship, or a hover bike, which opens the garage. The race's own rules
-drive whichever you take, so no ride is faster than another there. The camera sits lower and closer behind a
+drive whichever you take, so down the straights no ride is faster than another there. In the turns a bike is: it goes
+over from side to side quicker than the ship, its way follows its nose sooner, and a hard turn costs it less speed
+(`raceHandling` in `bikes.ts`, and the `handling` of a race). The camera sits lower and closer behind a
 bike. "Race again" keeps your ride.
 
 ## Later (his words, not built)
