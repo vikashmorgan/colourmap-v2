@@ -11,12 +11,16 @@ export type Way = 'ahead' | 'back' | 'left' | 'right';
 
 export interface Roll {
   way: Way;
+  /** On the run you slide instead, low on one hip, along the way you were going (a yaw). */
+  slide?: number;
   /** How far through it he is, 0 to 1. */
   t: number;
 }
 
 /** Seconds it takes, how far it goes (m), and seconds on your feet before the next. */
 export const ROLL = { time: 0.75, far: 5, rest: 0.2 };
+/** The slide: how long, how far (m), and how fast you have to be going for it (m/s). */
+export const SLIDE = { time: 0.8, far: 8, from: 4.5 };
 /** Pushed less than this, the stick gives no direction. */
 const PUSHED = 0.3;
 /** Where each goes, from the way you face: + is to the left. */
@@ -41,6 +45,24 @@ export function startRoll(who: OnFoot, pad: { x: number; y: number }): boolean {
   return true;
 }
 
+/**
+ * The same button with your legs going (docs/specs/drive-combat.md, "Slide"): you go down on one hip
+ * and slide on along `yaw`, and your gun stays up. Returns whether it did.
+ */
+export function startSlide(who: OnFoot, yaw: number, least = SLIDE.from): boolean {
+  if (who.roll || who.speed < least || (who.rested ?? ROLL.rest) < ROLL.rest) return false;
+  who.roll = { way: 'ahead', t: 0, slide: yaw };
+  return true;
+}
+
+/** The slide somebody is in, if it is one. */
+export const slideOf = (who: OnFoot): (Roll & { slide: number }) | null =>
+  who.roll?.slide === undefined ? null : { ...who.roll, slide: who.roll.slide };
+export const sliding = (who: OnFoot) => slideOf(who) !== null;
+
+/** How far down you are at `t`: quickly down, along, and up again into your next step. */
+export const lowOf = ({ t }: Pick<Roll, 't'>) => Math.min(soft(t / 0.16), soft((1 - t) / 0.24));
+
 /** A film or a talk begins: he is simply on his feet. */
 export function dropRoll(who: OnFoot) {
   who.roll = null;
@@ -58,10 +80,12 @@ export function stepRoll(who: OnFoot, dt: number): { turn: number; speed: number
     return null;
   }
   const from = roll.t;
-  roll.t = Math.min(1, from + dt / ROLL.time);
+  const slides = roll.slide !== undefined;
+  const { time, far } = slides ? SLIDE : ROLL;
+  roll.t = Math.min(1, from + dt / time);
   // Off with a push, and running out at the end. The whole of it is `far`.
   const gone = (u: number) => 1.5 * (u - u ** 3 / 3);
-  const push = dt > 0 ? (ROLL.far * (gone(roll.t) - gone(from))) / dt : 0;
+  const push = dt > 0 ? (far * (gone(roll.t) - gone(from))) / dt : 0;
   const speed = roll.way === 'ahead' ? Math.max(push, who.speed) : push;
   if (roll.way !== 'ahead') {
     who.speed = 0;

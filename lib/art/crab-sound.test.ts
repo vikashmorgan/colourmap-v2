@@ -14,6 +14,18 @@ describe('the sound of an invasion', () => {
     );
   });
 
+  it('gives the big ray a deeper voice, and a thump where it lands', () => {
+    const plain = crabCue({ type: 'hit', pos: [0, 1, 70], gun: 'ray', id: 1 }, ear);
+    const big = crabCue({ type: 'hit', pos: [0, 1, 70], gun: 'ray', id: 1, big: true }, ear);
+    expect(big?.kind).toBe('boom');
+    expect(big?.pitch).toBeLessThan(plain?.pitch ?? 0);
+    const shot = crabCue(
+      { type: 'shot', from: [0, 2, 60], to: [0, 1, 90], gun: 'ray', big: true },
+      ear,
+    );
+    expect(shot?.kind).toBe('cannon');
+  });
+
   it('bursts a brute deeper and louder, and a far one quieter', () => {
     const small = crabCue({ type: 'pop', pos: [0, 1, 70], kind: 'scuttler', id: 1 }, ear);
     const big = crabCue({ type: 'pop', pos: [0, 1, 70], kind: 'brute', id: 1 }, ear);

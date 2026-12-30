@@ -328,7 +328,7 @@ export default function StoryLamp({
       )}
       {play && <ThumbStick hint={touch} onPush={push} />}
       {play && <div data-testid="aim" {...aim(false)} style={AIM_ZONE} />}
-      {play && hands.aims && <Cross on={hands.on} />}
+      {play && hands.aims && <Cross on={hands.on} full={hands.full} />}
       {play && <KeyLine game="story" />}
       {play && (
         <nav
@@ -360,7 +360,7 @@ export default function StoryLamp({
           </button>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
             <button type="button" {...tap(() => sceneRef.current?.roll())} style={round(72)}>
-              Roll
+              {hands.slides ? 'Slide' : 'Roll'}
             </button>
             <button type="button" data-testid="fire" {...aim(true)} style={fireLook}>
               Fire

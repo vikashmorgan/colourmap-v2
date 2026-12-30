@@ -39,6 +39,13 @@ describe('how he holds himself in cover', () => {
       }
   });
 
+  it('sits low in the slide, his gun up even before he shoots', () => {
+    const slide = coverPose('slide', 0, 0);
+    expect(slide.hips[1]).toBeLessThan(coverPose('crouch', 0, 0).hips[1] / 2);
+    expect(slide.aim).toBeGreaterThan(0);
+    expect(coverPose('slide', 0, 1).aim).toBe(1);
+  });
+
   it('mixes two ways to stand', () => {
     const [a, b] = [coverPose('stand', 0, 0), coverPose('low', 0, 0)];
     expect(mixPose(a, b, 0)).toEqual(a);

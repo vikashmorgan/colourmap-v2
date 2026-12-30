@@ -81,6 +81,23 @@ export const punchBody = (id: Punch['id'], out: number): BodyPose =>
     ? between(GUARD, LOADED[id], Math.min(1, -out / 0.35))
     : between(GUARD, STRUCK[id], Math.min(1, out));
 
+/** Down on the seat of his trousers, a boot ahead and one knee up: the slide (roll.ts). */
+export const SLIDE_BODY = pose({
+  hips: [-0.55, 0.12, 0.06],
+  chest: [-0.06, 0, 0],
+  head: [0.5, -0.1, 0],
+  legs: [
+    [-0.85, 0.1, 0.06],
+    [-1.78, -0.14, 1.8],
+  ],
+  arms: [
+    [-0.6, 0.35, -0.7],
+    [-1, -0.1, -0.2],
+  ],
+});
+/** How far that leans his arms back with him (radians). */
+export const LEANS = -(SLIDE_BODY.hips[0] + SLIDE_BODY.chest[0]);
+
 /** The body for the fists as they are now, or null with none up. */
 export function fistsBody(f: Fists): BodyPose | null {
   const p = PUNCHES[f.n];

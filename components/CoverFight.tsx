@@ -2,7 +2,7 @@
 
 /**
  * Shooting your way up to the radio tower (docs/specs/drive-tower-cover.md): the screen over it. The
- * left thumb walks and runs, the right one aims; hold Fire to shoot. Crouch brings you down, behind a
+ * left thumb walks and runs, the right one aims; tap Fire to shoot, hold it for a big ray. Crouch brings you down, behind a
  * stone if there is one; Punch shows itself up close; Freeze stops time to choose where shots go.
  */
 
@@ -48,6 +48,8 @@ const START: CoverStatus = {
   hidden: false,
   behind: false,
   low: false,
+  full: false,
+  slides: false,
   cover: false,
   close: false,
   laser: false,
@@ -74,13 +76,13 @@ export function hintOf(s: CoverStatus, on: boolean): string {
   if (!on) return '';
   if (s.hidden)
     return s.charge >= 1
-      ? 'Hold Fire to shoot, or freeze time when one shows itself'
-      : 'Hold Fire to come out and shoot';
+      ? 'Tap Fire, or hold it for a big ray, or freeze time when one shows itself'
+      : 'Fire to come out and shoot';
   return s.cover && !s.low ? 'Hide puts you behind this stone' : '';
 }
 /** The one button for down and up again. */
-export const crouchWord = (s: Pick<CoverStatus, 'low' | 'cover'>) =>
-  s.low ? 'Stand' : s.cover ? 'Hide' : 'Crouch';
+export const crouchWord = (s: Pick<CoverStatus, 'low' | 'cover' | 'slides'>) =>
+  s.low ? 'Stand' : s.cover ? 'Hide' : s.slides ? 'Slide' : 'Crouch';
 
 /** For a story that mounts it; alone it begins where the address says. */
 export interface CoverMount {
@@ -456,7 +458,7 @@ export default function CoverFight({
       )}
       {armed && (
         <>
-          <Cross wide={status.hidden} />
+          <Cross wide={status.hidden} full={status.full} />
           <button
             type="button"
             {...aimHand(true)}
