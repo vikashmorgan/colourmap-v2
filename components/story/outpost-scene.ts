@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { buildRebel, type RebelView } from '@/components/mothership/rebels';
 import { later } from '@/components/space/slices';
+import { mouthOf } from '@/components/talk/framing';
 import { NEON_FOLK } from '@/components/town/neon-folk';
 import { TownScene } from '@/components/town/scene';
 import type { Post } from '@/lib/art/faction-towns';
@@ -32,6 +33,7 @@ import {
 } from '@/lib/art/outpost-tale';
 import { dropRoll } from '@/lib/art/roll';
 import type { Answer } from '@/lib/art/story';
+import type { Mouth } from '@/lib/art/talk';
 import { Canyon } from './canyon';
 import { deadRadio } from './dead-radio';
 import { farTower } from './far-tower';
@@ -48,6 +50,9 @@ export interface OutpostStatus {
 
 /** They are as tall as you are. */
 const SIZE: Record<Guest, number> = { keeper: 1.5, hat: 1.36 };
+
+/** How high their faces are (m). */
+const FACE: Record<Guest, number> = { keeper: 3.35, hat: 2.9 };
 
 /** He looks down at you until you are this far in (x in the plan). */
 const WATCHED = -84;
@@ -232,6 +237,16 @@ export class OutpostScene extends TownScene {
     this.snapCamera();
     this.drawn = true;
     this.say();
+  }
+
+  /** Where the face of whoever speaks is on the screen; null while nobody does. */
+  mouth(): Mouth | null {
+    const { stage } = this.tale;
+    if (stage !== 'keeper' && stage !== 'hat') return null;
+    const { x, z } = this.places[stage];
+    const at = this.plan.localToWorld(new THREE.Vector3(x, this.ground(x, z) + FACE[stage], z));
+    const { clientWidth: w, clientHeight: h } = this.renderer.domElement;
+    return mouthOf(this.camera, { at, size: SIZE[stage] }, w, h);
   }
 
   answer(id: string) {

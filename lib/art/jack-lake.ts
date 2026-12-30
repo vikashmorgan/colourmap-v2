@@ -402,7 +402,7 @@ export function viewOf(tale: LakeTale, tall: boolean): View | null {
   return tall
     ? {
         at: [3.7 - 0.4 * near, y + 2.5, 20.9 - 0.9 * near],
-        look: [-2.5, y + 2.3, JACK.z],
+        look: [-2.5, y + 3.7, JACK.z],
         fov: 58 - 8 * near,
       }
     : {

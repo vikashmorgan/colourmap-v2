@@ -8,6 +8,7 @@ import {
   Playfair_Display,
   Righteous,
   Shrikhand,
+  Stardos_Stencil,
 } from 'next/font/google';
 import './globals.css';
 
@@ -49,6 +50,14 @@ const shrikhand = Shrikhand({
   subsets: ['latin'],
   variable: '--font-glow',
   weight: '400',
+  preload: false,
+});
+
+// What is said in the games (components/talk); only they fetch it.
+const stardos = Stardos_Stencil({
+  subsets: ['latin'],
+  variable: '--font-stencil',
+  weight: '700',
   preload: false,
 });
 
@@ -106,6 +115,7 @@ export default function RootLayout({
         outfit.variable,
         righteous.variable,
         shrikhand.variable,
+        stardos.variable,
         caveat.variable,
         kalam.variable,
       )}

@@ -140,6 +140,19 @@ describe('the hidden outpost in the story', () => {
     expect(told.at(-1)?.line?.who).toBe('The keeper of the radio');
   });
 
+  it('knows where the face of whoever speaks is', () => {
+    const c = s.renderer.domElement;
+    Object.defineProperty(c, 'clientWidth', { value: 390, configurable: true });
+    Object.defineProperty(c, 'clientHeight', { value: 844, configurable: true });
+    s.frame(1 / 30);
+    s.camera.updateMatrixWorld();
+    const m = s.mouth();
+    expect(m?.x).toBeGreaterThan(60);
+    expect(m?.x).toBeLessThan(330);
+    expect(m?.y).toBeGreaterThan(200);
+    expect(m?.y).toBeLessThan(420);
+  });
+
   it('has no rolling in a talk', () => {
     expect(s.roll()).toBe(false);
     expect(s.walker.roll).toBeFalsy();

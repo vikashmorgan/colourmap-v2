@@ -302,7 +302,7 @@ export function viewOf(
     at: [at[0], floor(...at) + 2.75, at[1]],
     look: [
       x + (tall ? 0 : c * 0.5),
-      floor(x, z) + FACE - (tall ? 0.95 : 0.4),
+      floor(x, z) + FACE - (tall ? 0.05 : 0.4),
       z - (tall ? 0 : s * 0.5),
     ],
     fov: tall ? 54 - 8 * near : 42 - 8 * near,
