@@ -730,8 +730,11 @@ describe('the grid of the Canyon Race', () => {
   });
 
   it('does not have you there twice when you race as one of them', () => {
-    expect(grid('skink').map((c) => c.id)).not.toContain('skink');
-    expect(grid('skink')).toHaveLength(5);
-    expect(grid('buzzard')).toHaveLength(6);
+    const spare = CANYON_TRACK.rivals[5];
+    expect(grid('buzzard').map((c) => c.id)).not.toContain(spare);
+    expect(grid('hask').map((c) => c.id)).not.toContain('hask');
+    // Another takes the place, so there are always six.
+    expect(grid('hask').map((c) => c.id)).toContain(spare);
+    for (const as of ['', 'hask', spare, 'buzzard']) expect(grid(as)).toHaveLength(6);
   });
 });

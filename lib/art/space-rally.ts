@@ -105,20 +105,20 @@ export const RACERS: Record<RacerId, CarTraits> = {
     radius: 3.6,
     ride: 0,
   },
-  // The three of the Canyon Race ride hover bikes (docs/specs/drive-canyon-race.md): the fast one, the
-  // heavy one, and the one who turns best.
-  seven: {
-    name: 'Number Seven',
+  // The main racers (docs/specs/drive-bike-racers.md) ride machines of their own: the fast one, the
+  // heavy one, two who are quick in the bends, and two who shove.
+  nine: {
+    name: 'Number Nine',
     pace: 131,
     flame: 158,
     turn: 1.2,
     wet: 0.9,
     weight: 0.9,
-    radius: 2.4,
+    radius: 2.6,
     ride: 2.4,
   },
-  marrow: {
-    name: 'Marrow',
+  hask: {
+    name: 'Captain Hask',
     pace: 127,
     flame: 146,
     turn: 1.1,
@@ -127,30 +127,38 @@ export const RACERS: Record<RacerId, CarTraits> = {
     radius: 2.8,
     ride: 2.4,
   },
-  latch: {
-    name: 'Latch',
-    pace: 129,
-    flame: 150,
-    turn: 1.45,
-    wet: 0.9,
-    weight: 0.8,
-    radius: 2.2,
-    ride: 2.4,
-  },
-  // Two of the riders you can be yourself (docs/specs/drive-bike-racers.md): quick in the bends, and one
-  // who shoves.
-  skink: {
-    name: 'Skink',
+  comrade: {
+    name: 'The Comrade',
     pace: 130,
     flame: 153,
     turn: 1.35,
     wet: 0.9,
     weight: 0.8,
-    radius: 2.2,
+    radius: 2.4,
     ride: 2.4,
   },
-  ram: {
-    name: 'Ram',
+  hound: {
+    name: 'Hound',
+    pace: 129,
+    flame: 150,
+    turn: 1.25,
+    wet: 0.9,
+    weight: 1.6,
+    radius: 2.6,
+    ride: 2.4,
+  },
+  velvet: {
+    name: 'Velvet',
+    pace: 129,
+    flame: 150,
+    turn: 1.45,
+    wet: 0.9,
+    weight: 0.8,
+    radius: 2.4,
+    ride: 2.4,
+  },
+  fathom: {
+    name: 'Fathom',
     pace: 126,
     flame: 148,
     turn: 1.05,
@@ -287,10 +295,13 @@ const ROWS = [26, 39, 52, 65, 26, 65];
 /** Everybody lined up behind the start. `as` is who you are: that one does not race against itself. */
 export function newRally(track: RaceTrack = RALLY_TRACK, as = ''): Rally {
   const start = track.gates[0];
-  const [second, third, first, ...more] = track.rivals;
+  // One more than fits waits, for when you race as one of the others.
+  const [second, third, first, ...more] = track.rivals
+    .filter((id) => id !== as)
+    .slice(0, track.lanes.length - 1);
   const grid = [first, second, third, 'you' as const, ...more].map((id, i) => ({ id, i }));
   // You come last of all, whoever stands beside you.
-  const order = [...grid.filter((g) => g.id !== 'you' && g.id !== as), grid[3]];
+  const order = [...grid.filter((g) => g.id && g.id !== 'you'), grid[3]];
   const racers = order.map(({ id, i }): Racer => {
     const s = start.s - ROWS[i];
     const c = track.at(s);
@@ -880,8 +891,9 @@ export function shipFollows(ship: Craft, c: Racer) {
   ship.speed = c.speed;
 }
 
-/** What you can race on: your own ship, or a hover bike (docs/specs/drive-bike.md). */
-export type RallyRide = 'ship' | BikeId;
+/** What you can race on: your own ship, a hover bike (docs/specs/drive-bike.md), or the machine your
+ * racer came with (docs/specs/drive-bike-racers.md). */
+export type RallyRide = 'ship' | BikeId | 'own';
 /** The choice at the start; a bike is then chosen in its garage. */
 export const RALLY_RIDES = [
   {

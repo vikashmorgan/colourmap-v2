@@ -202,9 +202,10 @@ export class RacePack {
       p.tracks.clear();
       p.tracks.mesh.visible = false;
       p.heat = 0;
-      p.shadow.mesh.visible = p.id !== 'you';
-      if (p.on) p.on.group.visible = true;
       const c = parked.racers.find((r) => r.id === p.id);
+      // One waits elsewhere, to stand in for whom you race as.
+      p.shadow.mesh.visible = !!c && p.id !== 'you';
+      if (p.on) p.on.group.visible = !!c;
       if (c && p.on) this.place(p, c, 0, 0);
     }
   }

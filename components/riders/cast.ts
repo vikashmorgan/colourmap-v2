@@ -10,8 +10,15 @@ import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robo
 import { yourBody } from '@/components/mothership/your-robot';
 import type { RacerId } from '@/lib/art/racers';
 import { buzzard } from './buzzard';
+import { captainRider } from './captain-rider';
 import { lizardRacer } from './lizard-racer';
+import { miner } from './miner';
+import { moustache } from './moustache';
+import { officer } from './officer';
+import { palmsDown } from './palms';
+import { pilot } from './pilot';
 import { ram } from './ram';
+import { velvet } from './velvet';
 
 type Build = (env: THREE.Texture | null, fine: boolean) => Dressed;
 
@@ -25,13 +32,24 @@ const robot =
     return d;
   };
 
+/** The one with the hound's head, as the gang has it; for the races also his moustache and his crest. */
+const hound: Build = (env, fine) => {
+  const d = robot(DUST_RIDERS_GANG[1].choice, 0.96)(env, fine);
+  moustache(d.head, env, fine);
+  return palmsDown(d);
+};
+
 const BODIES: Record<RacerId, Build> = {
   you: yourBody,
+  comrade: officer,
+  hask: captainRider,
+  nine: pilot,
+  fathom: miner,
+  velvet,
   skink: lizardRacer,
   buzzard: robot(buzzard),
   ram: robot(ram, 1.1),
-  // The one with the hound's head, as the gang has it.
-  hound: robot(DUST_RIDERS_GANG[1].choice),
+  hound,
 };
 
 /** Whoever it is, ready for the saddle. */
