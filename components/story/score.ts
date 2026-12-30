@@ -25,6 +25,8 @@ const LOOP = { from: 0.3, to: 50.3 };
 /** How the walk gives way, and how the danger comes and goes (s). */
 const FADE = { walk: 2, up: 1, down: 6 };
 const LOUD = 0.85;
+/** What is left of it under the narrator. */
+export const UNDER_VOICE = 0.4;
 /** How loud the wind is while there is no music. */
 export const WIND = 0.06;
 
@@ -88,6 +90,13 @@ export class Score {
         .catch(() => {
           // A part that does not come is left out.
         });
+  }
+
+  /** The narrator speaks, or has said it: the music makes room for him and comes back slowly. */
+  duck(on: boolean) {
+    const { ctx, out } = this;
+    if (!ctx || !out || loadMuted()) return;
+    out.gain.setTargetAtTime(on ? LOUD * UNDER_VOICE : LOUD, ctx.currentTime, on ? 0.12 : 0.5);
   }
 
   /** What was asked for before it had loaded begins now. */
