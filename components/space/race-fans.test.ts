@@ -70,6 +70,20 @@ describe('the crowd at the start', () => {
     expect(Math.min(...kids())).toBeGreaterThan(28);
   });
 
+  it('is close again for the winners, without the little robots', () => {
+    const v = fansView(track);
+    lookFrom(0);
+    step(v, newRally(track), 0.2, { film: true, party: true });
+    expect(v.group.getObjectByName('flag robots')?.visible).toBe(false);
+    const dark = v.group.getObjectByName('shadows') as THREE.InstancedMesh;
+    const m = new THREE.Matrix4();
+    dark.getMatrixAt(dark.count - 1, m);
+    expect(m.elements[13]).toBeLessThan(-1000);
+    expect(v.loud).toBeGreaterThan(0.7);
+    step(v, newRally(track), 0.2, { film: true });
+    expect(v.group.getObjectByName('flag robots')?.visible).toBe(true);
+  });
+
   it('goes back to the edges once you are gone, and is close again for the next race', () => {
     const v = fansView(track);
     const rally = newRally(track);

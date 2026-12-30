@@ -4,7 +4,7 @@ Code: `lib/art/space-race-opening.ts` (the drone's shots), `lib/art/space-race-f
 `components/space/race-fans.ts` (the crowd, alive), `race-smoke.ts`, `race-flags.ts`, the film in
 `components/space/scene.ts`, `RallyFilm` in `RallyHud.tsx`, the sound in `sound.ts`.
 
-For both races: the Canyon Race and the Mars Rally.
+For both races: the Canyon Race and the Mars Rally. What comes after the last lap: `drive-race-finale.md`.
 
 ## Why
 
