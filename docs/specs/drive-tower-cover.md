@@ -106,7 +106,11 @@ The next stretch wakes when you walk on, whoever still stands behind you.
 - **Freeze** stops time when somebody shows themselves. The picture fades to old paper.
 - Lines lead from the robot's parts to watch dials: the chance to hit, and what a hit there does.
 - Tap a dial for each shot, up to three. **Next robot** looks at another one who can be hit, **Take one
-  back** undoes a shot, **Let time go** leaves. **Shoot** plays them one by one, from close by.
+  back** undoes a shot, **Let time go** leaves. **Shoot** plays them one by one.
+- A shot is one view, never a cut: from behind your robot toward the enemy, then after the bullet along that
+  same line, to where it lands. A second one at the same robot is seen from there; for another robot the
+  view draws back behind yours first. Asked 2026-12-30: "it's better if there's just one angle of view …
+  from behind, shooting towards the enemy and following the bullet and the hit".
 - The chance falls with distance, with a small part, with a runner, and with what cover hides.
 - A shot comes back every 6.5 seconds, one for each robot that falls, and a quarter for each punch that lands.
 

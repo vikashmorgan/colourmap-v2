@@ -3,6 +3,7 @@ import { GUNS, PUNCHES } from './combat';
 import {
   againFrom,
   alive,
+  behindShot,
   bodyAt,
   broken,
   CHEST,
@@ -31,6 +32,7 @@ import {
   pick,
   punch,
   type Robot,
+  STAYS,
   shotsReady,
   spotOf,
   stepCover,
@@ -241,6 +243,28 @@ describe('hiding and shooting', () => {
     const seen = run(d, 0.5, { x: 0, y: 0, fire: true });
     expect(seen.filter((e) => e.type === 'shot')).toHaveLength(1);
     expect(d.you.shots).toBe(3);
+  });
+
+  it('sees a shot of the long second from one line: over your shoulder, after it, to him', () => {
+    const [eye, him]: [number, number, number][] = [
+      [0, 2, 0],
+      [3, 1, 20],
+    ];
+    const far = Math.hypot(3, 1, 20);
+    let last = 0;
+    expect(behindShot(eye, him, -1)).toEqual(eye);
+    for (let u = 0; u <= 1.5; u += 0.1) {
+      const p = behindShot(eye, him, u);
+      const gone = Math.hypot(p[0], p[1] - 2, p[2]);
+      // Never off the line, never back, never past the bullet.
+      expect(p[0] / 3).toBeCloseTo(p[2] / 20, 5);
+      expect(gone).toBeGreaterThanOrEqual(last);
+      expect(gone).toBeLessThanOrEqual(far * Math.max(0, Math.min(1, u)) + 1e-6);
+      last = gone;
+    }
+    expect(last).toBeCloseTo(far - STAYS, 5);
+    // Close by it stays where it is.
+    expect(behindShot(eye, [0, 2, 2], 1)).toEqual(eye);
   });
 
   it('hits what you aim at', () => {

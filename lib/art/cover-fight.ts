@@ -1632,6 +1632,21 @@ export const SLOW = 0.07;
 /** When the shot that plays now leaves the gun: the first takes a breath longer. */
 export const leaves = (s: { at: number }) => (s.at ? LONG_SECOND.next : LONG_SECOND.first);
 
+/** How far before him the picture stops, when the shot has landed (m). */
+export const STAYS = 3.1;
+/**
+ * Where a shot of the long second is seen from: always the one line from over your shoulder to what you
+ * aim at. It waits there while the shot leaves, goes after it, and stops before him. `u`: how far the
+ * shot has flown, 0 to 1.
+ */
+export function behindShot(eye: V3, target: V3, u: number): V3 {
+  const way: V3 = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
+  const far = Math.hypot(...way) || 1;
+  const x = clamp((u - 0.08) / 0.92);
+  const k = (Math.max(0, far - STAYS) / far) * x * x * (3 - 2 * x);
+  return [eye[0] + way[0] * k, eye[1] + way[1] * k, eye[2] + way[2] * k];
+}
+
 /** How long you stay with the one that was hit: until it lies on the ground. */
 const afterOf = (r: Robot) =>
   r.fall ? STOP.time + (r.fall.time + 0.45) / FALLS : LONG_SECOND.after;

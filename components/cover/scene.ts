@@ -32,6 +32,7 @@ import {
 import {
   againFrom,
   alive,
+  behindShot,
   type Choice,
   COVER_STAGES,
   type CoverEvent,
@@ -73,7 +74,6 @@ import {
 } from '@/lib/art/cover-fight';
 import {
   ahead,
-  clear,
   floorAt,
   GROUND,
   leftOf,
@@ -257,7 +257,7 @@ export class CoverScene {
   private wonBy = 0;
   /** 0 while time goes, 1 while it stands still: the picture fades to old paper. */
   private still = 0;
-  /** Where the camera waits for the shot that plays now, from what it is meant for. */
+  /** Where the shot that plays now is seen from. */
   private seat: { pick: Choice; at: THREE.Vector3 } | null = null;
   private grade: ReturnType<typeof paper>;
 
@@ -744,49 +744,24 @@ export class CoverScene {
       const p = s.picks[s.at];
       const r = d.robots.find((o) => o.id === p.robot);
       if (r) {
-        const target = of(partAt(r, p.part).at);
-        const gun = this.gunEnd();
-        const way = target.clone().sub(gun);
-        const far = way.length();
-        way.normalize();
-        const side = V(way.z, 0, -way.x).normalize();
-        const go = leaves(s);
-        const u = (s.t - go) / LONG_SECOND.fly;
-        if (s.at === 0 && u < 0.18) {
-          // Before the gun and beside it: the barrel, and his face behind it.
-          pos = gun
-            .clone()
-            .addScaledVector(side, -0.62)
-            .addScaledVector(way, 1.05 + 0.25 * s.t)
-            .add(V(0, -0.1, 0));
-          look = gun
-            .clone()
-            .addScaledVector(way, -0.35)
-            .add(V(0, 0.12, 0));
-          fov = tall ? 62 : 44;
-          rate = 60;
-        } else {
-          // With the shot, and then low before the one it was meant for.
-          const w = Math.min(1, Math.max(0, u));
-          const near = this.beside(s, target, way, side).addScaledVector(
-            way,
-            -0.35 * Math.max(0, u - 1),
-          );
-          const along = gun
-            .clone()
-            .lerp(target, w * 0.94)
-            .addScaledVector(way, -1.6)
-            .add(V(0, 0.28, 0))
-            .addScaledVector(side, 0.35);
-          const close = s.at > 0 ? 1 : ease((u - 0.55) / 0.4);
-          pos = along.lerp(near, close);
-          const by = p.hit ? target : of(missOf(p, partAt(r, p.part).at));
-          look = target.clone().lerp(by, 0.3);
-          // It goes down before you, and the picture opens to hold all of it.
-          fov = (tall ? 58 : 42) + (r.fall ? 16 * ease(r.t / r.fall.time) : 0);
-          // From higher up, or the stone it hid behind would hide it still.
-          if (r.fall) pos.add(V(0, 1.5 * ease(r.t / r.fall.time), 0));
-          rate = far > 0 ? 60 : 18;
+        // One view for all of it: from behind you, after the shot, to where it lands.
+        const target = partAt(r, p.part).at;
+        const u = (s.t - leaves(s)) / LONG_SECOND.fly;
+        // A second one for the same robot is seen from where you are already.
+        const before = s.picks[s.at - 1];
+        const there = s.at > 0 && before.robot === p.robot;
+        if (this.seat?.pick !== p || !s.landed)
+          this.seat = { pick: p, at: of(behindShot(eyeOf(d), target, there ? 1 : u)) };
+        // It stays where it is, whatever the shot does to him.
+        pos = this.seat.at.clone();
+        look = of(target).lerp(of(p.hit ? target : missOf(p, target)), 0.3);
+        fov = tall ? 56 : 42;
+        rate = u > 0 && !there ? 60 : 9;
+        if (r.fall) {
+          // From higher up, or the stone he hid behind would hide him still; and wide enough for all of it.
+          const k = ease(r.t / r.fall.time);
+          pos.add(V(0, 1.5 * k, 0));
+          fov += 16 * k;
         }
       }
     }
@@ -902,34 +877,6 @@ export class CoverScene {
       fov: tall ? 84 : 70,
       k: ease((w - WAKES.from) / 1.8) * (1 - ease((w - WAKES.till + 2.2) / 2.2)),
     };
-  }
-
-  /** A place near the one that is shot at, with nothing in between: kept for the whole shot. */
-  private beside(
-    s: { at: number; picks: Choice[] },
-    target: THREE.Vector3,
-    way: THREE.Vector3,
-    side: THREE.Vector3,
-  ): THREE.Vector3 {
-    const pick = s.picks[s.at];
-    if (this.seat?.pick !== pick) {
-      const first = s.at % 2 ? -1 : 1;
-      const tries = [1.3, -1.3, 0.7, -0.7, 0.25].map((u) =>
-        target
-          .clone()
-          .addScaledVector(way, -2.9)
-          .addScaledVector(side, u * first)
-          .setY(target.y - 0.2),
-      );
-      const open = tries.find((p) =>
-        [0, 0.45, -0.45].every((u) =>
-          clear(p.toArray(), target.clone().addScaledVector(side, u).toArray()),
-        ),
-      );
-      this.seat = { pick, at: open ?? tries[4] };
-    }
-    // It stays where it is, whatever the shot does to the one before it.
-    return this.seat.at.clone();
   }
 
   /** The planet round it: its light follows you, its lamps burn at the nearest shack. */
