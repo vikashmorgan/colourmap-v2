@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The main menu of the game (docs/specs/drive-main-menu.md): the red halo over Mars, and three
+ * The main menu of the game (docs/specs/drive-main-menu.md): the neon halo over Mars, and three
  * modes, story, race and fight. Free roam opens from the story's first page.
  */
 
@@ -34,7 +34,7 @@ const CSS = `
   .sr-frame { position: absolute; --h: max(100cqh, 56.25cqw); height: var(--h); width: calc(var(--h) * 16 / 9); right: 0; top: calc((100cqh - var(--h)) * .25); --x: 69.7%; --y: 41.7%; --r: calc(var(--h) * .378) }
   .sr-frame img { display: block; width: 100%; height: 100% }
   .sr-glow { position: absolute; left: var(--x); top: var(--y); width: calc(var(--r) * 2.8); height: calc(var(--r) * 2.8); transform: translate(-50%, -50%);
-    background: radial-gradient(closest-side, rgba(255,50,64,0) 54%, rgba(255,60,70,.36) 69%, rgba(255,50,64,.32) 74%, rgba(255,44,60,0) 100%);
+    background: radial-gradient(closest-side, rgba(255,132,40,0) 54%, rgba(255,142,52,.36) 69%, rgba(255,132,40,.32) 74%, rgba(255,120,32,0) 100%);
     mask-image: linear-gradient(#000 68%, transparent 79%); mix-blend-mode: screen; animation: sr-breathe 8s ease-in-out infinite }
   .sr-name { position: absolute; left: var(--x); top: calc(var(--y) - var(--r) * .12); transform: translate(-50%, -50%); margin: 0; text-align: center }
   .sr-choices { position: absolute; display: grid; gap: 16px; left: max(24px, 4cqw, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); width: clamp(240px, 26cqw, 320px) }
@@ -112,8 +112,8 @@ export default function SpaceRobots() {
       <style>{CSS}</style>
       <div className="sr-frame">
         <picture>
-          <source media="(orientation: portrait)" srcSet="/space-robots/red-halo-tall.webp" />
-          <img src="/space-robots/red-halo-wide.webp" alt="" fetchPriority="high" />
+          <source media="(orientation: portrait)" srcSet="/space-robots/halo-tall.webp" />
+          <img src="/space-robots/halo-wide.webp" alt="" fetchPriority="high" />
         </picture>
         <div aria-hidden className="sr-glow" />
         <h1 className="sr-name" style={lit('calc(var(--r) * .32)', true)}>
