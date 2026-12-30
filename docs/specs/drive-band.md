@@ -14,11 +14,15 @@ After the first pictures, the same day:
 
 - "improve the hands, the arms, the gesture of the saxophone player, so there's a much more gesture. Better gesture. And also the guitar guy, guitar a bit lower, a bit more loose, and more gesture as well."
 
+2026-12-30, with a picture of blue alien head 47:
+
+- "Make Jimi Hendrix guy be a guy like this. Even a bit more afro. Like a little bit longer hair still. And more groovy retro. His jacket had too much details. I don't like the checkerboard jacket. … it had to look more like velvet. Like velvet, cowboy, veste en daim. … with the strings at the bottom … Purple red or something."
+
 ## Who they are
 
 - **Solace** (the name is a proposal). Blue paint, chipped. Sleepy round glass eyes in brass rings, with lids that shut when he plays. A black pork pie hat with a cream band. No mouth: a brass socket that the horn plugs into. His chest is open iron, and in it hang red leather bellows, so he is the robot that breathes. A ruined white dinner jacket with black lapels, a dark red bow tie undone, two-tone shoes, a black silk band round his middle. His old tenor horn has lost its lacquer and glows inside when it is loud. Three other heads exist to choose from: `beret`, `valve`, `hammer`.
 - **The Delta man.** A tan tin head whose lid opens over a line of light when he sings. A road hat bleached by the sun, a linen shirt with braces, sleeves rolled over iron arms. He sits. A steel guitar with a round resonator, the neck of a bottle on his little finger.
-- **The electric man.** A bronze head with a black glass face; six lines of light in it shake like strings. An afro of copper wire springs (robots have no hair), an orange cloth round it, a purple check flannel jacket, a flower shirt open over a chain, rust flared trousers, a white guitar of its own shape.
+- **The electric man.** A bronze head with a black glass face; six lines of light in it shake like strings. An afro of copper wire springs (robots have no hair), an orange cloth round it, a plain purple red suede jacket with a soft velvet shine and long fringes (hem, arms, chest and back), a mustard flower shirt with a big pointed collar open over a chain, camel flared trousers, a white guitar of its own shape. He is to become a blue alien with a longer afro; that head and its hands exist in pictures only so far.
 - All faces are plainly machines: no nose, no lips, no teeth. Nobody is a copy of a real musician.
 
 ## How they are built

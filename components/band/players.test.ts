@@ -147,4 +147,12 @@ describe('the three musicians', () => {
     const steps = at.slice(1).map((p, i) => p.distanceTo(at[i]));
     expect(Math.max(...steps)).toBeLessThan(0.02);
   });
+
+  it('hangs long fringes on the electric man alone, on hem, chest and both arms', () => {
+    expect(men.afro.strings).toHaveLength(6);
+    for (const f of men.afro.strings)
+      expect(f.geometry.attributes.position.count).toBeGreaterThan(0);
+    expect(men.solace.strings).toHaveLength(0);
+    expect(men.delta.strings).toHaveLength(0);
+  });
 });

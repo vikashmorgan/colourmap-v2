@@ -297,7 +297,7 @@ export function trousers(m: Smith, F: Frame, L: Legs, h: number) {
       const leg = pressed(rod([0, 0, 0], [0, -F.shin, 0], w1, w2));
       const cuff: Solid = (x, y, z) =>
         Math.max(leg(x, y, z) - 0.013, Math.abs(y - hem - 0.028) - 0.03);
-      const r = w1 + 0.045;
+      const r = Math.max(w1, w2) + 0.045;
       wool(
         m,
         (x, y, z) => Math.min(Math.max(leg(x, y, z), hem - y), cuff(x, y, z) - 0.002),
