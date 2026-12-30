@@ -11,7 +11,7 @@ const FakeScene = vi.hoisted(() => {
     pad = { turn: 0, climb: 0, fire: false, boost: false };
     battle = { crafts: [{ player: true, pos: [10, 20, 30] }] };
     aim: { name: string; pos: number[] } | null = null;
-    sound = { start: vi.fn() };
+    sound = { start: vi.fn(), duck: vi.fn() };
     onStatus: (s: SpaceStatus) => void = () => {};
     onEvent: (e: BattleEvent) => void = () => {};
     onGoal: (m: GoalMark) => void = () => {};

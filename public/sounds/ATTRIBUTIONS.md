@@ -175,6 +175,13 @@ Words and music of our own, made for the game on 2026-12-29 by a script.
 - **Band:** **MuseScore General** (MIT; S. Christian Collins, Frank Wen, Michael Cowgill and others). The notice is `insides/hymn-instruments-licence.txt`.
 - **Commercial use and redistribution:** allowed, with the notices.
 
+## The narrator of the story (`narrator/*.mp3`)
+
+Words of our own, spoken by a computer voice on 2026-12-30 with `scripts/narrator/record.py`.
+
+- **Voice:** **Kokoro-82M** by hexgrad, model and voices [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) (https://huggingface.co/hexgrad/Kokoro-82M; the model from https://github.com/thewh1teagle/kokoro-onnx, release `model-files-v1.0`, the voices from npm `kokoro-js`, retrieved 2026-12-30). Changes: the voices `am_michael` and `am_onyx` mixed into one, levelled and slowed. No real person was copied.
+- **Commercial use and redistribution:** allowed, with this notice.
+
 ---
 
 ## Licensing policy for new additions

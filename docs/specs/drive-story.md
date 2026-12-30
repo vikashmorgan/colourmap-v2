@@ -216,7 +216,7 @@ far. Next: whether the gang joins Jack or goes against him.
 - **Films.** Every film can be skipped with one button. The camera never goes under the sand. On an
   upright phone it sees wider, so that what matters stays in the picture.
 - **Words.** He tells it himself, first person, few words, dry and warm, at the bottom of the
-  picture. Plain first ("Clear first", above). Nothing is said over the wide view but its last line. No names from other games.
+  picture. Plain first ("Clear first", above), and heard as well ("The narrator", below). Nothing is said over the wide view but its last line. No names from other games.
 - **Your ship.** In the story it is sand, chrome and copper, whatever you chose elsewhere (asked 2026-12-27:
   "spaceship is sand chrome copper colour"): sand paint, a chrome nose with a copper collar, copper wing
   tips behind a chrome line. Its shape, reactors and neon stay yours. A little light from behind falls on the
@@ -228,6 +228,26 @@ far. Next: whether the gang joins Jack or goes against him.
   he feels are his own and he never doubts them; what he looks for is the name. The chief's question is the
   first time anyone asks. The robot detective in the hat is somebody else: he finds people, and the chief
   sends you to him: you meet him at the outpost.
+
+## The narrator
+
+Asked 2026-12-30: "Can you do a narration voice as well? That tells the story and kind of the poetry and the mood? …
+Or you can just work it on the first mission. Even if the voice is a bit robot-like, it's okay for now." So whoever
+tells the story is heard. Rules: `lib/art/narrator.ts`; the voice in the browser: `components/story/narrator.ts`.
+
+- **What is spoken** is every line the hero tells himself, from the fight above Mars to the top of the radio tower,
+  and the two pages of words before and after the mountain, read from the top. The words stay on the screen. What the
+  chief, the keeper and the detective say is only written: they need voices of their own.
+- **Clear first, mood after** ("Clear first", above). In the quiet stretches, once he has said what it is about, he
+  says a little of what it is like: the ship going under the sand, his shadow, the lizard men's home. Never between a
+  task and its reason, and nothing over the wide view but its one line.
+- **Room for him.** Music and shots go down while he speaks and come back slowly. He is silent while the saxophone
+  plays its nine seconds and where the high note is missing.
+- **In time.** A line is said to its end before the next one comes, and stays on the screen as long. A new line takes
+  over, after the last word or two of the one before; **Skip** and **Leave** silence him at once. A recording that comes late is left out: the words are there.
+- **Narrator on / off** is on the story's first screen, kept on the device.
+- **His voice** is made by a computer (Kokoro-82M, Apache 2.0, free for a game that is sold): two of its men's voices
+  mixed, slow. `scripts/narrator/` records it. A line whose words change needs a new recording; a test names it.
 
 ## Music
 

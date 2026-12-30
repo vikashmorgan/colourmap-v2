@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveMuted } from '@/components/space/sound';
-import { BAR, barAfter, DISH, LONG, PARTS, TowerMusic } from './music';
+import { BAR, barAfter, DISH, LONG, PARTS, TowerMusic, UNDER_VOICE } from './music';
 
 function fake() {
   const node = () => ({
@@ -13,12 +13,16 @@ function fake() {
     loop: false,
     buffer: null as unknown,
   });
+  const gains: ReturnType<typeof node>[] = [];
   const sources: ReturnType<typeof node>[] = [];
   const ctx = {
     state: 'running',
     currentTime: 0,
     destination: {},
-    createGain: node,
+    createGain: () => {
+      gains.push(node());
+      return gains[gains.length - 1];
+    },
     createBufferSource: () => {
       const s = node();
       sources.push(s);
@@ -28,7 +32,7 @@ function fake() {
     resume: vi.fn(async () => {}),
     close: vi.fn(async () => {}),
   };
-  return { ctx, sources };
+  return { ctx, sources, gains };
 }
 const FIGHT = { fighting: true, won: false, out: false };
 const WON = { fighting: false, won: true, out: false };
@@ -120,6 +124,19 @@ describe('the radio tower’s music', () => {
     m.start();
     await vi.waitFor(() => expect(f.sources).toHaveLength(1));
     expect(f.sources[0].loop).toBe(false);
+  });
+
+  it('makes room for the narrator over the dish', () => {
+    const f = fake();
+    const m = new TowerMusic(() => f.ctx as never, true);
+    m.duck(true);
+    m.start();
+    const { gain } = f.gains[0];
+    m.duck(true);
+    m.duck(false);
+    const [[low], [back]] = gain.setTargetAtTime.mock.calls;
+    expect(low).toBeCloseTo(back * UNDER_VOICE);
+    expect(back).toBe(gain.value);
   });
 
   it('stays silent when the sound is off', () => {

@@ -25,6 +25,7 @@ import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import { painted } from '@/components/space/first-picture';
 import { inTurns } from '@/components/space/slices';
 import { Said } from '@/components/story/hud';
+import { useNarrator } from '@/components/story/narrator';
 import { TowerMusic } from '@/components/tower/music';
 import { COVER_STAGES, GUN, LONG_SECOND, type Part } from '@/lib/art/cover-fight';
 import { coverCue } from '@/lib/art/cover-sound';
@@ -265,6 +266,8 @@ export default function CoverFight({
     return () => clearTimeout(id);
   }, [title]);
 
+  const narrator = useNarrator();
+  useEffect(() => narrator?.whileSpeaking((on) => musicRef.current?.duck(on)), [narrator]);
   const listening = listened !== null;
   useEffect(() => {
     if (!listening) return;

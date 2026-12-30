@@ -112,6 +112,7 @@ vi.mock('@/lib/story-save', async (original) => {
 
 import { loadStory, STORY_KEY } from '@/lib/story-save';
 import StoryMode, { PATIENCE } from './StoryMode';
+import { Narrator } from './story/narrator';
 
 const settle = () => act(async () => {});
 const saved = (o: object) => localStorage.setItem(STORY_KEY, JSON.stringify(o));
@@ -122,6 +123,43 @@ beforeEach(() => {
   parts.start.mockClear();
 });
 afterEach(cleanup);
+
+describe('the narrator', () => {
+  const heard = { calls: [] as string[] };
+  beforeEach(() => {
+    heard.calls = [];
+    for (const what of ['start', 'read', 'hush', 'dispose'] as const)
+      vi.spyOn(Narrator.prototype, what).mockImplementation(() => {
+        heard.calls.push(what);
+      });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('can be turned off on the first screen, and is remembered', async () => {
+    render(<StoryMode />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Narrator on' }));
+    expect(heard.calls).toEqual(['dispose']);
+    expect(localStorage.getItem('story.narrator')).toBe('off');
+    fireEvent.click(screen.getByRole('button', { name: 'Narrator off' }));
+    expect(localStorage.getItem('story.narrator')).toBe('on');
+  });
+
+  it('starts with the story, reads the pages, and stops when you leave', async () => {
+    saved({ step: 'tower', run: 1 });
+    render(<StoryMode />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue(?! with)/ }));
+    expect(heard.calls).toEqual(['start', 'read']);
+    fireEvent.click(screen.getByRole('button', { name: 'Go up the mountain' }));
+    expect(heard.calls.at(-1)).toBe('hush');
+    heard.calls = [];
+    act(() => parts.climb?.onLeave?.());
+    expect(heard.calls).toEqual(['hush']);
+    fireEvent.keyDown(window, { key: 'a' });
+    expect(heard.calls.at(-1)).toBe('start');
+  });
+});
 
 describe('story mode', () => {
   it('begins with the fight, goes down in light, and keeps every step to the end', async () => {

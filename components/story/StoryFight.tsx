@@ -17,6 +17,7 @@ import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
 import { AMBER, Bar, CREAM, fireLook, pill, round, Said, Stage, ThumbStick } from './hud';
+import { useNarrator } from './narrator';
 
 type Phase = keyof typeof FIGHT_LINES;
 /** How far off the point lies when it shows (m). */
@@ -68,6 +69,8 @@ export default function StoryFight({
   const [touch, setTouch] = useState(true);
   const down = useRef(onDown);
   down.current = onDown;
+  const narrator = useNarrator();
+  useEffect(() => narrator?.whileSpeaking((on) => sceneRef.current?.sound.duck(on)), [narrator]);
 
   useEffect(() => {
     setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);

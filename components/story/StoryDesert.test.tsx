@@ -55,6 +55,7 @@ vi.mock('@/components/ride/world', () => ({
   rideWorld: (o?: { hours?: boolean }) => rideWorld(o),
 }));
 
+import { Narrator, NarratorHere } from './narrator';
 import StoryDesert, { follow } from './StoryDesert';
 
 const fakeScore = () => ({
@@ -154,6 +155,26 @@ describe('the desert', () => {
     localStorage.removeItem('games.keys');
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Leave' }));
     expect(calls.onLeave).toHaveBeenCalledOnce();
+  });
+
+  it('ends what is said over a film when you skip it, and lowers the noise while he speaks', async () => {
+    const told = new Narrator();
+    const [hush, room] = [vi.spyOn(told, 'hush'), vi.spyOn(told, 'whileSpeaking')];
+    render(
+      <NarratorHere.Provider value={told}>
+        <StoryDesert step="walk" score={score as unknown as Score} {...calls} />
+      </NarratorHere.Provider>,
+    );
+    await screen.findByRole('button', { name: /Change weapon/ });
+    const s = FakeScene.made[0];
+    expect(room).toHaveBeenCalled();
+    // Enter outside a film ends nothing.
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(hush).not.toHaveBeenCalled();
+    Object.assign(s.tale, { film: { id: 'wake', t: 1 } });
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(hush).toHaveBeenCalled();
+    expect(s.skip).toHaveBeenCalledTimes(2);
   });
 
   it('puts the buttons away in a film, which can be skipped', async () => {

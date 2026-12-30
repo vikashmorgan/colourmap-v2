@@ -4,6 +4,7 @@
  */
 
 import type { Vec2 } from './lizard-ride';
+import { TAKES } from './narrator-takes';
 import type { Beat } from './talk';
 
 /** The steps, in order. A save holds the furthest one reached. */
@@ -417,6 +418,7 @@ export const ROAD = [
   'The tower on the mountain writes down every signal and every name on Mars.',
   'I was going up there for two things: where the man with the saxophone was, and who I was.',
   'A gang of machines held the way up.',
+  'The sun went down behind me, and one red light stayed on.',
 ];
 export const SOUTH = [
   'The tower’s book had a line for each of us.',
@@ -433,7 +435,7 @@ export const ONE_OF_US =
 export const DISH_LINES: Line[] = [
   { at: 0.6, text: 'The great dish had caught something.' },
   { at: 6.4, text: 'The saxophone. It was my song again.' },
-  { at: 13.4, text: 'This was no tape. I heard him breathe.' },
+  { at: 13, text: 'This was no tape. I heard him breathe.' },
   // Between these two is the hole where the high note was.
   { at: 36, text: 'He came to the note he had missed, and left it out.' },
   { at: 60.2, text: 'Then somebody switched him off.' },
@@ -453,7 +455,7 @@ export const FIGHT_LINES: Record<'open' | 'free' | 'hit', Line[]> = {
     { at: 0.5, text: 'I woke up in this ship, and I didn’t know my name.' },
     { at: 5, text: 'I remembered a kitchen, rain, and a song on a saxophone.' },
     { at: 10, text: 'Then the ship’s radio played that song. It came from Mars. So I went.' },
-    { at: 16, text: 'Pirates were in the way.' },
+    { at: 16.9, text: 'Pirates were in the way.' },
   ],
   free: [{ at: 0.3, text: 'Three down. The way to Mars was open.' }],
   hit: [{ at: 0.2, text: 'A gold shot took my wing off. Pirates don’t shoot gold.' }],
@@ -474,7 +476,7 @@ export const FILM_LINES: Record<Film, Line[]> = {
     { at: 10.8, text: 'Somebody on Mars was playing it. If he knew my song, maybe he knew me.' },
   ],
   // The wide view is the music's.
-  vista: [{ at: 9.2, text: 'No road and no town. I went on.' }],
+  vista: [{ at: 8.2, text: 'No road and no town. I went on.' }],
   rise: [
     { at: 0.2, text: 'I had not seen those rocks before.' },
     { at: 3.2, text: 'They were lizard men, under cloth.' },
@@ -485,8 +487,8 @@ export const FILM_LINES: Record<Film, Line[]> = {
   ],
   talk: [],
   camp: [
-    { at: 1.4, text: 'They could have finished me. They took me home instead.' },
-    { at: 5.9, text: 'My lost wing was there. It had washing on it.' },
+    { at: 0.6, text: 'They could have finished me. They took me home instead.' },
+    { at: 4.9, text: 'My lost wing was there. It had washing on it.' },
   ],
   lights: [
     { at: 0.8, text: 'Look at the mountain. On top of it is a radio tower.', who: CHIEF_NAME },
@@ -515,8 +517,21 @@ export const STEP_LINES: Partial<Record<Step, Line[]>> = {
   walk: [
     { at: 1.5, text: 'So I had one thing to do: find the man with the saxophone.' },
     { at: 8, text: 'First I needed people. Somebody out here had to know him.' },
+    // What it is like comes after what it is about (docs/specs/drive-story.md, "The narrator").
+    { at: 17, text: 'Behind me the sand had already begun to put the ship away.' },
+    { at: 27, text: 'Two of us were walking, me and my shadow. The shadow looked more certain.' },
   ],
   sand: [{ at: 0.8, text: 'Something moved under the sand.' }],
+  ambush: [
+    { at: 2.5, text: 'Then it was quiet again. Out here, quiet only means it is thinking.' },
+  ],
+  camp: [{ at: 1.2, text: 'They had built a home out of other people’s bad landings.' }],
+  gap: [
+    {
+      at: 1.5,
+      text: 'Nobody had asked me who I was before. I still had no answer. But now I had a direction.',
+    },
+  ],
 };
 /** Once the lizard men are at you. */
 export const RUSH_LINES: Partial<Record<Step, Line[]>> = {
@@ -584,9 +599,12 @@ export const CHIEF_TALK: readonly Beat[] = [
 /** How long a line takes to read (s). */
 export const readFor = (text: string) => Math.max(2.6, text.length * 0.075);
 
-/** The line for a moment, or null between lines. Each stays long enough to be read. */
+/** How long a line stays: until it is read, and until the narrator has said it (s). */
+export const staysFor = (text: string) => Math.max(readFor(text), TAKES[text] ?? 0);
+
+/** The line for a moment, or null between lines. Each stays long enough to be read and heard. */
 export function lineAt(lines: Line[] | undefined, t: number): Line | null {
   let now: Line | null = null;
   for (const l of lines ?? []) if (t >= l.at) now = l;
-  return now && t < now.at + readFor(now.text) ? now : null;
+  return now && t < now.at + staysFor(now.text) ? now : null;
 }

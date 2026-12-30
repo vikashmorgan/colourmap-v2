@@ -777,7 +777,9 @@ export class StoryScene extends RideScene {
     if (this.talk) return { ...base, line: this.talk.line };
     if (d.film) return { ...base, line: lineAt(FILM_LINES[d.film.id], d.film.t) };
     const rushed = d.out ? lineAt(RUSH_LINES[d.step], this.t - this.rushed) : null;
-    return { ...base, line: rushed ?? lineAt(STEP_LINES[d.step], d.t) };
+    // Once they have come, nothing is said of the quiet before them.
+    const quiet = !d.out && d.rush === 0;
+    return { ...base, line: rushed ?? (quiet ? lineAt(STEP_LINES[d.step], d.t) : null) };
   }
 
   private sideOf(at: Vec2): number {

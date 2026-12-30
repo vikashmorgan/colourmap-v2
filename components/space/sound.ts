@@ -36,6 +36,8 @@ export const MUSIC_CHOICES: MusicChoice[] = ['pulse', 'drift', 'off'];
 
 /** The whole mix's level: under your own music, not over it. */
 export const MIX = 0.5;
+/** What is left of it under the story's narrator. */
+export const UNDER_VOICE = 0.45;
 
 function storage() {
   try {
@@ -299,6 +301,13 @@ export class SpaceSound {
   /** Whether sound is running (Web Audio there, started, not off). */
   get playing() {
     return this.ctx !== null && !this.muted;
+  }
+
+  /** The story's narrator speaks over it, or has said it. */
+  duck(on: boolean) {
+    if (!this.ctx || !this.master || this.muted) return;
+    const level = on ? MIX * UNDER_VOICE : MIX;
+    this.master.gain.setTargetAtTime(level, this.ctx.currentTime, on ? 0.12 : 0.5);
   }
 
   /** Starts sound on a tap or key (browsers ask for one). Safe to call again. */
