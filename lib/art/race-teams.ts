@@ -10,15 +10,20 @@ import type { RacerId } from './racers';
 import { TALKERS, type TeamId } from './space-race-stations';
 import { type Beat, COATS } from './talk';
 
-/** Whose station you stop at. */
-const RIDES_FOR: Record<RacerId, TeamId> = {
-  you: 'miners',
+/** Whose station you stop at. The main racers each lead a team (docs/specs/drive-race-pit.md). */
+const RIDES_FOR: Partial<Record<string, TeamId>> = {
+  comrade: 'communist',
+  velvet: 'aliens',
+  hask: 'pirates',
+  hound: 'bikers',
+  nine: 'mafia',
+  fathom: 'miners',
+  ram: 'communist',
   skink: 'pirates',
   buzzard: 'bikers',
-  ram: 'communist',
-  hound: 'bikers',
 };
-export const teamOf = (id: RacerId): TeamId => RIDES_FOR[id];
+/** Your own robot comes from the miners. */
+export const teamOf = (id: RacerId): TeamId => RIDES_FOR[id] ?? 'miners';
 
 /** What you can ask for, and what it does to the levers. */
 export const ASKS = {

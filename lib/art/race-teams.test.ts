@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { asItCame, moved } from './bike-tune';
 import { ASKS, pitTalk, teamOf, WORDS } from './race-teams';
-import { RACER_IDS } from './racers';
+import { RACER_IDS, type RacerId } from './racers';
 import { TALKERS, TEAM_IDS } from './space-race-stations';
 import { contrast, inkOn, partsOf, TalkRun } from './talk';
 
 describe('the teams', () => {
   it('take in everybody you can race as', () => {
     for (const id of RACER_IDS) expect(TEAM_IDS).toContain(teamOf(id));
+  });
+
+  it('each have a main racer of their own', () => {
+    const main = ['comrade', 'velvet', 'hask', 'hound', 'nine', 'fathom'] as RacerId[];
+    expect(new Set(main.map(teamOf)).size).toBe(TEAM_IDS.length);
+    expect(teamOf('nine' as RacerId)).toBe('mafia');
+    expect(teamOf('you')).toBe('miners');
   });
 
   it('are told how you stand', () => {

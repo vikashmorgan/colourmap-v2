@@ -38,12 +38,14 @@ Each lever lies between two things. Toward one is away from the other, so nothin
 
 | Who you race as | Team | Who speaks |
 | --- | --- | --- |
-| Ram | the communists | the Professor, the Russian scientist with his notes |
-| Skink | the space pirates | Bragg, while Captain Hask stands by his throne |
-| Buzzard, Hound | the bikers | Iron Jaw, the mechanic |
-| Your robot | the miners | Lamp, with Stoker beside him |
+| The Comrade, Ram | the communists | the Professor, the Russian scientist with his notes |
+| Captain Hask, Skink | the space pirates | Bragg, while Captain Hask stands by his throne |
+| Hound, Buzzard | the bikers | Iron Jaw, the mechanic |
+| Your robot, Fathom | the miners | Lamp, with Stoker beside him |
+| Velvet | the blue aliens | Frond |
+| Number Nine | the mafia | the Boss |
 
-The stations and their people are the ones you see before the race (`drive-race-stations.md`). The aliens (Frond) and the mafia (the Boss) have their words too; they come into play once you can race for them. Which racer belongs to which team is a proposal.
+The stations and their people are the ones you see before the race (`drive-race-stations.md`). The Comrade, Captain Hask, Fathom, Velvet and Number Nine can be chosen once the main racers are in the game. Which racer belongs to which team is a proposal.
 
 Clarity comes before style: every line says what the thing does. The team's manner is in how short, dry or grand it is.
 
