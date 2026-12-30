@@ -47,6 +47,19 @@ describe('the racers and what they throw up', () => {
     expect(cars.get('ox')?.group.visible).toBe(true);
   });
 
+  it('makes room for the winners, and is back after them', () => {
+    const own = { plume: null, film: true, party: true };
+    const seen = () => [
+      cars.get('ox')?.group.visible,
+      pack.group.getObjectByName('start lights')?.visible,
+    ];
+    pack.update(newRally(RALLY_TRACK), 0, 0.03, 800);
+    pack.update(null, 1, 0.03, 800, own);
+    expect(seen()).toEqual([false, false]);
+    pack.update(null, 2, 0.03, 800);
+    expect(seen()).toEqual([true, true]);
+  });
+
   it('gives the truck the heaviest dust', () => {
     expect(cars.get('ox')?.dust.heavy).toBeGreaterThan(cars.get('needle')?.dust.heavy ?? 9);
   });

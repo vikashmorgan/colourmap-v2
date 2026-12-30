@@ -68,6 +68,8 @@ const SOUNDS = [
   'spread-1',
   'spread-2',
   'spread-3',
+  'five',
+  'applause',
   'start',
   'start-canyon',
   'start-short',
