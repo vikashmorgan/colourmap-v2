@@ -16,7 +16,7 @@ describe('what people built in the canyon', () => {
     expect(v.group.position.y).toBe(MARS_GROUND);
     for (const n of ['start', 'bridge 1', 'bridge 9', 'stands', 'workings', 'mine', 'posts'])
       expect(names).toContain(n);
-    expect(MINE_NAME).toBe('DRY LUCK MINE');
+    expect(MINE_NAME).toBe('ШАХТА');
   });
 
   it('runs bright liquid through the tubes of the mine, and only there', () => {

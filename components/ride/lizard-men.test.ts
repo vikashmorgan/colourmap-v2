@@ -31,6 +31,9 @@ describe('a lizard man of the desert', () => {
     v.update(0, foe({ pos: [3, 4], yaw: 1 }), floor, 0.1);
     expect(v.group.position.toArray()).toEqual([3, 2, 4]);
     expect(v.group.rotation.y).toBe(1);
+    // Under his cloth he is still down in the sand.
+    v.update(0, foe({ sunk: 1.4 }), floor, 0.1);
+    expect(v.group.position.y).toBeCloseTo(0.6);
     v.update(0.1, foe({ state: 'snap', since: 0.2 }), floor, 0.1);
     v.update(1, foe({ state: 'pop', since: FALL_TIME }), floor, 0.1);
     expect(v.group.position.y).toBeLessThan(1.5);

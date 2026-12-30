@@ -72,6 +72,33 @@ describe('the one Mars air', () => {
   });
 });
 
+it('has one shader for surfaces with the same words, whatever they are called', () => {
+  const key = (m: THREE.Material) => m.customProgramCacheKey();
+  const lambert = (extra: Parameters<typeof inAir>[1]) =>
+    key(inAir(new THREE.MeshLambertMaterial(), extra));
+  expect(lambert({ key: 'cliff' })).toBe(lambert({ key: 'ring' }));
+  // Other words, no sand, or no rim: another shader.
+  const kinds = [
+    {},
+    { ownSand: true },
+    { flat: true },
+    { colour: 'diffuseColor.rgb *= 0.5;' },
+    { emissive: 'diffuseColor.rgb *= 0.5;' },
+    { light: 'float a = 1.0;' },
+  ].map(lambert);
+  expect(new Set(kinds).size).toBe(kinds.length);
+  // A patch with a name of its own is known by that; one without is told apart by the name given here.
+  const patched = (name: string | null, given: string) => {
+    const m = new THREE.MeshLambertMaterial();
+    m.onBeforeCompile = () => {};
+    if (name) m.customProgramCacheKey = () => name;
+    return key(inAir(m, { key: given }));
+  };
+  expect(patched('copper', 'cliff')).toBe(patched('copper', 'ring'));
+  expect(patched('copper', 'cliff')).not.toBe(patched('gilt', 'cliff'));
+  expect(patched(null, 'cliff')).not.toBe(patched(null, 'ring'));
+});
+
 it('lets the sky go dark only at dusk, which only the story asks for', () => {
   expect(AIR.uLate.value).toBe(0);
   expect(compiled(inAir(new THREE.MeshLambertMaterial()))).toContain('mix(c, late, uLate)');

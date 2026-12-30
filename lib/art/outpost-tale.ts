@@ -81,19 +81,20 @@ export function talkOf(guest: Guest, told?: Answer): Talk {
     return {
       who: KEEPER_NAME,
       says: [
-        'Eleven years I have been fixing this radio. It is very patient.',
+        'The machines took the tower, and my radio died. I fix it every day. It is very patient.',
         'What do you want?',
       ],
       choices: [
         {
           id: 'hat',
-          text: 'The one with the hat.',
+          text: 'The detective with the hat.',
           reply: 'They all do. Nobody comes for the radio.',
         },
         {
-          id: 'fire',
-          text: 'Only the fire.',
-          reply: 'It is free. It is the only thing here that is.',
+          id: 'song',
+          text: 'Did it ever play a saxophone?',
+          reply:
+            'Every night, until it died. Nobody here knows who he is. Ask the one with the hat.',
         },
       ],
       after: ['He is at the back, under the lamp. He saw you before I did.'],
@@ -102,46 +103,45 @@ export function talkOf(guest: Guest, told?: Answer): Talk {
     who: HAT_NAME,
     says: [
       told ? HEARD[told] : 'You walk like somebody who left the house without something.',
-      'I find people. Mostly they don’t thank me. What did you lose?',
+      'I find people. Who are you looking for?',
     ],
     choices: [
       {
+        id: 'song',
+        text: 'The man with the saxophone.',
+        reply: 'The one on the radio. Many have looked for him. Nobody has asked the tower.',
+      },
+      {
         id: 'name',
-        text: 'My name.',
-        reply: 'Good. A name leaves tracks. It gets called across rooms.',
+        text: 'Myself. I have no name.',
+        reply: 'A name leaves tracks. Somebody has said yours out loud.',
       },
       {
-        id: 'hand',
-        text: 'A kitchen. Rain. A hand in mine.',
-        reply:
-          'You didn’t lose that. You just told me about it. You lost what they called you in that kitchen.',
-      },
-      {
-        id: 'nothing',
-        text: 'Nothing I know of.',
-        reply: 'Then somebody lost you. It’s the same work from the other end.',
+        id: 'both',
+        text: 'Both. I remember his song.',
+        reply: 'Then it is one case, not two. Find him, and he can tell you who you are.',
       },
     ],
     after: [
-      'There is a tower on the mountain. Forty years it wrote down every ship that passed, and every name that was called.',
-      'If anybody ever said yours out loud, it is up there. Come outside.',
+      'The tower on the mountain writes down every signal and every name on Mars. His, and yours.',
+      'So you have to get up there. Come outside, I will show you the way.',
     ],
   };
 }
 
 /** What you say to yourself on the way in: from where on, and what. */
 const THOUGHTS: { from: number; text: string }[] = [
-  { from: Number.NEGATIVE_INFINITY, text: 'He said smoke, so I followed the smoke.' },
-  { from: -80, text: 'You could walk past this crack for a hundred years. That was the idea.' },
   {
-    from: MOUTH,
-    text: 'Somebody’s supplies had come down here once. They were still living off the parachute.',
+    from: Number.NEGATIVE_INFINITY,
+    text: 'The pirates’ camp was in these rocks. The detective had to be there.',
   },
+  { from: -80, text: 'You could walk past this crack for a hundred years. That was the idea.' },
+  { from: MOUTH, text: 'People, and a fire. I asked for the one with the hat.' },
 ];
 export const LIGHT_LINES: Line[] = [
-  { at: 1.4, text: 'There. The red one. Our radio died the night they lit it.', who: HAT_NAME },
-  { at: 6.4, text: 'It’s a gang. They won’t ask you who you are.', who: HAT_NAME },
-  { at: 10.6, text: 'He looked at it the way you look at a bill. He was not coming.' },
+  { at: 1.4, text: 'There, the red light. That is the tower. Look in its book.', who: HAT_NAME },
+  { at: 6.4, text: 'A gang guards the way up. They will shoot.', who: HAT_NAME },
+  { at: 10.6, text: 'He was not coming with me.' },
 ];
 
 export interface Tale {
@@ -302,7 +302,7 @@ export function viewOf(
     at: [at[0], floor(...at) + 2.75, at[1]],
     look: [
       x + (tall ? 0 : c * 0.5),
-      floor(x, z) + FACE - (tall ? 0.95 : 0.4),
+      floor(x, z) + FACE - (tall ? 0.05 : 0.4),
       z - (tall ? 0 : s * 0.5),
     ],
     fov: tall ? 54 - 8 * near : 42 - 8 * near,

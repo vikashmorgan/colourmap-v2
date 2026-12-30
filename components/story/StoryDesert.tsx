@@ -2,48 +2,55 @@
 
 /** The desert of the story's opening (docs/specs/drive-story.md): the crash, the walk, the lizard men. */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
+import { AIM_ZONE, Cross, IDLE, PunchButton, useAim } from '@/components/combat/Aim';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { padOf } from '@/components/Mothership';
 import { loadSpaceDesign } from '@/components/SpaceFlight';
 import { painted } from '@/components/space/first-picture';
 import { inTurns } from '@/components/space/slices';
 import { SpaceSound } from '@/components/space/sound';
+import Talk from '@/components/talk/Talk';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { rideCue } from '@/lib/art/lizard-sound';
-import { type Weapon, weaponName } from '@/lib/art/ride-saber';
 import { STORY_SHIP_COLOUR } from '@/lib/art/space-paint';
-import { type Answer, type DesertEvent, type Step, TALK } from '@/lib/art/story';
+import type { Answer, DesertEvent, Step } from '@/lib/art/story';
+import { COATS } from '@/lib/art/talk';
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
-import { useHold } from '@/lib/hooks/use-hold';
 import { meetRobot } from '@/lib/my-robot';
 import {
   AMBER,
-  Answers,
   Bar,
   Bars,
   fireLook,
   Goal,
   pill,
+  punchLook,
   round,
   Said,
   Stage,
   Task,
   ThumbStick,
 } from './hud';
-import type { Score } from './score';
+import { type Score, WIND } from './score';
 import type { StoryScene, StoryStatus } from './story-scene';
 
 /** What the music does as the story goes on. */
 export function follow(score: Score, e: DesertEvent) {
   if (e.type === 'film') {
-    if (e.film === 'wake') score.play('waking');
     if (e.film === 'vista') score.play('wide');
     if (e.film === 'camp' || e.film === 'arrive') score.play('lights');
-    if (e.film !== 'crash') score.roar(0);
+    // Quiet, and a little wind, until the radio has been.
+    if (e.film !== 'crash') score.roar(e.film === 'wake' || e.film === 'radio' ? WIND : 0);
+    if (e.film === 'radio') score.radio(true);
     if (e.film === 'talk') score.danger(false);
+  }
+  if (e.type === 'over' && e.film === 'radio') {
+    score.radio(false);
+    score.roar(0);
+    score.play('waking');
   }
   if (e.type === 'rush') score.danger(true);
   if (e.type === 'step') {
@@ -74,6 +81,7 @@ export default function StoryDesert({
   const [status, setStatus] = useState<StoryStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [touch, setTouch] = useState(true);
+  const [hands, setHands] = useState(IDLE);
   const calls = useRef({ onStep, onAnswer, onEnd });
   calls.current = { onStep, onAnswer, onEnd };
   const first = useRef(step);
@@ -96,7 +104,7 @@ export default function StoryDesert({
     };
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      if (!e.repeat && k === 'g') sceneRef.current?.swapGun();
+      if (!e.repeat && k === 'e') sceneRef.current?.punch();
       if (!e.repeat && k === 'r') sceneRef.current?.roll();
       if (!e.repeat && k === 'enter') sceneRef.current?.skip();
       keys.add(k);
@@ -135,6 +143,7 @@ export default function StoryDesert({
         });
         sceneRef.current = scene;
         scene.onStory = setStatus;
+        scene.onHands = setHands;
         scene.onRoar = (k) => score.roar(k);
         scene.onHit = () => score.hit();
         scene.onAnswer = (who) => calls.current.onAnswer(who);
@@ -179,15 +188,22 @@ export default function StoryDesert({
     };
   }, [score]);
 
-  const fire = useHold((on) => {
-    const s = sceneRef.current;
-    if (s) s.pad = { ...s.pad, fire: on };
-  });
+  const aim = useAim(
+    (yaw, pitch) => sceneRef.current?.turn(yaw, pitch),
+    (fire) => {
+      const s = sceneRef.current;
+      if (s) s.pad = { ...s.pad, fire };
+    },
+  );
   const push = (x: number, y: number) => {
     const s = sceneRef.current;
     if (s) s.pad = { ...s.pad, x, y };
   };
+  const mouth = useCallback(() => sceneRef.current?.face() ?? null, []);
+  const goOn = useCallback(() => sceneRef.current?.goOn(), []);
+  const say = useCallback((id: string) => sceneRef.current?.say(id), []);
   const film = status?.film ?? null;
+  const talks = film === 'talk';
   const play = status !== null && !film && !status.lost;
 
   return (
@@ -208,7 +224,7 @@ export default function StoryDesert({
       )}
       {!failed && <AtomWait line="Falling" done={status !== null} />}
       {film && <Bars />}
-      {status?.line && <Said {...status.line} film={film !== null} />}
+      {status?.line && !talks && <Said {...status.line} film={film !== null} />}
       {play && (
         <header
           style={{
@@ -218,6 +234,7 @@ export default function StoryDesert({
             right: 16,
             display: 'flex',
             justifyContent: 'space-between',
+            alignItems: 'flex-start',
             gap: 16,
             pointerEvents: 'none',
           }}
@@ -232,11 +249,13 @@ export default function StoryDesert({
             </div>
           </div>
           {status.goal && <Goal {...status.goal} />}
-          {status.task && <Task text={status.task} />}
+          {status.task && <Task {...status.task} />}
         </header>
       )}
       {play && <ThumbStick hint={touch} onPush={push} />}
-      {play && <KeyLine game="story" />}
+      {play && <div data-testid="aim" {...aim(false)} style={AIM_ZONE} />}
+      {play && hands.aims && <Cross on={hands.on} full={hands.full} />}
+      {play && <KeyLine game="story" only={['fire', 'roll', 'punch']} />}
       {play && (
         <nav
           aria-label="Controls"
@@ -251,27 +270,23 @@ export default function StoryDesert({
             flexDirection: 'column',
             alignItems: 'flex-end',
             gap: 16,
+            pointerEvents: 'none',
           }}
         >
-          <button
-            type="button"
-            aria-label={`Change weapon, now ${weaponName(status.gun as Weapon)}`}
-            {...tap(() => sceneRef.current?.swapGun())}
-            style={{ ...pill, minWidth: 144 }}
-          >
-            {weaponName(status.gun as Weapon)}
-          </button>
+          {hands.close && (
+            <PunchButton onPunch={() => sceneRef.current?.punch()} look={punchLook} />
+          )}
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
             <button type="button" {...tap(() => sceneRef.current?.roll())} style={round(72)}>
-              Roll
+              {hands.slides ? 'Slide' : 'Roll'}
             </button>
-            <button type="button" data-testid="fire" {...fire} style={fireLook}>
+            <button type="button" data-testid="fire" {...aim(true)} style={fireLook}>
               Fire
             </button>
           </div>
         </nav>
       )}
-      {film && film !== 'talk' && (
+      {film && !talks && (
         <button
           type="button"
           {...tap(() => sceneRef.current?.skip())}
@@ -285,8 +300,15 @@ export default function StoryDesert({
           Skip
         </button>
       )}
-      {status?.asks && (
-        <Answers choices={TALK.answers} onPick={(id) => sceneRef.current?.say(id)} />
+      {status && talks && (
+        <Talk
+          line={status.line}
+          coat={COATS.chief}
+          choices={status.choices}
+          mouth={mouth}
+          onNext={goOn}
+          onPick={say}
+        />
       )}
       {status?.lost && (
         <div

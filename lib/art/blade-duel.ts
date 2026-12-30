@@ -20,14 +20,19 @@ import {
   COMBO_TIME,
   type ComboId,
   comboOf,
+  DRUNK,
   isRed,
   JUMP_CALL,
+  lurch,
   PATIENCE,
   type Phrase,
   type Press,
   phraseOf,
   recovery,
   SAND,
+  SPECIAL,
+  specialOf,
+  type Why,
 } from './blade-craft';
 import {
   CHAIN,
@@ -35,6 +40,7 @@ import {
   FINISHERS,
   fromAir,
   isFinish,
+  isKick,
   MOVES,
   type MoveId,
   PASSING,
@@ -176,12 +182,12 @@ export const GRAVITY = 25;
 /** How high one flip takes you, and two, and three, wherever you were when you pressed (m). */
 export const FLIP_TOP = [4.6, 7.6, 10.2];
 /** A flip's slowest and fastest turn (rad/s), and how long before the floor it is over (s). */
-export const FLIP_SPIN = [7, 14];
-const FLIP_OPEN = 0.3;
+export const FLIP_SPIN = [5.6, 14];
+const FLIP_OPEN = 0.22;
 /** A press this early still counts once you are free (s). */
 export const BUFFER = 0.3;
 /** A broken guard stays open this long; the rival's last one until you end it. */
-export const OPEN_TIME = 2.6;
+export const OPEN_TIME = 3.4;
 /** Pushing: how far, how wide, how often. */
 export const FORCE = { reach: 9, arc: 0.95, wait: 0.9, knock: 13, height: 1 };
 /** Hung light: how long it stays, how much of it, how fast it flies, its share of the cut. */
@@ -390,6 +396,8 @@ export interface Fighter {
   wary: number;
   /** Seconds left with sand in its eyes. */
   blind: number;
+  /** Seconds it has been staggering about like a drunk; 0 while it is not. */
+  drunk: number;
   /** What the open hand sends out. */
   cast: 'force' | 'pulse' | 'sand';
 }
@@ -493,7 +501,7 @@ export const WEIGHTLESS: Power = {
   touches: (_at, age) => age >= 0.5 && age < 0.75,
 };
 
-export type Command = 'strike' | 'jump' | 'push' | 'pulse' | 'sand';
+export type Command = 'strike' | 'jump' | 'push' | 'pulse' | 'sand' | 'special';
 
 export interface Pad {
   /** Stick: x right, y away from the camera, each -1..1. */
@@ -567,6 +575,14 @@ export interface Duel {
   pressed: string;
   since: number;
   combo: ComboId | null;
+  /** The special button is up: about whom, why, and for how much longer; and until it may come again. */
+  special: { foe: number; why: Why; left: number } | null;
+  specialWait: number;
+  /** How many specials you have done, and the last of them. */
+  specials: number;
+  lastSpecial: MoveId | null;
+  /** Your blows in a row on the same one, and how long ago the last was. */
+  flurry: { foe: number; n: number; since: number };
   /** Handfuls of sand you hold; null where there is none to use. */
   sand: number | null;
   /** How many you have finished: the ways to do it take turns. */
@@ -668,6 +684,7 @@ export function fighter(id: number, kind: Kind, pos: Vec2, yaw: number): Fighter
     knows: null,
     wary: 0,
     blind: 0,
+    drunk: 0,
     cast: 'force',
   };
 }
@@ -712,6 +729,11 @@ export function newDuel(
     since: 9,
     combo: null,
     // The mounds and the tower are fights of their own.
+    special: null,
+    specialWait: 0,
+    specials: 0,
+    lastSpecial: null,
+    flurry: { foe: -1, n: 0, since: 9 },
     sand: quest ? null : SAND.first,
     ended: 0,
     turn: 1,
@@ -902,7 +924,10 @@ export function hurt(
   f.hurt = 1;
   throwBack(f, dir, knock);
   d.stop = Math.max(d.stop, m.stop);
-  if (by === 0) d.charge = Math.min(1, d.charge + damage / CHARGE);
+  if (by === 0) {
+    d.charge = Math.min(1, d.charge + damage / CHARGE);
+    if (!isKick(move)) pressOn(d, f);
+  }
   d.events.push({ type: 'hit', id: f.id, by, move, heavy, pos: f.pos, y: f.y });
   if (d.lock && (d.lock.foe === f.id || f.id === 0)) endLock(d);
   if (f.id === 0) {
@@ -924,6 +949,11 @@ export function hurt(
       return;
     }
     if (f.life > 0) nextPhase(d, f);
+  } else if (f.life <= 0 && isKick(move) && !isBeast(f)) {
+    // A foot cuts nobody in two: it leaves them on their knees, for the blade.
+    f.life = 1;
+    openUp(d, f, OPEN_TIME);
+    return;
   }
   if (f.life <= 0) {
     slice(d, f, move, yawOf(dir));
@@ -1047,6 +1077,83 @@ function repel(d: Duel, f: Fighter, a: Fighter) {
   set(a, 'reel');
 }
 
+/** Something to take: the special button comes up, unless it has only just been there. */
+function offer(d: Duel, foe: Fighter, why: Why) {
+  if (d.special || d.specialWait > 0 || foe.id === 0 || foe.act === 'open' || foe.life <= 0) return;
+  if (gapOf(foe, d.you) > SPECIAL.near) return;
+  d.special = { foe: foe.id, why, left: SPECIAL.stays };
+}
+
+/** One more of your blows on this one, stopped or not: enough of them and it weakens. */
+function pressOn(d: Duel, f: Fighter) {
+  const on = d.flurry.foe === f.id && d.flurry.since < SPECIAL.flurry;
+  d.flurry = { foe: f.id, n: on ? d.flurry.n + 1 : 1, since: 0 };
+  const whole = BODIES[f.kind].poise;
+  if (d.flurry.n >= SPECIAL.blows || (whole > 0 && f.poise < whole * SPECIAL.low))
+    offer(d, f, 'weak');
+}
+
+function stepSpecial(d: Duel, dt: number) {
+  d.flurry.since += dt;
+  d.specialWait = Math.max(0, d.specialWait - dt);
+  const dizzy = d.foes.find(
+    (f) => f.blind > 0.8 && f.drunk > 0.4 && gapOf(f, d.you) < SPECIAL.near,
+  );
+  if (dizzy) offer(d, dizzy, 'balance');
+  const s = d.special;
+  if (!s) return;
+  const f = foeOf(d, s.foe);
+  if (!f || f.act === 'open' || d.you.act === 'down') {
+    d.special = null;
+    return;
+  }
+  // It comes up and stays up, whatever else goes on: nothing about it flickers.
+  if (d.lock) return;
+  s.left -= dt;
+  // And they begin nothing new, to give you room to take it.
+  d.turn = Math.max(d.turn, 0.2);
+  if (s.left > 0) return;
+  d.special = null;
+  d.specialWait = SPECIAL.rest;
+}
+
+/** The special button pressed: somebody on their knees is ended; else the next special move. */
+function special(d: Duel) {
+  const { you } = d;
+  const open = d.foes
+    .filter((f) => f.act === 'open' && gapOf(you, f) < 9)
+    .sort((a, b) => gapOf(you, a) - gapOf(you, b))[0];
+  const foe = open ?? foeOf(d, d.special?.foe ?? null);
+  if (!foe) return;
+  you.yaw = yawOf(toward(you, foe));
+  if (open) {
+    strike(d, you, finisher(d, open), open);
+  } else if (d.special) {
+    const { why } = d.special;
+    const to = toward(you, foe);
+    const past: Vec2 = [foe.pos[0] + to[0] * MOVES.quiet.gap, foe.pos[1] + to[1] * MOVES.quiet.gap];
+    const kept = keepIn(d, past);
+    const behind = Math.hypot(kept[0] - past[0], kept[1] - past[1]) < 0.4;
+    const about = { why, gap: gapOf(you, foe), kickable: !isBeast(foe), behind };
+    const move = specialOf(about, d.specials, d.lastSpecial);
+    d.specials++;
+    d.lastSpecial = move;
+    d.special = null;
+    d.specialWait = SPECIAL.rest;
+    d.flurry.n = 0;
+    // Nobody has learned this one, and whatever they were in the middle of is over.
+    foe.wary = 0;
+    foe.string = 0;
+    if (foe.act === 'strike' && !foe.struck) {
+      foe.hold = MOVES[move].hit + 0.1;
+      set(foe, 'reel');
+    }
+    strike(d, you, move, foe);
+  }
+  you.chain = 0;
+  d.pressed = '';
+}
+
 /** What the guard does with a blow. Returns whether it held. */
 export function guarded(d: Duel, f: Fighter, a: Fighter, move: MoveId): boolean {
   if (f.act !== 'guard' || !facing(f, a, 1.4)) return false;
@@ -1064,6 +1171,8 @@ export function guarded(d: Duel, f: Fighter, a: Fighter, move: MoveId): boolean 
     d.streak = parry ? d.streak + 1 : 0;
   }
   f.against = isBeast(a) ? null : move;
+  if (f.id === 0) offer(d, a, 'blocked');
+  else if (a.id === 0) pressOn(d, f);
   // The third cut of your chain meets its guard, or its blow a guard you hold: neither gives way.
   const deep = f.id === 0 ? !parry && a.chain > 1 : a.chain === 3;
   if (
@@ -1120,7 +1229,7 @@ export function guarded(d: Duel, f: Fighter, a: Fighter, move: MoveId): boolean 
 export const slips = (f: Fighter, a: Fighter) =>
   (f.act === 'air' && (f.y > 1 || f.turns > 0)) ||
   f.act === 'blown' ||
-  (f.act === 'strike' && fromAir(f.move) && !f.struck) ||
+  (f.act === 'strike' && (fromAir(f.move) || isKick(f.move)) && !f.struck) ||
   Math.abs(f.y - a.y) > 1.8;
 
 /** A bud comes down. */
@@ -1225,7 +1334,8 @@ function land(d: Duel, f: Fighter) {
       continue;
     }
     if (learned(d, o, f)) continue;
-    if (guarded(d, o, f, f.move)) {
+    // A foot goes in under the blade.
+    if (!isKick(f.move) && guarded(d, o, f, f.move)) {
       if (f.move === 'moon' && f.id === 0) aloft(o);
       continue;
     }
@@ -1244,6 +1354,8 @@ function land(d: Duel, f: Fighter) {
     d.events.push({ type: 'burst', id: f.id, pos: f.pos, r: m.burst || 2.4 });
   if (landed && isFinish(f.move)) slowDown(d, 0.9, 0.22);
   else if (landed && GREAT.has(f.move)) slowDown(d, 0.55, 0.3);
+  // The leg stays out there a moment, to be seen.
+  else if (landed && isKick(f.move)) slowDown(d, 0.45, 0.35);
 }
 
 /** The last blow of each combo. */
@@ -1265,7 +1377,7 @@ function aloft(o: Fighter) {
 
 /** Both cutting at the same moment, blade to blade. */
 function canLock(d: Duel, a: Fighter, b: Fighter): boolean {
-  if (d.lockWait > 0 || d.lock || isBeast(a) || isBeast(b)) return false;
+  if (d.lockWait > 0 || d.lock || isBeast(a) || isBeast(b) || isKick(a.move)) return false;
   if (b.act !== 'strike' || fromAir(b.move) || fromAir(a.move)) return false;
   if ([a.move, b.move].some((id) => MOVES[id].point || id === 'butt')) return false;
   return Math.abs(b.t - MOVES[b.move].hit) < LOCK_NEAR && facing(b, a, 1);
@@ -1713,7 +1825,7 @@ function stepHung(d: Duel, dt: number) {
 
 /** A button pressed: kept a moment, so a press just before you are free still counts. */
 export function press(d: Duel, what: Command) {
-  d.press = { what, left: BUFFER };
+  d.press = { what, left: what === 'special' ? SPECIAL.keep : BUFFER };
 }
 
 /** Whether something new may start now. */
@@ -1784,7 +1896,10 @@ function stepYou(d: Duel, pad: Pad, dt: number) {
       d.press = null;
     } else if (ready(you, p.what)) {
       if (combo(d, p.what, at)) d.press = null;
-      else if (p.what === 'strike' && you.act === 'air' && d.combo && you.t < MOON.top)
+      else if (p.what === 'special') {
+        special(d);
+        d.press = null;
+      } else if (p.what === 'strike' && you.act === 'air' && d.combo && you.t < MOON.top)
         // Pressed on the way up, it comes from the top all the same.
         p.left = BUFFER;
       else if (p.what === 'strike') {
@@ -2091,6 +2206,16 @@ function useLance(d: Duel, f: Fighter, dist: number) {
   f.wait = 0.4 + d.rand() * 0.6;
 }
 
+/** The last cut is on its way to them: they stand still for it. */
+const ending = (d: Duel, f: Fighter) => d.you.act === 'strike' && d.you.aim === f.id;
+
+/** Out of balance or blinded, on its feet: it staggers. On its last knee a boss waits for the end. */
+function reels(d: Duel, f: Fighter): boolean {
+  if (f.y > 0.05 || f.float > 0 || !BODIES[f.kind].armed) return false;
+  if (f.act === 'open') return f.hold < 90 && f.t > DRUNK.shock && !ending(d, f);
+  return f.act === 'free' && f.blind > 0;
+}
+
 function stepFoe(d: Duel, f: Fighter, dt: number) {
   const { you } = d;
   const b = BODIES[f.kind];
@@ -2114,14 +2239,16 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
     if (danger && !blind) {
       f.read = d.strikes;
       const roll = d.rand();
-      if (leaps && fromAir(you.move) && you.y > AIR.high && d.airWait <= 0 && roll < 0.55) {
+      const over = fromAir(you.move) && !isKick(you.move);
+      if (leaps && over && you.y > AIR.high && d.airWait <= 0 && roll < 0.55) {
         // Up to meet you.
         f.vel = [to[0] * 2, to[1] * 2];
         jump(d, f, false);
-      } else if (leaps && fromAir(you.move) && roll < 0.65) jump(d, f, true);
+      } else if (leaps && over && roll < 0.65) jump(d, f, true);
       else if (roll < (style?.guard ?? (lanced(f) ? 0.62 : 0.45)) + f.taken * 0.15) {
         set(f, 'guard');
-        f.hold = 0.5;
+        // As long as your blow is on its way: some of them take their time.
+        f.hold = Math.max(0.5, MOVES[you.move].hit - you.t + 0.1);
       }
     }
   }
@@ -2148,7 +2275,7 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
     if (lanced(f)) {
       if (dist < LANCER.inside) foeStrike(d, f, 'butt');
       else if (dist < LANCER.strikes) foeStrike(d, f, LANCE_CHAIN[Math.min(2, f.chain - 1)]);
-    } else if (dist < 5) foeStrike(d, f, chainOf(f.round)[Math.min(3, f.chain - 1)]);
+    } else if (dist < 5) foeStrike(d, f, chainOf(f.round, false)[Math.min(3, f.chain - 1)]);
   }
   if (style?.parts && f.act === 'strike' && f.struck && f.string === 0) {
     // The string is over: it may leave behind one last cut.
@@ -2263,6 +2390,17 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
       if (d.rand() < dt * 0.35) f.side = -f.side;
     }
   }
+  // A foot is on its way to them: they stand for it.
+  if (f.act === 'free' && ending(d, f) && isKick(you.move) && !you.struck) want = [0, 0];
+  f.drunk = reels(d, f) ? f.drunk + dt : 0;
+  if (f.drunk > 0) {
+    const { right, ahead, turn } = lurch(f.drunk, f.id);
+    // It half knows where you are, unless there is sand in its eyes.
+    if (f.blind <= 0) turnTo(f, yawOf(to), 1.6, dt);
+    f.yaw = wrap(f.yaw + turn * dt);
+    const [s, c] = [Math.sin(f.yaw), Math.cos(f.yaw)];
+    want = [s * ahead - c * right, c * ahead + s * right];
+  }
   if (f.act !== 'air') ease2(f.vel, want, Math.min(1, dt * 9));
 }
 
@@ -2275,10 +2413,18 @@ const HOP: Partial<Record<MoveId, number>> = {
   finish: 2.7,
   vault: 3.3,
   comet: 1.3,
+  wheel: 0.9,
   moonfall: 1.6,
   back: 0,
+  flykick: 1.7,
   pounce: 2.6,
+  butterfly: 0.95,
 };
+/** The cuts out of a front flip. */
+const fromAFlip = (id: MoveId) => id === 'wheel' || id === 'comet' || id === 'moonfall';
+/** From 0 to 1, leaving at one pace and arriving at another. */
+const carryOn = (u: number, leave: number, arrive: number) =>
+  u * (leave + u * (3 - 2 * leave - arrive + u * (leave + arrive - 2)));
 /** The part of a pounce spent going down into the knees first. */
 const CROUCH = 0.2;
 /** And the part of it in which it still aims. */
@@ -2315,6 +2461,16 @@ function stepStrike(d: Duel, f: Fighter, dt: number) {
       if (gapOf(f, foe) > 0.4) f.yaw = yawOf(to);
       f.to = keepIn(d, [foe.pos[0] - to[0] * back, foe.pos[1] - to[1] * back]);
     }
+    if ((isKick(f.move) || (f.id === 0 && fromAFlip(f.move))) && foe && u < 0.9) {
+      // Wherever they back off to, you go with them: the way there is drawn again from here.
+      const done = smooth(clamp((f.t - dt) / m.hit, 0, 1));
+      const to = toward(f, foe);
+      const room = clamp(gapOf(f, foe) - m.gap, -0.4, m.carry);
+      const end = keepIn(d, [f.pos[0] + to[0] * room, f.pos[1] + to[1] * room]);
+      f.yaw = yawOf(to);
+      f.to = end;
+      f.from = [(f.pos[0] - end[0] * done) / (1 - done), (f.pos[1] - end[1] * done) / (1 - done)];
+    }
     // To their side it goes round, eyes on them; over their head it turns to face them again.
     if (m.path === 'round' && foe) f.yaw = yawOf(toward(f, foe));
     if (m.path === 'over')
@@ -2329,7 +2485,17 @@ function stepStrike(d: Duel, f: Fighter, dt: number) {
       const up = f.move === 'pounce' ? clamp((u - CROUCH) / (1 - CROUCH), 0, 1) : u;
       f.y = Math.max(0, f.y0 * (1 - fall) + hop * 4 * up * (1 - up));
       const over = clamp(u / (f.move === 'back' ? 0.4 : 0.94), 0, 1);
-      f.spin = f.spin0 + (f.spin1 - f.spin0) * (over * 0.75 + over * over * 0.25);
+      const way = f.spin1 - f.spin0;
+      if (fromAFlip(f.move)) {
+        // Goes on as fast as the flip was turning, so nothing jerks, and is unhurried as the feet come under.
+        const flow = clamp((f.spinRate * m.hit * 0.94) / Math.max(0.5, Math.abs(way)), 0.5, 2.2);
+        f.spin = f.spin0 + way * carryOn(over, flow, 0.3);
+      } else f.spin = f.spin0 + way * (over * 0.75 + over * over * 0.25);
+    }
+    if (f.move === 'butterfly') {
+      // Its own small jump, out of the crouch and down again with the cut.
+      const up = clamp((u - 0.24) / 0.76, 0, 1);
+      f.y = f.y0 * (1 - u) + (HOP.butterfly ?? 0) * 4 * up * (1 - up);
     }
     if (f.t >= m.hit) {
       f.struck = true;
@@ -2352,7 +2518,7 @@ function stepStrike(d: Duel, f: Fighter, dt: number) {
     d.events.push({ type: 'jump', id: 0, turns: 1, back: true });
     return;
   }
-  if (f.struck && !f.hungIt && f.t >= m.hit + 0.09) {
+  if (f.struck && !f.hungIt && !isKick(f.move) && f.t >= m.hit + 0.09) {
     f.hungIt = true;
     if (f.id === 0 || (STYLES[f.kind] && f.phase === 3)) hang(d, f);
   }
@@ -2425,8 +2591,8 @@ function stepBody(d: Duel, f: Fighter, dt: number) {
     if (f.act === 'reel' && f.t >= f.hold) set(f, 'free');
     if (f.act !== 'guard') f.poise = Math.min(BODIES.you.poise, f.poise + dt * 16);
   }
-  const drift =
-    f.act === 'strike' || f.act === 'lock' || f.act === 'down' || f.act === 'open' ? 0 : 1;
+  const fixed = f.act === 'strike' || f.act === 'lock' || f.act === 'down' || f.act === 'open';
+  const drift = fixed && f.drunk <= 0 ? 0 : 1;
   const planted = f.act === 'reel' || f.act === 'push' ? 0 : drift;
   f.pos = keepIn(d, [
     f.pos[0] + (f.vel[0] * planted + f.shove[0]) * dt,
@@ -2513,18 +2679,18 @@ export function promptOf(d: Duel): Prompt {
         return { kind: 'jump', foe: foe.id };
   }
   // Whichever lands first: block it, or if it is red jump it.
-  let coming: Fighter | null = null;
+  let first: Fighter | null = null;
   let left = Number.POSITIVE_INFINITY;
   for (const f of d.foes) {
     const soon = lands(f);
     if (f.blind > 0 || soon >= left || gapOf(f, d.you) > 6) continue;
-    coming = f;
+    first = f;
     left = soon;
   }
-  if (coming && d.you.act !== 'air') {
-    const red = coming.act === 'strike' && isRed(coming.move);
-    if (!red) return { kind: 'guard', foe: coming.id, left };
-    if (left < JUMP_CALL) return { kind: 'jump', foe: coming.id, left };
+  if (first && d.you.act !== 'air') {
+    const red = first.act === 'strike' && isRed(first.move);
+    if (!red) return { kind: 'guard', foe: first.id, left };
+    if (left < JUMP_CALL) return { kind: 'jump', foe: first.id, left };
     return null;
   }
   const hung = d.hung.filter((h) => h.mine && !h.dir).length;
@@ -2582,6 +2748,7 @@ export function stepDuel(d: Duel, pad: Pad, dt: number): number {
     if (d.wait < 0 && d.quest && !d.quest.arrived(d.you.pos, d.stage + 1)) d.wait = 0;
     if (d.wait < 0) enter(d);
   }
+  stepSpecial(d, w);
   stepYou(d, pad, w);
   for (const f of [...d.foes]) {
     if (QUEST_KIND[f.kind]) d.quest?.step(d, f, w);

@@ -96,3 +96,16 @@ describe('the city by squares', () => {
       expect(radiusOf(kind)).toBeLessThan(MOST_PAD);
   });
 });
+
+it('knows how high things reach over a place', () => {
+  const map = new SolidMap([
+    { kind: 'box', min: [0, 0, 0], max: [10, 40, 10], tag: 'a' },
+    { kind: 'column', x: 5, z: 5, r: 2, y0: 0, y1: 90, tag: 'b' },
+    { kind: 'ball', pos: [100, 20, 0], r: 8, tag: 'c' },
+  ]);
+  expect(map.top(1, 1)).toBe(40);
+  expect(map.top(5, 5)).toBe(90);
+  expect(map.top(100, 3)).toBe(28);
+  expect(map.top(13, 5)).toBe(Number.NEGATIVE_INFINITY);
+  expect(map.top(13, 5, 4)).toBe(40);
+});

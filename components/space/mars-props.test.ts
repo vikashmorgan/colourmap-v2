@@ -4,7 +4,7 @@ import { STORM_EVERY, STORM_LAST } from '@/lib/art/mars-light';
 import { MARS_MOON } from '@/lib/art/mars-ring';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
 import { AIR } from './mars-air';
-import { marsGate, marsWorld } from './mars-props';
+import { type MarsLot, marsGate, marsWorld } from './mars-props';
 import { Slices } from './slices';
 
 describe('the Mars props', () => {
@@ -42,6 +42,29 @@ describe('the Mars props', () => {
       return out.sort();
     };
     expect(tell(slices.finish().group)).toEqual(tell(w.group));
+  }, 180_000);
+
+  it('hands over what only one race sees, or neither, to be made when it is wanted', () => {
+    const lots = new Map<MarsLot, () => THREE.Group>();
+    const count = (g: THREE.Object3D) => {
+      let n = 0;
+      g.traverse(() => n++);
+      return n;
+    };
+    const few = marsWorld((lot, make) => lots.set(lot, make));
+    expect([...lots.keys()].sort()).toEqual(['canyonLand', 'rallyLand', 'wide']);
+    const before = count(few.group);
+    expect(before).toBeLessThan(count(w.group));
+    // It lives without them, and with them it is all of Mars.
+    few.update(3, new THREE.PerspectiveCamera());
+    for (const make of lots.values()) {
+      const n = count(few.group);
+      const own = make();
+      expect(own.parent).toBe(few.group);
+      expect(count(few.group)).toBeGreaterThan(n + 1);
+    }
+    expect(count(few.group)).toBe(count(w.group));
+    few.update(4, new THREE.PerspectiveCamera());
   }, 180_000);
 
   it('shows the other place inside the gate', () => {

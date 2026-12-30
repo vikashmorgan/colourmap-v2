@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import DotWalkerArena from './DotWalkerArena';
 
@@ -26,6 +26,19 @@ describe('DotWalkerArena', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pulse' }));
 
     expect(screen.getByText('Pulse')).toBeDefined();
+  });
+
+  it('leaves nothing waiting to happen when you leave in the middle of an attack', () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(<DotWalkerArena />);
+      fireEvent.click(screen.getByRole('button', { name: 'Pulse' }));
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('switches to dance mode and disables fight actions', () => {

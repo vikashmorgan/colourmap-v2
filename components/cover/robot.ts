@@ -8,12 +8,18 @@ import { hold, type MadeMan, madeMan, STANCES } from '@/components/mafia/made-me
 import { BELL_MOVES, BOXER_MOVES, type GangKind, gangster } from '@/components/tower/gang';
 import { between, KEYS, strideOf, walking } from '@/components/tower/moves';
 import { HEAD, LIMBS, type TowerPose, type TowerRobot } from '@/components/tower/robots';
+import { flinch } from '@/lib/art/combat';
 import {
   alive,
+  BARE,
   bodyAt,
   broken,
   type FallHow,
+  FLAT,
+  falling,
   gone,
+  headless,
+  injured,
   KNEELS,
   LEAP,
   lowOf,
@@ -24,6 +30,7 @@ import {
   stands,
   TALL,
   TRAITS,
+  tips,
 } from '@/lib/art/cover-fight';
 import { ahead, floorAt } from '@/lib/art/cover-ground';
 import { Limb } from './wreck';
@@ -54,20 +61,106 @@ const BENT: TowerPose = {
   head: [-0.42, -0.2, 0.05],
 };
 
-/** What it is doing, before its walk is put under it. */
+/**
+ * How it takes a hit, by where: doubled over from one in the body, turned round and holding its arm, or
+ * down on a knee. Asked 2026-12-30: "just different animations … also when you just hit them without the
+ * slow motion".
+ */
+export function hurtAt(ready: TowerPose, part: Exclude<Part, 'head'>): TowerPose {
+  const m = ready.hips.y / 0.99;
+  const p = between(ready, ready, 0);
+  const add = (a: P3 | undefined, b: P3): P3 => [0, 1, 2].map((i) => (a?.[i] ?? 0) + b[i]) as P3;
+  const [left, right] = p.hands;
+  if (part === 'heart') {
+    p.hips.add(V(0, -0.12 * m, -0.16));
+    p.turn = add(p.turn, [0.2, 0, 0]);
+    p.chest = add(p.chest, [0.55, 0, 0]);
+    p.head = add(p.head, [0.35, 0, 0.1]);
+    for (const h of p.hands) h.at.lerp(V(h.at.x * 0.5, 0.95 * m, 0.24), 0.7);
+  } else if (part === 'arm') {
+    p.hips.add(V(0.05, -0.07 * m, -0.05));
+    p.turn = add(p.turn, [0, -0.6, 0]);
+    p.chest = add(p.chest, [0.2, -0.3, -0.24]);
+    p.head = add(p.head, [0.3, -0.35, 0]);
+    right.at.set(-0.4, 0.86 * m, 0.04);
+    left.at.set(-0.2, 1.14 * m, 0.24);
+  } else {
+    p.hips.add(V(0.04, -0.42 * m, -0.02));
+    p.turn = add(p.turn, [0.28, 0.1, 0.12]);
+    p.head = add(p.head, [-0.25, 0, 0]);
+    left.at.set(0.32, 0.52 * m, 0.4);
+    p.feet[0].at.set(0.2, 0.05, 0.36);
+    p.feet[1].at.set(-0.17, 0.08, -0.46 * m);
+    p.feet[1].pole.set(-0.2, -0.5, 1);
+  }
+  return p;
+}
+/** How far it is in it now: thrown into it at once, and standing straight again when it is over. */
+function reels(r: Robot): number {
+  if (r.sting === 'head') return flinch(r.t);
+  return Math.min(ease(r.t / 0.1), ease((r.hold - r.t) / 0.28));
+}
+
+/** Without its head, still on its feet: what its arms do. */
+export function lostPose(r: Robot, ready: TowerPose): TowerPose {
+  const m = ready.hips.y / 0.99;
+  const p = between(ready, ready, 0);
+  const { t } = r;
+  const [left, right] = p.hands;
+  p.chest = [0, 0, 0];
+  if (r.fall?.lost?.how === 'roams') {
+    // Feeling its way like somebody in the dark, and swaying.
+    p.turn = [0.1 + 0.12 * Math.sin(t * 5), 0, 0.16 * Math.sin(t * 3.7)];
+    left.at.set(0.2 + 0.22 * Math.sin(t * 4.3), (1.28 + 0.12 * Math.sin(t * 6.1)) * m, 0.48);
+    right.at.set(-0.28 + 0.16 * Math.sin(t * 3.6), (1.05 + 0.1 * Math.cos(t * 5.2)) * m, 0.42);
+  } else if (r.fall?.lost?.how === 'whirls') {
+    p.turn = [0.08, 0, 0.12 * Math.sin(t * 15)];
+    left.at.set(0.66, 1.3 * m, 0.05);
+    right.at.set(-0.66, 1.18 * m, 0.05);
+  } else if (r.fall?.lost?.how === 'feels') {
+    // Where was it? Both hands go up and pat about.
+    const up = ease(t / 0.45);
+    p.turn = [0, 0, 0.06 * Math.sin(t * 9)];
+    const pat = 0.06 * Math.sin(t * 13);
+    left.at.lerp(V(0.16, (1.62 + pat) * m, 0.08), up);
+    right.at.lerp(V(-0.16, (1.62 - pat) * m, 0.08), up);
+  } else {
+    // Straight as a post, trembling.
+    const shake = 0.012 * Math.sin(t * 70);
+    p.turn = [shake, 0, 0];
+    left.at.set(0.3, 0.72 * m, 0.02 + shake);
+    right.at.set(-0.3, 0.72 * m, 0.02 - shake);
+    p.feet[0].at.set(0.11, 0.05, 0.02);
+    p.feet[1].at.set(-0.11, 0.05, -0.02);
+  }
+  return p;
+}
+/** How each of them stands ready. */
+function readyOf(r: Robot): TowerPose {
+  const who = made(r.kind);
+  if (who) return STANCES[who].ready.pose;
+  return r.kind === 'bell' ? BELL_MOVES.ready : r.kind === 'boxer' ? BOXER_MOVES.ready : L.ready;
+}
+
+/** What it is doing, before its walk is put under it. A hit throws it back, and it stands again. */
 export function poseOf(r: Robot): TowerPose {
+  if (headless(r)) return lostPose(r, readyOf(r));
   const { rush } = TRAITS[r.kind];
   if (rush) {
     const M = r.kind === 'bell' ? BELL_MOVES : gone(r, 'arm') ? LEFT_HANDED : BOXER_MOVES;
     if (r.act === 'leap')
       return r.t < rush.wind ? M.wind : r.t < rush.wind + LEAP.time * 0.6 ? M.fly : M.strike;
-    if (r.act === 'reel' || r.act === 'down') return M.hurt;
+    if (r.act === 'down') return M.hurt;
+    if (r.act === 'reel') return between(M.ready, wounded(r, M.hurt), reels(r));
     return r.act === 'run' ? M.ready : M.duck;
   }
-  if (r.act === 'reel' || r.act === 'down') return L.hurt;
+  if (r.act === 'down') return L.hurt;
   const who = made(r.kind);
   const [ready, aim] = who ? [STANCES[who].ready.pose, STANCES[who].aim.pose] : [L.ready, L.aim];
-  if (r.act === 'run' || r.act === 'leap' || (who && r.act === 'wait')) return ready;
+  if (r.act === 'reel') return between(ready, wounded(r, L.hurt), reels(r));
+  // Too close to shoot: the butt of the gun.
+  if (r.act === 'leap') return r.t < BARE.wind * 0.8 ? L.draw : L.swing;
+  if (r.act === 'run' || (who && r.act === 'wait')) return ready;
   const p = between(who ? BENT : L.duck, aim, stands(r));
   // The barrel follows you up and down.
   const [s, c] = [Math.sin(r.pitch * r.out), Math.cos(r.pitch * r.out)];
@@ -77,6 +170,10 @@ export function poseOf(r: Robot): TowerPose {
     if (h.grip) h.grip.set(h.grip.x, h.grip.y * c + h.grip.z * s, h.grip.z * c - h.grip.y * s);
   }
   return p;
+}
+
+function wounded(r: Robot, thrown: TowerPose): TowerPose {
+  return r.sting === 'head' ? thrown : hurtAt(readyOf(r), r.sting);
 }
 
 /** The other way round: right for left. */
@@ -177,8 +274,8 @@ function limp(kind: RobotKind, how: keyof typeof LIMP, wild = 0): TowerPose {
 /** How it falls: which limbs, and how far round it has turned (pitch, yaw, roll). */
 export function fallen(r: Robot): { pose: TowerPose; turn: P3 } {
   const how: FallHow = r.fall?.how ?? 'back';
-  const u = r.t / (r.fall?.time ?? 0.6);
-  const flat = 1.5;
+  const u = falling(r) / (r.fall?.time ?? 0.6);
+  const flat = FLAT;
   const wild = r.t + r.id;
   if (how === 'knees') {
     if (u < 0.62) return { pose: limp(r.kind, 'kneel'), turn: [0.1 * ease(u * 3), 0, 0] };
@@ -187,6 +284,7 @@ export function fallen(r: Robot): { pose: TowerPose; turn: P3 } {
       turn: [0.1 + (flat - 0.1) * Math.min(1, (u - 0.62) / 0.38) ** 2.2, 0, 0.05],
     };
   }
+  if (how === 'board') return { pose: lostPose(r, readyOf(r)), turn: [-tips(u), 0, 0] };
   const go = Math.min(1, u);
   if (how === 'front')
     return {
@@ -229,6 +327,8 @@ export class RobotView {
   /** Where wires hang out and spark, in the fight's space; and where a limb has just struck. */
   readonly stumps: THREE.Vector3[] = [];
   readonly struck: THREE.Vector3[] = [];
+  /** Where electricity jumps about: from the stumps, and from an arm or a leg that is only hurt. */
+  readonly crackles: THREE.Vector3[] = [];
   private pose: TowerPose | null = null;
   private phase = 0;
   private go = 0;
@@ -241,6 +341,8 @@ export class RobotView {
   private swing = V(0, 0, 0);
   private rush = V(0, 0, 0);
   private knock: Part = 'heart';
+  /** To which side the next one throws it. */
+  private turn: 1 | -1 = 1;
 
   constructor(
     readonly kind: Robot['kind'],
@@ -268,8 +370,9 @@ export class RobotView {
   hit(part: Part, hard: number) {
     this.knock = part;
     const heavy = this.kind === 'boxer' || this.kind === 'boss' ? 0.6 : 1;
-    const side = part === 'arm' ? (this.kind === 'bell' ? 1 : -1) : Math.random() < 0.5 ? 1 : -1;
-    const k = 9 * hard * heavy;
+    this.turn = this.turn > 0 ? -1 : 1;
+    const side = part === 'arm' ? (this.kind === 'bell' ? 1 : -1) : this.turn;
+    const k = 5.5 * hard * heavy;
     if (part === 'arm') this.rush.add(V(k * 0.4, k * 1.3 * side, k * 0.25 * side));
     else if (part === 'legs') this.rush.add(V(-k * 0.7, k * 0.2 * side, k * 0.5 * side));
     else this.rush.add(V(k, k * 0.35 * side, k * 0.15 * side));
@@ -278,19 +381,20 @@ export class RobotView {
   update(t: number, r: Robot, dt: number) {
     const { body, kind } = this;
     const speed = Math.hypot(...r.vel);
-    const walks = r.act === 'run' ? Math.min(1, speed / 1.4) : 0;
+    const walks =
+      r.act === 'run' || r.act === 'stalk' || headless(r) ? Math.min(1, speed / 1.4) : 0;
     this.go += (walks - this.go) * Math.min(1, dt * 9);
     this.phase += (speed * dt) / (TALL[kind] * strideOf(this.gait));
     this.low += (lowOf(r) * stands(r) - this.low) * (1 - Math.exp(-10 * dt));
     // Stiff springs: shaken, and still again in half a second.
     for (let left = Math.min(dt, 0.1); left > 0; left -= 0.012) {
       const h = Math.min(left, 0.012);
-      this.rush.addScaledVector(this.swing, -190 * h).multiplyScalar(Math.exp(-11 * h));
+      this.rush.addScaledVector(this.swing, -190 * h).multiplyScalar(Math.exp(-15 * h));
       this.swing.addScaledVector(this.rush, h);
     }
-    const dead = alive(r) ? null : fallen(r);
+    const dead = alive(r) || headless(r) ? null : fallen(r);
     // Hit, or without that arm, he lets go of it.
-    const holds = !dead && r.act !== 'reel' && !gone(r, 'arm') ? 1 : 0;
+    const holds = !dead && alive(r) && r.act !== 'reel' && !gone(r, 'arm') ? 1 : 0;
     this.near += (holds - this.near) * (1 - Math.exp(-14 * dt));
     const goal = dead?.pose ?? poseOf(r);
     const quick = dead ? 16 : r.act === 'reel' || r.act === 'leap' ? 20 : 12;
@@ -298,8 +402,8 @@ export class RobotView {
     if (dead) this.lie(r, dead.turn);
     else this.stand(t, r);
     this.fly(r, dt);
-    const lit = dead
-      ? Math.max(0, 1 - r.t * 0.7) * (0.5 + 0.5 * Math.sin(r.t * 43))
+    const lit = !alive(r)
+      ? Math.max(0, 1 - Math.max(0, falling(r)) * 0.7) * (0.5 + 0.5 * Math.sin(r.t * 43))
       : 1 + 2.4 * r.hurt ** 2;
     body.heart.value = lit;
     for (const h of body.halos)
@@ -328,7 +432,7 @@ export class RobotView {
       (a?.[2] ?? 0) + swing.z * k,
     ];
     // What is hit goes first, and takes the rest with it.
-    p.head = add(p.head, this.knock === 'head' ? 1.5 : 0.5);
+    p.head = add(p.head, this.knock === 'head' ? 1.2 : 0.5);
     p.chest = add(p.chest, this.knock === 'head' ? 0.5 : 0.9);
     p.turn = add(p.turn, 0.4);
     const push = V(swing.y * 0.12, -Math.abs(swing.x) * 0.1, -swing.x * 0.22);
@@ -342,6 +446,24 @@ export class RobotView {
       p.hips.y += hop - this.low;
       for (const h of p.hands) h.at.y += hop - this.low;
       if (!floats) p.turn = [(p.turn?.[0] ?? 0) + 0.12, p.turn?.[1] ?? 0, -0.14];
+    }
+    if (injured(r, 'arm')) {
+      // It shakes, and keeps sinking.
+      const shake = 0.02 * Math.sin(t * 47) * (Math.sin(t * 5.3) > 0 ? 1 : 0.2);
+      for (const h of p.hands) h.at.add(V(shake, -0.05 + shake, 0));
+      p.chest = [(p.chest?.[0] ?? 0) + 0.08, p.chest?.[1] ?? 0, (p.chest?.[2] ?? 0) - 0.1];
+    }
+    if (injured(r, 'legs') && alive(r)) {
+      // Every other step gives way under it.
+      const gives = Math.max(0, Math.sin(this.phase * 2 * Math.PI)) * this.go;
+      const down = 0.03 + 0.11 * gives;
+      p.hips.y -= down;
+      for (const h of p.hands) h.at.y -= down;
+      p.turn = [
+        (p.turn?.[0] ?? 0) + 0.06,
+        p.turn?.[1] ?? 0,
+        (p.turn?.[2] ?? 0) - 0.06 - 0.14 * gives,
+      ];
     }
     const who = made(kind);
     if (who) hold(body, who, p, this.near);
@@ -361,7 +483,7 @@ export class RobotView {
       floorAt([at[0] + f[0], at[2] + f[1]]) - floorAt([at[0] - f[0], at[2] - f[1]]),
       2,
     );
-    const down = Math.min(1, r.t / (r.fall?.time ?? 0.6)) ** 2;
+    const down = Math.min(1, falling(r) / (r.fall?.time ?? 0.6)) ** 2;
     group.rotation.set(turn[0] - slope * down, r.yaw + turn[1], turn[2], 'YXZ');
     group.position
       .copy(p.hips)
@@ -373,9 +495,13 @@ export class RobotView {
   /** What has come off goes its own way. */
   private fly(r: Robot, dt: number) {
     const { body, group, kind } = this;
-    this.struck.length = this.stumps.length = 0;
+    this.struck.length = this.stumps.length = this.crackles.length = 0;
     const k = TALL[kind];
     for (const part of ['head', 'arm', 'legs'] as const) {
+      if (alive(r) && part !== 'head' && injured(r, part)) {
+        const at = this.wires(part);
+        if (at) this.crackles.push(at);
+      }
       const off = broken(r, part) ? comesOff(kind, part) : null;
       if (!off) continue;
       let limb = this.limbs.get(part);
@@ -402,17 +528,25 @@ export class RobotView {
         this.limbs.set(part, limb);
       }
       if (limb.update(dt, floorAt)) this.struck.push(limb.loose.at.clone());
-      const stump = STUMPS[part]?.(kind);
-      if (!stump || limb.age > 5) continue;
-      const bone = body.bones[stump[0]];
-      this.stumps.push(
-        V(0, -stump[1], 0)
-          .applyQuaternion(bone.quaternion)
-          .add(bone.position)
-          .applyMatrix4(group.matrix),
-      );
+      if (limb.age > 5 && !alive(r)) continue;
+      const at = this.wires(part);
+      if (!at) continue;
+      this.crackles.push(at);
+      if (limb.age > 5) continue;
+      this.stumps.push(at.clone());
       if (!limb.loose.still) this.stumps.push(limb.loose.at.clone());
     }
+  }
+
+  /** Where a part's wires hang out. */
+  private wires(part: Part): THREE.Vector3 | null {
+    const stump = STUMPS[part]?.(this.kind);
+    if (!stump) return null;
+    const bone = this.body.bones[stump[0]];
+    return V(0, -stump[1], 0)
+      .applyQuaternion(bone.quaternion)
+      .add(bone.position)
+      .applyMatrix4(this.group.matrix);
   }
 
   dispose() {

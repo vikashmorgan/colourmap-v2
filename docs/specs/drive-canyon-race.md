@@ -5,6 +5,8 @@ launch menu and in the Menu. Rules: `lib/art/space-rally.ts` on `CANYON_TRACK` (
 Layout: `lib/art/space-canyon-land.ts`. Looks: `components/space/canyon-*.ts`; racers of both races:
 `race-pack.ts`. The Mars Rally itself (`drive-space.md`, "Round 25") keeps its ground, cars and times.
 
+The film, the crowd and the flags before the count: `drive-race-start.md`.
+
 ## Why
 
 Asked 2026-12-27: "a second racetrack that's a canyon race with like bridges above, like pirates with
@@ -21,7 +23,7 @@ to the center". "Like Abandoned Mines vibes."
 
 ## The lap (6.7 km, two laps, ten gates)
 
-1. **The friendly start.** The mine's shack with its lit orange sign, DRY LUCK MINE, a cluster of little shops and the old racers' saloon (see "The start"). Whoever watches here carries no rifle.
+1. **The friendly start.** The mine's shack with ШАХТА in big lit letters above its roof, a cluster of little shops and the old racers' saloon (see "The start"). Whoever watches here carries no rifle.
 2. **The canyon.** Tall banded sandstone, old pipelines, bridges of rope, scrap and stone which are the
    gates. "Different options you can take, and pillars in the middle that you have to avoid … and
    jumps": shelves of sand make a high road along a wall, crests throw you, and in two places a long
@@ -124,6 +126,36 @@ life); "a passage section of darkness"; "and some flashing ones like old broken 
   through, an old siren wails far down a side tunnel, and a few seconds later a blast rolls through
   the rock and shakes you a little.
 
+## Carts in the way
+
+Asked 2026-12-29: "And more people with cartwheels, more robots pushing cartwheels out of the way. They
+really give the mining vibes."
+
+- **Some thirty robots push carts of ore** along the way, in twos and threes: most in the old mine, a few
+  by the town, before the round gates and after the way out. None by the start, which has its own show,
+  none in the yellow hall, the dark passage, on a ramp, in the water or in the bright stream.
+- **Three carts**: a mine cart on four small wheels with a lantern in front, a hand cart of planks on two
+  great spoked wheels, and a wheelbarrow. Each is heaped with rock and a few yellow crystals.
+- **They work in the middle** and hurry aside when you are 115 metres away: out past you, or in toward
+  the middle when you ride high on their side. So they never cross before you, and nobody is ever run
+  over. Aside they let go, throw both arms up and wave; then they go back to work.
+- They are robots of the canyon's own people, two new ones: bare arms, a miner's steel hat or an old
+  lamp for a head (`hauler` and `carter` in `components/canyon/folk.ts`). A quarter bigger than whoever
+  watches, so you see them from the saddle.
+- Where they are and what they do: `space-canyon-carts.ts`. The carts: `canyon-carts.ts`.
+
+## Over the water
+
+Asked 2026-12-29: "a better view of the moment when you ride above the water on the crystal cave." The
+yellow hall itself stays as it is; only how you see it changes.
+
+- **The camera** falls back, sinks lower, moves a little to the side and opens wider as you come out over
+  the still water, so the crystals above and their mirror below fill the picture and you see your whole
+  bike. It eases in and out over some 80 metres, and you steer as before. Seen from the cockpit nothing
+  changes (`space-canyon-shot.ts`).
+- **You are mirrored too**: your bike or ship lies upside down in the water under you, pulled about by the
+  ripples (`water-twin.ts`).
+
 ## The way out
 
 Asked 2026-12-28, with a picture of a huge round tunnel mouth: "a place in another part on the exit of
@@ -169,6 +201,8 @@ rock arches … make them pipes."
 - Pipelines run along the feet of the walls on stands, with patches of other paint.
 - Bowls of fire stand in pairs before some of the gates and go up one after another ahead of you, as
   in the Mars Rally, with its sound.
+  The fire looks as it does on the Golden Track (asked 2026-12-29): soft balls of burning gas shot out of the
+  bowl, white, then orange, then red (`rally-fire.ts`; "What the fire looks like" in drive-space.md).
 - **Fire and lights that run ahead of you.** Asked 2026-12-28: "rows of fires that shoot as you pass in
   front of you forward, like one after the other, tack, tack, tack … some orange lights as well … create
   the racetrack feeling." On three stretches only: out of the town, into the mine, and the last straight
@@ -187,6 +221,13 @@ fogginess or elements like this in a subtle way." (`canyon-dust.ts`, `sun-shafts
 
 - Fine grains hang in the air round you, brighter toward the sun. They whirl where a bike has passed.
 - The shafts of sun in the ship and the passage breathe slowly and have drifting grains in them.
+- **Sand behind the riders**, in both Mars races (asked 2026-12-29: "a bit of sand or trail behind the
+  riders … not too much that it blinds you when you're behind"). A low trail of pale sand is sucked along
+  right behind every bike, yours too, more in a slide and on a landing. It thins out before it reaches your
+  eyes and is gone within about a second and a half, so the way ahead stays clear. None in the air or on
+  water; in the ship and the pipes it lies on their floor. (`TRAIL` in `race-pack.ts`)
+  Asked again the same day, "Add a bit of dust behind the racers": the trail is thicker, higher and longer now,
+  gone within about two seconds, a cloud goes up as they pull away, and while they wait on the grid a little sand is blown out from under every bike.
 - Thin haze creeps low in the passage, the ship and the graveyard, and opens where you ride.
 - Now and then the wind takes a sheet of sand off the edge of a wall.
 - All of it stays faint on the first lap.
@@ -205,8 +246,8 @@ From ten pictures of 2026-12-28 ("More ideas"); mood and shapes only (`space-can
 
 - **Three tall red pillars** at the feet of the walls, two on the right and one on the left, carry crooked wooden scaffolds, steep bridges
   over the way from one to the next, lit huts, and a windmill that turns faster in the storm.
-- **An old rocket** stands at the end of the town's first yard. Somebody lives in it; the shops BOLTS and
-  WIRE are at its foot.
+- **An old rocket** stands at the end of the town's first yard. Somebody lives in it; the shops БОЛТЫ
+  (bolts) and ПРОВОДА (wires) are at its foot.
 - **A camp in a wreck** in the graveyard: half a hull, open to the way, three-cornered cloth for the rest
   of its roof, a flag, fires in bowls and people round them.
 - **A cracked double dome** and **a mine's headframe**, half in a dune, with bent rails and a cart, stand on
@@ -223,10 +264,15 @@ then walk on (`canyon-walkers.ts`). They are the pilgrim, the drover and the por
 Asked 2026-12-28: "Small shop orange light and cluster at start of race improve. Old racers Saloon."
 
 - **Shops** (`space-canyon-start.ts`, `canyon-start.ts`): eight small ones on both sides, open in front,
-  orange light on their shelves, an awning and a lit name: PARTS, FUEL, SOUP, TINS, RADIOS, LAMPS,
-  TEA, REPAIRS. SOUP is an old van, LAMPS an old truck and TEA has one on its deck ("Old trucks and vans
+  orange light on their shelves, an awning and a lit name: ДЕТАЛИ (parts), БЕНЗИН (fuel), СУП (soup),
+  БАНКИ (tins), РАДИО, ЛАМПЫ (lamps), ЧАЙ (tea), РЕМОНТ (repairs). СУП is an old van, ЛАМПЫ an old truck and ЧАЙ has one on its deck ("Old trucks and vans
   as the shacks or tea shacks … vintage feel"; `canyon-vans.ts`). More of them stand in the town's market.
   Lamps on wires from house to house, never over the way.
+- **The signs** are all Russian (asked 2026-12-29: "write Russian letters above the pipes, above the roof of the
+  mine. For the bar on the left, and for the different bars, we need Russian letters there"). The mine says
+  ШАХТА ("mine"), eleven metres high on legs above the pipes of its roof; the saloon САЛУН and under it СТАРЫЕ
+  ГОНЩИКИ ("old racers"). One alphabet for all of them and for the gate (`cyrillic.ts`), cut like the letters of
+  Soviet posters of the 1920s: thick posts, thin bars, cut corners and wedges.
 - **The old racers' saloon** stands before the shack, after his pictures of the same day ("More vibes
   develop saloon like image I gave u last"): a bar cut into the side of a great lying tank, a hut of
   wavy iron on a deck over it, a rusty tower with a walk round its head behind, a second tank end on, a
@@ -258,6 +304,43 @@ inhabitation, and buildings inspired by the images I gave you."
   of a ship lean in over the way where the town begins and where it goes on, dark against it.
 - Its people stand on the terraces and in the market, wave and cheer, and carry no rifles.
 - Nothing of it stands where they race.
+
+### The communists' ground
+
+Asked 2026-12-29: "Show me commis HQ on black domes in mine canyon", "Commies have factories and abandoned
+space launch station". `space-canyon-commune.ts`,
+`canyon-commune.ts`.
+
+- **It was a launch station once.** Where each stands, in the order you race past them: the headquarters in
+  the town's first yard on the right, where the first black domes with tents below stood ("at the start of
+  the line on the right where there's the black domes, with the tents below", the same day). Then, past the
+  bridge, on the left a factory and the launch stand, and across from the stand two factories. Three more
+  factories stand up on the rims, of which you see the chimneys, and two great dishes.
+- **The headquarters**: three black fuel domes with a line of red light, and on the middle one a stepped
+  black tower with a red star. Stairs with bowls of fire, red cloths, loudspeakers, and a great black
+  miner with his pickaxe raised. Its gate stands open on a lit hall. A stuffed bear stands up on
+  each side of it. Tents, vans and stalls camp under its
+  step, on both sides of the stairs. The red star is their only sign.
+- **The launch stand**: the last rocket never left. People live in it, it smokes from its nose, and a smith
+  works in the pit. A booster lies half in the sand.
+- **The dishes** (2026-12-29: "bigger satellite dishes"): 50 m wide beside the launch stand, 69 and 84 m on
+  the rims, on braced masts. They look up over the way and listen to nothing.
+- **The factories**: halls under a saw roof, red-banded chimneys, a dome, a belt for the ore. Old paint,
+  bleached and rusted, one colour to a factory: oxblood, machine green, ochre, grey blue (2026-12-29: "the
+  communist factory is not so dark black"). Only the headquarters and the stand are black.
+- Nothing of it stands where they race, and the ground they race on is as it was.
+
+### The cable car
+
+Asked 2026-12-29: "one big cable car from left to right in the mine race at the exit, after the exit".
+`space-canyon-cable.ts`, `canyon-cable.ts`.
+
+- After the gap, past the dome of glass, a house of old painted plates hangs on each wall, a red star on its
+  roof. Two thick ropes sag from the higher left one to the lower right one.
+- **One big cabin**, 42 m long, red with a cream band of lit windows, goes over and back.
+- As you come to the mine's mouth, still in the dark, it is set on its way from the left. So it is always
+  over the way as you fly out, and you ride under it.
+- Nothing of it hangs lower than 40 m over the way, and nothing of it can be hit.
 
 ## How it rides
 
@@ -310,9 +393,10 @@ six in the Mars Rally.
 - Under them and beside them the way is free. Only you ride them; the rivals stay on the sand.
 - In free roam they are there to look at, not yet to ride on.
 
-## The three you race
+## The five you race
 
 Number Seven, the racer with the long fin and one black eye, on a speeder (fast), Marrow on a bagger (heavy), Latch on a nomad made of scrap (turns best).
+Since 2026-12-29 two of the new riders race too (`drive-bike-racers.md`): Skink the lizard on the Bobber, quick in the bends, and Ram on the Cruiser, who shoves. Race as one of them yourself and that one is not there twice.
 They lean into their turns as you do and go round what stands in the way.
 
 ## Everybody who watches
@@ -359,6 +443,12 @@ some of them come at all.
 Mars has a night (`drive-space.md`, "Round 48"). The canyon goes dark with it: sun, sky and the rays in
 the cave turn to moonlight, while the lamps, the sign, the liquid and the clear crystals burn on, and
 the bikes light the way.
+
+## The little ones at play
+
+Asked 2026-12-28: "They play with stuff on the road. Gathering objects and run out when u approach. (Small ones)". Small
+robots play at four places on the way and run up the scree before you are there (`drive-small-robots.md`, "On the road").
+They stay clear of the fires, the low pipes, the travellers and the yellow hall, and nobody can be hit.
 
 ## Rules that must hold
 

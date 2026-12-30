@@ -67,7 +67,7 @@ function palm(x: number, thick: number, [y0, y1]: Point, size: number) {
 }
 
 /**
- * The hand on an arm, its fingers closed this far (0 open, 1 a fist); gives back what it holds. With
+ * The hand on an arm, its fingers closed this far (0 flat and side by side, 1 a fist); gives back what it holds. With
  * `grip` they are shut round the grip of a pistol, the first one along its trigger guard.
  */
 export function frameHand(
@@ -119,12 +119,13 @@ export function frameHand(
     });
     bones(line, thick);
   };
+  const flat = !grip && closed === 0;
   for (let i = 0; i < 4; i++) {
     const z = 0.0335 - i * 0.0222;
     const k = [0.95, 1.05, 1, 0.82][i];
     finger(
       V(0, foot - 0.008, z),
-      V(0, -1, z * 1.4).normalize(),
+      V(0, -1, flat ? 0 : z * 1.4).normalize(),
       [0.037 * k, 0.027 * k, 0.022 * k],
       0.0185,
       grip ? (i ? 0.92 : 0.2) : closed * (1 + i * 0.05),
@@ -144,7 +145,7 @@ export function frameHand(
   else
     finger(
       V(-side * 0.004, top - 0.012, wide + 0.01),
-      V(-side * 0.25, -0.75, 0.62).normalize(),
+      V(-side * (flat ? 0.06 : 0.25), -0.75, flat ? 0.02 : 0.62).normalize(),
       [0.034, 0.028, 0.022],
       0.02,
       closed * 0.55,

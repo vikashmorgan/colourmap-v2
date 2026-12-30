@@ -7,7 +7,7 @@ import { WATCHERS } from '@/lib/art/space-canyon-land';
 import { CAMPERS } from '@/lib/art/space-canyon-sights';
 import { REGULARS } from '@/lib/art/space-canyon-start';
 import { TOWNSFOLK } from '@/lib/art/space-canyon-town';
-import { crowdView, SEEN, TALL, watchers, whoIs } from './canyon-crowd';
+import { crowdView, type Person, SEEN, TALL, watchers, whoIs } from './canyon-crowd';
 
 const raw = readFileSync('public/models/canyon-folk.bin');
 const shapes = readFolk(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
@@ -94,5 +94,32 @@ describe('the people along the canyon', () => {
     box.applyMatrix4(at);
     expect(Math.abs(box.min.y - people[0].at[1])).toBeLessThan(0.15);
     expect(box.max.y - people[0].at[1]).toBeGreaterThan(TALL * 0.85);
+  });
+
+  it('follows whoever changes what they do, leaning as they lean', () => {
+    const who: Person = {
+      ...people[0],
+      name: 'hauler',
+      mood: 'push',
+      also: ['wave'],
+      tilt: [0.2, 0],
+    };
+    const v = crowdView([who]);
+    v.dress(shapes);
+    const now = () =>
+      meshes(v)
+        .filter((m) => m.count)
+        .map((m) => m.name.split(' ')[1]);
+    v.update(eye(20));
+    expect(now()).toEqual(['push']);
+    const at = new THREE.Matrix4();
+    meshes(v)
+      .find((m) => m.count)
+      ?.getMatrixAt(0, at);
+    const up = new THREE.Vector3().setFromMatrixColumn(at, 1).normalize();
+    expect(up.y).toBeCloseTo(Math.cos(0.2));
+    who.mood = 'wave';
+    v.update(eye(20));
+    expect(now()).toEqual(['wave']);
   });
 });

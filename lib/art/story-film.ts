@@ -8,7 +8,7 @@ import type { Vec2 } from './lizard-ride';
 import { DUNE_CACTI } from './mars-cacti';
 import { FALLEN_RING } from './mars-ring';
 import type { Vec3 } from './space-crabs';
-import { CAMP, type Film, GAP, PEAK, WRECK } from './story';
+import { CAMP, type Film, GAP, PEAK, RADIO, WRECK } from './story';
 
 export interface Shot {
   at: Vec3;
@@ -46,8 +46,11 @@ export const CRASH = { behind: 5, ground: 8.6, along: 11, still: 14.2, hit: 9.5 
 /** How far back it first touches, and where the slide is when the camera runs along with it (m). */
 const TOUCH = 112;
 const SLIDE_FROM = 62;
-/** How high its middle lies over the sand once it rests, and how it lies. */
-const REST = { up: 0.95, pitch: -0.1, roll: 0.24 };
+/** How high its middle lies over the sand once it rests, and how it lies: its nose dug in, on its
+ * side, slewed out of its own furrow. */
+const REST = { up: 1.9, pitch: -0.34, roll: 0.5, slew: 0.5 };
+/** Every blow it takes on the way down (s): the rock, the sand twice, and its nose digging in. */
+export const HITS = [7, CRASH.hit, 10.35, 12.1];
 
 /** The dune the first shot is filmed from: the moon stands inside the fallen ring from there. */
 const DUNE: Vec2 = [-513, 1934];
@@ -66,8 +69,8 @@ export function shipAt(t: number, floor: Floor): ShipPose {
   if (t < CRASH.behind) {
     const u = t / CRASH.behind;
     // Over the first camera's shoulder, and down beside the moon.
-    const [x, z] = from(DUNE, -0.34, mix(-170, 620, u), mix(-70, 0, u));
-    const y = floor(...DUNE) + mix(210, 60, u ** 1.2);
+    const [x, z] = from(DUNE, -0.34, mix(-110, 470, u), mix(-34, -8, u));
+    const y = floor(...DUNE) + mix(96, 26, u ** 1.2);
     return { pos: [x, y, z], yaw: -0.4, pitch: -0.24, roll: 0.35 + t * 0.9, slide: 0 };
   }
   if (t < CRASH.ground) {
@@ -75,34 +78,55 @@ export function shipAt(t: number, floor: Floor): ShipPose {
     const ahead = mix(-640, -190, u);
     const [x, z] = from(at, yaw, ahead, roundRock(ahead));
     const low = floor(...from(at, yaw, -TOUCH));
-    const y = Math.max(floor(x, z) + 9, low + mix(120, 15, ease(u)));
-    // It leans into the turn, all the more as the rock goes by.
-    const roll = 0.35 + wing * 2 + 0.7 * ease(u * 1.4 - 0.4);
-    return { pos: [x, y, z], yaw: yaw + 0.3 * u, pitch: mix(-0.22, -0.02, u), roll, slide: 0 };
+    const y = Math.max(floor(x, z) + 9, low + mix(120, 24, ease(u)));
+    // It leans into the turn, clips the rock, and is thrown right over by it.
+    const since = Math.max(0, t - HITS[0]);
+    const roll = 0.35 + wing * 2 + 0.6 * ease(u * 1.6) - Math.PI * 2 * ease(since / 1.5);
+    const kick = Math.sin(Math.min(1, since / 0.9) * Math.PI);
+    return {
+      pos: [x, y + kick * 5, z],
+      yaw: yaw + 0.3 * u + kick * 0.45,
+      pitch: mix(-0.22, -0.06, u) + kick * 0.3,
+      roll,
+      slide: 0,
+    };
   }
   if (t < CRASH.hit) {
+    // Down out of the sky, nose first.
     const u = (t - CRASH.ground) / (CRASH.hit - CRASH.ground);
-    const ahead = mix(-190, -TOUCH, u);
+    const ahead = mix(-176, -TOUCH, u);
     const [x, z] = from(at, yaw, ahead, roundRock(ahead));
-    const p = place(ahead, 0, { pitch: 0.06, roll: 0.3 + wing });
-    return { ...p, pos: [x, floor(x, z) + mix(14, REST.up, u), z], yaw: yaw + 0.3 * (1 - u) };
+    const p = place(ahead, 0, { pitch: mix(-0.12, -0.42, u), roll: 0.55 + wing * 2 });
+    return {
+      ...p,
+      pos: [x, floor(x, z) + mix(30, 1.2, u ** 1.3), z],
+      yaw: yaw + 0.3 * (1 - u),
+    };
   }
   if (t < CRASH.along) {
+    // It is thrown up again, turning over, and comes down a second time.
     const s = t - CRASH.hit;
-    // It bounces once, and digs in.
-    const hop = Math.max(0, Math.sin((s / 0.7) * Math.PI)) * 2.2 * (s < 0.7 ? 1 : 0);
-    return place(-TOUCH + 42 * s, REST.up + hop, {
-      pitch: 0.1 - hop * 0.05,
-      roll: 0.2 + Math.sin(s * 19) * 0.1,
-      slide: 42,
+    const air = HITS[2] - CRASH.hit;
+    const k = Math.min(1, s / air);
+    const hop = Math.sin(k * Math.PI) * 7;
+    const after = Math.max(0, s - air);
+    return place(-TOUCH + 40 * s, 1.3 + hop, {
+      yaw: yaw + 0.35 * k,
+      pitch: after > 0 ? -0.18 + 0.1 * Math.sin(after * 17) : mix(0.35, -0.38, k),
+      roll: mix(-0.5, 0.75, ease(k)) - after * 0.5 + (after > 0 ? Math.sin(after * 21) * 0.14 : 0),
+      slide: hop > 0.6 ? 0 : 40,
     });
   }
   const u = clamp((t - CRASH.along) / 2.9);
   const go = 1 - (1 - u) ** 2;
   const slide = u < 1 ? ((2 * (1 - u)) / 2.9) * SLIDE_FROM : 0;
-  return place(mix(-SLIDE_FROM, 0, go), REST.up, {
-    pitch: mix(0.05, REST.pitch, go),
-    roll: REST.roll + Math.sin(t * 23) * 0.09 * (1 - u),
+  // Sideways through the sand, until its nose digs in and its tail goes up.
+  const dug = t - HITS[3];
+  const tail = dug > 0 ? Math.sin(Math.min(1, dug / 1.5) * Math.PI) : 0;
+  return place(mix(-SLIDE_FROM, 0, go), REST.up + tail * 1.6, {
+    yaw: yaw + mix(0.35, REST.slew, go) + Math.sin(u * Math.PI) * 0.55,
+    pitch: mix(-0.1, REST.pitch, go) - tail * 0.3 + Math.sin(t * 29) * 0.03 * (1 - u),
+    roll: mix(0.28, REST.roll, go) + Math.sin(t * 23) * 0.1 * (1 - u),
     slide,
   });
 }
@@ -137,20 +161,23 @@ function crash(t: number, floor: Floor): Shot {
     // From a dune far back: it goes over your head, toward the ring and the moon.
     const eye: Vec3 = [DUNE[0], floor(...DUNE) + 3, DUNE[1]];
     const [lx, lz] = from(DUNE, -0.4, 400);
-    return { at: eye, look: [lx, eye[1] + mix(150, 104, ease(t / 4)), lz], fov: 52 };
+    return { at: eye, look: [lx, eye[1] + mix(150, 88, ease(t / 3)), lz], fov: 52 };
   }
   if (t < CRASH.ground) {
+    // Right behind it, close enough to be thrown about too.
     const shake = Math.sin(t * 53) * 0.25;
-    const [ex, ez] = from([x, z], yaw, -25, -7);
-    const [lx, lz] = from([x, z], yaw, 60);
-    return { at: [ex + shake, y + 5.5, ez], look: [lx, y + 1 + shake, lz], fov: 62 };
+    const [ex, ez] = from([x, z], yaw, -21, -5);
+    const [lx, lz] = from([x, z], yaw, 24);
+    return { at: [ex + shake, y + 4.5, ez], look: [lx, y - 4 + shake, lz], fov: 62 };
   }
-  if (t < CRASH.along) return { at: on(-78, 12, 1.5), look: [x, y + 1.5, z], fov: 58 };
+  // It comes down before you, and over you.
+  if (t < CRASH.along) return { at: on(-66, 15, 1.5), look: [x, y + 1.5, z], fov: 56 };
   if (t < CRASH.still) {
+    // Before it: it comes at you, a wave of sand at its nose.
     const u = (t - CRASH.along) / (CRASH.still - CRASH.along);
-    const eye = on(mix(-30, 9, u), 27, 6.5);
-    const [lx, lz] = from([x, z], yaw, 3);
-    return { at: eye, look: [lx, y + 2, lz], fov: 40 };
+    const eye = on(mix(-14, 15, ease(u)), 19, mix(3.2, 2.4, u));
+    const [lx, lz] = from([x, z], yaw, 2);
+    return { at: eye, look: [lx, y + 1.5, lz], fov: 46 };
   }
   const u = (t - CRASH.still) / 2.3;
   return { at: on(17 - 1.5 * u, -13, 1.6), look: [x, y + 2.5, z], fov: 44 };
@@ -200,6 +227,16 @@ function staged(film: Exclude<Film, 'crash'>, t: number, see: Seen): Shot {
         fov: mix(42, 52, k),
       };
     }
+    case 'radio': {
+      // Past his shoulder, down at the dial, and slowly back until the smoke stands over both.
+      const k = ease(t / 13);
+      const way = Math.atan2(RADIO[0] - me[0], RADIO[1] - me[1]);
+      return {
+        at: over(from(me, way, mix(0.4, -4.6, k), mix(1.5, 2.6, k)), mix(1.5, 2.1, k)),
+        look: over(RADIO, mix(0.6, 1.9, k)),
+        fov: mix(36, 46, k),
+      };
+    }
     case 'vista': {
       const k = ease(t / 11);
       const eye = over(from(me, toRing, mix(-6, -15, k), mix(1.8, 4.5, k)), mix(1.2, 2.6, k));
@@ -212,9 +249,18 @@ function staged(film: Exclude<Film, 'crash'>, t: number, see: Seen): Shot {
       return { at: eye, look: [you[0], you[1] + 1.8, you[2]], fov: 50 };
     }
     case 'chief': {
-      // From low between the two of you, up at him against the sun.
-      const eye = over(from(him, toHim, mix(-5, -3.6, ease(t / 4.6)), 1), 0.8);
-      return { at: eye, look: [chief[0], chief[1] + 2, chief[2]], fov: 46 };
+      if (t < 3) {
+        // From low between the two of you, up at him as his cloth goes.
+        const eye = over(from(him, toHim, mix(-6.4, -5.2, ease(t / 3)), 1.2), 0.8);
+        return {
+          at: eye,
+          look: [chief[0], chief[1] + mix(1.1, 1.9, ease(t / 2.2)), chief[2]],
+          fov: 46,
+        };
+      }
+      // Past your shoulder: he comes, through your shots.
+      const eye = over(from(me, toHim, -4.2, -2.7), 1.5);
+      return { at: eye, look: over(from(me, toHim, 2.6), 1.6), fov: 52 };
     }
     case 'talk': {
       const eye = over(from(me, toHim, -5.4, -2.3), 1.15);

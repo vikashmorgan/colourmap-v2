@@ -33,4 +33,4 @@ After the first pictures, the same day:
 
 ## Not yet
 
-Not in the game. No page shows them.
+They play in the jazz cellar (`drive-jazz-bars.md`). Not in the story yet.

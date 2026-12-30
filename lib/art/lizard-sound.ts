@@ -59,6 +59,10 @@ export function rideCue(e: RideEvent | EggEvent, ear: Ear): Cue | null {
   switch (e.type) {
     case 'leap':
       return own('sonic', 0.25, 1.6);
+    case 'fist':
+      // Air, or iron on iron.
+      if (e.what === 'swing') return own('sonic', 0.1, 2.4);
+      return e.hard ? own('boom', 0.65, 0.5) : own('hitYou', 0.4, 1.3);
     case 'touch':
       return own('bump', 0.4 + 0.3 * e.hard, 0.7);
     case 'dig':
@@ -100,6 +104,14 @@ export function rideCue(e: RideEvent | EggEvent, ear: Ear): Cue | null {
         e.what
       ];
       return { ...thud, gain: thud.gain * gain, pitch };
+    }
+    case 'raider': {
+      // The gun cracks where he stands, near or far; a swing is only air.
+      if (e.what === 'aim') return null;
+      if (e.what === 'swing') return own('sonic', 0.12, 2.2);
+      const thud = crabCue({ type: 'land', pos: e.from, kind: 'brute' }, ear);
+      if (e.what === 'slam') return thud && { ...thud, gain: thud.gain * 1.6, pitch: 0.7 };
+      return thud && { ...thud, kind: 'cannon', gain: Math.min(1, thud.gain * 2), pitch: 1.3 };
     }
     case 'boss':
       return bossCue(e.what, e.pos, ear);

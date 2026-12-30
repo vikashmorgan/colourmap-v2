@@ -50,8 +50,9 @@ export function KeysButton({ style, onClick }: { style?: CSSProperties; onClick?
 }
 
 /** The keys in one line at the foot of the screen, on a computer. */
-export function KeyLine({ game }: { game: GameId }) {
-  const line = useHintLine(game);
+/** `only`: the ones that do something here. */
+export function KeyLine({ game, only }: { game: GameId; only?: string[] }) {
+  const line = useHintLine(game, only);
   const [touch, setTouch] = useState(true);
   useEffect(() => {
     setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);

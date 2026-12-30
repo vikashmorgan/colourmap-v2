@@ -16,11 +16,18 @@ export const PATIENCE = 8000;
 export const shadersMade = (renderer: THREE.WebGLRenderer) =>
   !!renderer.info.programs?.every((p) => (p as unknown as { isReady(): boolean }).isReady());
 
+/** How often the shaders of what is newly built are asked for while the rest is still built (ms). */
+const ASK_EVERY = 200;
+/** How many pieces are readied at a go: each go looks up the lights once. */
+const AT_A_GO = 24;
+
 export class Arrival {
   private slices: Slices<THREE.Object3D[]>;
   private toCompile: THREE.Object3D[] | null = null;
   private toDraw: THREE.Object3D[] = [];
   private since = 0;
+  private askedAt = 0;
+  private asked = new Set<THREE.Object3D>();
   /** Whether every piece's place in the world is worked out. */
   private placed = false;
 
@@ -43,25 +50,62 @@ export class Arrival {
     camera: THREE.Camera,
   ): boolean {
     const until = performance.now() + ms;
+    if (!this.make(ms, renderer, scene, camera)) return false;
+    return this.draw(until - performance.now(), renderer, scene, camera);
+  }
+
+  /** The first half: everything built, and every shader asked for. The graphics card makes those
+   * beside the game, so they are asked for as soon as there is something to ask for. */
+  make(
+    ms: number,
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.Camera,
+  ): boolean {
+    const until = performance.now() + ms;
+    const ask = (pieces: THREE.Object3D[]) => {
+      // They stay where they stand: this only holds them together for the asking.
+      const together = new THREE.Object3D();
+      together.children = pieces;
+      renderer.compile(together, camera, scene);
+      this.since = performance.now();
+    };
     do {
       if (!this.slices.done) {
         this.slices.next();
+        if (performance.now() - this.askedAt < ASK_EVERY) continue;
+        const fresh = piecesOf(this.slices.begun ?? []).filter((p) => !this.asked.has(p));
+        for (const p of fresh) this.asked.add(p);
+        if (fresh.length) ask(fresh);
+        this.askedAt = performance.now();
         continue;
       }
       if (!this.toCompile) {
+        // All of them once more: some were asked for before they were whole.
         this.toCompile = piecesOf(this.slices.finish());
+        this.asked.clear();
         // One that looks at everything round it (the jungle's shade) is drawn last, with all of it.
         const all = this.toCompile.filter((p) => p.userData.wantsAll);
         this.toDraw = this.toCompile.filter((p) => !all.includes(p));
         for (const p of all) if (p.parent) this.toDraw.push(p.parent);
       }
-      const piece = this.toCompile.shift();
-      if (piece) {
-        dropCopies(piece);
-        renderer.compile(piece, camera, scene);
-        this.since = performance.now();
-        continue;
-      }
+      if (!this.toCompile.length) return true;
+      const some = this.toCompile.splice(0, AT_A_GO);
+      for (const p of some) dropCopies(p);
+      ask(some);
+    } while (performance.now() < until);
+    return this.toCompile?.length === 0;
+  }
+
+  /** The second half, once `make` is through: each piece drawn out of sight when its shader is there. */
+  draw(
+    ms: number,
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.Camera,
+  ): boolean {
+    const until = performance.now() + ms;
+    do {
       if (!this.toDraw.length) return true;
       if (!shadersMade(renderer) && performance.now() - this.since < PATIENCE) return false;
       // Nothing in it has moved since: worked out once, not again for each of a thousand pieces.
@@ -72,7 +116,7 @@ export class Arrival {
       drawUnseen(this.toDraw.shift() as THREE.Object3D, renderer, scene, camera);
       scene.matrixWorldAutoUpdate = all;
     } while (performance.now() < until);
-    return this.toCompile?.length === 0 && !this.toDraw.length;
+    return !this.toDraw.length;
   }
 }
 

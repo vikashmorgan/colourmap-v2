@@ -1,17 +1,25 @@
 'use client';
 
 /**
- * Story mode (docs/specs/drive-story.md): the first screen, the fight above Mars, the desert, and the
- * end of the opening. One scene at a time; the step you reach is kept as you go.
+ * Story mode (docs/specs/drive-story.md): the first screen, the fight above Mars, the desert, the first
+ * mission up the mountain, Jack's lake, the old biker's station, and the bikers he belongs
+ * to. One scene at a time; the step you reach is kept as you go.
  */
 
 import Link from 'next/link';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { JOB } from '@/lib/art/jack-lake';
+import { isLampStep } from '@/lib/art/red-lamp';
 import { MENU_HREF } from '@/lib/art/space-robots';
 import {
   type Answer,
   CLIMB,
-  JACK_MET,
+  DISH_LINES,
+  isRebelStep,
+  LAMP,
+  ONE_OF_US,
+  type RebelStep,
+  RIDDEN_OUT,
   ROAD,
   SOUTH,
   STEP_NAMES,
@@ -21,11 +29,15 @@ import {
 import { tap } from '@/lib/hooks/tap';
 import { further, loadStory, meetStory, type StorySave, saveStory } from '@/lib/story-save';
 import CoverFight from './CoverFight';
+import JackFloat from './JackFloat';
 import JackLake from './JackLake';
 import { AMBER, CREAM, ink, pill, Stage } from './story/hud';
 import StoryDesert from './story/StoryDesert';
 import StoryFight from './story/StoryFight';
+import StoryLamp from './story/StoryLamp';
 import StoryOutpost from './story/StoryOutpost';
+import StoryRace from './story/StoryRace';
+import StoryRebels, { type RebelPlace } from './story/StoryRebels';
 import { Score } from './story/score';
 
 type Phase =
@@ -38,6 +50,10 @@ type Phase =
   | 'tower'
   | 'south'
   | 'lake'
+  | 'water'
+  | 'lamp'
+  | 'ridden'
+  | 'rebels'
   | 'end';
 /** Where a step is played. */
 const phaseOf = (step: Step): Phase => {
@@ -45,8 +61,17 @@ const phaseOf = (step: Step): Phase => {
   if (step === 'outpost') return 'outpost';
   if (step === 'tower') return 'road';
   if (step === 'lake') return 'south';
-  if (step === 'guest') return 'end';
+  if (step === 'guest') return 'water';
+  if (isLampStep(step)) return 'lamp';
+  if (isRebelStep(step)) return 'rebels';
+  if (step === 'downed') return 'end';
   return stretchOf(step) > 0 ? 'tower' : 'desert';
+};
+/** Where the bikers are at a step: in their bar, their shop, or round their pit. */
+const placeOf = (step: RebelStep, first = false): RebelPlace => {
+  if (step === 'shop') return { at: 'shop' };
+  if (step === 'pit') return { at: 'pit', won: first };
+  return { at: 'bar', step: step === 'drinks' ? 'drinks' : 'rebels' };
 };
 /** One picture of the wide view, behind the first and the last screen. */
 export const PICTURE = '/story/wide-view.webp';
@@ -71,7 +96,7 @@ const page: CSSProperties = {
   overflowY: 'auto',
   touchAction: 'pan-y',
   display: 'grid',
-  alignContent: 'end',
+  alignContent: 'safe end',
   justifyItems: 'center',
   padding: '24px 24px calc(48px + env(safe-area-inset-bottom))',
 };
@@ -169,7 +194,7 @@ export default function StoryMode({
     at.current = saved;
     setFrom(saved.step);
     const next = phaseOf(saved.step);
-    if (next === 'fight' || next === 'desert' || next === 'outpost') {
+    if (next === 'fight' || next === 'desert' || next === 'outpost' || next === 'lamp') {
       hush();
       score.current?.start();
     }
@@ -182,9 +207,10 @@ export default function StoryMode({
   const reached = (step: Step) => {
     if (at.current) keep({ ...at.current, step });
   };
-  const answered = (who: Answer) => {
+  /** What you said or did, for what comes later. */
+  const note = (what: Pick<StorySave, 'who' | 'fate' | 'tune' | 'first'>) => {
     if (!at.current) return;
-    at.current = { ...at.current, who };
+    at.current = { ...at.current, ...what };
     setSave(at.current);
     if (!looking.current) void saveStory(at.current);
   };
@@ -214,7 +240,7 @@ export default function StoryMode({
           step={from}
           score={score.current}
           onStep={reached}
-          onAnswer={answered}
+          onAnswer={(who: Answer) => note({ who })}
           onEnd={() => {
             setFrom('outpost');
             setPhase('outpost');
@@ -243,6 +269,7 @@ export default function StoryMode({
       <CoverFight
         who="yellow"
         stage={Math.max(0, stretchOf(from))}
+        heard={DISH_LINES}
         onStage={(n) => reached(CLIMB[n])}
         onLeave={leave}
         onDone={() => {
@@ -257,15 +284,79 @@ export default function StoryMode({
       <JackLake
         who="yellow"
         told={at.current?.who ?? 'unknown'}
-        score={score.current}
         onLeave={leave}
         onDone={() => {
           reached('guest');
           hush();
-          setPhase('end');
+          setPhase('water');
         }}
       />
     );
+  if (phase === 'water')
+    return (
+      <JackFloat
+        talk={JOB}
+        onLeave={leave}
+        onDone={() => {
+          reached('signs');
+          setFrom('signs');
+          hush();
+          score.current?.start();
+          setPhase('lamp');
+        }}
+      />
+    );
+  if (phase === 'lamp')
+    return (
+      <StoryLamp
+        step={isLampStep(from) ? from : LAMP[0]}
+        fate={at.current?.fate}
+        score={score.current}
+        onStep={reached}
+        onFate={(fate) => note({ fate })}
+        onEnd={() => {
+          reached('rebels');
+          setFrom('rebels');
+          hush();
+          setPhase('ridden');
+        }}
+        onLeave={leave}
+      />
+    );
+
+  if (phase === 'ridden')
+    return <Words text={[RIDDEN_OUT]} go="To the Rebel town" onGo={() => setPhase('rebels')} />;
+  if (phase === 'rebels') {
+    const on = (step: Step) => {
+      reached(step);
+      setFrom(step);
+    };
+    if (from === 'lap')
+      return (
+        <StoryRace
+          tune={at.current?.tune ?? 'steady'}
+          onEnd={(place) => {
+            note({ first: place === 1 });
+            on('pit');
+          }}
+          onLeave={leave}
+        />
+      );
+    return (
+      <StoryRebels
+        key={placeOf(from as RebelStep).at}
+        place={placeOf(from as RebelStep, at.current?.first)}
+        onStep={reached}
+        onTune={(tune) => note({ tune })}
+        onEnd={() => {
+          if (from !== 'pit') return on(from === 'shop' ? 'lap' : 'shop');
+          on('downed');
+          setPhase('end');
+        }}
+        onLeave={leave}
+      />
+    );
+  }
 
   if (phase === 'road')
     return (
@@ -284,8 +375,8 @@ export default function StoryMode({
         text={SOUTH}
         go="Go to the lake"
         onGo={() => {
+          // The lake has a song of its own.
           hush();
-          score.current?.start();
           setPhase('lake');
         }}
       />
@@ -302,7 +393,9 @@ export default function StoryMode({
             {end ? 'To be continued' : 'Story'}
           </h1>
           <p style={{ margin: '0 0 16px', fontSize: 20, lineHeight: 1.5 }}>
-            {end ? JACK_MET : 'He comes down on Mars with a man’s memories and no name.'}
+            {end
+              ? ONE_OF_US
+              : 'You have a man’s memories and no name, and you remember one song. Somebody on Mars plays it. Find him.'}
           </p>
           {error && (
             <p role="alert" style={{ margin: 0, fontSize: 16 }}>

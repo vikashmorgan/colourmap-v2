@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Shooting your way up to the radio tower (docs/specs/drive-radio-tower.md): the screen over it. The
- * left thumb walks and slips along what you hide behind, the right one aims; Fire brings you out
- * while you hold it, and Freeze stops time to choose where the shots go.
+ * Shooting your way up to the radio tower (docs/specs/drive-tower-cover.md): the screen over it. The
+ * left thumb walks and runs, the right one aims; tap Fire to shoot, hold it for a big ray. Crouch brings you down, behind a
+ * stone if there is one; Punch shows itself up close; Freeze stops time to choose where shots go.
  */
 
 import Link from 'next/link';
@@ -16,6 +16,7 @@ import {
   useState,
 } from 'react';
 import AtomWait from '@/components/AtomWait';
+import { Cross, useAim } from '@/components/combat/Aim';
 import LongSecond from '@/components/cover/LongSecond';
 import type { CoverOpts, CoverScene, CoverStatus } from '@/components/cover/scene';
 import { CoverAudio } from '@/components/cover/sound';
@@ -24,10 +25,14 @@ import { NO_SELECT, padOf } from '@/components/Mothership';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import { painted } from '@/components/space/first-picture';
 import { inTurns } from '@/components/space/slices';
+import { Said } from '@/components/story/hud';
 import { TowerMusic } from '@/components/tower/music';
-import { COVER_STAGES, GUN, LONG_SECOND, type Part } from '@/lib/art/cover-fight';
+import { GUNS } from '@/lib/art/combat';
+import { COVER_STAGES, LONG_SECOND, type Part } from '@/lib/art/cover-fight';
 import { coverCue } from '@/lib/art/cover-sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
+import { type Line, lineAt } from '@/lib/art/story';
+import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
 
 const CREAM = '#F5ECDC';
@@ -42,14 +47,17 @@ const START: CoverStatus = {
   canFreeze: false,
   hidden: false,
   behind: false,
-  next: false,
+  low: false,
+  full: false,
+  slides: false,
+  cover: false,
+  close: false,
+  laser: false,
+  chest: 'shut',
   second: null,
   over: 'none',
   tower: 'theirs',
 };
-
-/** How far the world turns for a finger's or a mouse's move (radians a pixel). */
-export const TURN = { finger: 0.0042, mouse: 0.0021 };
 
 /** Whether the screen would look any different. */
 export function sameLook(a: CoverStatus, b: CoverStatus): boolean {
@@ -63,14 +71,18 @@ export function hintOf(s: CoverStatus, on: boolean): string {
   if (s.over !== 'none' || s.second || s.tower === 'wakes') return '';
   if (s.tower === 'yours') return 'Go round the tower to its stair';
   if (s.tower === 'top') return 'Walk out to the end';
-  if (!on && s.behind) return s.next ? 'Push ahead to run to the next cover' : '';
-  if (!on) return 'Walk up to a rock or a wall to hide behind it';
-  if (!s.behind) return 'Take cover';
-  if (!s.hidden) return '';
-  return s.charge >= 1
-    ? 'Hold Fire to shoot, or freeze time when one shows itself'
-    : 'Hold Fire to come out and shoot';
+  if (s.chest === 'opens') return '';
+  if (s.chest === 'hums') return 'Something hums in the iron chest';
+  if (!on) return '';
+  if (s.hidden)
+    return s.charge >= 1
+      ? 'Tap Fire, or hold it for a big ray, or freeze time when one shows itself'
+      : 'Fire to come out and shoot';
+  return s.cover && !s.low ? 'Hide puts you behind this stone' : '';
 }
+/** The one button for down and up again. */
+export const crouchWord = (s: Pick<CoverStatus, 'low' | 'cover' | 'slides'>) =>
+  s.low ? 'Stand' : s.cover ? 'Hide' : s.slides ? 'Slide' : 'Crouch';
 
 /** For a story that mounts it; alone it begins where the address says. */
 export interface CoverMount {
@@ -82,11 +94,20 @@ export interface CoverMount {
   onStage?: (stage: number) => void;
   /** Leave, in place of the way back to the fights. */
   onLeave?: () => void;
+  /** What is said while the dish plays what it caught; without it you go on straight from the view. */
+  heard?: Line[];
   /** You go on from the view at the top. */
   onDone?: () => void;
 }
 
-export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone }: CoverMount) {
+export default function CoverFight({
+  who,
+  stage: begin,
+  heard,
+  onStage,
+  onLeave,
+  onDone,
+}: CoverMount) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<CoverScene | null>(null);
   const [status, setStatus] = useState<CoverStatus>(START);
@@ -96,10 +117,15 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
   const [title, setTitle] = useState('');
   const [awake, setAwake] = useState(false);
   const [struck, setStruck] = useState(0);
+  /** The furthest stretch kept: running past somebody and beating him later keeps it once. */
+  const kept = useRef(0);
   const keys = useRef(new Set<string>());
   const walkPad = useRef({ x: 0, y: 0 });
   /** As it was mounted: a step kept on the way does not begin it again. */
-  const first = useRef({ who, begin });
+  const first = useRef({ who, begin, dish: heard !== undefined });
+  const musicRef = useRef<TowerMusic | null>(null);
+  /** Seconds since the dish began to play, or null before that. */
+  const [listened, setListened] = useState<number | null>(null);
   const won = useRef(onStage);
   won.current = onStage;
 
@@ -119,12 +145,18 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
     let shown = START;
     const held = keys.current;
     const audio = new CoverAudio();
-    const music = new TowerMusic();
+    const music = new TowerMusic(undefined, first.current.dish);
+    musicRef.current = music;
     const wake = () => {
       audio.start();
       music.start();
     };
     const phone = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const keep = (stage: number) => {
+      if (stage <= kept.current) return;
+      kept.current = stage;
+      won.current?.(stage);
+    };
     const measure = () => {
       setSize({ w: canvas.clientWidth, h: canvas.clientHeight });
       scene?.resize(canvas.clientWidth, canvas.clientHeight);
@@ -154,6 +186,10 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
       if (k === ' ' || k === 'f') {
         fire(down);
         e.preventDefault();
+      } else if (k === 'c' || k === 'e') {
+        if (!down || e.repeat) return;
+        if (k === 'c') s.crouch();
+        else s.punch();
       } else if ((k === 'q' || k === 'v') && down && !e.repeat) s.freeze();
       else {
         if (down) held.add(k);
@@ -184,6 +220,7 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
         const stage =
           begin ??
           (Number.isInteger(from) ? Math.max(0, Math.min(COVER_STAGES.length - 1, from)) : 0);
+        kept.current = stage;
         scene = new CoverScene(canvas, { stage, light: phone, who: first.current.who, land });
         sceneRef.current = scene;
         scene.onStatus = (s) => {
@@ -208,10 +245,15 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
               setAwake(true);
             }
             if (e.type === 'clear') {
-              setTitle(scene && scene.fight.yours >= 0 ? 'The tower is yours' : 'The way is open');
+              if (scene && scene.fight.yours >= 0) setTitle('The tower is yours');
               setAwake(false);
-              if (scene) won.current?.(scene.fight.stage + 1);
+              if (scene) keep(scene.fight.stage + 1);
             }
+            if (e.type === 'reach') {
+              setAwake(false);
+              keep(e.stage);
+            }
+            if (e.type === 'armed') setTitle('The ray gun');
             if (e.type === 'hurt') setStruck((n) => n + 1);
           }
         };
@@ -250,6 +292,22 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
     return () => clearTimeout(id);
   }, [title]);
 
+  const listening = listened !== null;
+  useEffect(() => {
+    if (!listening) return;
+    const from = performance.now();
+    const id = setInterval(() => setListened((performance.now() - from) / 1000), 200);
+    return () => clearInterval(id);
+  }, [listening]);
+  const goOn = () => {
+    if (!onDone) sceneRef.current?.again();
+    else if (heard && !listening) {
+      musicRef.current?.listen();
+      setListened(0);
+    } else onDone();
+  };
+  const said = listening ? lineAt(heard, listened) : null;
+
   /* ── Thumbs ─────────────────────────────────────────────── */
 
   const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -278,33 +336,12 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
     steer(0, 0);
   };
 
-  /** Aiming: a finger or the mouse, on the right side or on the Fire button itself. */
-  const aimRef = useRef<{ id: number; x: number; y: number } | null>(null);
-  const aimHand = (shoots: boolean) => ({
-    onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      aimRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-      if (shoots) fire(true);
-    },
-    onPointerMove: (e: PointerEvent<HTMLElement>) => {
-      const at = aimRef.current;
-      const scene = sceneRef.current;
-      if (at?.id !== e.pointerId || !scene) return;
-      const k = e.pointerType === 'mouse' ? TURN.mouse : TURN.finger;
-      scene.turn(-(e.clientX - at.x) * k, -(e.clientY - at.y) * k * 0.8);
-      aimRef.current = { id: at.id, x: e.clientX, y: e.clientY };
-    },
-    onPointerUp: (e: PointerEvent<HTMLElement>) => aimUp(e, shoots),
-    onPointerCancel: (e: PointerEvent<HTMLElement>) => aimUp(e, shoots),
-  });
-  const aimUp = (e: PointerEvent<HTMLElement>, shoots: boolean) => {
-    if (aimRef.current?.id === e.pointerId) aimRef.current = null;
-    if (shoots) fire(false);
-  };
+  const aimHand = useAim((yaw, pitch) => sceneRef.current?.turn(yaw, pitch), fire);
 
   const { second } = status;
   const playing = ready && !second && status.over === 'none';
-  const armed = playing && status.tower === 'theirs';
+  const opens = status.chest === 'opens';
+  const armed = playing && status.tower === 'theirs' && !opens;
   const view = status.over === 'won';
   const full = Math.floor(status.charge * LONG_SECOND.shots + 1e-6);
   const round = (wide: number, lit: boolean): CSSProperties => ({
@@ -335,6 +372,7 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
     cursor: 'pointer',
   };
 
+  const fullGun = GUNS.pistol.holds;
   return (
     <div
       style={{
@@ -420,39 +458,7 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
       )}
       {armed && (
         <>
-          {/* Where the shot goes: four short strokes that close as he comes out. */}
-          <svg
-            aria-hidden
-            width="64"
-            height="64"
-            viewBox="-32 -32 64 64"
-            style={{
-              position: 'absolute',
-              left: '50%',
-              top: '50%',
-              transform: 'translate(-50%, -50%)',
-              pointerEvents: 'none',
-              opacity: status.hidden ? 0.55 : 1,
-            }}
-          >
-            {[0, 90, 180, 270].map((a) => (
-              <g key={a} transform={`rotate(${a})`}>
-                <line
-                  y1={status.hidden ? -20 : -12}
-                  y2={status.hidden ? -13 : -6}
-                  stroke="#2a160c"
-                  strokeWidth="4"
-                />
-                <line
-                  y1={status.hidden ? -20 : -12}
-                  y2={status.hidden ? -13 : -6}
-                  stroke={CREAM}
-                  strokeWidth="1.75"
-                />
-              </g>
-            ))}
-            <circle r="1.6" fill={CREAM} />
-          </svg>
+          <Cross wide={status.hidden} full={status.full} />
           <button
             type="button"
             {...aimHand(true)}
@@ -467,12 +473,36 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
           </button>
           <button
             type="button"
+            {...tap(() => sceneRef.current?.crouch())}
+            style={{
+              ...round(80, status.low),
+              right: 144,
+              bottom: 'calc(40px + env(safe-area-inset-bottom))',
+            }}
+          >
+            {crouchWord(status)}
+          </button>
+          {status.close && (
+            <button
+              type="button"
+              {...tap(() => sceneRef.current?.punch())}
+              style={{
+                ...round(88, true),
+                right: 24,
+                bottom: 'calc(168px + env(safe-area-inset-bottom))',
+              }}
+            >
+              Punch
+            </button>
+          )}
+          <button
+            type="button"
             disabled={!status.canFreeze}
-            onClick={() => sceneRef.current?.freeze()}
+            {...tap(() => status.canFreeze && sceneRef.current?.freeze())}
             style={{
               ...round(80, status.canFreeze),
               right: 128,
-              bottom: 'calc(136px + env(safe-area-inset-bottom))',
+              bottom: 'calc(144px + env(safe-area-inset-bottom))',
               opacity: status.canFreeze ? 1 : 0.7,
             }}
           >
@@ -528,26 +558,51 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
               }}
             />
           </div>
-          {/* Seven shots, as many as the rings of the old clocks. */}
-          <div
-            role="img"
-            aria-label={`${Math.round(status.shots * GUN.holds)} shots`}
-            style={{ display: 'flex', gap: 8, marginTop: 12 }}
-          >
-            {Array.from({ length: GUN.holds }, (_, i) => (
-              <span
-                key={`round-${i + 1}`}
+          {status.laser ? (
+            // The ray gun's glass, as full of light as it still is.
+            <div
+              role="img"
+              aria-label={`Ray gun ${Math.round(status.shots * 100)} percent`}
+              style={{
+                marginTop: 12,
+                height: 12,
+                padding: 2,
+                borderRadius: 999,
+                border: '1px solid rgba(245,236,220,0.7)',
+                background: 'rgba(28,14,8,0.6)',
+              }}
+            >
+              <div
                 style={{
-                  width: 6,
-                  height: 16,
-                  borderRadius: 3,
-                  border: '1px solid rgba(245,236,220,0.7)',
-                  background:
-                    i < Math.round(status.shots * GUN.holds) ? CREAM : 'rgba(28,14,8,0.6)',
+                  width: `${status.shots * 100}%`,
+                  height: '100%',
+                  borderRadius: 999,
+                  background: '#F2AC3A',
                 }}
               />
-            ))}
-          </div>
+            </div>
+          ) : (
+            // Seven shots, as many as the rings of the old clocks.
+            <div
+              role="img"
+              aria-label={`${Math.round(status.shots * fullGun)} shots`}
+              style={{ display: 'flex', gap: 8, marginTop: 12 }}
+            >
+              {Array.from({ length: fullGun }, (_, i) => (
+                <span
+                  key={`round-${i + 1}`}
+                  style={{
+                    width: 6,
+                    height: 16,
+                    borderRadius: 3,
+                    border: '1px solid rgba(245,236,220,0.7)',
+                    background:
+                      i < Math.round(status.shots * fullGun) ? CREAM : 'rgba(28,14,8,0.6)',
+                  }}
+                />
+              ))}
+            </div>
+          )}
         </div>
         {!second && (
           <div style={{ display: 'flex', gap: 8 }}>
@@ -567,9 +622,12 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
       {view && (
         // The view is the prize: one word and one button, low down, once it has had its time.
         <div className="cover-view">
-          <p style={{ margin: 0, fontFamily: 'var(--font-handwritten), cursive', fontSize: 40 }}>
-            All of Mars
-          </p>
+          {said && <Said text={said.text} film />}
+          {!listening && (
+            <p style={{ margin: 0, fontFamily: 'var(--font-handwritten), cursive', fontSize: 40 }}>
+              All of Mars
+            </p>
+          )}
           <button
             type="button"
             style={{
@@ -583,7 +641,7 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
               fontSize: 16,
               cursor: 'pointer',
             }}
-            onClick={() => (onDone ? onDone() : sceneRef.current?.again())}
+            onClick={goOn}
           >
             {onDone ? 'Go on' : 'Fight for it again'}
           </button>

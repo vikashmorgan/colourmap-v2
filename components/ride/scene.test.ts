@@ -23,11 +23,13 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
+import type { Hands } from '@/components/combat/Aim';
 import { EGG_TIME, type EggEvent, RIDDLES, SAND_SLOTS, TREASURE_SAY } from '@/lib/art/dali-eggs';
 import { ACTS, GREAT, mayStep, TIME } from '@/lib/art/dali-stroll';
-import { hunt, mouthOf, type RideEvent, RUN, STILL } from '@/lib/art/lizard-ride';
+import { ambush, hunt, mouthOf, type RideEvent, RUN, STILL } from '@/lib/art/lizard-ride';
 import { DUNE_CACTI } from '@/lib/art/mars-cacti';
 import { onTrail, TRAIL, toPlan } from '@/lib/art/rebel-trail';
+import { DEFAULT_SMALL } from '@/lib/art/small-robots';
 import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
@@ -524,8 +526,18 @@ describe('the road to the Rebel town, ridden', () => {
     l.yaw = Math.atan2(on[0] - from[0], on[1] - from[1]);
     l.y = r.world.land.floor(...from);
     l.speed = RUN;
+    // The little ones on the road are gone before you are at their place.
+    const spot = onTrail(-335);
+    let near = false;
     r.pad = { ...STILL, y: 1 };
-    for (let t = 0; t < 12 && !told.includes('enter'); t += 1 / 30) r.frame(1 / 30);
+    for (let t = 0; t < 12 && !told.includes('enter'); t += 1 / 30) {
+      r.frame(1 / 30);
+      if (near || Math.hypot(l.pos[0] - spot[0], l.pos[1] - spot[1]) > 7) continue;
+      near = true;
+      for (const k of r.band?.play?.kids ?? [])
+        expect(Math.hypot(k.pal.pos[0] - l.pos[0], k.pal.pos[1] - l.pos[1])).toBeGreaterThan(3);
+    }
+    expect(near).toBe(true);
     expect(told).toEqual(['near', 'sting', 'enter']);
     expect(shot).toBe(true);
     r.again();
@@ -533,7 +545,102 @@ describe('the road to the Rebel town, ridden', () => {
     r.dispose();
   });
 
+  it('brings your small robot along on foot, not in the saddle', () => {
+    const canvas = document.createElement('canvas');
+    const r = new RideScene(canvas, {
+      autoplay: false,
+      rand: () => 0.5,
+      world: s.world,
+      on: 'foot',
+      helper: DEFAULT_SMALL,
+    });
+    const { helper } = r;
+    if (!helper) throw new Error('nobody came');
+    r.pad = { ...STILL, y: 1 };
+    for (let t = 0; t < 5; t += 1 / 30) r.frame(1 / 30);
+    const { pos } = r.ride.you;
+    const { x, y, z } = helper.group.position;
+    expect(helper.group.visible).toBe(true);
+    expect(Math.hypot(x - pos[0], z - pos[1])).toBeLessThan(4);
+    expect(Math.abs(y - r.world.land.floor(x, z))).toBeLessThan(0.3);
+    r.ride.riding = true;
+    r.frame(1 / 30);
+    expect(helper.group.visible).toBe(false);
+    helper.dispose();
+    expect(s.helper).toBeNull();
+  });
+
   it('is not in the game with the waves', () => {
     expect(s.trail).toBeNull();
+    expect(s.band).toBeNull();
+  });
+});
+
+describe('on foot, drawn', () => {
+  const hands: Hands[] = [];
+  it('looks over your shoulder along your aim, and shows your hands what they can do', () => {
+    s.onHands = (h) => hands.push(h);
+    s.again();
+    s.ride.game = false;
+    s.ride.crabs = [];
+    s.ride.wait = 1e9;
+    run(0.3);
+    // Off the saddle.
+    expect(s.act()).toBe(true);
+    s.ride.gun = 'ray';
+    run(1.2);
+    expect(hands.at(-1)).toMatchObject({ aims: true, close: false });
+    const look = () => s.camera.getWorldDirection(new THREE.Vector3());
+    const level = look().y;
+    s.turn(0.4, 0.35);
+    run(0.1);
+    expect(look().y).toBeGreaterThan(level + 0.2);
+    // The cross is the middle of the picture.
+    const dir = s.ride.sight?.dir ?? [0, 0, 0];
+    expect(look().distanceTo(new THREE.Vector3(...dir))).toBeLessThan(0.02);
+  });
+
+  it('shoots for a tap shorter than a frame, and gathers a big ray while Fire is held', () => {
+    events.length = 0;
+    s.pad = { ...STILL, fire: true };
+    run(0.05);
+    expect(events.filter((e) => e.type === 'shot')).toHaveLength(1);
+    run(2, { fire: true });
+    expect(hands.at(-1)?.full).toBe(true);
+    events.length = 0;
+    run(0.05);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'shot', big: true }));
+    expect(hands.at(-1)?.full).toBe(false);
+  });
+
+  it('slides low when you roll on the run', () => {
+    run(1, { y: 1 });
+    expect(hands.at(-1)?.slides).toBe(true);
+    expect(s.roll()).toBe(true);
+    expect(s.ride.you.roll?.slide).toBeDefined();
+    run(1, { y: 1 });
+    expect(s.ride.you.roll).toBeNull();
+    run(0.5);
+  });
+
+  it('punches whoever is near, with sparks, and he takes it and stands again', () => {
+    const { you } = s.ride;
+    const a = s.ride.sight?.yaw ?? 0;
+    ambush(s.ride, s.world.land, 'scorpion', [you.pos[0], you.pos[1] + 9]);
+    const c = s.ride.crabs.find((o) => o.scorpion);
+    if (!c?.scorpion) throw new Error('nobody came');
+    c.scorpion.act = 'hunt';
+    c.pos = [you.pos[0] + Math.sin(a) * 3.2, you.pos[1] + Math.cos(a) * 3.2];
+    c.y = s.world.land.floor(...c.pos);
+    c.state = 'run';
+    run(0.03);
+    events.length = 0;
+    expect(s.punch()).toBe(true);
+    run(0.3);
+    expect(events.some((e) => e.type === 'fist' && e.what === 'hit')).toBe(true);
+    expect(c.struck).toBeDefined();
+    run(0.6);
+    s.ride.crabs = [];
+    run(0.1);
   });
 });

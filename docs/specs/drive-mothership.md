@@ -419,7 +419,7 @@ its Sound switch turns these off too).
 - **A snap only shoves you back.** There is no life to lose here.
 - **Ray gun**: one strong beam that goes through every crab in line; light rings at the muzzle close
   into one clean laser. One shot bursts a scuttler. **Ray machine gun**: six spinning barrels, about
-  twelve bolts a second.
+  twelve thin white-hot laser lines a second. Where they land: a few small sparks, no rings (`drive-combat.md`).
 - **Aiming**: the gun finds the nearest crab in front of you by itself, and can catch one in the
   air as it drops. While you fire without
   steering, you turn toward it.

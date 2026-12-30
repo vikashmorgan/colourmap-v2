@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 type ArenaMode = 'fight' | 'dance';
 type FighterAction =
@@ -284,6 +284,14 @@ export default function DotWalkerArena() {
   const [enemyX, setEnemyX] = useState(68);
   const [beat, setBeat] = useState(0);
   const [bursts, setBursts] = useState<TextBurst[]>([]);
+  const timers = useRef(new Set<number>());
+
+  useEffect(() => {
+    const waiting = timers.current;
+    return () => {
+      for (const timer of waiting) window.clearTimeout(timer);
+    };
+  }, []);
   const enemy = useMemo(() => {
     if (wave % 5 === 0) {
       return {
@@ -339,6 +347,15 @@ export default function DotWalkerArena() {
     setEnemyAction('idle');
   }
 
+  /** Does it a moment later, unless the arena is left first. */
+  function soon(what: () => void, ms: number) {
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer);
+      what();
+    }, ms);
+    timers.current.add(timer);
+  }
+
   function addBurst(action: FighterAction, x: number, y: number) {
     const text =
       action === 'pulse'
@@ -348,14 +365,12 @@ export default function DotWalkerArena() {
           : HIT_WORDS[(wave + Math.round(energy) + bursts.length) % HIT_WORDS.length];
     const burst = { id: Date.now() + bursts.length, text, x, y };
     setBursts((prev) => [...prev.slice(-3), burst]);
-    window.setTimeout(() => {
-      setBursts((prev) => prev.filter((item) => item.id !== burst.id));
-    }, 850);
+    soon(() => setBursts((prev) => prev.filter((item) => item.id !== burst.id)), 850);
   }
 
   function runAction(action: FighterAction) {
     setPlayerAction(action);
-    window.setTimeout(() => setPlayerAction('idle'), 520);
+    soon(() => setPlayerAction('idle'), 520);
     if (action === 'step' || action === 'comet') {
       setPlayerX((value) => clamp(value + (action === 'comet' ? 7 : 4), 20, 46));
       if (action === 'comet') setEnergy((value) => clamp(value - 18, 0, 100));

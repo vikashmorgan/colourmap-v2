@@ -5,12 +5,15 @@ import {
   COMBOS,
   comboOf,
   isRed,
+  lurch,
   PHRASES,
   type Press,
   phraseOf,
   recovery,
+  SPECIALS,
+  specialOf,
 } from './blade-craft';
-import { MOVES } from './blade-moves';
+import { isKick, MOVES, type MoveId } from './blade-moves';
 
 describe('the perfect block', () => {
   it('is generous once, and gets harder the more you only tap', () => {
@@ -46,6 +49,31 @@ describe('what each boss says with its blade', () => {
   });
 });
 
+describe('staggering like a drunk', () => {
+  it('goes both ways, forward and back, turns about, and never far', () => {
+    let [x, z] = [0, 0];
+    const seen: ReturnType<typeof lurch>[] = [];
+    let far = 0;
+    for (let t = 0; t < 4; t += 1 / 60) {
+      const s = lurch(t, 3);
+      seen.push(s);
+      x += s.right / 60;
+      z += s.ahead / 60;
+      far = Math.max(far, Math.hypot(x, z));
+    }
+    for (const k of ['right', 'ahead', 'turn'] as const) {
+      expect(Math.max(...seen.map((s) => s[k]))).toBeGreaterThan(0.5);
+      expect(Math.min(...seen.map((s) => s[k]))).toBeLessThan(-0.5);
+    }
+    expect(far).toBeGreaterThan(0.6);
+    expect(far).toBeLessThan(4);
+  });
+
+  it('is another way for each of them', () => {
+    expect(lurch(1, 1)).not.toEqual(lurch(1, 2));
+  });
+});
+
 describe('combos', () => {
   it('go off on their last press and on no other', () => {
     for (const c of COMBOS) {
@@ -61,5 +89,34 @@ describe('combos', () => {
     const said = COMBOS.map((c) => c.keys.join(''));
     // None hides inside the beginning of another.
     for (const a of said) expect(said.filter((b) => b.startsWith(a))).toEqual([a]);
+  });
+});
+
+describe('the special button', () => {
+  const near = { why: 'weak' as const, gap: 2.4, kickable: true, behind: true };
+
+  it('never does the same twice running, and gets round to all of them', () => {
+    const seen = new Set<string>();
+    let last: MoveId | null = null;
+    for (let i = 0; i < 20; i++) {
+      const next = specialOf({ ...near, gap: i % 3 ? 2.4 : 4 }, i, last);
+      expect(next).not.toBe(last);
+      seen.add(next);
+      last = next;
+    }
+    expect(seen.size).toBe(SPECIALS.length);
+  });
+
+  it('answers a stopped blow with a foot, unless there is nobody to kick', () => {
+    for (let i = 0; i < 5; i++) {
+      expect(isKick(specialOf({ ...near, why: 'blocked' }, i, 'kick'))).toBe(true);
+      expect(isKick(specialOf({ ...near, why: 'blocked', kickable: false }, i, null))).toBe(false);
+    }
+  });
+
+  it('flies from afar, and walks through nobody who stands at the edge', () => {
+    expect(specialOf({ ...near, gap: 7 }, 2, 'quiet')).toBe('flykick');
+    for (let i = 0; i < 5; i++)
+      expect(specialOf({ ...near, behind: false }, i, null)).not.toBe('quiet');
   });
 });

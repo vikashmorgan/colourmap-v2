@@ -20,7 +20,7 @@ export interface KeyAction {
 }
 
 export interface GameKeySet {
-  /** What the four moving keys do, in the line of keys. */
+  /** What the four moving keys do, in the line of keys; empty where nothing moves. */
   move: string;
   actions: KeyAction[];
   /** One more thing to know, under the list. */
@@ -78,6 +78,7 @@ export const GAME_KEYS = {
       },
       { id: 'guard', label: 'Guard (hold)', hint: 'guard', key: 'ShiftLeft', also: ['KeyK'] },
       { id: 'push', label: 'Force', hint: 'Force', key: 'KeyF', also: ['KeyL'] },
+      { id: 'special', label: 'Special, when its button is up', hint: 'special', key: 'KeyX' },
       { id: 'pulse', label: 'Sand pulse, in the arenas', key: 'KeyQ' },
       { id: 'sand', label: 'Sand in the eyes, in the arenas', key: 'KeyR' },
     ],
@@ -152,6 +153,15 @@ export const GAME_KEYS = {
       { id: 'dash', label: 'Dash', hint: 'dash', key: 'ShiftLeft' },
     ],
   },
+  roamShip: {
+    move: 'steer',
+    actions: [
+      ...moves('Climb', 'Dive', 'Turn left', 'Turn right'),
+      { id: 'fire', label: 'Fire', hint: 'fire', key: 'Space' },
+      { id: 'boost', label: 'Boost, for as long as you hold it', hint: 'boost', key: 'ShiftLeft' },
+    ],
+    note: 'It flies by itself and keeps its height. The longer you boost, the faster it goes.',
+  },
   ship: {
     move: 'walk',
     actions: [
@@ -168,7 +178,12 @@ export const GAME_KEYS = {
   },
   town: {
     move: 'walk',
-    actions: [...walking, { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' }, ROLL_KEY],
+    actions: [
+      ...walking,
+      { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' },
+      ROLL_KEY,
+      { id: 'sit', label: 'Sit down with the fortune teller, get up', key: 'KeyE' },
+    ],
     note: 'Drag the picture with the mouse to look around.',
   },
   storyFight: {
@@ -186,7 +201,18 @@ export const GAME_KEYS = {
       ...walking,
       { id: 'fire', label: 'Fire', hint: 'fire', key: 'Space' },
       ROLL_KEY,
+      { id: 'punch', label: 'Punch', hint: 'punch', key: 'KeyE' },
       { id: 'gun', label: 'Next weapon', hint: 'weapon', key: 'KeyG' },
+      { id: 'skip', label: 'Skip a film', key: 'Enter' },
+    ],
+    note: 'Aim with the mouse.',
+  },
+  rebels: {
+    move: '',
+    actions: [
+      { id: 'hit', label: 'Punch; hold it to push with your arm', hint: 'punch', key: 'Space' },
+      { id: 'duck', label: 'Duck', hint: 'duck', key: 'KeyS', also: ['ArrowDown'] },
+      { id: 'big', label: 'Wreck him, when its button is up', hint: 'wreck him', key: 'KeyE' },
       { id: 'skip', label: 'Skip a film', key: 'Enter' },
     ],
   },
@@ -212,6 +238,8 @@ export const GAME_KEYS = {
     actions: [
       ...moves('Walk forward', 'Walk back', 'Left', 'Right'),
       { id: 'fire', label: 'Fire', hint: 'fire', key: 'Space', also: ['KeyF'] },
+      { id: 'crouch', label: 'Crouch and hide, stand up', hint: 'crouch', key: 'KeyC' },
+      { id: 'punch', label: 'Punch', hint: 'punch', key: 'KeyE' },
       { id: 'freeze', label: 'Freeze time', hint: 'freeze', key: 'KeyQ', also: ['KeyV'] },
     ],
     note: 'Aim with the mouse. While time stands still, 1 to 4 pick a part, left and right the robot, Enter shoots and Esc goes back.',
@@ -346,13 +374,14 @@ export function keyName(code: string, layout: Layout = null): string {
 /** The keys in one line, for the foot of the screen: "WASD or arrows ride · Space fire". */
 export function hintLine(game: GameId, binds: Binds, layout: Layout = null, only?: string[]) {
   const { actions, move } = keySet(game);
-  const four = actions.slice(0, 4).map((a) => keyName(keyOfAction(a, binds), layout));
+  const walks = move ? 4 : 0;
+  const four = actions.slice(0, walks).map((a) => keyName(keyOfAction(a, binds), layout));
   const keys = four.every((n) => n.length === 1) ? four.join('') : four.join(', ');
   const rest = actions
-    .slice(4)
+    .slice(walks)
     .filter((a) => a.hint && (!only || only.includes(a.id)))
     .map((a) => `${keyName(keyOfAction(a, binds), layout)} ${a.hint}`);
-  return [`${keys} or arrows ${move}`, ...rest].join(' · ');
+  return [...(move ? [`${keys} or arrows ${move}`] : []), ...rest].join(' · ');
 }
 
 /* ── Kept on this device ───────────────────────────────────── */

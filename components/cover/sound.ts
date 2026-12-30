@@ -9,6 +9,15 @@ import type { CoverCue, CoverSound } from '@/lib/art/cover-sound';
 /** Each sound's recordings, played in turn. They are the ones the other fights use. */
 export const COVER_TAKES: Record<CoverSound, string[]> = {
   gun: ['space/cannon-1', 'space/cannon-2', 'space/cannon-3'],
+  laser: ['space/laser-1', 'space/laser-2', 'space/laser-3', 'space/laser-4'],
+  big: ['space/cannon-1', 'space/cannon-2', 'space/cannon-3'],
+  thump: ['blade/slam'],
+  slide: ['blade/swing-1', 'blade/swing-2'],
+  swing: ['blade/swing-1', 'blade/swing-2'],
+  fist: ['space/hit-you-1', 'space/hit-you-2'],
+  hums: ['blade/hum'],
+  opens: ['blade/wake'],
+  armed: ['space/chime-1'],
   drum: ['space/foe-1', 'space/foe-2', 'space/foe-3'],
   rifle: ['space/lance-1'],
   chip: ['space/hit-1', 'space/hit-2', 'space/hit-3'],

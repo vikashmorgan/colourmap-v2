@@ -15,5 +15,6 @@ export default async function RebelTownPage({
   searchParams: Promise<{ from?: string }>;
 }) {
   // From the trail the town opens out of blown sand (docs/specs/drive-trails.md).
-  return <TownWalk side="rebel" fromTrail={(await searchParams).from === 'trail'} />;
+  const { from } = await searchParams;
+  return <TownWalk side="rebel" fromTrail={from === 'trail'} fromBar={from === 'bar'} />;
 }

@@ -3,9 +3,11 @@ import {
   answer,
   BEFORE_JACK,
   BOATS,
+  BODYGUARDS,
   boatAt,
   COMES_IN,
   closedAt,
+  company,
   DECK,
   DESK,
   GUESTS,
@@ -111,6 +113,26 @@ describe('the party', () => {
       }
   });
 
+  it('has his bodyguards behind him, clear of the columns and of where you stand', () => {
+    for (const g of BODYGUARDS) {
+      expect(Math.hypot(g.x, g.z)).toBeLessThan(DECK.r - 1);
+      const ahead = Math.sin(JACK.yaw) * (g.x - JACK.x) + Math.cos(JACK.yaw) * (g.z - JACK.z);
+      expect(ahead).toBeLessThan(0);
+      expect(Math.hypot(g.x - JACK.x, g.z - JACK.z)).toBeGreaterThan(2);
+      expect(Math.hypot(g.x - BEFORE_JACK[0], g.z - BEFORE_JACK[1])).toBeGreaterThan(4);
+      const others = solids().filter(([x, z]) => x !== g.x || z !== g.z);
+      for (const [x, z, r] of others) expect(Math.hypot(g.x - x, g.z - z)).toBeGreaterThan(r + 0.3);
+      expect(solids()).toContainEqual([g.x, g.z, 0.8]);
+    }
+  });
+
+  it('draws fewer on a phone, and lets you walk where they would be', () => {
+    const few = company(true);
+    expect(few.guards.map((g) => g.who)).toEqual(['crocodile']);
+    expect(few.guests).toHaveLength(GUESTS.length - 1);
+    expect(solids(few)).toHaveLength(solids().length - 2);
+  });
+
   it('stops you at every column, guest and at Jack', () => {
     const all = solids();
     expect(all.length).toBeGreaterThan(HOUSE.columns + GUESTS.length);
@@ -184,6 +206,18 @@ describe('what is said', () => {
   it('knows what you told the chief', () => {
     const lines = (['man', 'neither', 'unknown'] as const).map((a) => jackTalk(a).says[0]);
     expect(new Set([...lines, jackTalk().says[0]]).size).toBe(4);
+    // Whatever you ask him there, he ends by asking for a tape.
+    for (const { id } of jackTalk('man').choices) {
+      const tale = met();
+      const heard: string[] = [];
+      for (let i = 0; i < 12 && tale.stage === 'jack'; i++) {
+        heard.push(saidOf(tale, 'man').line?.text ?? '');
+        answer(tale, id, 'man');
+        goOn(tale, 'man');
+      }
+      expect(heard.at(-1), id).toContain('one tape');
+    }
+    expect(jackTalk().after.join()).not.toContain('tape');
     // Only in the story did you come for the page with your name.
     expect(jackTalk('man').choices.map((c) => c.id)).toEqual(['page', 'juice', 'fish']);
     expect(jackTalk().choices.map((c) => c.id)).toEqual(['juice', 'fish', 'nothing']);

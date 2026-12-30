@@ -1,9 +1,12 @@
 /**
  * The fire of the Mars Rally, drawn (docs/specs/drive-space.md, "Round 50: fire in the rally, and
  * nothing flat over the track"): copper mouths that blast in a run ahead of you, the arch that
- * bursts into a wall of fire and opens for you, fire peeling back off your ship's nose, and sparks
+ * bursts into a ring of fire and opens for you, fire peeling back off your ship's nose, and sparks
  * flying past. When each goes off is lib/art/space-rally-fire.ts. Four drawings in all, beside the
  * copper of the mouths.
+ *
+ * It is made the way the Golden Track's fire is (components/drive/track-view.ts, stage-fire.ts): many
+ * soft balls of burning gas shot out of a nozzle, white at the mouth, then orange, then a thin red.
  */
 
 import * as THREE from 'three';
@@ -25,25 +28,49 @@ import { AIR, AIR_GLSL } from './mars-air';
 import { chance } from './mars-land';
 import { ARCH } from './rally-way';
 
-/** The colours of a flame by its heat, from smoky red to a pale gold core. */
-const HEAT_GLSL = `const vec3 RED = vec3(0.72, 0.10, 0.02); const vec3 ORANGE = vec3(1.0, 0.40, 0.06); const vec3 GOLD = vec3(1.0, 0.76, 0.32);
-  vec3 fireOf(float h){
-    vec3 c = mix(vec3(0.26, 0.05, 0.025), RED, smoothstep(0.0, 0.22, h));
-    c = mix(c, ORANGE, smoothstep(0.18, 0.50, h)); c = mix(c, GOLD, smoothstep(0.55, 0.92, h));
-    return mix(c, vec3(1.0, 0.92, 0.66), smoothstep(0.90, 1.12, h));
+/** The colours of the fire, from the nozzle out, and one ball of burning gas: `k` is its age, 0 to 1. */
+export const PUFF_GLSL = `const vec3 CORE = vec3(2.4, 2.0, 1.1); const vec3 ORANGE = vec3(2.1, 0.68, 0.10); const vec3 RED = vec3(0.85, 0.11, 0.02);
+  vec3 fireOf(float k){ return k < 0.26 ? mix(CORE, ORANGE, k / 0.26) : mix(ORANGE, RED, (k - 0.26) / 0.74); }
+  /** How much of it there is at q (-0.5 to 0.5): round and soft, its edge torn more the older it is. */
+  float puff(vec2 q, float k, float seed, float t){
+    vec2 p = q * (2.2 + 1.6 * k) + seed * 57.0 - vec2(0.0, t * 1.2);
+    float n = airNoise(p) * 0.62 + airNoise(p * 2.7 + 9.1) * 0.38;
+    return smoothstep(1.0, 0.12, length(q) * 2.0 + (n - 0.38) * (0.35 + 1.1 * k));
   }
+  /** Mostly light, but it covers what stands behind it a little: it must show against a bright sky too. */
+  vec4 burning(float k, float a){ return vec4(fireOf(k) * a, a * mix(0.62, 0.42, k)); }
 `;
-/** Noise pulled into thin bright threads, the way burning gas is. */
-const LICKS_GLSL = `float ridge(vec2 p){ return 1.0 - abs(2.0 * airNoise(p) - 1.0); }
-  float licks(vec2 p, float t){
-    vec2 q = p + 1.1 * (vec2(airNoise(p * 0.8 - vec2(0.0, t * 0.6)), airNoise(p * 0.8 + vec2(5.2, -t * 0.7))) - 0.5);
-    return ridge(q - vec2(0.0, t)) * 0.50 + ridge(q * 2.1 + vec2(3.7, -t * 1.6)) * 0.32 + ridge(q * vec2(4.9, 3.6) - vec2(1.3, t * 2.4)) * 0.18;
-  }`;
+/** Fire adds its light and hides a little of what is behind it. */
+export const BURNS = {
+  transparent: true,
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.OneMinusSrcAlphaFactor,
+  depthWrite: false,
+  fog: false,
+  toneMapped: false,
+  side: THREE.DoubleSide,
+} as const;
+
+/** A square for each of `n` cards. */
+export function squares(n: number) {
+  const g = new THREE.InstancedBufferGeometry();
+  const quad = new THREE.PlaneGeometry(1, 1);
+  g.index = quad.index;
+  g.setAttribute('position', quad.attributes.position);
+  g.setAttribute('uv', quad.attributes.uv);
+  g.instanceCount = n;
+  return g;
+}
 
 /** How high a mouth stands, how high its flame goes at top speed (m), and how long a blast lasts (s). */
-export const MOUTH = { lip: 4.6, high: 52, life: 1.8 };
-/** Cards to a mouth: the light on the sand, the glow, its flames, and its sparks. */
-const CARDS = { desk: { flames: 3, sparks: 7 }, phone: { flames: 2, sparks: 4 } };
+export const MOUTH = { lip: 4.6, high: 52, life: 1.9 };
+/** Cards to a mouth beside the light on the sand and the glow: the small flame that always burns, the
+ * shot straight up, the ball that bursts at its foot, and the sparks. */
+const CARDS = {
+  desk: { pilot: 6, shot: 40, ball: 10, sparks: 12 },
+  phone: { pilot: 4, shot: 20, ball: 5, sparks: 5 },
+};
 
 /* ── The mouths ────────────────────────────────────────────── */
 
@@ -96,108 +123,113 @@ export function blasts(
   time: { value: number },
   phone: boolean,
   mouths: readonly Pick<Mouth, 'x' | 'y' | 'z' | 'yaw'>[] = MOUTHS,
+  /** Without the small flame and the glow that always burn. */
+  { pilot = true } = {},
 ): Blasts {
-  const { flames, sparks } = phone ? CARDS.phone : CARDS.desk;
-  const each = 2 + flames + sparks;
+  // Kinds: 0 the light on the sand, 1 the glow, 2 the small flame, 3 the shot, 4 the ball, 5 a spark.
+  const c = phone ? CARDS.phone : CARDS.desk;
+  const cards = [1, 1, c.pilot, c.shot, c.ball, c.sparks].flatMap((many, kind) =>
+    Array.from({ length: many }, (_, i) => [kind, i / many]),
+  );
+  const each = cards.length;
   const n = mouths.length * each;
   const at = new Float32Array(n * 4);
-  const look = new Float32Array(n * 2);
+  const look = new Float32Array(n * 3);
   const lit = new Float32Array(n * 2);
+  const r = chance(613);
   mouths.forEach((m, i) => {
-    for (let k = 0; k < each; k++) {
+    cards.forEach(([kind, phase], k) => {
       const j = i * each + k;
       at.set([m.x, m.y + MOUTH.lip - 0.8, m.z, m.yaw], j * 4);
-      // Kinds: 0 the light on the sand, 1 the glow, 2 a flame, 3 a spark.
-      look.set([k < 2 ? k : k < 2 + flames ? 2 : 3, (i * 0.618 + k * 0.271) % 1], j * 2);
+      look.set([kind, phase, r()], j * 3);
       lit.set([-99, 0], j * 2);
-    }
+    });
   });
-  const g = new THREE.InstancedBufferGeometry();
-  const quad = new THREE.PlaneGeometry(1, 1);
-  g.index = quad.index;
-  g.setAttribute('position', quad.attributes.position);
-  g.setAttribute('uv', quad.attributes.uv);
+  const g = squares(n);
   g.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4));
-  g.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 2));
+  g.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 3));
   const live = new THREE.InstancedBufferAttribute(lit, 2);
   live.setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('aLit', live);
-  g.instanceCount = n;
   const mesh = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
-      uniforms: { ...AIR, uT: time },
-      vertexShader: `attribute vec4 aAt; attribute vec2 aLook; attribute vec2 aLit; uniform float uT;
-        varying vec2 vU; varying vec2 vLook; varying float vAge; varying float vHot; varying vec3 vW;
+      uniforms: { ...AIR, uT: time, uPilot: { value: pilot ? 1 : 0 } },
+      vertexShader: `attribute vec4 aAt; attribute vec3 aLook; attribute vec2 aLit; uniform float uT; uniform float uPilot;
+        varying vec2 vU; varying float vKind; varying float vSeed; varying float vK; varying float vA; varying vec3 vW;
         void main(){
-          vU = uv; vLook = aLook; float seed = aLook.y;
-          float age = (uT - aLit.x) / ${MOUTH.life.toFixed(2)}; vAge = clamp(age, 0.0, 1.0);
-          // Up in a rush, then it lets go of the mouth and burns out climbing.
-          float on = age < 0.0 || age > 1.0 ? 0.0 : aLit.y;
-          float rush = 1.0 - pow(1.0 - clamp(age / 0.30, 0.0, 1.0), 3.0);
-          float high = on * ${MOUTH.high.toFixed(1)} * rush * (0.86 + 0.14 * vAge);
-          float dying = 1.0 - smoothstep(0.35, 1.0, vAge);
-          vHot = on * rush * dying;
+          vU = uv - 0.5; vKind = aLook.x; float phase = aLook.y; float seed = aLook.z; vSeed = seed;
+          float t = uT - aLit.x; float on = t < 0.0 || t > ${MOUTH.life.toFixed(2)} ? 0.0 : aLit.y;
+          float high = on * ${MOUTH.high.toFixed(1)};
+          // The whole of it: up at once, then it fades.
+          float hot = on * smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.55, ${(MOUTH.life * 0.92).toFixed(2)}, t));
           vec3 foot = (modelMatrix * vec4(aAt.xyz, 1.0)).xyz;
           vec3 go = vec3(sin(aAt.w), 0.0, cos(aAt.w));
           vec3 side = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]));
           vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-          vec3 w;
-          if (aLook.x < 0.5) {
-            float r = 2.0 * (4.0 + 30.0 * vHot);
+          vec2 a = vec2(cos(seed * 211.0), sin(seed * 211.0)) * sqrt(fract(seed * 37.0));
+          vec3 w; float k = 0.0; vA = 1.0; float big; float tall = 1.0;
+          if (vKind < 0.5) {
+            float r = 2.0 * (4.0 + 34.0 * hot); vA = 0.10 * uPilot + 0.55 * hot;
             w = foot + vec3(position.x * r, ${(-MOUTH.lip + 1.6).toFixed(1)}, position.y * r);
-          } else if (aLook.x < 1.5) {
-            float r = 7.0 + high * 1.5;
-            w = foot + vec3(0.0, 1.0 + high * 0.45, 0.0) + (side * position.x + up * position.y) * r;
-          } else if (aLook.x < 2.5) {
-            // A pilot flame always burns in the bowl.
-            float tall = 4.2 + high * (0.72 + 0.28 * seed);
-            float wide = 4.4 + high * 0.62;
-            // It leans the way you race, more the higher it goes.
-            w = foot + side * (position.x + (seed - 0.5) * 0.25) * wide + vec3(0.0, uv.y * tall, 0.0);
-            w += go * uv.y * uv.y * high * 0.42;
+          } else if (vKind < 1.5) {
+            float r = 8.0 + 78.0 * hot; vA = 0.10 * uPilot + 0.30 * hot;
+            w = foot + vec3(0.0, 1.0 + 18.0 * hot, 0.0) + (side * position.x + up * position.y) * r;
           } else {
-            float k = vAge; vec2 a = sin(vec2(seed * 61.0, seed * 97.0));
-            float far = on * (1.0 - pow(1.0 - k, 2.0));
-            w = foot + vec3(a.x, 0.0, a.y) * 17.0 * far + go * 22.0 * far;
-            w.y += far * ${(MOUTH.high * 1.15).toFixed(1)} * (0.45 + 0.55 * seed) - 16.0 * k * k * on;
-            w += (side * position.x + up * position.y) * (0.5 + 0.7 * seed) * step(0.001, on);
+            vec3 p = foot;
+            if (vKind < 2.5) {
+              k = fract(uT * 1.5 + phase);
+              p += vec3(a.x, 0.0, a.y) * (1.3 - 0.8 * k) + vec3(0.0, 4.6 * k, 0.0);
+              big = 1.7 + 1.6 * k; tall = 1.5; vA = smoothstep(0.0, 0.12, k) * (1.0 - k) * 0.8 * uPilot;
+            } else if (vKind < 3.5) {
+              // A shot of gas: it leaves fast, the air stops it, and it swells as it burns out.
+              k = (t - phase * 0.95) / (0.50 + 0.38 * seed);
+              float rise = 1.0 - pow(1.0 - clamp(k, 0.0, 1.0), 2.2);
+              float reach = high * mix(1.0, 0.72, phase) * (0.62 + 0.38 * fract(seed * 17.0));
+              float curl = sin(uT * 5.0 + seed * 40.0 + k * 5.0) * 0.045 * high * k;
+              p += vec3(0.0, reach * rise, 0.0) + vec3(a.x, 0.0, a.y) * high * (0.025 + 0.15 * k) + side * curl;
+              p += go * reach * rise * rise * 0.34;
+              big = 1.6 + high * (0.075 + 0.21 * k); tall = 1.9 - 0.7 * k;
+              vA = smoothstep(0.0, 0.05, k) * pow(max(1.0 - k, 0.0), 0.85);
+            } else if (vKind < 4.5) {
+              // The bang: a ball of fire that rolls out over the lip.
+              k = t / (0.45 + 0.35 * seed);
+              float out1 = 1.0 - pow(1.0 - clamp(k, 0.0, 1.0), 3.0);
+              p += vec3(a.x, 0.25 + 0.65 * phase, a.y) * high * 0.26 * out1;
+              big = 2.0 + high * (0.10 + 0.17 * k); vA = smoothstep(0.0, 0.08, k) * pow(max(1.0 - k, 0.0), 1.3);
+            } else {
+              float far = max(t - phase * 0.25, 0.0); k = far / 1.6;
+              vec3 v = vec3(a.x * 17.0, 26.0 + 26.0 * fract(seed * 71.0), a.y * 17.0) * (0.35 + 0.65 * on) + go * 16.0;
+              p += v * far - vec3(0.0, 15.0 * far * far, 0.0);
+              v.y -= 30.0 * far;
+              // A streak along its way, never thinner than the screen can show.
+              vec3 eye = cameraPosition - p; vec3 across = normalize(cross(v, eye));
+              float thin = max(0.22, length(eye) * 0.0016);
+              w = p + across * position.x * thin * 2.0 + v * position.y * 0.055;
+              vA = (1.0 - k) * step(0.001, t); big = 0.0;
+            }
+            if (k <= 0.0 || k >= 1.0 || (vKind > 2.5 && on <= 0.0)) { vA = 0.0; big = 0.0; w = foot; }
+            else if (vKind < 4.5) w = p + (side * position.x + up * position.y * tall) * big;
           }
-          vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+          vK = clamp(k, 0.0, 1.0); vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
         }`,
-      fragmentShader: `varying vec2 vU; varying vec2 vLook; varying float vAge; varying float vHot; varying vec3 vW;
+      fragmentShader: `varying vec2 vU; varying float vKind; varying float vSeed; varying float vK; varying float vA; varying vec3 vW;
         uniform float uT; ${AIR_GLSL}
-        ${HEAT_GLSL}
-        ${LICKS_GLSL}
+        ${PUFF_GLSL}
         void main(){
-          vec3 c; float a; vec2 q = vU - 0.5; float s = vLook.y * 37.0;
-          if (vLook.x < 1.5) {
-            float d = max(0.0, 1.0 - length(q) * 2.0);
-            c = mix(RED, ORANGE, d); a = d * d * (vLook.x < 0.5 ? 0.10 + 0.62 * vHot : 0.10 + 0.42 * vHot);
-          } else if (vLook.x < 2.5) {
-            float y = vU.y; float gone = smoothstep(0.30, 1.0, vAge) * step(0.001, vHot);
-            float n = licks(vec2(q.x * 3.4 + s, y * 1.7), uT * 2.3);
-            float sway = (airNoise(vec2(y * 2.3 - uT * 2.1, s)) - 0.5) * 0.42 * y;
-            // A jet: narrow where it leaves the mouth, full above, torn to threads at the top.
-            float wide = 0.10 + 0.34 * smoothstep(0.0, 0.5, y) * (1.0 - 0.45 * y);
-            float d = 1.0 - abs(q.x - sway * smoothstep(0.0, 0.4, y)) / wide;
-            // Burning out, its foot lets go of the mouth.
-            d -= 1.5 * gone * (1.0 - y) + 0.55 * gone;
-            float dens = d + (n - 0.62) * (1.1 + 1.5 * y) - 0.75 * y * y;
-            a = smoothstep(0.0, 0.34, dens) * smoothstep(1.0, 0.82, y);
-            float heat = clamp(dens * (0.62 - 0.12 * y) + (n - 0.60) * 1.5 - 0.40 * gone + 0.20, 0.0, 1.05);
-            c = fireOf(heat);
+          if (vA < 0.004) discard;
+          float clear = 1.0 - 0.6 * marsHaze(vW);
+          if (vKind < 1.5) {
+            float d = max(0.0, 1.0 - length(vU) * 2.0);
+            gl_FragColor = vec4(vec3(1.0, 0.40, 0.08) * d * d * vA * clear, 0.0);
+          } else if (vKind < 4.5) {
+            gl_FragColor = burning(vK, puff(vU, vK, vSeed, uT) * vA * 0.85) * clear;
           } else {
-            a = smoothstep(0.5, 0.1, length(q)) * smoothstep(1.0, 0.5, vAge) * smoothstep(0.0, 0.06, vAge); c = mix(ORANGE, GOLD, vLook.y);
+            float a = smoothstep(0.5, 0.0, abs(vU.x)) * smoothstep(0.5, 0.2, abs(vU.y)) * vA;
+            gl_FragColor = vec4(mix(vec3(2.4, 1.7, 0.7), vec3(1.8, 0.5, 0.08), vK) * a, a * 0.5) * clear;
           }
-          if (a < 0.004) discard;
-          gl_FragColor = vec4(mix(marsAir(c, vW), c, 0.55), a);
         }`,
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-      toneMapped: false,
-      side: THREE.DoubleSide,
+      ...BURNS,
     }),
   );
   mesh.frustumCulled = false;
@@ -215,12 +247,25 @@ export function blasts(
 
 /* ── The arch on fire ──────────────────────────────────────── */
 
-/** How far the fire reaches past the arch, to the sides and over the top (m). */
-const PAST = { side: 16, top: 30 };
+/** Burners round a burning arch, the balls of gas each shoots, and how far they go (m). */
+const RING = { burners: 30, desk: 18, phone: 9, out: 34 };
 
-function wallOfFire(time: { value: number }) {
+/** Burners all round the arch, shooting out of it and in toward its middle, where you come through. */
+function ringOfFire(time: { value: number }, phone: boolean) {
+  const each = phone ? RING.phone : RING.desk;
+  const n = RING.burners * each;
+  const g = squares(n);
+  const r = chance(907);
+  // Where along the arch (-1 to 1), its place in the stream, a seed, and out (1) or in (-1).
+  const from = Array.from({ length: n }, (_, i) => [
+    ((Math.floor(i / each) + 0.5) / RING.burners) * 2 - 1,
+    ((i % each) + r()) / each,
+    r(),
+    Math.floor(i / each) % 3 < 2 ? 1 : -1,
+  ]);
+  g.setAttribute('aFrom', new THREE.InstancedBufferAttribute(new Float32Array(from.flat()), 4));
   const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
+    g,
     new THREE.ShaderMaterial({
       uniforms: {
         ...AIR,
@@ -232,47 +277,35 @@ function wallOfFire(time: { value: number }) {
         uOpen: { value: 0 },
         uOn: { value: 0 },
       },
-      vertexShader: `varying vec2 vP; varying vec3 vW; uniform float uHalf;
+      vertexShader: `attribute vec4 aFrom; uniform float uT; uniform float uHalf; uniform float uAge; uniform float uThrough; uniform float uOpen; uniform float uOn;
+        varying vec2 vU; varying float vSeed; varying float vK; varying float vA; varying vec3 vW;
         void main(){
-          vP = vec2(position.x * 2.0 * (uHalf + ${PAST.side.toFixed(1)}), uv.y * ${(ARCH + PAST.top).toFixed(1)} - 2.0);
-          vec4 w = modelMatrix * vec4(vP, 0.0, 1.0); vW = w.xyz;
-          gl_Position = projectionMatrix * viewMatrix * w;
+          vU = uv - 0.5; vSeed = aFrom.z; float u = abs(aFrom.x);
+          float k = fract(uT * 1.5 + aFrom.y); vK = k;
+          vec2 at = vec2(aFrom.x * uHalf, ${ARCH.toFixed(1)} * (1.0 - pow(u, 2.6)));
+          vec2 out1 = normalize(vec2(sign(aFrom.x) * ${(ARCH * 2.6).toFixed(1)} * pow(u, 1.6) / uHalf, 1.0));
+          // It runs up both legs and meets at the crown.
+          float ran = smoothstep(0.0, 0.25, uAge * 3.4 - (1.0 - u));
+          float rise = 1.0 - pow(1.0 - k, 1.9);
+          vec2 way = out1 * ${RING.out.toFixed(1)} * (0.7 + 0.45 * fract(aFrom.z * 13.0));
+          // The ring closes in, and draws back where you come through.
+          if (aFrom.w < 0.0) way = (vec2(uThrough, 9.0) - at) * 0.72 * smoothstep(0.1, 0.5, uAge) * (1.0 - 0.72 * uOpen);
+          vec2 a = vec2(cos(aFrom.z * 211.0), sin(aFrom.z * 211.0));
+          vec2 p = at + way * rise * ran + a * (0.6 + 6.0 * k) + vec2(0.0, 7.0 * k * k);
+          vec3 w = (modelMatrix * vec4(p, a.x * 4.0 * k, 1.0)).xyz;
+          vec3 side = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+          vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+          vA = ran * uOn * smoothstep(0.0, 0.05, k) * pow(1.0 - k, 0.9);
+          w += (side * position.x + up * position.y * 1.25) * (6.5 + 13.0 * k) * step(0.004, vA);
+          vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
         }`,
-      fragmentShader: `varying vec2 vP; varying vec3 vW; uniform float uT; uniform float uHalf; uniform float uAge;
-        uniform float uThrough; uniform float uOpen; uniform float uOn; ${AIR_GLSL}
-        ${HEAT_GLSL}
-        ${LICKS_GLSL}
+      fragmentShader: `varying vec2 vU; varying float vSeed; varying float vK; varying float vA; varying vec3 vW; uniform float uT; ${AIR_GLSL}
+        ${PUFF_GLSL}
         void main(){
-          float u = abs(vP.x) / uHalf; float in1 = min(u, 1.0);
-          float crown = ${ARCH.toFixed(1)} * (1.0 - pow(in1, 2.6));
-          float steep = ${(ARCH * 2.6).toFixed(1)} * pow(in1, 1.6) / uHalf;
-          float n = licks(vP * vec2(0.060, 0.030), uT * 1.7);
-          // It runs up both legs and meets at the crown, then falls in to fill the gate.
-          float ran = smoothstep(0.0, 0.25, uAge * 3.4 - (1.0 - in1));
-          float full = smoothstep(0.12, 0.55, uAge - 0.18 * (1.0 - in1));
-          float over = (vP.y - crown) / sqrt(1.0 + steep * steep) + max(0.0, u - 1.0) * uHalf;
-          float tongue = (3.0 + 34.0 * n * n) * ran;
-          float rim = smoothstep(-2.4, 0.2, over) * smoothstep(tongue, tongue * 0.3, over) * ran;
-          float y = vP.y / max(crown, 1.0);
-          float thick = 0.62 + (n - 0.55) * 2.1 + 0.30 * (1.0 - y) + 0.35 * smoothstep(-12.0, 0.0, over) - 1.3 * (1.0 - full);
-          float sheet = step(over, 0.0) * smoothstep(0.0, 0.40, thick);
-          // It opens where you come through, burning brightest round the hole.
-          float r = length((vP - vec2(uThrough, 9.0)) * vec2(1.0, 1.35)) - uOpen * uHalf * 1.25;
-          float torn = r + (0.6 - n) * 30.0;
-          float hole = smoothstep(0.0, 5.0, torn);
-          float lip = hole * smoothstep(16.0, 2.0, torn) * step(0.01, uOpen);
-          sheet = max(sheet * hole, lip * full * step(over, 0.0));
-          float a = max(rim, sheet * 0.94) * uOn;
-          if (a < 0.004) discard;
-          float heat = max(rim * (0.80 - 0.7 * over / max(tongue, 1.0) + (n - 0.6)), step(over, 0.0) * (0.30 + 0.26 * thick * n + (n - 0.62) * 1.6 + 0.28 * lip));
-          vec3 c = fireOf(clamp(heat, 0.0, 1.05)) ;
-          gl_FragColor = vec4(mix(marsAir(c, vW), c, 0.6), a);
+          if (vA < 0.004) discard;
+          gl_FragColor = burning(vK, puff(vU, vK, vSeed, uT) * vA * 0.85) * (1.0 - 0.6 * marsHaze(vW));
         }`,
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-      toneMapped: false,
-      side: THREE.DoubleSide,
+      ...BURNS,
     }),
   );
   mesh.frustumCulled = false;
@@ -285,8 +318,8 @@ function wallOfFire(time: { value: number }) {
 
 /** From this speed fire peels off the nose, and at the second it is full (m/s). */
 export const PEEL = { from: 128, full: 165 };
-/** Tongues of fire that peel off the front of your ship: how many, and how long at the hottest (m). */
-const TONGUES = { n: 16, long: 5.5 };
+/** Balls of fire that peel off the front of your ship: how many, and how far back at the hottest (m). */
+const TONGUES = { n: 72, long: 6.5 };
 /** Sparks round you at top speed. */
 export const SPARKS = { desk: 90, phone: 45 };
 /** The box of air they hang in, round your ship (m). */
@@ -295,52 +328,43 @@ const BOX = [74, 30, 130] as const;
 /** Fire torn back off the nose and the front of both wings, out and up past them: the ship itself
  * stays clear. */
 function peel(time: { value: number }) {
-  const g = new THREE.InstancedBufferGeometry();
-  const quad = new THREE.PlaneGeometry(1, 1);
-  g.index = quad.index;
-  g.setAttribute('position', quad.attributes.position);
-  g.setAttribute('uv', quad.attributes.uv);
-  // Out along the wing, -1 to 1, and a seed.
-  const from = Float32Array.from({ length: TONGUES.n * 2 }, (_, i) => {
-    const k = Math.floor(i / 2);
-    return i % 2 ? (k * 0.618) % 1 : ((k + 0.5) / TONGUES.n) * 2 - 1;
-  });
-  g.setAttribute('aFrom', new THREE.InstancedBufferAttribute(from, 2));
-  g.instanceCount = TONGUES.n;
+  const g = squares(TONGUES.n);
+  // Out along the wing, -1 to 1, a seed, and its place in the stream.
+  const r = chance(389);
+  const from = Array.from({ length: TONGUES.n }, (_, i) => [
+    // Three to a wing.
+    [-1, -0.8, -0.6, 0.6, 0.8, 1][i % 6],
+    r(),
+    (Math.floor(i / 6) + r()) / (TONGUES.n / 6),
+  ]);
+  g.setAttribute('aFrom', new THREE.InstancedBufferAttribute(new Float32Array(from.flat()), 3));
   const mesh = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
       uniforms: { ...AIR, uT: time, uHeat: { value: 0 } },
-      vertexShader: `attribute vec2 aFrom; uniform float uHeat; uniform float uT;
-        varying vec2 vU; varying float vSeed; varying float vOut;
+      vertexShader: `attribute vec3 aFrom; uniform float uHeat; uniform float uT;
+        varying vec2 vU; varying float vSeed; varying float vK; varying float vA;
         void main(){
-          vU = uv; vSeed = aFrom.y; float out1 = abs(aFrom.x); vOut = out1;
-          float beat = 0.75 + 0.25 * sin(uT * (17.0 + 9.0 * aFrom.y) + aFrom.y * 50.0);
-          float long1 = ${TONGUES.long.toFixed(1)} * uHeat * beat * (0.45 + 0.75 * out1);
+          vU = uv - 0.5; vSeed = aFrom.y; float out1 = abs(aFrom.x);
+          float k = fract(uT * 4.0 + aFrom.z); vK = 0.16 + 0.84 * k;
+          float long1 = ${TONGUES.long.toFixed(1)} * uHeat * (0.45 + 0.75 * out1);
           vec3 a = vec3(aFrom.x * 2.5, 0.1 + 0.35 * (1.0 - out1), 2.4 - 2.6 * out1);
           vec3 go = normalize(vec3(aFrom.x * 0.20, 0.10 + 0.16 * (1.0 - out1), -1.0));
-          vec3 w = (modelMatrix * vec4(a + go * uv.y * long1, 1.0)).xyz;
-          vec3 way = normalize(mat3(modelMatrix) * go);
-          vec3 across = normalize(cross(way, cameraPosition - w));
-          w += across * position.x * (0.35 + 0.55 * uv.y) * (0.6 + uHeat);
+          vec3 p = a + go * k * long1 + vec3(cos(aFrom.y * 97.0), sin(aFrom.y * 97.0), 0.0) * 0.3 * k;
+          vec3 w = (modelMatrix * vec4(p, 1.0)).xyz;
+          vec3 side = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+          vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+          w += (side * position.x + up * position.y) * (0.75 + 0.95 * k) * (0.5 + 0.5 * uHeat);
+          vA = uHeat * smoothstep(0.0, 0.1, k) * (1.0 - k) * 0.55;
           gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
         }`,
-      fragmentShader: `varying vec2 vU; varying float vSeed; varying float vOut; uniform float uT; uniform float uHeat; ${AIR_GLSL}
-        ${HEAT_GLSL}
-        ${LICKS_GLSL}
+      fragmentShader: `varying vec2 vU; varying float vSeed; varying float vK; varying float vA; uniform float uT; ${AIR_GLSL}
+        ${PUFF_GLSL}
         void main(){
-          float x = abs(vU.x - 0.5) * 2.0;
-          float n = licks(vec2(vU.x * 1.6 + vSeed * 31.0, vU.y * 1.4), uT * 5.0);
-          float dens = 1.0 - x + (n - 0.62) * 1.7 - 0.8 * vU.y * vU.y;
-          float a = smoothstep(0.05, 0.55, dens) * smoothstep(0.0, 0.10, vU.y) * smoothstep(1.0, 0.7, vU.y) * uHeat * mix(0.35, 0.95, vOut);
-          if (a < 0.004) discard;
-          gl_FragColor = vec4(fireOf(clamp(0.45 + 0.4 * dens - 0.45 * vU.y + (n - 0.6), 0.0, 1.0)), a);
+          if (vA < 0.004) discard;
+          gl_FragColor = burning(vK, puff(vU, vK, vSeed, uT) * vA);
         }`,
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-      toneMapped: false,
-      side: THREE.DoubleSide,
+      ...BURNS,
     }),
   );
   mesh.frustumCulled = false;
@@ -384,11 +408,10 @@ function rushing(time: { value: number }, phone: boolean) {
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: `varying vec2 vU; varying float vA; varying float vS;
-        ${HEAT_GLSL}
         void main(){
           float a = vA * (1.0 - abs(vU.x - 0.5) * 2.0) * smoothstep(0.0, 0.8, vU.y) * smoothstep(1.0, 0.93, vU.y);
           if (a < 0.004) discard;
-          gl_FragColor = vec4(mix(ORANGE, GOLD, vS * vU.y), a);
+          gl_FragColor = vec4(mix(vec3(1.0, 0.40, 0.06), vec3(1.0, 0.76, 0.32), vS * vU.y), a);
         }`,
       transparent: true,
       depthWrite: false,
@@ -441,7 +464,7 @@ export function fireView(phone = false): FireView {
   const time = { value: 0 };
   const jets = blasts(time, phone);
   jets.mesh.position.y = MARS_GROUND;
-  const wall = wallOfFire(time);
+  const wall = ringOfFire(time, phone);
   const nose = peel(time);
   const past = rushing(time, phone);
   group.add(jets.mesh, wall, nose, past);

@@ -7,8 +7,10 @@ import {
   HEADS,
   hasSleeves,
   hexOf,
+  isArmy,
   isBiker,
   isCape,
+  isGroovy,
   isHat,
   isLamp,
   LIGHTS,
@@ -58,6 +60,11 @@ describe('the robot you build', () => {
       'teeth',
       'jungle',
       'steel',
+      'miner',
+      'peaked',
+      'side',
+      'budenovka',
+      'ushanka',
     ]);
     for (const on of ['teeth', 'hood'] as const)
       expect(onTop(on).map((o) => o.id)).toEqual(['none']);
@@ -119,6 +126,34 @@ describe('the robot you build', () => {
   it('knows the paints of a robot', () => {
     const b = { ...DEFAULT_BUILD, finish: 'chrome', light: 'off' } as const;
     expect(paintsOf(b)).toMatchObject({ plate: b.main, light: null, chrome: true, painted: false });
+  });
+});
+
+describe('the army clothes on offer', () => {
+  it('are sixteen, in their own colours, and only the shirt has sleeves to roll up', () => {
+    const army = COATS.map((c) => c.id).filter(isArmy);
+    expect(army).toHaveLength(16);
+    expect(army.some(isBiker)).toBe(false);
+    expect(army.filter(hasSleeves)).toEqual(['army-field']);
+    expect(toBuild({ coat: 'army-iron', cut: 'army', cloth: 'khaki' })).toMatchObject({
+      coat: 'army-iron',
+      cut: 'army',
+      cloth: 'khaki',
+    });
+  });
+});
+
+describe('the clothes of the jazz bar guests on offer', () => {
+  it('are told from the other coats, and can be kept', () => {
+    const groovy = COATS.map((c) => c.id).filter(isGroovy);
+    expect(groovy).toHaveLength(6);
+    expect(groovy.some(isBiker)).toBe(false);
+    expect(isGroovy('poncho')).toBe(false);
+    expect(toBuild({ coat: 'groovy-suede', cut: 'flared', cloth: 'plum' })).toMatchObject({
+      coat: 'groovy-suede',
+      cut: 'flared',
+      cloth: 'plum',
+    });
   });
 });
 

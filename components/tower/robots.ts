@@ -39,6 +39,8 @@ export interface Reach {
   pole: THREE.Vector3;
   /** The way whatever it holds points. */
   grip?: THREE.Vector3;
+  /** Where the thumb's side of the hand looks; without it, back along the arm. */
+  up?: THREE.Vector3;
 }
 
 export interface TowerPose {
@@ -1760,6 +1762,7 @@ export class TowerRobot {
   readonly heart = { value: 1 };
   readonly bones: THREE.Bone[] = [];
   private mesh: THREE.SkinnedMesh;
+  private kin: Smith['kin'];
   /** The soft light round its eyes and its heart. */
   readonly halos: THREE.Object3D[] = [];
 
@@ -1767,13 +1770,16 @@ export class TowerRobot {
     readonly kind: TowerRobotKind | Body,
     env: THREE.Texture | null = null,
     fine = 1,
+    /** Another of the same kind: they share one shape and one skin, and each has his own bones. */
+    twin?: TowerRobot,
   ) {
     const { frame, build, skin }: Body =
       typeof kind === 'string' ? { frame: FRAMES[kind], build: BUILD[kind] } : kind;
     this.frame = frame;
     const n = LIMBS + this.frame.arms.length * 3 + 8;
     const smith = new Smith(fine, n);
-    build(smith, this.frame);
+    if (!twin) build(smith, this.frame);
+    this.kin = twin?.kin ?? smith.kin;
     for (let i = 0; i < n; i++) this.bones.push(new THREE.Bone());
     for (const h of smith.halos) {
       const s = glowSprite(h.colour, h.size, 0.55);
@@ -1782,15 +1788,18 @@ export class TowerRobot {
       this.halos.push(s);
     }
     for (const g of smith.glass) this.bones[g.bone].add(g.mesh);
-    const kin = smith.kin.map(({ bone, at }) => {
+    const kin = this.kin.map(({ bone, at }) => {
       const b = new THREE.Bone();
       b.position.copy(at);
       this.bones[bone].add(b);
       return b;
     });
     const all = [...this.bones, ...kin];
-    const geo = smith.finish();
-    this.mesh = new THREE.SkinnedMesh(geo, (skin ?? robotSkin)(env, this.heart));
+    const geo = twin?.mesh.geometry ?? smith.finish();
+    this.mesh = new THREE.SkinnedMesh(
+      geo,
+      twin?.mesh.material ?? (skin ?? robotSkin)(env, this.heart),
+    );
     this.mesh.add(...this.bones);
     this.mesh.bind(
       new THREE.Skeleton(
@@ -1838,7 +1847,8 @@ export class TowerRobot {
       const y = end.clone().sub(knee).normalize();
       if (r.grip) {
         // What it holds keeps its line exactly; the wrist gives.
-        const up = y.negate().addScaledVector(z, -y.dot(z)).normalize();
+        const y0 = r.up ? r.up.clone() : y.negate();
+        const up = y0.addScaledVector(z, -y0.dot(z)).normalize();
         b[k + 2].quaternion.setFromRotationMatrix(
           new THREE.Matrix4().makeBasis(up.clone().cross(z), up, z),
         );

@@ -121,3 +121,19 @@ export function galeAt(way: number, lap: number): number {
   const u = Math.max(0, Math.min(1, (way - lap - 40) / 900));
   return u * u * (3 - 2 * u);
 }
+
+/** Where the little robots play on the way (docs/specs/drive-small-robots.md): off the racing line, clear
+ * of the fires, the low pipes and the people on foot. They run up the scree on their own side. */
+export const CANYON_PLAY = (
+  [
+    [600, 1],
+    [1340, -1],
+    [2310, 1],
+    [6260, -1],
+  ] as const
+).map(([s, side]) => ({
+  s,
+  at: besideCanyon(s, side * 20),
+  yaw: canyonAt(s).yaw,
+  flee: { side, off: canyonEdge(s) + 3 - 20 },
+}));

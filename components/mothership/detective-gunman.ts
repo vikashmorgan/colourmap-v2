@@ -8,6 +8,7 @@
  */
 
 import * as THREE from 'three';
+import type { Punch } from '@/lib/art/combat';
 import {
   type CoverPose,
   type CoverSide,
@@ -15,6 +16,7 @@ import {
   coverPose,
   FALLEN,
   mixPose,
+  punchPose,
 } from '@/lib/art/cover-poses';
 import { ANKLE, footAt, paceAt } from '@/lib/art/detective-walk';
 import { CHAMBERS, type DetectiveGun, detectiveGun } from './detective-gun';
@@ -31,6 +33,8 @@ export interface GunmanState {
   aim: { yaw: number; pitch: number };
   /** How he goes: to his right and ahead, from the way his group faces (m/s, his own metres). */
   move?: [right: number, ahead: number];
+  /** The punch that flies, and how far it is out (lib/art/combat.ts, armOut). */
+  punch?: { id: Punch['id']; out: number } | null;
 }
 
 export const PARTS = ['head', 'chest', 'armL', 'armR', 'legL', 'legR', 'gun'] as const;
@@ -54,7 +58,8 @@ const toward = (yaw: number, pitch: number) => angles(-pitch, yaw, 0);
 
 export class Gunman {
   readonly group = new THREE.Group();
-  readonly gun: DetectiveGun;
+  /** The gun in his hand. */
+  gun: DetectiveGun;
   /** Shots fired since he last loaded. */
   spent = 0;
   private pose: CoverPose | null = null;
@@ -67,6 +72,8 @@ export class Gunman {
   private clock = 0;
   private phase = 0;
   private going = v();
+  /** How much he strikes, rather than walks or aims (0..1). */
+  private fists = 0;
   private fired = 0;
   private since = { kick: 9, hit: 9, reload: 9 };
   private from = v(0, 0, 1);
@@ -95,9 +102,19 @@ export class Gunman {
     this.group.add(this.puppet.rig.root, this.gun.group);
   }
 
+  /** Another gun in his hand; the one before is out of sight. */
+  hold(gun: DetectiveGun) {
+    if (gun === this.gun) return;
+    this.gun.group.visible = false;
+    this.gun = gun;
+    gun.group.visible = true;
+    this.group.add(gun.group);
+  }
+
   /** The gun goes off. */
   shoot() {
     this.since.kick = 0;
+    this.since.reload = TIMES.reload;
     this.fired++;
     this.spent++;
   }
@@ -159,8 +176,11 @@ export class Gunman {
     // He never comes out while he loads.
     this.out += ((this.loading ? 0 : clamp(s.out)) - this.out) * soon(15);
     this.peek += (s.side - this.peek) * soon(8);
-    const want = coverPose(s.stance, s.side, this.out, this.peek);
-    this.pose = this.pose ? mixPose(this.pose, want, soon(17)) : want;
+    const want = s.punch
+      ? punchPose(s.punch.id, s.punch.out)
+      : coverPose(s.stance, s.side, this.out, this.peek);
+    this.fists += ((s.punch ? 1 : 0) - this.fists) * soon(s.punch ? 40 : 12);
+    this.pose = this.pose ? mixPose(this.pose, want, soon(s.punch ? 42 : 17)) : want;
     const hides = s.stance === 'low' || s.stance === 'wall';
     this.room += ((hides ? this.out : 1) - this.room) * soon(12);
     let p = mixPose(this.pose, this.pose, 0);
@@ -182,7 +202,7 @@ export class Gunman {
   private carry(p: CoverPose, move: [number, number], dt: number, soon: number) {
     this.going.lerp(v(-move[0], 0, move[1]), soon);
     const speed = this.going.length();
-    const w = ease(0.05, 0.5, speed);
+    const w = ease(0.05, 0.5, speed) * (1 - 0.8 * this.fists);
     if (w <= 0) return;
     const pace = paceAt(speed);
     this.phase = (this.phase + (dt * speed) / pace.stride) % 1;

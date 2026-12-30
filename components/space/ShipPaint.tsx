@@ -183,6 +183,8 @@ const STEP = 80;
 const BALL = 72;
 /** How long the row must lie still before the ball in the middle is chosen. */
 const SETTLE_MS = 140;
+/** How long the row is open before its balls are drawn (ms). */
+const BALLS_AFTER = 400;
 
 /** The balls in a row you swipe: the one that stops in the middle is your ship's metal. */
 function MetalBalls({
@@ -204,15 +206,20 @@ function MetalBalls({
 
   useEffect(() => {
     let gone = false;
-    import('./metal-balls')
-      .then((m) => {
-        if (!gone) setSheet({ url: m.ballSheet(wear), ...m.SHEET });
-      })
-      .catch(() => {
-        // No 3D for the balls here: they stay plain colours.
-      });
+    // They need a renderer of their own, which holds the page up: not before the menu has come to
+    // rest, and never for a menu that is gone again at once.
+    const rest = window.setTimeout(() => {
+      import('./metal-balls')
+        .then((m) => {
+          if (!gone) setSheet({ url: m.ballSheet(wear), ...m.SHEET });
+        })
+        .catch(() => {
+          // No 3D for the balls here: they stay plain colours.
+        });
+    }, BALLS_AFTER);
     return () => {
       gone = true;
+      window.clearTimeout(rest);
     };
   }, [wear]);
 

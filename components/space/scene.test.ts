@@ -78,9 +78,10 @@ import {
   SQUAD,
 } from '@/lib/art/space';
 import { WAVE_KILLS } from '@/lib/art/space-arms';
-import { MOUTH, onCanyon, wallHigh } from '@/lib/art/space-canyon-land';
+import { HALL, MOUTH, onCanyon, wallHigh } from '@/lib/art/space-canyon-land';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
+import { lengthOf, shotsFor } from '@/lib/art/space-race-opening';
 import { GRID_TIME, yourRacer } from '@/lib/art/space-rally';
 import { GATES } from '@/lib/art/space-rally-land';
 import type { RallyBike } from './rally-bike';
@@ -99,11 +100,11 @@ import {
   setupOf,
 } from './scene';
 
-function make() {
+function make(opts: { straight?: boolean } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = 400;
   canvas.height = 800;
-  const scene = new SpaceScene(canvas, { autoplay: false });
+  const scene = new SpaceScene(canvas, { autoplay: false, ...opts });
   const statuses: SpaceStatus[] = [];
   const marks: LockMark[] = [];
   scene.onStatus = (s) => statuses.push(s);
@@ -206,6 +207,33 @@ describe('the space scene', () => {
     expect(inside.env).toBe(space);
     scene.frame(1 / 60);
     expect(inside.groundLight.group.visible).toBe(false);
+    scene.dispose();
+  });
+
+  it('opens the view wide as you come out over Mars, and closes up behind you again', () => {
+    const { scene } = make();
+    const far = () => {
+      const { camera } = scene as unknown as { camera: import('three').Camera };
+      const [x, y, z] = playerOf(scene.battle).pos;
+      return Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z);
+    };
+    const fly = (seconds: number) => {
+      for (let i = 0; i < seconds * 10; i++) scene.frame(0.1);
+    };
+    scene.goTo('mars');
+    scene.battle.crafts.forEach((c) => {
+      if (!c.player) c.alive = false;
+    });
+    const usual = far();
+    fly(4.5);
+    expect(far()).toBeGreaterThan(usual + 40);
+    fly(7);
+    expect(far()).toBeLessThan(usual + 12);
+    // On the way to a race there is no such opening.
+    scene.goTo('space');
+    scene.goTo('mars', true);
+    fly(4.5);
+    expect(far()).toBeLessThan(usual + 12);
     scene.dispose();
   });
 
@@ -1210,6 +1238,7 @@ describe('the Mars Rally in the scene', () => {
     expect(scene.place).toBe('mars');
     expect(scene.rally?.phase).toBe('grid');
     const hp = playerOf(scene.battle).hp;
+    scene.endFilm();
     run(scene, GRID_TIME + 1);
     const s = scene.status();
     expect(s.race?.phase).toBe('race');
@@ -1228,6 +1257,36 @@ describe('the Mars Rally in the scene', () => {
     const same = scene.rally;
     scene.startRally();
     expect(scene.rally).toBe(same);
+  });
+
+  it('holds the count while the drone films the start, whole once and short after that', () => {
+    const scene = overMars();
+    const said: BattleEvent[] = [];
+    scene.onEvent = (e) => said.push(e);
+    const film = () => {
+      scene.endRally();
+      said.length = 0;
+      scene.startRally('ship', 'canyon');
+      // The canyon's own people may still be on their way.
+      for (let i = 0; scene.status().landing && i < 9000; i++) scene.frame(1 / 30);
+      const you = [...yourRacer(scene.rally as never).pos];
+      expect(scene.status().film).not.toBeNull();
+      let t = 0;
+      for (; scene.status().film && t < 40; t += 1 / 15) {
+        expect(scene.rally?.phase).toBe('grid');
+        expect(yourRacer(scene.rally as never).pos).toEqual(you);
+        expect(said).toHaveLength(0);
+        scene.frame(1 / 15);
+      }
+      return t;
+    };
+    expect(film()).toBeCloseTo(lengthOf(shotsFor('canyon', false)), 0);
+    expect(said.length).toBeGreaterThan(0);
+    run(scene, GRID_TIME + 0.2);
+    expect(scene.rally?.phase).toBe('race');
+    expect(film()).toBeCloseTo(lengthOf(shotsFor('canyon', true)), 0);
+    scene.endRally();
+    expect(scene.status().film).toBeNull();
   });
 
   it('leaves for the fight, climbing', () => {
@@ -1286,11 +1345,17 @@ describe('the Mars Rally in the scene', () => {
 
   it('makes Mars behind the choice of your ride, and draws nothing of the fight meanwhile', () => {
     const { scene } = make();
-    const view = scene as unknown as { drawTunnel(): void; marsReady: boolean };
+    const view = scene as unknown as {
+      drawTunnel(): void;
+      marsReady: boolean;
+      readyFor(which: 'rally', ms: number): boolean;
+    };
     const draw = vi.spyOn(view, 'drawTunnel');
     scene.cover('rally');
-    for (let i = 0; !view.marsReady && i < 9000; i++) scene.frame(1 / 30);
-    expect(view.marsReady).toBe(true);
+    for (let i = 0; !view.readyFor('rally', 0) && i < 9000; i++) scene.frame(1 / 30);
+    expect(view.readyFor('rally', 0)).toBe(true);
+    // Only what the rally shows: the rest of Mars is for whoever flies there.
+    expect(view.marsReady).toBe(false);
     expect(scene.place).toBe('space');
     expect(draw).not.toHaveBeenCalled();
     // Changed your mind: the fight goes on.
@@ -1298,11 +1363,13 @@ describe('the Mars Rally in the scene', () => {
     scene.frame(1 / 30);
     expect(draw).toHaveBeenCalled();
     // The rally does not wait for the robots of the canyon, the fight over Mars neither.
-    const folk = () => (scene as unknown as { folk: { here: boolean } | null }).folk?.here ?? false;
+    const folk = () =>
+      (scene as unknown as { lots: { folk?: { here: boolean } } }).lots.folk?.here ?? false;
     const said: BattleEvent[] = [];
     scene.onEvent = (e) => said.push(e);
     scene.flyMars();
-    scene.frame(1 / 30);
+    for (let i = 0; scene.status().landing && i < 9000; i++) scene.frame(1 / 30);
+    expect(view.marsReady).toBe(true);
     expect(scene.place).toBe('mars');
     expect(scene.rally).toBeNull();
     expect(said.filter((e) => e.type === 'radio')).toHaveLength(1);
@@ -1316,12 +1383,47 @@ describe('the Mars Rally in the scene', () => {
     expect(scene.status().race?.name).toBe('Canyon Race');
   });
 
+  it('sent straight to a race, makes only what it shows, and the rest of Mars once you leave it', () => {
+    const { scene } = make({ straight: true });
+    const inside = scene as unknown as {
+      station?: THREE.Group;
+      rallyView: object | null;
+      lots: Record<string, { here: boolean } | undefined>;
+    };
+    const here = () => Object.keys(inside.lots).filter((id) => inside.lots[id]?.here);
+    // Nothing of the fight in space.
+    expect(inside.station).toBeUndefined();
+    scene.cover('canyon');
+    scene.frame(1 / 30);
+    scene.startRally('ship', 'canyon');
+    for (let i = 0; scene.status().landing && i < 20000; i++) scene.frame(1 / 30);
+    expect(scene.status().race?.name).toBe('Canyon Race');
+    expect(here().sort()).toEqual(['canyon', 'canyonLand', 'folk', 'ground', 'walls']);
+    expect(inside.rallyView).toBeNull();
+    // While you race, nothing is made: it would make the driving stutter.
+    scene.endFilm();
+    run(scene, GRID_TIME + 1);
+    expect(here()).toHaveLength(5);
+    expect(inside.lots.wide).toBeUndefined();
+    scene.endRally();
+    // Out of it you can fly anywhere: the atom is over it until all is there.
+    scene.frame(1 / 30);
+    expect(scene.status().landing).toBe(true);
+    for (let i = 0; scene.status().landing && i < 20000; i++) scene.frame(1 / 30);
+    expect(here()).toHaveLength(8);
+    expect(scene.place).toBe('mars');
+    expect(scene.rally).toBeNull();
+    expect(inside.station).toBeDefined();
+    scene.dispose();
+  });
+
   it('races in the canyon too, and leaves you over its rim', () => {
     const scene = overMars();
     const goals: GoalMark[] = [];
     scene.onGoal = (g) => goals.push(g);
     scene.endRally();
     scene.startRally('ship', 'canyon');
+    scene.endFilm();
     run(scene, GRID_TIME + 0.5);
     expect(scene.status().race?.name).toBe('Canyon Race');
     expect(goals.at(-1)?.name).toMatch(/Gate|Start line/);
@@ -1330,6 +1432,33 @@ describe('the Mars Rally in the scene', () => {
     scene.startRally();
     expect(scene.status().race?.name).toBe('Canyon Race');
     const you = () => playerOf(scene.battle).pos;
+    // Out over the still water you see it from lower, farther back and wider, and yourself in it.
+    const { camera, twin } = scene as unknown as {
+      camera: THREE.PerspectiveCamera;
+      twin: { group: THREE.Group };
+    };
+    const rally = scene.rally as NonNullable<typeof scene.rally>;
+    rally.phase = 'race';
+    const seenAt = (s: number) => {
+      const c = rally.track.at(s);
+      // Twice: the first time the camera is still on its way there.
+      for (let go = 0; go < 2; go++) {
+        const me = yourRacer(rally);
+        me.pos = [c.x, rally.track.floor(c.x, c.z) - 320 + 3, c.z];
+        me.yaw = me.heading = c.yaw;
+        me.speed = 60;
+        run(scene, 1);
+      }
+      const [x, y, z] = you();
+      const back = Math.hypot(camera.position.x - x, camera.position.z - z);
+      return { back, up: camera.position.y - y, fov: camera.fov, mirrored: twin.group.visible };
+    };
+    const [before, over] = [seenAt(4120), seenAt(HALL.from + 100)];
+    expect(before.mirrored).toBe(false);
+    expect(over.mirrored).toBe(true);
+    expect(over.back).toBeGreaterThan(before.back + 2);
+    expect(over.up).toBeLessThan(before.up + 0.3);
+    expect(over.fov).toBeGreaterThan(before.fov + 5);
     scene.endRally();
     const { s, off } = onCanyon(you()[0], you()[2]);
     expect(you()[1] + 320).toBeGreaterThan(wallHigh(s, off < 0 ? -1 : 1));

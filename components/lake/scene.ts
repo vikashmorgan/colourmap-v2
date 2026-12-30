@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { crocodileJack, idle, JACK_POSES } from '@/components/croc/jack';
 import { groundBlob } from '@/components/drive/vehicles';
+import { Bodyguard } from '@/components/mafia/bodyguards';
 import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { onFoot } from '@/components/mothership/tumble';
 import { dropPictures, letGo } from '@/components/space/let-go';
@@ -14,6 +15,7 @@ import { spaceEnv } from '@/components/space/props';
 import { later, Slices } from '@/components/space/slices';
 import { Walker as Feet } from '@/components/space/walker';
 import type { Aim } from '@/components/story/hud';
+import { type Head, mouthOf } from '@/components/talk/framing';
 import type { TowerRobot } from '@/components/tower/robots';
 import {
   answer,
@@ -22,8 +24,8 @@ import {
   COLUMN,
   COMES_IN,
   closedAt,
+  company,
   DECK,
-  GUESTS,
   goalOf,
   goOn,
   groundAt,
@@ -52,6 +54,7 @@ import {
 } from '@/lib/art/space-quality';
 import { standing } from '@/lib/art/stand-still';
 import type { Answer } from '@/lib/art/story';
+import type { Mouth } from '@/lib/art/talk';
 import { type Pad, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
 import { Shoal } from './fish';
 import { Boats, Guest, type Reveller } from './guests';
@@ -83,6 +86,9 @@ const OPENING = { back: 16, hold: 1.6, glide: 3 };
 /** They turn to you from this near (m). */
 const SEES = 7;
 
+/** The middle of Jack's head as he stands there. */
+const JACK_HEAD: Head = { at: new THREE.Vector3(JACK.x, DECK.y + 4.85, JACK.z), size: 2.7 };
+
 export class LakeScene {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -105,6 +111,8 @@ export class LakeScene {
   private shoal: Shoal | null = null;
   private boats: Boats | null = null;
   private guests: Reveller[] = [];
+  private guards: Bodyguard[] = [];
+  private there: ReturnType<typeof company>;
   private blobs: THREE.InstancedMesh;
   /** A lamp that goes with you, and one on Jack's face while he speaks. */
   private lamp = new THREE.PointLight('#ff9a48', 9, 13, 1.5);
@@ -127,6 +135,7 @@ export class LakeScene {
     private opts: LakeOpts = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
+    this.there = company(this.phone);
     const r = new THREE.WebGLRenderer({
       canvas,
       antialias: !this.phone,
@@ -152,7 +161,7 @@ export class LakeScene {
     this.blobs = new THREE.InstancedMesh(
       (blob.geometry as THREE.BufferGeometry).rotateX(-Math.PI / 2),
       blob.material as THREE.Material,
-      GUESTS.length + 2,
+      this.there.guests.length + 2 + this.there.guards.length,
     );
     this.blobs.frustumCulled = false;
     this.blobs.renderOrder = 5;
@@ -197,7 +206,7 @@ export class LakeScene {
       this.shoal = new Shoal(this.skin, fine);
       scene.add(this.shoal.group);
     });
-    GUESTS.forEach((g, i) => {
+    this.there.guests.forEach((g, i) => {
       later(() => {
         const v =
           g.who === 'robot'
@@ -220,8 +229,17 @@ export class LakeScene {
       this.jack.group.rotation.y = JACK.yaw;
       scene.add(this.jack.group);
     });
+    this.there.guards.forEach((g, i) => {
+      later(() => {
+        const v = new Bodyguard(g.who, this.env, this.phone ? 0.3 : 0.7, 7 + i * 6.5);
+        v.group.position.set(g.x, DECK.y, g.z);
+        v.group.rotation.y = g.yaw;
+        this.guards[i] = v;
+        scene.add(v.group);
+      });
+    });
     later(() => {
-      for (const s of solids()) this.map.stand(...s);
+      for (const s of solids(this.there)) this.map.stand(...s);
       this.snapCamera();
     });
   }
@@ -314,6 +332,12 @@ export class LakeScene {
     return this.drawn && this.tale.stage !== 'jack' && startRoll(this.walker, this.pad);
   }
 
+  /** Where Jack's face is on the screen. */
+  mouth(): Mouth | null {
+    const { clientWidth: w, clientHeight: h } = this.renderer.domElement;
+    return mouthOf(this.camera, JACK_HEAD, w, h);
+  }
+
   goOn() {
     this.follow(goOn(this.tale, this.opts.told));
     this.say();
@@ -343,21 +367,32 @@ export class LakeScene {
     this.boats?.update(t, dt);
     this.jack?.pose(idle(JACK_POSES.toast, t));
     const film = this.tale.stage === 'jack';
-    this.guests.forEach((g, i) => {
-      const p = GUESTS[i];
+    const live = (g: Reveller, p: { x: number; z: number; yaw: number }) => {
       const [dx, dz] = [pos[0] - p.x, pos[1] - p.z];
       const turn = Math.atan2(dx, dz) - p.yaw;
       const near = Math.hypot(dx, dz) < SEES;
       g.update(t, near ? Math.atan2(Math.sin(turn), Math.cos(turn)) : null, dt);
       // Nobody stands between you and the camera.
       g.group.visible = film || Math.hypot(p.x - this.camAt.x, p.z - this.camAt.z) > 1.6;
+    };
+    this.guests.forEach((g, i) => {
+      live(g, this.there.guests[i]);
     });
-    GUESTS.forEach((p, i) => {
+    this.guards.forEach((g, i) => {
+      live(g, this.there.guards[i]);
+      const { x, z } = this.there.guards[i];
+      this.blobs.setMatrixAt(
+        this.there.guests.length + 2 + i,
+        at.makeTranslation(x, DECK.y + 0.03, z),
+      );
+    });
+    this.blobs.count = this.there.guests.length + 2 + this.guards.length;
+    this.there.guests.forEach((p, i) => {
       this.blobs.setMatrixAt(i, at.setPosition(p.x, DECK.y + 0.03, p.z));
     });
-    this.blobs.setMatrixAt(GUESTS.length, at.setPosition(pos[0], y + 0.04, pos[1]));
+    this.blobs.setMatrixAt(this.there.guests.length, at.setPosition(pos[0], y + 0.04, pos[1]));
     this.blobs.setMatrixAt(
-      GUESTS.length + 1,
+      this.there.guests.length + 1,
       at.makeScale(1.7, 1, 1.7).setPosition(JACK.x, DECK.y + 0.03, JACK.z),
     );
     this.blobs.instanceMatrix.needsUpdate = true;
@@ -478,6 +513,7 @@ export class LakeScene {
     this.building = null;
     this.you.dispose();
     this.jack?.dispose();
+    for (const g of this.guards) g.dispose();
     for (const g of this.guests) if (g instanceof Person) g.dispose();
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh || o instanceof THREE.Sprite)) return;

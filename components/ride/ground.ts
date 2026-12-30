@@ -17,6 +17,8 @@ const CELLS = 30;
 /** The dunes stand full height this near, and are gone this far off. */
 const NEAR = 250;
 export const FAR = 420;
+/** This far round a lake the dunes lie down (m). */
+const SHORE = 90;
 /** Tiles made in one frame at most, so running never stutters. */
 const A_FRAME = 2;
 
@@ -44,6 +46,8 @@ export class Ground {
   private read: ReturnType<typeof readDesert>;
   /** Where people live, and the moss is trodden away: x, z and how wide. */
   private trodden: [number, number, number] | null = null;
+  /** A round lake's bed: its middle, how wide its water is, and how high that lies. */
+  private pond: { x: number; z: number; r: number; y: number } | null = null;
   private tiles = new Map<string, THREE.Mesh>();
   private spare: THREE.Mesh[] = [];
   private you = { value: new THREE.Vector2() };
@@ -78,11 +82,28 @@ export class Ground {
   floor = (x: number, z: number): number => {
     const { y, level } = this.read(x, z);
     const own = this.own?.(x, z) ?? null;
-    const sand = y + this.lift(x, z, level);
+    const sand = this.rise(x, z, y, level);
     // The mine is a hole in the desert; everything else lies on it.
     if (own !== null && own < -1) return MARS_GROUND + own;
     return MARS_GROUND + Math.max(sand, this.rocks.height(x, z), own ?? sand);
   };
+
+  /** Makes room for a round lake, before any sand is laid: the dunes lie down round it, and it has a
+   * bed. Gives back how high its water stands in the world. */
+  sink(x: number, z: number, r: number): number {
+    this.pond = { x, z, r, y: this.read(x, z).y + 0.8 };
+    return MARS_GROUND + this.pond.y;
+  }
+  private rise(x: number, z: number, y: number, level: number): number {
+    const sand = y + this.lift(x, z, level);
+    if (!this.pond) return sand;
+    const { r, y: water } = this.pond;
+    const out = Math.hypot(x - this.pond.x, z - this.pond.z) - r;
+    if (out > SHORE) return sand;
+    const ease = (a: number, b: number) => THREE.MathUtils.smoothstep(out, a, b);
+    const beach = water + 0.5 * ease(0, 12) - 2.6 * (1 - ease(-12, 1.5));
+    return beach + (sand - beach) * ease(SHORE / 3, SHORE);
+  }
 
   /** The dunes lie down where other ground takes over. */
   private lift(x: number, z: number, level: number): number {
@@ -103,7 +124,7 @@ export class Ground {
     const at = (a: number, b: number) => {
       const [px, pz] = [(i + a) * cell, (j + b) * cell];
       const { y, level } = this.read(px, pz);
-      return y + this.lift(px, pz, level);
+      return this.rise(px, pz, y, level);
     };
     const y =
       u + v < 1
@@ -127,6 +148,9 @@ export class Ground {
   }
 
   private wild(x: number, z: number): number {
+    const { pond } = this;
+    // Round a lake bikes and beasts have trodden it away too.
+    if (pond && Math.hypot(x - pond.x, z - pond.z) < pond.r + SHORE * 1.6) return 0;
     if (!this.trodden) return 1;
     const [cx, cz, r] = this.trodden;
     // Its rim is ragged, as feet make it.
@@ -147,7 +171,7 @@ export class Ground {
         const x = (i + a / CELLS) * TILE;
         const z = (j + b / CELLS) * TILE;
         const { y, moss, level } = this.read(x, z);
-        position.setXYZ(k, x, y + this.lift(x, z, level), z);
+        position.setXYZ(k, x, this.rise(x, z, y, level), z);
         color.setXYZ(k, moss * this.wild(x, z), level, 0);
         aLow.setX(k, y);
         k++;

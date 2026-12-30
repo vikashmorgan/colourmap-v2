@@ -23,20 +23,21 @@ import AtomWait from '@/components/AtomWait';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useHintLine, useKeyName } from '@/components/keys/use-keys';
 import BikeGarage from '@/components/ride/BikeGarage';
+import RacerChoice from '@/components/ride/RacerChoice';
 import RideChoice from '@/components/ride/RideChoice';
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
 import LaunchRush, { endRush, rushing } from '@/components/space/LaunchRush';
-import { FlameTank, RallyBar, RallyCard, SHADE } from '@/components/space/RallyHud';
+import { FlameTank, RallyBar, RallyCard, RallyFilm, SHADE } from '@/components/space/RallyHud';
 import { ShipPaint, type ShipPart } from '@/components/space/ShipPaint';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
 import { loadMusic, loadMuted, type MusicChoice, nextMusic } from '@/components/space/sound';
 import { WeaponRings } from '@/components/space/WeaponRings';
 import { useHere } from '@/components/WaitFor';
-import { loadBike } from '@/lib/art/bikes';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { type RaceTrack, TRACKS } from '@/lib/art/race-track';
+import { bikeFor, loadRacer, type RacerId } from '@/lib/art/racers';
 import {
   type BattleEvent,
   type CrewId,
@@ -120,6 +121,7 @@ const START: SpaceStatus = {
   wingCool: 0,
   speed: 0,
   race: null,
+  film: null,
   falling: false,
   leaving: false,
   landing: false,
@@ -339,6 +341,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         parts: shipParts(garage),
         design: saved,
         mods: loadMods(),
+        straight: asked !== null,
       });
     } catch {
       setFailed(true);
@@ -463,6 +466,11 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       }
       const s = sceneRef.current;
       if (!s || landingRef.current) return;
+      if (filmRef.current && (e.code === 'Enter' || e.code === 'Space')) {
+        e.preventDefault();
+        s.endFilm();
+        return;
+      }
       if (racingRef.current) {
         // In the race only the wheel, the flame, the brake, the view and the sound answer.
         if (e.code === 'Escape') {
@@ -597,9 +605,10 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     closeMenu();
     sceneRef.current?.depart();
   };
-  /** The race begins with a choice: your ship or a hover bike. */
+  /** The race begins with a choice: your ship or a hover bike, and who you are on it. */
   const [ride, setRide] = useState<RallyRide>('ship');
-  const [riding, setRiding] = useState<'choice' | 'garage' | null>(null);
+  const [riding, setRiding] = useState<'choice' | 'racer' | 'garage' | null>(null);
+  const [racer, setRacer] = useState<RacerId>('you');
   const [track, setTrack] = useState<RaceTrack['id']>('rally');
   /** Sent here for a race: there is no fight behind the choice of your ride to go back to. */
   const [straight, setStraight] = useState(false);
@@ -610,24 +619,26 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     sceneRef.current?.cover(track);
     return () => sceneRef.current?.cover(null);
   }, [riding, track]);
-  // The battle stands still while you are in the garage.
+  // The battle stands still while you choose your racer and are in the garage.
+  const parked = riding === 'racer' || riding === 'garage';
   useEffect(() => {
-    if (riding !== 'garage') return;
+    if (!parked) return;
     standStill(true);
     return () => standStill(false);
-  }, [riding]);
+  }, [parked]);
   const chooseRide = (which: RaceTrack['id']) => {
     setMenu(false);
     setTrack(which);
     setRiding('choice');
   };
   /** Down to Mars and onto the grid, from the launch menu or in the middle of a fight. */
-  const race = (on: RallyRide = ride, which?: RaceTrack['id']) => {
+  const race = (on: RallyRide = ride, which?: RaceTrack['id'], as = racer) => {
     setRiding(null);
     setStraight(false);
     setRide(on);
+    setRacer(as);
     if (launchingRef.current) closeMenu();
-    sceneRef.current?.startRally(on, which);
+    sceneRef.current?.startRally(on, which, as);
   };
   const leaveRace = () => {
     setMenu(false);
@@ -723,6 +734,8 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   landingRef.current = status.landing;
   const racingRef = useRef<RallyStatus['phase'] | null>(null);
   racingRef.current = rally?.phase ?? null;
+  const filmRef = useRef(false);
+  filmRef.current = !!status.film;
   const message = verdict(status, Math.max(0, downs - 1));
   // You are going down (or down): the screen is the fall, no buttons.
   const downed = status.hp <= 0 || status.phase === 'down';
@@ -776,7 +789,9 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         data-testid="hud"
         style={{
           display:
-            downed || launching || rush || status.leaving || status.landing ? 'none' : 'contents',
+            downed || launching || rush || status.leaving || status.landing || status.film
+              ? 'none'
+              : 'contents',
         }}
       >
         {/* First, so the panel, the buttons and the menu all lie over its frame. */}
@@ -1289,20 +1304,48 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           title="Choose your ride"
           rides={RALLY_RIDES}
           on={ride === 'ship' ? 'ship' : 'bike'}
-          onPick={(id) => (id === 'ship' ? race('ship', track) : setRiding('garage'))}
+          onPick={(id) => {
+            if (id === 'ship') return race('ship', track);
+            setRacer(loadRacer());
+            setRiding('racer');
+          }}
           onBack={() => (straight ? router.push(RACES_HREF) : setRiding(null))}
         />
       )}
-      {riding === 'garage' && (
-        <BikeGarage
-          bike={loadBike()}
-          go="Race"
-          onGo={(on) => race(on, track)}
+      {riding === 'racer' && (
+        <RacerChoice
+          racer={racer}
+          onRace={(as) => race(bikeFor(as), track, as)}
+          onBike={(as) => {
+            setRacer(as);
+            setRiding('garage');
+          }}
           leave={
             <button type="button" className="rb-pill" onClick={() => setRiding('choice')}>
               Back
             </button>
           }
+        />
+      )}
+      {riding === 'garage' && (
+        <BikeGarage
+          bike={bikeFor(racer)}
+          rider={racer}
+          go="Race"
+          onGo={(on) => race(on, track)}
+          leave={
+            <button type="button" className="rb-pill" onClick={() => setRiding('racer')}>
+              Back
+            </button>
+          }
+        />
+      )}
+      {rally && status.film && !status.landing && (
+        <RallyFilm
+          race={rally}
+          says={status.film.says}
+          touch={touch}
+          onSkip={() => sceneRef.current?.endFilm()}
         />
       )}
       {rally?.phase === 'done' && (

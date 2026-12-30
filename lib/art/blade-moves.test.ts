@@ -3,12 +3,17 @@ import {
   arc,
   blownPose,
   CHAIN,
+  CHAIN_DANCE,
+  CHAIN_FLOURISH,
+  CHAIN_MOON,
   CHAIN_UP,
   CHAINS,
   chainOf,
   FINISHERS,
   FLIGHT,
+  FLIPS,
   FLOW_TIME,
+  FOE_CHAINS,
   flown,
   flowPose,
   fromAir,
@@ -17,6 +22,7 @@ import {
   gestureTime,
   guardPose,
   isFinish,
+  isKick,
   KEYS,
   LOCKED,
   MOVES,
@@ -86,24 +92,67 @@ describe('light blade moves', () => {
       'finish',
       'vault',
       'moonfall',
+      'flykick',
       'pounce',
     ]);
   });
 
-  it('take turns between four chains that begin alike and end on a heavy one', () => {
+  it('take turns between six chains that begin three ways and end on a heavy one', () => {
     expect(chainOf(0)).toBe(CHAIN);
-    expect(chainOf(1)).toBe(CHAIN_UP);
+    expect(chainOf(1)).toBe(CHAIN_DANCE);
     expect(chainOf(CHAINS.length)).toBe(CHAIN);
-    expect(new Set(CHAINS.map((c) => c.join())).size).toBe(4);
+    expect(new Set(CHAINS.map((c) => c.join())).size).toBe(6);
+    expect(new Set(CHAINS.map((c) => c[0])).size).toBe(3);
     for (const c of CHAINS) {
       expect(c).toHaveLength(CHAIN.length);
-      expect(c[0]).toBe('cut1');
       expect(MOVES[c[3]].damage).toBeGreaterThan(MOVES.cut3.damage);
     }
     // The rising cut comes from under the hands and ends over them.
     const [low, high] = [-0.08, 0.08].map((t) => movePose('rise', t).blade[1]);
     expect(low).toBeLessThan(-0.4);
     expect(high).toBeGreaterThan(0.4);
+  });
+
+  it('leave the others their four, so that they can be learned', () => {
+    expect(FOE_CHAINS).toHaveLength(4);
+    expect(chainOf(1, false)).toBe(CHAIN_UP);
+    for (const id of FOE_CHAINS.flat())
+      expect(['moulinet', 'ghost', 'crescent', 'petal', 'butterfly']).not.toContain(id);
+  });
+
+  it('join up in the new chains too, none of it too fast to see', () => {
+    for (const c of [CHAIN_DANCE, CHAIN_FLOURISH, CHAIN_MOON])
+      c.forEach((id, i) => {
+        const m = MOVES[id];
+        const before = c[i - 1];
+        if (before) {
+          const end = tip(movePose(before, MOVES[before].chain - MOVES[before].hit));
+          expect(apart(end, tip(movePose(id, -m.hit))), `${before} ${id}`).toBeLessThan(0.25);
+        }
+        let last = tip(movePose(id, -m.hit));
+        for (let t = 1 / 240; t < m.chain; t += 1 / 240) {
+          const at = tip(movePose(id, t - m.hit));
+          expect(apart(at, last) * 240, id).toBeLessThan(100);
+          last = at;
+        }
+      });
+  });
+
+  it('are five new shapes: low, high, turned about, on one knee and lying in the air', () => {
+    expect(movePose('crescent', -0.2).drop).toBeGreaterThan(0.6);
+    expect(movePose('crescent', 0.12).blade[1]).toBeGreaterThan(0.9);
+    // Round the other way than every other turn.
+    expect(movePose('ghost', 0.05).turn).toBeCloseTo(Math.PI * 2, 1);
+    expect(movePose('petal', -0.27).kick?.[3]).toBeGreaterThan(0.9);
+    expect(movePose('petal', 0.3).drop).toBeGreaterThan(0.75);
+    expect(movePose('butterfly', -0.2).lean).toBeGreaterThan(1);
+    // The flourish comes up from under, twice, the other hand behind the back.
+    for (const t of [-0.24, 0]) {
+      expect(movePose('moulinet', t + 0.05).blade[1]).toBeGreaterThan(
+        movePose('moulinet', t - 0.05).blade[1] + 0.8,
+      );
+      expect(movePose('moulinet', t).palm?.[2]).toBeLessThan(0);
+    }
   });
 
   it('flow: one cut ends where the next begins, and the blade never stops or turns back', () => {
@@ -290,5 +339,65 @@ describe('walking in a manner', () => {
       expect(apart(mannerPose(m, 1.5).blade, mannerPose(m, 0.5).blade)).toBeGreaterThan(0.8);
       expect(apart(mannerPose(m, 1.99).blade, mannerPose(m, 2).blade)).toBeLessThan(0.05);
     }
+  });
+});
+
+describe('kicks', () => {
+  const KICKS = ids.filter(isKick);
+
+  it('put the foot out at the height of a chest as they land, the leg long, and down again after', () => {
+    expect(KICKS).toEqual(['kick', 'roundhouse', 'axe', 'heel', 'flykick']);
+    for (const id of KICKS) {
+      const [right, up, ahead, on] = movePose(id, 0).kick ?? [0, 0, 0, 0];
+      expect(on, id).toBe(1);
+      expect(up, id).toBeGreaterThan(0.1);
+      expect(Math.hypot(right, up, ahead), id).toBeGreaterThan(0.9);
+      expect(movePose(id, -MOVES[id].hit).kick?.[3] ?? 0, id).toBeLessThan(0.05);
+      expect(movePose(id, settled(id)).kick?.[3] ?? 0, id).toBe(0);
+    }
+  });
+
+  it('go side on, the body tipped away from the leg, in the side kicks and the roundhouse', () => {
+    for (const id of ['kick', 'roundhouse', 'flykick'] as const) {
+      const { kick, turn, side } = movePose(id, 0);
+      expect(kick?.[0], id).toBeGreaterThan(0.7);
+      expect(turn, id).toBeLessThan(-1.3);
+      expect(side, id).toBeLessThan(-0.6);
+    }
+  });
+
+  it('stay out there for a moment, to be seen', () => {
+    for (const id of ['kick', 'heel'] as const) {
+      const [a, b] = [movePose(id, 0).kick, movePose(id, 0.14).kick];
+      for (const n of [0, 1, 2])
+        expect(Math.abs((a?.[n] ?? 9) - (b?.[n] ?? 0)), id).toBeLessThan(0.1);
+    }
+  });
+
+  it('bring the axe kick down from over the head', () => {
+    expect(movePose('axe', -0.1).kick?.[1]).toBeGreaterThan(0.85);
+    expect(movePose('axe', 0.08).kick?.[1]).toBeLessThan(0);
+  });
+
+  it('turn the back to them first in one of them', () => {
+    const { kick, turn } = movePose('heel', 0);
+    expect(kick?.[2]).toBeLessThan(-0.8);
+    expect(turn).toBeCloseTo(Math.PI, 0);
+  });
+
+  it('are the only moves that land with a foot', () => {
+    for (const id of ids.filter((i) => !isKick(i)))
+      expect(movePose(id, 0).kick?.[3] ?? 0, id).toBe(0);
+  });
+});
+
+describe('the front flip', () => {
+  it('is open, one leg ahead of the other, and stays open into the cut out of it', () => {
+    expect(FLIPS[0].tuck).toBeLessThan(0.3);
+    expect(FLIPS[0].kick?.[2]).toBeGreaterThan(0.5);
+    for (let t = -MOVES.wheel.hit; t < 0; t += 0.05)
+      expect(movePose('wheel', t).tuck).toBeLessThan(0.5);
+    // It takes up where the flip was.
+    expect(movePose('wheel', -MOVES.wheel.hit).hilt).toEqual(FLIPS[0].hilt);
   });
 });

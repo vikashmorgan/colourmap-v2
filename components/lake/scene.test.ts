@@ -120,13 +120,29 @@ describe('the scene at the lake', () => {
     expect(told.at(-1)?.line?.who).toBe('Crocodile Jack');
   });
 
+  it('knows where his face is on the screen', () => {
+    const c = s.renderer.domElement;
+    Object.defineProperty(c, 'clientWidth', { value: 390, configurable: true });
+    Object.defineProperty(c, 'clientHeight', { value: 844, configurable: true });
+    s.frame(1 / 30);
+    s.camera.updateMatrixWorld();
+    const m = s.mouth();
+    // In the upper half, with room for a plate over it.
+    expect(m?.x).toBeGreaterThan(60);
+    expect(m?.x).toBeLessThan(330);
+    expect(m?.y).toBeGreaterThan(200);
+    expect(m?.y).toBeLessThan(420);
+  });
+
   it('lets you look round after his talk', () => {
     s.goOn();
     s.goOn();
     expect(told.at(-1)?.choices).toHaveLength(3);
     s.answer('juice');
+    // His answer, and then the tape he wants.
     s.goOn();
-    s.goOn();
+    expect(stages.at(-1)).toBe('jack');
+    for (let i = 0; i < 3; i++) s.goOn();
     expect(stages.at(-1)).toBe('free');
     expect(told.at(-1)).toMatchObject({ stage: 'free', goal: null, choices: [] });
     s.pad = { x: 0, y: -1, run: false };

@@ -42,6 +42,7 @@ import {
 } from '@/lib/art/space-canyon-land';
 import { canyonLight, vaultAt } from './canyon-land';
 import { copperSkin, Forge, halos, type Paint, type Tone } from './copper';
+import { CYRILLIC, grown, STEP, wordWide } from './cyrillic';
 import { AIR, inAir } from './mars-air';
 import { chance } from './mars-land';
 import { flagsAt, gateLines } from './rally-way';
@@ -166,180 +167,33 @@ export function beside(
 
 /* ── The sign ──────────────────────────────────────────────── */
 
-/** Letters as strokes on a board one wide and 1.5 high, each with small feet, as on old signs. */
-const LETTERS: Record<string, [number, number, number, number][]> = {
-  A: [
-    [0, 0, 0.5, 1.5],
-    [0.5, 1.5, 1, 0],
-    [0.2, 0.55, 0.8, 0.55],
-    [-0.12, 0, 0.18, 0],
-    [0.82, 0, 1.12, 0],
-  ],
-  B: [
-    [0.1, 0, 0.1, 1.5],
-    [-0.05, 1.5, 0.6, 1.5],
-    [0.6, 1.5, 0.84, 1.3],
-    [0.84, 1.3, 0.84, 1],
-    [0.84, 1, 0.6, 0.8],
-    [0.1, 0.8, 0.65, 0.8],
-    [0.65, 0.8, 0.95, 0.55],
-    [0.95, 0.55, 0.95, 0.25],
-    [0.95, 0.25, 0.65, 0],
-    [0.65, 0, -0.05, 0],
-  ],
-  W: [
-    [0, 1.5, 0.25, 0],
-    [0.25, 0, 0.5, 1.1],
-    [0.5, 1.1, 0.75, 0],
-    [0.75, 0, 1, 1.5],
-    [-0.12, 1.5, 0.15, 1.5],
-    [0.85, 1.5, 1.12, 1.5],
-  ],
-  F: [
-    [0.1, 0, 0.1, 1.5],
-    [-0.05, 1.5, 0.9, 1.5],
-    [0.1, 0.78, 0.65, 0.78],
-    [-0.05, 0, 0.3, 0],
-    [0.9, 1.5, 0.9, 1.25],
-  ],
-  O: [
-    [0.3, 0, 0.7, 0],
-    [0.7, 0, 1, 0.4],
-    [1, 0.4, 1, 1.1],
-    [1, 1.1, 0.7, 1.5],
-    [0.7, 1.5, 0.3, 1.5],
-    [0.3, 1.5, 0, 1.1],
-    [0, 1.1, 0, 0.4],
-    [0, 0.4, 0.3, 0],
-  ],
-  P: [
-    [0.1, 0, 0.1, 1.5],
-    [-0.05, 1.5, 0.65, 1.5],
-    [0.65, 1.5, 0.92, 1.3],
-    [0.92, 1.3, 0.92, 0.95],
-    [0.92, 0.95, 0.65, 0.72],
-    [0.65, 0.72, 0.1, 0.72],
-    [-0.05, 0, 0.3, 0],
-  ],
-  S: [
-    [0.95, 1.25, 0.7, 1.5],
-    [0.7, 1.5, 0.3, 1.5],
-    [0.3, 1.5, 0.05, 1.2],
-    [0.05, 1.2, 0.2, 0.9],
-    [0.2, 0.9, 0.8, 0.65],
-    [0.8, 0.65, 0.95, 0.35],
-    [0.95, 0.35, 0.7, 0],
-    [0.7, 0, 0.3, 0],
-    [0.3, 0, 0.05, 0.25],
-  ],
-  T: [
-    [0.5, 0, 0.5, 1.5],
-    [0, 1.5, 1, 1.5],
-    [0, 1.5, 0, 1.25],
-    [1, 1.5, 1, 1.25],
-    [0.3, 0, 0.7, 0],
-  ],
-  C: [
-    [0.95, 1.2, 0.7, 1.5],
-    [0.7, 1.5, 0.3, 1.5],
-    [0.3, 1.5, 0, 1.15],
-    [0, 1.15, 0, 0.35],
-    [0, 0.35, 0.3, 0],
-    [0.3, 0, 0.7, 0],
-    [0.7, 0, 0.95, 0.3],
-  ],
-  D: [
-    [0.1, 0, 0.1, 1.5],
-    [-0.05, 1.5, 0.6, 1.5],
-    [0.6, 1.5, 0.95, 1.1],
-    [0.95, 1.1, 0.95, 0.4],
-    [0.95, 0.4, 0.6, 0],
-    [0.6, 0, -0.05, 0],
-  ],
-  E: [
-    [0.1, 0, 0.1, 1.5],
-    [-0.05, 1.5, 0.9, 1.5],
-    [0.1, 0.78, 0.65, 0.78],
-    [-0.05, 0, 0.9, 0],
-    [0.9, 1.5, 0.9, 1.25],
-    [0.9, 0, 0.9, 0.25],
-  ],
-  I: [
-    [0.5, 0, 0.5, 1.5],
-    [0.2, 1.5, 0.8, 1.5],
-    [0.2, 0, 0.8, 0],
-  ],
-  K: [
-    [0.1, 0, 0.1, 1.5],
-    [0.1, 0.65, 0.85, 1.5],
-    [0.35, 0.95, 0.9, 0],
-    [-0.05, 0, 0.28, 0],
-    [-0.05, 1.5, 0.28, 1.5],
-  ],
-  L: [
-    [0.1, 0, 0.1, 1.5],
-    [-0.05, 1.5, 0.3, 1.5],
-    [-0.05, 0, 0.9, 0],
-    [0.9, 0, 0.9, 0.3],
-  ],
-  M: [
-    [0.05, 0, 0.05, 1.5],
-    [0.05, 1.5, 0.5, 0.6],
-    [0.5, 0.6, 0.95, 1.5],
-    [0.95, 1.5, 0.95, 0],
-  ],
-  N: [
-    [0.08, 0, 0.08, 1.5],
-    [0.08, 1.5, 0.92, 0],
-    [0.92, 0, 0.92, 1.5],
-  ],
-  R: [
-    [0.1, 0, 0.1, 1.5],
-    [-0.05, 1.5, 0.65, 1.5],
-    [0.65, 1.5, 0.92, 1.3],
-    [0.92, 1.3, 0.92, 0.95],
-    [0.92, 0.95, 0.65, 0.75],
-    [0.65, 0.75, 0.1, 0.75],
-    [0.5, 0.75, 0.95, 0],
-    [-0.05, 0, 0.28, 0],
-  ],
-  U: [
-    [0.05, 1.5, 0.05, 0.35],
-    [0.05, 0.35, 0.3, 0],
-    [0.3, 0, 0.7, 0],
-    [0.7, 0, 0.95, 0.35],
-    [0.95, 0.35, 0.95, 1.5],
-  ],
-  Y: [
-    [0, 1.5, 0.5, 0.75],
-    [1, 1.5, 0.5, 0.75],
-    [0.5, 0.75, 0.5, 0],
-    [0.25, 0, 0.75, 0],
-  ],
-};
-export const MINE_NAME = 'DRY LUCK MINE';
+/** "Mine". */
+export const MINE_NAME = 'ШАХТА';
 
-/** Words on the wall facing -x, `h` high, from the middle. (Seen from there, +z is to the right.) */
+/** How high its letters are, how far their feet stand over the roof, and where on it (m). */
+export const ROOF_SIGN = { high: 11, up: 8, x: -13, z: -6 };
+
+/** Words on the wall facing -x, `h` high, from the middle. (Seen from there, +z is to the right.)
+ * `grow` makes each piece so much bigger, of a letter one wide: for the tin behind the light. */
 export function words(
   f: Forge,
   text: string,
   h: number,
   x: number,
   y: number,
-  paint: Paint = 'iron',
-  thick = 0.1,
+  paint: Paint = 'neon',
+  { grow = 0, deep = 0.08 }: { grow?: number; deep?: number } = {},
 ) {
   const k = h / 1.5;
-  const step = 1.42 * k;
-  const from = (-(text.length - 1) * step - k) / 2;
+  const from = (-wordWide(text) * k) / 2;
   [...text].forEach((c, i) => {
-    for (const [a, b, d, e] of LETTERS[c] ?? [])
-      f.bar(
-        V(x, y + b * k, from + i * step + a * k),
-        V(x, y + e * k, from + i * step + d * k),
-        h * thick,
-        paint,
+    for (const plate of CYRILLIC[c] ?? []) {
+      const shape = new THREE.Shape(
+        grown(plate, grow).map(([u, v]) => new THREE.Vector2(from + (i * STEP + u) * k, y + v * k)),
       );
+      const g = new THREE.ExtrudeGeometry(shape, { depth: h * deep, bevelEnabled: false });
+      f.add(g.rotateY(-Math.PI / 2).translate(x, 0, 0), paint);
+    }
   });
 }
 
@@ -373,8 +227,32 @@ export function rail(f: Forge, x: number, y: number, z0: number, z1: number) {
   for (const h of [1.2, 2.3]) f.bar(V(x, y + h, z0), V(x, y + h, z1), 0.13, 'copper');
 }
 
+/** Its name over the pipes on the roof: tall tin letters with tubes in them, on legs, as they stood on the
+ * roofs of factories. `top` is the roof. */
+function roofSign(f: Forge, top: number) {
+  const { high, up, x, z } = ROOF_SIGN;
+  const y = top + up;
+  const half = (wordWide(MINE_NAME) * high) / 3 + 1;
+  f.at(0, 0, z, 0, () => {
+    words(f, MINE_NAME, high, x + 1.2, y, 'burnt', { grow: 0.075, deep: 0.12 });
+    words(f, MINE_NAME, high, x, y, 'neon', { deep: 0.04 });
+    // Two rails behind them, and legs down between the pipes, propped from behind.
+    for (const u of [0.12, 0.8])
+      f.bar(V(x + 1.8, y + high * u, -half), V(x + 1.8, y + high * u, half), 0.5, 'iron');
+    const n = MINE_NAME.length;
+    for (let i = 0; i <= n; i++) {
+      const k = -half + (2 * half * i) / n;
+      f.bar(V(x + 1.9, top + 1, k), V(x + 1.9, y + high * 0.86, k), 0.55, 'burnt');
+      f.bar(V(x + 11, top + 1, k), V(x + 1.9, y + high * 0.6, k), 0.4, 'iron');
+      if (i < n) f.bar(V(x + 1.9, top + 1.4, k), V(x + 1.9, y, k + (2 * half) / n), 0.3, 'iron');
+    }
+    // Their light on the pipes under them, and on the rock behind.
+    for (const k of [-0.7, 0, 0.7]) f.lamp(x - 5, y + high * 0.3, k * half, 40, 1.8, 0);
+  });
+}
+
 /** The mine's own house: up on legs against the rock, a long roof of pipes and tanks over its deck,
- * and the big orange sign with the light behind it. It looks out over the way (-x). */
+ * and its name in light on top of them. It looks out over the way (-x). */
 export function shack(f: Forge) {
   const long = 33;
   const deck = 8;
@@ -470,18 +348,7 @@ export function shack(f: Forge) {
     f.box([7, 6, 7], [-12.5, -9, z], 'burnt', { taper: 0.8 });
     f.bar(V(-12.5, top - 9, z), V(-12.5, top, z + (z < 0 ? 9 : -9)), 0.9, 'iron');
   }
-  // The sign, hung from the roof's edge where everybody lines up.
-  const [w, h] = [45, 8.4];
-  f.at(-16.6, top - 8.4, -7, 0, () => {
-    f.box([1.4, h + 1.6, w + 1.6], [0.8, -0.8, 0], 'iron', { plate: 5 });
-    f.box([0.5, h, w], [0, 0, 0], 'neon');
-    // Two thin rules, as painters draw them, and the name.
-    for (const y of [1, h - 1]) f.box([0.5, 0.22, w - 2.4], [-0.2, y, 0], 'iron');
-    words(f, MINE_NAME, 3.5, -0.42, 2.45);
-    for (const z of [-w / 2 + 3, w / 2 - 3]) f.bar(V(0.8, h, z), V(3, h + 6, z), 0.5, 'iron');
-    f.lamp(-6, h / 2, -9, 46, 2.2, 0);
-    f.lamp(-6, h / 2, 9, 46, 2.2, 0);
-  });
+  roofSign(f, top);
   // What lies about under it.
   for (const [x, z, r] of [
     [-7, -14, 1.7],

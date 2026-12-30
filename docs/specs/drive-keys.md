@@ -6,7 +6,7 @@ the text, and you can also program your own buttons on the menu to change some b
 
 ## The rule
 
-- **Left hand**: W A S D moves in every game, and Space, Shift, E, Q, F, R, C, X and G around it do
+- **Left hand**: W A S D moves in every game where you move, and Space, Shift, E, Q, F, R, C, X and G around it do
   the rest. The arrows always move too. The keys that were there before (J, K, L, Enter) still work.
 - **E** acts: it talks, opens and steps in where a game has something to act on.
 - **A key is a place, not a letter.** On a French keyboard the same four places read Z Q S D, and
@@ -16,22 +16,25 @@ the text, and you can also program your own buttons on the menu to change some b
 | | Space | Shift | Around WASD |
 |---|---|---|---|
 | Space battle | fire | boost | Q gun, X its attack, F Shockwave, R roll, C squadron, V view, E design, Tab target |
-| Light blade, mounds | jump | guard | E strike, F Force, Q sand pulse, R sand in the eyes (the sand in the arenas only) |
-| Lizard | fire | superboost | C leap, X kickflip, Q fireball, G weapon, R stand up (on foot: roll), E on and off, F door |
+| Light blade, mounds | jump | guard | E strike, F Force, X special (when its button is up), Q sand pulse, R sand in the eyes (the sand in the arenas only) |
+| Lizard | fire | superboost | C leap, X kickflip, Q fireball, G weapon, R stand up (on foot: roll), E on and off (on foot, up close: punch), F door |
 | Megalodon | laser eyes | lunge | |
 | Petit vélo | bell | rockets | E hop |
 | Hover bikes | leap | boost | |
-| Free roam: megalodon, seahorse, ship | climb, while held | dash | |
+| Free roam: megalodon, seahorse | climb, while held | dash | |
+| Free roam: your ship | fire | boost, without end | |
 | Mothership | fire | run | E talk and open, G gun, R roll, Q and F the ship |
 | Towns | | run | R roll |
 | Story: the fight | fire | boost | R roll |
-| Story: the desert | fire | | R roll, G weapon, Enter skips a film |
+| Story: the desert | fire | | mouse aims, R roll, E punch, G weapon (once he has more than one), Enter skips a film |
 | Story: the outpost | goes on in a talk or a film | run | R roll, Enter goes on too |
-| Way up to the radio tower | fire | | Q freeze (F fires, V freezes too); 1 to 4 pick a part |
+| Story: the bikers | push at the drum, while held; punch in the pit | | S or down ducks, E wrecks him (when its button is up), Enter goes on. No moving keys: you stand where you stand |
+| Way up to the radio tower | fire | | C crouch and hide, E punch, Q freeze (F fires, V freezes too); 1 to 4 pick a part |
 | Delta Clash | dodge | block | F slash, R heavy, Q and E roll, C hop back |
 | Space Race | boost | double boost | F handbrake, Q and E push, X weapon, C camera, R mirror |
 
-On foot, R rolls the way you hold: W, A, S or D with it; with none of them, forward.
+On foot, R rolls the way you hold: W, A, S or D with it; with none of them, forward. In the desert, on the run
+ahead, it slides you, and so does C on the way up (drive-combat.md).
 
 Twice quickly: left or right rolls the ship in the space battle, Q or E the car in Space Race.
 

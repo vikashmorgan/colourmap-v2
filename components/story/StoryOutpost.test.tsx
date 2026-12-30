@@ -17,6 +17,7 @@ class FakeScene {
   onStage: (stage: string) => void = () => {};
   answer = vi.fn();
   goOn = vi.fn();
+  mouth = vi.fn(() => null);
   roll = vi.fn();
   turnHead = vi.fn();
   resize = vi.fn();
@@ -44,12 +45,17 @@ const show = (s: FakeScene, o: Partial<OutpostStatus> = {}) =>
   act(() => s.onStory({ ...walking, ...o }));
 
 beforeEach(() => {
+  // Reduced motion: what is said is there at once.
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduced') }));
   FakeScene.made = [];
   FakeScene.broken = false;
   score.playing = null;
   for (const f of [score.start, score.play, calls.onEnd, calls.onLeave]) f.mockClear();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('the hidden outpost in the story', () => {
   it('says that it is coming, and then where to go', async () => {
@@ -115,7 +121,12 @@ describe('the hidden outpost in the story', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go on' }));
     fireEvent.keyDown(window, { key: 'Enter' });
     expect(s.goOn).toHaveBeenCalledTimes(2);
-    show(s, { stage: 'hat', goal: null, choices: [{ id: 'name', text: 'My name.', reply: '' }] });
+    show(s, {
+      stage: 'hat',
+      goal: null,
+      line: { text: 'What did you lose?' },
+      choices: [{ id: 'name', text: 'My name.', reply: '' }],
+    });
     expect(screen.queryByRole('button', { name: 'Go on' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'My name.' }));
     expect(s.answer).toHaveBeenCalledWith('name');

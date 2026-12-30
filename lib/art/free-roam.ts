@@ -5,6 +5,7 @@
  */
 
 import type { Begin } from './lizard-land';
+import { LONE, onLone } from './lone-buildings';
 
 const picture = (kind: 'rides' | 'spots', name: string) => `/space-robots/${kind}/${name}.webp`;
 
@@ -48,7 +49,7 @@ export const ROAM_RIDES = [
   {
     id: 'ship',
     name: 'Your ship',
-    line: 'Low and fast over the land',
+    line: 'Endless boost, over all of Mars',
     picture: picture('rides', 'ship'),
   },
   { id: 'foot', name: 'On foot', line: 'Just your robot', picture: picture('rides', 'foot') },
@@ -109,6 +110,24 @@ export const ROAM_SPOTS = [
     name: 'Clay Town',
     line: 'Wind towers behind a wall',
     begin: facing([2980, 1750], [3500, 1990]),
+  },
+  {
+    id: 'post',
+    name: 'Sky Post',
+    line: 'Tin birds bring the letters',
+    begin: facing(onLone(LONE.post, -46, 104), onLone(LONE.post, 0, 0)),
+  },
+  {
+    id: 'station',
+    name: 'Red Lamp Station',
+    line: 'An old pump, still turning',
+    begin: facing(onLone(LONE.station, -52, 96), onLone(LONE.station, 0, 0)),
+  },
+  {
+    id: 'scrap',
+    name: 'Scrap Tower',
+    line: 'A village up a broken wall',
+    begin: facing(onLone(LONE.scrap, -36, 170), onLone(LONE.scrap, 12, 0)),
   },
 ].map((s) => ({ ...s, picture: picture('spots', s.id) }));
 export type RoamSpot = (typeof ROAM_SPOTS)[number];

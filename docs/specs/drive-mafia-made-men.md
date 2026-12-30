@@ -14,7 +14,7 @@ Vikash, 2026-12-27, after seeing Crocodile Jack next to today's Boss:
 ## Who they are
 
 - Both: black iron robots. A plain machine's face: sunglasses, loudspeaker ears, four steel ribs to speak through, a jaw plate edged with brass. No brow, no nose, no mouth. Black cloth with faint stripes. Plain black hats, straight and pulled down to the glasses. The sunglasses have no arms.
-- The Boss: as big as before. Double-breasted black suit, dark red tie, black overcoat over his shoulders, round gold sunglasses, two-colour shoes, one heavy gold chain. His Tommy gun is trimmed in gold.
+- The Boss: as big as before. Double-breasted black suit, dark red tie, black overcoat over his shoulders, round gold sunglasses and two-colour shoes. His name is Don Gigio, and he wears no gold chain (Vikash, 2026-12-29: "No gold chain on the main Italian guy. Call him Don Gigio."). His Tommy gun is trimmed in gold.
 - The gunman: leaner. Black waistcoat, white sleeves rolled above bare iron forearms, black tie, square black sunglasses, a watch chain. His Tommy gun is plain steel.
 - The Tommy gun: walnut stock and two grips, finned barrel, slotted brake, round drum with its winding key. The drum's flat face looks the way the gun does.
 - Their trousers (asked 2026-12-27, for all trousers in the game: the middle was "a bit too high and too V-shaped", it should be "a bit of a horizontal line … a bit lower", "that jeans shape"): the cloth stays whole down to a short level piece between the legs. Not baggier.

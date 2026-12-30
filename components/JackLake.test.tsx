@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LakeStatus } from '@/components/lake/scene';
-import type { Score as ScoreType } from '@/components/story/score';
 
 const walking: LakeStatus = {
   stage: 'in',
@@ -16,6 +15,7 @@ class FakeScene {
   onStatus: (s: LakeStatus) => void = () => {};
   answer = vi.fn();
   goOn = vi.fn();
+  mouth = vi.fn(() => null);
   roll = vi.fn();
   turnHead = vi.fn();
   resize = vi.fn();
@@ -28,13 +28,14 @@ class FakeScene {
     FakeScene.made.push(this);
   }
 }
-const own = vi.hoisted(() => ({ start: vi.fn(), play: vi.fn(), dispose: vi.fn() }));
+const own = vi.hoisted(() => ({ start: vi.fn(), hear: vi.fn(), dispose: vi.fn() }));
 vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 vi.mock('@/components/lake/scene', () => ({ LakeScene: FakeScene }));
-vi.mock('@/components/story/score', () => ({
-  Score: class {
+vi.mock('@/components/lake/song', async (real) => ({
+  ...(await real<typeof import('@/components/lake/song')>()),
+  LakeSong: class {
     start = own.start;
-    play = own.play;
+    hear = own.hear;
     dispose = own.dispose;
   },
 }));
@@ -50,11 +51,16 @@ const show = (s: FakeScene, o: Partial<LakeStatus> = {}) =>
   act(() => s.onStatus({ ...walking, ...o }));
 
 beforeEach(() => {
+  // Reduced motion: what is said is there at once.
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduced') }));
   FakeScene.made = [];
   FakeScene.broken = false;
   for (const f of Object.values(own)) f.mockClear();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('Jack\u2019s lake', () => {
   it('says that it is coming, and then where to go', async () => {
@@ -66,28 +72,30 @@ describe('Jack\u2019s lake', () => {
     expect(screen.getByTestId('goal').textContent).toBe('The house on the lake60 m');
   });
 
-  it('alone goes back to space, with music of its own', async () => {
+  it('alone goes back to space, and sings Crocodile Life until you leave', async () => {
     const s = await mount();
     show(s);
     expect(screen.getByRole('link', { name: 'Leave' }).getAttribute('href')).toBe(
       '/geometry-field/space',
     );
-    expect(own.play).toHaveBeenCalledWith('lights');
+    expect(own.start).toHaveBeenCalledOnce();
     fireEvent.pointerDown(window);
-    expect(own.start).toHaveBeenCalled();
+    expect(own.start).toHaveBeenCalledTimes(2);
+    const far = own.hear.mock.lastCall?.[0];
+    show(s, { stage: 'jack', goal: null });
+    expect(own.hear.mock.lastCall?.[0]).toBeLessThan(far);
     show(s, { stage: 'free', goal: null });
+    expect(own.hear.mock.lastCall?.[0]).toBeGreaterThan(far);
     expect(screen.queryByRole('button', { name: 'Go on' })).toBeNull();
     cleanup();
     expect(own.dispose).toHaveBeenCalledOnce();
     expect(s.dispose).toHaveBeenCalledOnce();
   });
 
-  it('in a story leaves and goes on where the story says, and lets its music play', async () => {
-    const score = { start: vi.fn(), play: vi.fn(), dispose: vi.fn() };
+  it('in a story leaves and goes on where the story says', async () => {
     const [onLeave, onDone] = [vi.fn(), vi.fn()];
-    const s = await mount({ score: score as unknown as ScoreType, onLeave, onDone });
+    const s = await mount({ onLeave, onDone });
     show(s);
-    expect(score.play).toHaveBeenCalledWith('lights');
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
     expect(onLeave).toHaveBeenCalledOnce();
     expect(screen.queryByRole('button', { name: 'Go on' })).toBeNull();
@@ -97,8 +105,6 @@ describe('Jack\u2019s lake', () => {
     expect(screen.getByTestId('stick-zone')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Go on' }));
     expect(onDone).toHaveBeenCalledOnce();
-    cleanup();
-    expect(score.dispose).not.toHaveBeenCalled();
   });
 
   it('rolls, by button and by key', async () => {
@@ -149,7 +155,12 @@ describe('Jack\u2019s lake', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go on' }));
     fireEvent.keyDown(window, { key: 'Enter' });
     expect(s.goOn).toHaveBeenCalledTimes(2);
-    show(s, { stage: 'jack', goal: null, choices: [{ id: 'name', text: 'My name.', reply: '' }] });
+    show(s, {
+      stage: 'jack',
+      goal: null,
+      line: { text: 'What did you lose?' },
+      choices: [{ id: 'name', text: 'My name.', reply: '' }],
+    });
     expect(screen.queryByRole('button', { name: 'Go on' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'My name.' }));
     expect(s.answer).toHaveBeenCalledWith('name');

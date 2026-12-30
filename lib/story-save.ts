@@ -3,7 +3,9 @@
  * account too once you are signed in.
  */
 
+import { isTune, type Tune } from '@/lib/art/rebel-shop';
 import { type Answer, after, isAnswer, isStep, type Step } from '@/lib/art/story';
+import { type Fate, isFate } from '@/lib/art/toll-talk';
 import { createClient } from '@/lib/supabase/client';
 
 export const STORY_KEY = 'drive.story';
@@ -14,15 +16,28 @@ export interface StorySave {
   run: number;
   /** What you told the chief you are. */
   who?: Answer;
+  /** What you did with the postman on the toll road. */
+  fate?: Fate;
+  /** What the bikers' mechanic made of your bike. */
+  tune?: Tune;
+  /** You were first home in the bikers' race. */
+  first?: boolean;
 }
 
 export function parseSave(raw: unknown): StorySave | null {
   if (!raw || typeof raw !== 'object') return null;
-  const { step: kept, run, who } = raw as Record<string, unknown>;
+  const { step: kept, run, who, fate, tune, first } = raw as Record<string, unknown>;
   // Old last steps, from before there was a mission after them.
   const step = kept === 'end' ? 'tower' : kept === 'done' ? 'lake' : kept;
   if (!isStep(step) || typeof run !== 'number' || !Number.isFinite(run)) return null;
-  return isAnswer(who) ? { step, run, who } : { step, run };
+  return {
+    step,
+    run,
+    ...(isAnswer(who) && { who }),
+    ...(isFate(fate) && { fate }),
+    ...(isTune(tune) && { tune }),
+    ...(typeof first === 'boolean' && { first }),
+  };
 }
 
 /** The newer telling wins; within one, the step further on. */

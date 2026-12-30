@@ -75,7 +75,7 @@ All sample files shipped in `public/sounds/` must be commercially redistributabl
 
 ---
 
-## Space game — `public/sounds/space/` (54 files, ~670 KB)
+## Space game — `public/sounds/space/` (57 files, ~1.2 MB)
 
 Our own mixes for the space game: recorded layers from the two CC0 sets below, layered with sounds
 we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 kbps MP3.
@@ -93,6 +93,9 @@ we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 
   and siren recordings from [OpenGameArt](https://opengameart.org) authors
   - **License:** CC0 1.0 (as the package's README states)
   - **Retrieved from:** npm package `game-sound-effects` 0.2.6
+- **The start of a race** (`crowd`, `boots`, `start`, `start-canyon`, `start-short`; 2026-12-29): made by our own
+  scripts. The crowd, boots, drums and air horns are made from scratch; the strings and horns are the CC0 orchestra in this folder.
+  `start-canyon` is the short Epic Theme: its brass and strings also play MuseScore General (MIT License, S. Christian Collins).
 - **Retrieval date:** 2026-12-24
 - **Attribution required:** no (CC0); credited as good practice
 
@@ -103,12 +106,74 @@ we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 
 `town-rebels.mp3` (2026-12-26) was made for this app in code: a plucked string worked out by the
 project's own script, with made wind. No outside recording is in it.
 
-## The story's opening — `public/sounds/story/` (5 files, ~3 MB)
+## The story's opening — `public/sounds/story/` (5 of 6 files, ~3 MB)
 
 Our own music for the walk after the crash (`docs/specs/drive-story.md`), composed and mixed with a
 script on 2026-12-26 from the recorded CC0 orchestra already in this folder and sounds made from
 scratch: `1-waking.mp3`, `2-walk-loop.mp3`, `3-wide-view.mp3`, `4-scorpions-loop.mp3`,
 `5-first-lights.mp3`. Nothing in it comes from elsewhere.
+
+## The lost saxophonist — `story/radio.mp3`, `tower/dish.mp3`
+
+Our own tune, played by a script on 2026-12-29 from the recorded saxophone in `saxophone/` and, for the low
+string in the second one, the cello in this folder. The radio's noise is made from scratch.
+
+### Saxophone — `public/sounds/saxophone/`
+
+- **Distribution:** npm package `tonejs-instrument-saxophone-mp3` (tonejs-instruments by Nicolas Brosowsky)
+- **License:** [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), as its README states
+- **Attribution required:** yes. Changes: cut, bent, joined and mixed.
+
+---
+
+## Jazz cellar band (`bars/cellar-band.mp3`)
+
+Written for the game and played with recorded notes from **tonejs-instruments** by Nicholaus P. Brosowsky (saxophone, acoustic guitar, electric guitar, contrabass, piano). The brushes and the bass drum are made in code.
+
+- Source: https://github.com/nbrosowsky/tonejs-instruments (npm `tonejs-instrument-*-mp3`, retrieved 2026-12-29)
+- License of the samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Changes: tuned, bent, layered and mixed into one tune of 86.4 seconds
+
+## Jukebox of the bikers' bar (`bars/juke-1.mp3`, `juke-2.mp3`, `juke-3.mp3`)
+
+Three tunes written for the game and played with recorded notes from **tonejs-instruments** by Nicholaus P. Brosowsky (electric guitar, electric bass, piano, saxophone). Drums, spring echo and the crackle of the old record are made in code.
+
+- Source: https://github.com/nbrosowsky/tonejs-instruments (npm `tonejs-instrument-*-mp3`, retrieved 2026-12-29)
+- License of the samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Changes: tuned, bent, distorted, layered and mixed into tunes of 71, 76 and 35 seconds
+
+---
+
+## The communists' hymn (`insides/hymn.mp3`)
+
+Our own melody and words, sung and played by the project's script on 2026-12-29.
+
+- **Choir:** voices made from festvox-ru, Copyright (c) 2005 Nickolay V. Shmyrev. All rights reserved. Modified. BSD-like licence, whole notice in `insides/hymn-voices-licence.txt`; it must stay with the file.
+- **Instruments:** MuseScore General SoundFont, Copyright (c) 2018-2021 S. Christian Collins; based on Fluid (R3) GM, Copyright (c) 2000-2002, 2008 Frank Wen, and Fluid (R3) Mono GM, Copyright (c) 2014-2017 Michael Cowgill. MIT License, whole notice in `insides/hymn-instruments-licence.txt`. Marching drums CC0.
+- **Commercial use and redistribution:** allowed, with the notices.
+
+The signals of the launch station are made in the browser (`lib/art/station-signals.ts`), from no recording.
+
+---
+
+## Kitchen waltz of the mafia restaurant (`bars/kitchen-waltz.mp3`)
+
+A tune of our own, written for the game and played with recorded notes from **tonejs-instruments** by Nicholaus P. Brosowsky (acoustic guitar, harmonium, contrabass). The mandolin is the guitar in quick double strokes, the accordion the harmonium. The hiss, the room and the old radio are made in code.
+
+- Source: https://github.com/nbrosowsky/tonejs-instruments (npm `tonejs-instrument-*-mp3`, retrieved 2026-12-29)
+- License of the samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Changes: tuned, layered, filtered and mixed into one tune of 94.4 seconds
+
+---
+
+## Crocodile Life, the song at Jack's lake (`lake/crocodile-life.mp3`)
+
+Words and music of our own, made for the game on 2026-12-29 by a script.
+
+- **Voices:** made with **Kokoro-82M** by hexgrad, model and voices [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) (https://huggingface.co/hexgrad/Kokoro-82M; npm `kokoro-q8-shards` and `kokoro-js`, retrieved 2026-12-29). Changes: pitch, length and body of the voice remade into singing. No real singer or actor was copied.
+- **Saxophone:** recorded notes from **tonejs-instruments** by Nicholaus P. Brosowsky (https://github.com/nbrosowsky/tonejs-instruments), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changes: cut, bent, joined and mixed.
+- **Band:** **MuseScore General** (MIT; S. Christian Collins, Frank Wen, Michael Cowgill and others). The notice is `insides/hymn-instruments-licence.txt`.
+- **Commercial use and redistribution:** allowed, with the notices.
 
 ---
 

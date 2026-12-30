@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { loadFolk } from '@/components/canyon/folk-pack';
+import { RoadBand } from '@/components/small-robots/roadside';
 import { CANYON_TRACK, type RivalId } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
 import { BLACK, blackAt } from '@/lib/art/space-canyon-dark';
@@ -18,12 +19,15 @@ import {
   SCREE,
   wallHigh,
 } from '@/lib/art/space-canyon-land';
-import { galeAt } from '@/lib/art/space-canyon-sights';
+import { CANYON_PLAY, galeAt } from '@/lib/art/space-canyon-sights';
 import { type Racer, type Rally, yourRacer } from '@/lib/art/space-rally';
 import type { FireSound } from '@/lib/art/space-rally-fire';
+import { type CableView, cableView } from './canyon-cable';
 import { capsulesView } from './canyon-capsules';
+import { type CartsView, cartsView } from './canyon-carts';
 import { CanyonCast } from './canyon-cast';
-import { type CrowdView, crowdView, watchers } from './canyon-crowd';
+import { communeView } from './canyon-commune';
+import { type CrowdView, crowdView, TALL, watchers } from './canyon-crowd';
 import { type DeepView, deepView } from './canyon-deep';
 import { type DustView, dustView } from './canyon-dust';
 import { exitView } from './canyon-exit';
@@ -35,12 +39,13 @@ import { caveGlow } from './canyon-glow';
 import { hulksView } from './canyon-hulks';
 import { type LampsView, lampsView } from './canyon-lamps';
 import { canyonRock, MIRROR } from './canyon-land';
+import { lettersView } from './canyon-letters';
 import { linesView } from './canyon-lines';
 import { type MineView, mineView } from './canyon-mine';
 import { type MinersView, minersView } from './canyon-miners';
 import { passageView } from './canyon-passage';
 import { type PipesView, pipesView } from './canyon-pipes';
-import { onBike } from './canyon-riders';
+import { onBike, RIDER_IDS } from './canyon-riders';
 import { rowsView } from './canyon-rows';
 import { shipView } from './canyon-ship';
 import { type SightsView, sightsView } from './canyon-sights';
@@ -49,8 +54,10 @@ import { townView } from './canyon-town';
 import { type VeinsView, veinsView } from './canyon-veins';
 import { type Walkers, walkers } from './canyon-walkers';
 import { wreckView } from './canyon-wreck';
-import { AIR } from './mars-air';
-import { DUST, RacePack } from './race-pack';
+import { AIR, inAir } from './mars-air';
+import { type ArmyView, armyView } from './race-army';
+import { type FansView, fansView } from './race-fans';
+import { DUST, type Own, RacePack } from './race-pack';
 import { later } from './slices';
 
 const smooth = (a: number, b: number, v: number) => {
@@ -63,8 +70,12 @@ const smooth = (a: number, b: number, v: number) => {
 export function downIn(p: THREE.Vector3): { canyon: number; cave: number } {
   const { s, off } = onCanyon(p.x, p.z);
   const high = p.y - MARS_GROUND;
-  const wall = wallHigh(s, off > 0 ? 1 : -1);
-  const side = smooth(canyonHalf(s) + SCREE + 90, canyonHalf(s) + SCREE, Math.abs(off));
+  // From one wall to the other across the floor: on the last straight one side is open to the desert,
+  // and the dust must not come and go as you cross the middle.
+  const half = canyonHalf(s);
+  const [left, right] = [wallHigh(s, 1), wallHigh(s, -1)];
+  const wall = right + (left - right) * smooth(-half * 0.5, half + SCREE, off);
+  const side = smooth(half + SCREE + 90, half + SCREE, Math.abs(off));
   return { canyon: side * smooth(wall * 1.9, wall * 0.9, high), cave: inCave(s) };
 }
 
@@ -81,6 +92,7 @@ export class CanyonView {
   private lamps: LampsView | null = null;
   private veins: VeinsView | null = null;
   private miners: MinersView | null = null;
+  private carts: CartsView | null = null;
   private pack: RacePack | null = null;
   private dust: DustView | null = null;
   private gale: GaleView | null = null;
@@ -89,23 +101,32 @@ export class CanyonView {
   private crowd: CrowdView | null = null;
   private pipes: PipesView | null = null;
   private rows: ReturnType<typeof rowsView> | null = null;
+  private cable: CableView | null = null;
   private cast: CanyonCast | null = null;
+  /** The little robots who play on the way. */
+  band: RoadBand | null = null;
   private you = new THREE.Vector3();
   private mirrors: THREE.Object3D[] = [];
+  /** Who came to the start (race-fans.ts); the scene moves them. */
+  fans: FansView | null = null;
+  /** The soldiers who march before the race (race-army.ts); the scene moves them too. */
+  army: ArmyView | null = null;
   private riders = new Map<RivalId, ReturnType<typeof onBike>>();
 
-  /** `folk`: with its racers and the robots by the track; without them, `makeFolk` brings them later. */
+  /** `folk`: with its racers and the robots by the track; without them, `makeFolk` brings them later.
+   * `rock`: with its walls; without them, `canyonRock` brings them, for whoever sees only those. */
   constructor(
     private env: THREE.Texture | null = null,
     private phone = false,
     folk = true,
+    rock = true,
   ) {
     this.group.userData.canyon = true;
     const lot = (build: () => THREE.Object3D) =>
       later(() => {
         this.group.add(build());
       });
-    lot(() => canyonRock(phone));
+    if (rock) lot(() => canyonRock(phone));
     lot(() => caveGlow(phone));
     lot(() => {
       this.mine = mineView();
@@ -153,13 +174,23 @@ export class CanyonView {
     lot(glassView);
     lot(linesView);
     lot(townView);
+    lot(communeView);
+    lot(() => {
+      this.cable = cableView();
+      return this.cable.group;
+    });
     lot(startView);
     lot(exitView);
     lot(passageView);
     lot(capsulesView);
     lot(() => {
+      this.carts = cartsView();
+      return this.carts.group;
+    });
+    lot(() => {
       this.walkers = walkers();
-      const crowd = crowdView([...watchers(), ...this.walkers.people], phone);
+      const pushers = this.carts?.people ?? [];
+      const crowd = crowdView([...watchers(), ...this.walkers.people, ...pushers], phone);
       loadFolk()
         .then((shapes) => {
           crowd.dress(shapes);
@@ -167,6 +198,15 @@ export class CanyonView {
         })
         .catch((e) => console.error('The people of the canyon did not load', e));
       return crowd.group;
+    });
+    lot(() => lettersView());
+    lot(() => {
+      this.fans = fansView(CANYON_TRACK, phone);
+      return this.fans.group;
+    });
+    lot(() => {
+      this.army = armyView(CANYON_TRACK, phone);
+      return this.army.group;
     });
     if (folk) later(this.makeFolk);
     later(() =>
@@ -186,7 +226,21 @@ export class CanyonView {
       this.cast = new CanyonCast(env, phone);
       folk.add(this.cast.group);
     });
-    for (const id of ['seven', 'marrow', 'latch'] as const)
+    later(() => {
+      this.band = new RoadBand(CANYON_PLAY, env, {
+        fine: !phone,
+        floor: CANYON_TRACK.floor,
+        scale: TALL / 2,
+      });
+      this.band.group.position.y = MARS_GROUND;
+      this.band.group.traverse((o) => {
+        const m = o instanceof THREE.Mesh ? o.material : null;
+        // They share their metal, and the air goes on a metal once.
+        if (m instanceof THREE.MeshStandardMaterial && !m.userData.air) inAir(m, { ownSand: true });
+      });
+      folk.add(this.band.group);
+    });
+    for (const id of RIDER_IDS)
       later(() => {
         this.riders.set(id, onBike(id, env, !phone));
       });
@@ -198,7 +252,14 @@ export class CanyonView {
   };
 
   /** `rally` is the race you are in when it is this one. */
-  update(rally: Rally | null, t: number, dt: number, tall: number, camera: THREE.Camera) {
+  update(
+    rally: Rally | null,
+    t: number,
+    dt: number,
+    tall: number,
+    camera: THREE.Camera,
+    own?: Own,
+  ) {
     const { canyon, cave } = downIn(camera.position);
     AIR.uCanyon.value = canyon * (1 - 0.5 * smooth(0, 160, cave));
     const { s } = onCanyon(camera.position.x, camera.position.z);
@@ -209,7 +270,8 @@ export class CanyonView {
       m.visible = canyon > 0.3 && s > MIRROR.from - 170 && s < MIRROR.to - 45;
     this.mine?.update(rally && rally.phase === 'race' ? yourRacer(rally).next : -1);
     const you = rally ? yourRacer(rally) : null;
-    const place = you ? onCanyon(you.pos[0], you.pos[2]).s : s;
+    const spot = you ? onCanyon(you.pos[0], you.pos[2]) : null;
+    const place = spot ? spot.s : s;
     this.along = canyon > 0.3 ? place : null;
     this.shine(you, canyon, s, place, camera);
     if (this.dark > 0) this.deep?.update(t, dt, you ? place : null);
@@ -227,13 +289,21 @@ export class CanyonView {
       this.dust.update(you);
     }
     this.blow(you, canyon, s, dt);
+    this.cable?.update(dt, you ? place : null);
     this.walkers?.update(dt, you?.pos ?? null);
+    this.carts?.update(dt, spot, s);
     this.crowd?.update(camera);
     this.miners?.update(t, dt, you ? place : null, s);
-    this.pack?.update(rally, t, dt, tall);
+    this.pack?.update(rally, t, dt, tall, own);
     if (you) this.you.set(...you.pos);
     else this.you.copy(camera.position);
     this.cast?.update(t, camera.position, this.you);
+    if (canyon > 0) this.band?.step([this.you.x, this.you.z], dt);
+  }
+
+  /** What goes off at the start this step (race-launch.ts). */
+  get launched() {
+    return this.pack?.launch.heard ?? null;
   }
 
   /** The storm of the last lap: down in the canyon, less where there is a roof over you. */

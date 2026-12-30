@@ -5,12 +5,37 @@
  * their numbers are the mothership's (space-crabs.ts); here they dig themselves out of the sand.
  */
 
+import {
+  REACH as ARM,
+  CHARGE,
+  type Charge,
+  type Fists,
+  HUSH,
+  newCharge,
+  newFists,
+  type Punch,
+  punching,
+  stepCharge,
+  stepFists,
+  throwPunch,
+  WEIGHT,
+} from './combat';
 import { crabYaw, goldGo } from './crab-gait';
 import { settle, withCones } from './foothold';
 import { PLAN, REST, spineAt, strideAt } from './lizard';
 import { brokeStride, type OnFoot, paceOf } from './on-foot';
+import {
+  DOWN_TIME,
+  newRaider,
+  RAIDER_BITE,
+  RAIDERS,
+  type RaiderKind,
+  type RaiderMind,
+  type RaiderWhat,
+  stepRaider,
+} from './raiders';
 import { type Cut, nextWeapon, SABER, type Weapon } from './ride-saber';
-import { startRoll, stepRoll } from './roll';
+import { SLIDE, sliding, startRoll, startSlide, stepRoll } from './roll';
 import {
   denFor,
   densOf,
@@ -21,8 +46,10 @@ import {
   type Scorpion,
   type ScorpionWhat,
   stepScorpion,
+  stuck,
   UNDER,
 } from './scorpion';
+import { aheadOf, HELP, KEEPS_ON, lookAlong, lookToward, type Sight, under, wayOn } from './sight';
 import { boostSnail, newSnail, SNAIL, snailSeat, stepSnail, takeSnailEvents } from './snail';
 import {
   BACK_TIME,
@@ -41,7 +68,6 @@ import {
   type Vec3,
   waveOf,
 } from './space-crabs';
-
 import {
   type Boss,
   type BossWhat,
@@ -103,6 +129,8 @@ export const SPRINT_ON_FOOT = 11;
 /** Nearer than this, somebody to fight keeps you at a walk (m). */
 const WARY = 45;
 const WALK_TURN = 2.6;
+/** So near to where you look you run ahead, and slide; else you roll (radians). */
+const AHEAD = 0.9;
 /** From the shoulders back to where you sit, and up from the sand to your gun. */
 export const SEAT = { back: 1.55, gun: 4 };
 /** How near its side you stand to climb on, and how slow it goes to let you off. */
@@ -169,7 +197,9 @@ export type FoeKind =
   | 'emperor'
   // The lizard men of the desert, and their chief whom nothing hurts: only in the story.
   | 'lizardman'
-  | 'chief';
+  | 'chief'
+  // The Scavengers of the toll road and the Red Lamp Station (raiders.ts): only in the story too.
+  | RaiderKind;
 export const FOES: Record<FoeKind, CrabSpec> = {
   ...CRABS,
   mason: { hp: 4, speed: 5.6, r: 1.5, mid: 1.4, reach: 3.2, shove: 2.5 },
@@ -180,6 +210,7 @@ export const FOES: Record<FoeKind, CrabSpec> = {
   emperor: { hp: 50, speed: 0, r: 1.5, mid: 1.7, reach: 0, shove: 4 },
   lizardman: { hp: 16, speed: 4.6, r: 1.1, mid: 1.5, reach: 2.6, shove: 1.6 },
   chief: { hp: 100, speed: 4.4, r: 1.3, mid: 2, reach: 3.2, shove: 5 },
+  ...RAIDERS,
 };
 /** Seconds a lizard man takes to go down and into the sand. */
 export const FALL_TIME = 1.8;
@@ -200,6 +231,15 @@ export interface Foe extends Omit<Crab, 'kind' | 'state'> {
   /** The life the boss began with. */
   full?: number;
   scorpion?: Scorpion;
+  /** How deep he still stands in the sand under his cloth (m): only a lizard man, only in the story. */
+  sunk?: number;
+  /** One of the Scavengers: what he is about. */
+  raider?: RaiderMind;
+  /** Seconds since the last hit, and which way it sent him: his body goes along and comes back. */
+  struck?: number;
+  sent?: number;
+  /** Seconds he is still stunned. */
+  stun?: number;
 }
 /** What a foe sounds and bursts like: the small crab or the big one. */
 export const likeCrab = (k: FoeKind): CrabKind =>
@@ -210,6 +250,14 @@ export const SPRING = { wind: 0.3, fly: 0.6, high: 3.2, near: 6.5, far: 14 };
 /** How deep a mound starts, how fast it breaks out, seconds between two termites, and how high
  * it stands. */
 const NEST = { deep: 9, rise: 7, hatch: 1.3, high: 9 };
+
+/** Your fists, against what comes at you out here: how much of a punch's harm counts, how much further
+ * it sends them, and how much less it does to the heavy ones. */
+export const FIST = { harm: 0.26, sends: 1.7, heavy: 0.3 };
+/** A shot stops one of the light ones in his step for this long (s). */
+const JOLT = 0.14;
+const isHeavy = (c: Foe) =>
+  c.kind === 'chief' || c.kind === 'treads' || c.kind === 'warlord' || likeCrab(c.kind) === 'brute';
 
 /** In the game a bite costs the lizard life, and a wave beaten gives some back. */
 export const LIFE = 100;
@@ -226,6 +274,7 @@ export const BITE: Record<FoeKind, number> = {
   emperor: 10,
   lizardman: 9,
   chief: 26,
+  ...RAIDER_BITE,
 };
 export const MEND = 25;
 /** After a bite, seconds before the next can cost life. */
@@ -280,6 +329,9 @@ export type RideEvent =
   | { type: 'snail'; what: 'tuck' | 'roll' | 'touch' | 'out'; pos: Vec3 }
   | { type: 'scorpion'; what: ScorpionWhat; pos: Vec3 }
   | { type: 'boss'; what: BossWhat; pos: Vec3 }
+  /** A Scavenger's gun goes off, from where to where. */
+  | { type: 'raider'; what: RaiderWhat; from: Vec3; to: Vec3 }
+  | { type: 'fist'; what: 'swing' | 'hit'; pos: Vec3; hard: boolean }
   | { type: 'dismount' };
 
 export interface RidePad {
@@ -343,6 +395,15 @@ export interface Ride {
   you: OnFoot & { pos: Vec2; y: number; yaw: number };
   /** The wild snails, which of them you sit on, and the jump you are in. */
   wild: Wild[];
+  /** On foot, where you look: the cross in the picture. Null, and the gun finds its own way. */
+  sight: Sight | null;
+  fists: Fists;
+  /** The world holds its breath, after a blow that counts (s). */
+  hush: number;
+  /** What Fire has gathered while you hold it, on foot with the ray gun. */
+  charge: Charge;
+  /** Which way your feet last took you, when you look where you like. */
+  going: number;
   on: number | null;
   jump: { from: Vec3; to: Mount; t: number } | null;
   /** Seconds until you sit firmly after a jump, so that a second tap does not send you back. */
@@ -417,6 +478,11 @@ export function newRide(
     },
     you: { pos: at, y: land.floor(...at), yaw, speed: 0 },
     wild: newHerd(land, { pos: at, yaw }, rand),
+    sight: null,
+    fists: newFists(),
+    hush: 0,
+    charge: newCharge(),
+    going: yaw,
     on: null,
     jump: null,
     settle: 0,
@@ -479,7 +545,7 @@ export const mountOf = (r: Ride): Wild | undefined => r.wild.find((w) => w.id ==
 export function muzzleOf(r: Ride): Vec3 {
   const { pos, yaw } = youAt(r);
   const a = yaw + r.aim.yaw;
-  const up = r.riding ? r.lizard.y + SEAT.gun : r.you.y + 2;
+  const up = r.riding ? r.lizard.y + SEAT.gun : r.you.y + (sliding(r.you) ? 1.1 : 2);
   // From the right shoulder, out along the gun.
   return [
     pos[0] - Math.cos(yaw) * 0.45 + Math.sin(a) * 1.8,
@@ -552,13 +618,24 @@ function leave(r: Ride) {
   r.riding = false;
 }
 
-/** You, on your own feet, in a roll: nothing gets hold of you, and you don't fire. */
+/** You, on your own feet, in a roll or a slide: nothing gets hold of you. Rolling you don't fire. */
 export const rollingOnFoot = (r: Ride) => !r.riding && r.on === null && !r.jump && !!r.you.roll;
 
-/** Rolls the way the stick points, when you are on foot. Returns whether you did. */
+/** Running where you look, the same button slides you instead (roll.ts). */
+export const maySlide = (r: Ride) =>
+  onFeet(r) &&
+  !r.over &&
+  !!r.sight &&
+  r.you.speed >= SLIDE.from &&
+  Math.abs(wrap(r.going - r.sight.yaw)) < AHEAD;
+
+/** Rolls the way the stick points, when you are on foot, or slides on. Returns whether you did. */
 export function rollOnFoot(r: Ride, pad: RidePad): boolean {
   if (r.riding || r.on !== null || r.jump || r.over) return false;
-  return startRoll(r.you, pad);
+  if (maySlide(r) && startSlide(r.you, r.going)) return true;
+  // Alone he already faces the way he goes.
+  const turned = r.sight && Math.abs(wrap(r.you.yaw - r.sight.yaw)) > 0.5;
+  return startRoll(r.you, turned ? { x: 0, y: 1 } : pad);
 }
 
 /** Climbs on, gets off, or jumps across to another mount. Returns whether anything happened. */
@@ -873,7 +950,7 @@ const canHit = (c: Foe) => c.state !== 'pop' && !c.calm;
 const middle = (c: Foe): Vec3 => [c.pos[0], c.y + FOES[c.kind].mid, c.pos[1]];
 
 /** How far along a shot meets a foe, or null. */
-function hits(from: Vec3, dir: Vec3, len: number, c: Foe): number | null {
+function hits(from: Vec3, dir: Vec3, len: number, c: Foe, wide = 0): number | null {
   const m = middle(c);
   const t = clamp(
     (m[0] - from[0]) * dir[0] + (m[1] - from[1]) * dir[1] + (m[2] - from[2]) * dir[2],
@@ -882,7 +959,9 @@ function hits(from: Vec3, dir: Vec3, len: number, c: Foe): number | null {
   );
   const p = along(from, dir, t);
   const { r } = FOES[c.kind];
-  return Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) > r ? null : Math.max(0, t - r * 0.6);
+  return Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) > r + wide
+    ? null
+    : Math.max(0, t - r * 0.6);
 }
 
 /** The crab the gun would shoot: near ones first, and those ahead before those behind. */
@@ -941,20 +1020,29 @@ function blocked(r: Ride, c: Foe, dir: Vec3): boolean {
   return true;
 }
 
+/** It goes through him: he is thrown back by it, and stands up again. */
+function feel(c: Foe, dir: Vec3) {
+  c.hurt = 1;
+  c.struck = 0;
+  c.sent = Math.atan2(dir[0], dir[2]);
+}
+
 function hurt(
   r: Ride,
   c: Foe,
   dir: Vec3,
   at: Vec3,
   gun: GunId,
-  g: { damage: number; kick: number } = GUNS[gun],
+  g: { damage: number; kick: number; big?: true } = GUNS[gun],
 ) {
   if (blocked(r, c, dir)) return;
-  c.hp -= g.damage;
-  c.hurt = 1;
+  const twice = c.scorpion && stuck(c, c.scorpion) ? 2 : 1;
+  c.hp -= g.damage * twice;
+  feel(c, dir);
+  if (gun === 'ray' && !isHeavy(c) && !c.scorpion) c.stun = Math.max(c.stun ?? 0, JOLT);
   const heavy = c.kind === 'nest' || isBoss(c) ? 0 : likeCrab(c.kind) === 'brute' ? 0.25 : 1;
   c.push = [c.push[0] + dir[0] * g.kick * heavy, c.push[1] + dir[2] * g.kick * heavy];
-  r.events.push({ type: 'hit', pos: at, gun, id: c.id });
+  r.events.push({ type: 'hit', pos: at, gun, id: c.id, ...(g.big && { big: true }) });
   if (c.hp <= 0 && !isBoss(c)) burst(c);
 }
 
@@ -963,29 +1051,93 @@ const burst = (c: Foe) => {
   c.since = 0;
 };
 
-function aimGun(r: Ride, target: Foe | null, dt: number) {
+/** Where the cross in the picture lies: on somebody, or on the sand, or far off. */
+export function crossOn(r: Ride, land: Land): { at: Vec3; foe: Foe | null } | null {
+  const s = r.sight;
+  if (!s) return null;
+  const { pos, y } = r.you;
+  const eye = s.eye ?? [pos[0], y + 2, pos[1]];
+  const dir = s.dir ?? aheadOf(s);
+  const past = (pos[0] - eye[0]) * dir[0] + (pos[1] - eye[2]) * dir[2] + 0.6;
+  const foes = r.crabs.filter((c) => canHit(c) && c.y + FOES[c.kind].mid > land.floor(...c.pos));
+  const on = under(
+    eye,
+    dir,
+    foes.map((c) => ({ at: middle(c), r: FOES[c.kind].r })),
+    past,
+  );
+  if (on) return { at: on.at, foe: foes[on.i] };
+  return { at: along(eye, dir, Math.max(past + 2, sandAt(land, eye, dir))), foe: null };
+}
+
+/** While you hold Fire, your look is drawn onto somebody who is almost under the cross. */
+function drawLook(r: Ride, dt: number) {
+  const s = r.sight;
+  if (!s) return;
+  const { pos, y } = r.you;
+  const eye = s.eye ?? [pos[0], y + 2, pos[1]];
+  const dir = s.dir ?? aheadOf(s);
+  const now = [Math.atan2(dir[0], dir[2]), Math.asin(clamp(dir[1], -1, 1))];
+  let best: [number, number] | null = null;
+  let least: number = HELP.draws;
+  for (const c of r.crabs) {
+    if (!canHit(c) || Math.hypot(c.pos[0] - pos[0], c.pos[1] - pos[1]) > WARY) continue;
+    const m = middle(c);
+    const d = [m[0] - eye[0], m[1] - eye[1], m[2] - eye[2]];
+    const yaw = wrap(Math.atan2(d[0], d[2]) - now[0]);
+    const up = Math.atan2(d[1], Math.hypot(d[0], d[2])) - now[1];
+    const off = Math.hypot(yaw, up);
+    if (off >= least) continue;
+    least = off;
+    best = [yaw, up];
+  }
+  // By hand you go before it.
+  const pull = HELP.pull * (s.idle < 0.15 ? 0.35 : 1);
+  if (best) lookToward(s, s.yaw + best[0], s.pitch + best[1], pull, dt);
+}
+
+function aimGun(r: Ride, goal: Vec3 | null, dt: number) {
   let yaw = 0;
   let tilt = 0;
-  if (target) {
+  if (goal) {
     const you = youAt(r);
-    const m = middle(target);
+    const m = goal;
     yaw = wrap(Math.atan2(m[0] - you.pos[0], m[2] - you.pos[1]) - you.yaw);
     const from = muzzleOf(r);
     tilt = Math.atan2(from[1] - m[1], Math.max(1, Math.hypot(m[0] - from[0], m[2] - from[2])));
   }
   // Quick onto a crab; once it is gone the arm comes back at its own pace.
-  const k = target ? 16 : 3;
+  const k = goal ? (r.sight ? 26 : 16) : 3;
   r.aim.yaw = ease(r.aim.yaw, clamp(yaw, -SWING, SWING), k, dt);
   r.aim.tilt = ease(r.aim.tilt, clamp(tilt, -0.7, 1), k, dt);
 }
 
-function shoot(r: Ride, land: Land, gun: GunId, target: Foe | null) {
+/** What you gathered goes through everybody in its line, and stops only in the sand. */
+function bigRay(r: Ride, from: Vec3, dir: Vec3, len: number) {
+  r.events.push({ type: 'shot', gun: 'ray', from, to: along(from, dir, len), big: true });
+  const g = {
+    damage: GUNS.ray.damage * CHARGE.harm,
+    kick: GUNS.ray.kick * 1.7,
+    big: true as const,
+  };
+  let met = false;
+  for (const c of r.crabs) {
+    const t = canHit(c) ? hits(from, dir, len, c, CHARGE.wide) : null;
+    if (t === null) continue;
+    met = true;
+    hurt(r, c, dir, along(from, dir, t), 'ray', g);
+  }
+  if (met) r.hush = WEIGHT;
+  if (len < RANGE) r.events.push({ type: 'wall', pos: along(from, dir, len), gun: 'ray' });
+}
+
+function shoot(r: Ride, land: Land, gun: GunId, goal: Vec3 | null, big = false) {
   const g = GUNS[gun];
   const from = muzzleOf(r);
   const a = youAt(r).yaw + r.aim.yaw;
   let dir: Vec3 = [Math.sin(a), 0, Math.cos(a)];
-  if (target) {
-    const m = middle(target);
+  if (goal) {
+    const m = goal;
     const d = Math.hypot(m[0] - from[0], m[1] - from[1], m[2] - from[2]) || 1;
     dir = [(m[0] - from[0]) / d, (m[1] - from[1]) / d, (m[2] - from[2]) / d];
   }
@@ -995,10 +1147,27 @@ function shoot(r: Ride, land: Land, gun: GunId, target: Foe | null) {
     const l = Math.hypot(...dir);
     dir = [dir[0] / l, dir[1] / l, dir[2] / l];
   }
-  const len = sandAt(land, from, dir);
+  let len = sandAt(land, from, dir);
+  if (big) {
+    bigRay(r, from, dir, len);
+    return;
+  }
+  // Aimed by hand it stays in the first it meets.
+  let first: Foe | null = null;
+  if (r.sight && g.speed === 0)
+    for (const c of r.crabs) {
+      const t = canHit(c) ? hits(from, dir, len, c) : null;
+      if (t === null) continue;
+      first = c;
+      len = t;
+    }
   r.events.push({ type: 'shot', gun, from, to: along(from, dir, len) });
   if (g.speed > 0) {
     r.bolts.push({ id: r.nextId++, pos: from, dir, left: len });
+    return;
+  }
+  if (first) {
+    hurt(r, first, dir, along(from, dir, len), gun);
     return;
   }
   for (const c of r.crabs) {
@@ -1072,7 +1241,7 @@ function cutThrough(r: Ride, target: Foe | null, side: 1 | -1) {
     // Away from you, and along with the cut.
     const a = Math.atan2(dx, dz) + side * 0.6;
     c.hp -= SABER.damage;
-    c.hurt = 1;
+    feel(c, [Math.sin(a), 0, Math.cos(a)]);
     const heavy = c.kind === 'nest' || isBoss(c) ? 0 : likeCrab(c.kind) === 'brute' ? 0.4 : 1;
     c.push = [
       c.push[0] + Math.sin(a) * SABER.kick * heavy,
@@ -1086,6 +1255,96 @@ function cutThrough(r: Ride, target: Foe | null, side: 1 | -1) {
     // A mound breaks as it always does; what walks falls in two.
     c.cut = c.kind !== 'nest';
   }
+}
+
+/* ── Your fists ────────────────────────────────────────────── */
+
+/** On your own feet, with your hands free. */
+const onFeet = (r: Ride) => !r.riding && r.on === null && !r.jump;
+
+/** Whom a punch would find: the nearest, whichever way you look. */
+export function inPunch(r: Ride, far: number = ARM.shows): Foe | null {
+  if (!onFeet(r) || r.over) return null;
+  let best: Foe | null = null;
+  let least = far;
+  for (const c of r.crabs) {
+    if (!canHit(c) || c.state === 'drop' || c.kind === 'nest') continue;
+    const d = Math.hypot(c.pos[0] - r.you.pos[0], c.pos[1] - r.you.pos[1]) - FOES[c.kind].r;
+    if (d >= least) continue;
+    best = c;
+    least = d;
+  }
+  return best;
+}
+
+/** You press Punch. */
+export function punchOnFoot(r: Ride): boolean {
+  if (!onFeet(r) || r.over || r.you.roll) return false;
+  if (throwPunch(r.fists, inPunch(r)?.id ?? null)) startPunch(r);
+  return true;
+}
+
+function startPunch(r: Ride) {
+  const { pos, y } = r.you;
+  r.events.push({ type: 'fist', what: 'swing', pos: [pos[0], y + 1.6, pos[1]], hard: false });
+}
+
+/** You step in to him, and it lands. Returns whether your feet are busy with it. */
+function box(r: Ride, land: Land, dt: number): boolean {
+  const f = r.fists;
+  if (!onFeet(r) || r.you.roll) {
+    if (punching(f)) r.fists = newFists();
+    return false;
+  }
+  const at = r.crabs.find((c) => c.id === f.at && canHit(c));
+  const busy = punching(f);
+  if (busy) {
+    const { you } = r;
+    let way = r.sight?.yaw ?? you.yaw;
+    if (at) {
+      const [dx, dz] = [at.pos[0] - you.pos[0], at.pos[1] - you.pos[1]];
+      way = Math.atan2(dx, dz);
+      const gap = Math.hypot(dx, dz) - FOES[at.kind].r - ARM.close;
+      if (gap > 0 && !f.done) {
+        const by = Math.min(gap, ARM.step * dt);
+        const to: Vec2 = [you.pos[0] + Math.sin(way) * by, you.pos[1] + Math.cos(way) * by];
+        you.pos = settle(land, you.pos, to, 0.6, dt, 'walks');
+      }
+      if (r.sight) lookToward(r.sight, way, r.sight.pitch, 5, dt);
+    }
+    you.yaw = wrap(you.yaw + clamp(wrap(way - you.yaw), -14 * dt, 14 * dt));
+    you.speed = 0;
+    brokeStride(you);
+    if (r.sight) r.sight.hot = KEEPS_ON;
+  }
+  const p = stepFists(f, dt);
+  if (p && at) landPunch(r, at, p);
+  if (!punching(f) && f.asked) {
+    f.asked = false;
+    if (throwPunch(f, inPunch(r)?.id ?? null)) startPunch(r);
+  }
+  return busy;
+}
+
+function landPunch(r: Ride, c: Foe, p: Punch) {
+  const [dx, dz] = [c.pos[0] - r.you.pos[0], c.pos[1] - r.you.pos[1]];
+  const d = Math.hypot(dx, dz) || 1;
+  if (d - FOES[c.kind].r > ARM.lands) return;
+  const dir: Vec3 = [dx / d, 0, dz / d];
+  const m = middle(c);
+  const at: Vec3 = [m[0] - dir[0] * 0.5, Math.min(m[1], r.you.y + 1.9), m[2] - dir[2] * 0.5];
+  const hard = p.id === 'hook';
+  r.events.push({ type: 'fist', what: 'hit', pos: at, hard });
+  hurt(r, c, dir, at, 'machine', { damage: p.damage * FIST.harm, kick: p.shoves * FIST.sends });
+  if (hard) r.hush = WEIGHT;
+  else if (c.state === 'pop') r.hush = HUSH.time;
+  if (c.state === 'pop' || c.scorpion || isBoss(c) || c.kind === 'chief') return;
+  c.stun = p.stuns * (isHeavy(c) ? FIST.heavy : 1);
+  // What he was about to do is lost to him.
+  if (isHeavy(c) || c.state === 'leap') return;
+  c.state = 'back';
+  c.since = 0;
+  if (c.raider) c.raider.act = 'rest';
 }
 
 /* ── Its claws and its fire ────────────────────────────────── */
@@ -1241,6 +1500,14 @@ export function ambush(r: Ride, land: Land, kind: FoeKind, at: Vec2): Foe {
   return c;
 }
 
+/** A Scavenger steps out from behind something: on his feet, no sand about it. */
+export function stepsOut(r: Ride, land: Land, kind: RaiderKind, at: Vec2): Foe {
+  const c = bury(r, land, kind, land.hold(at, 1), 0);
+  c.state = 'run';
+  c.raider = newRaider();
+  return c;
+}
+
 /** Something has its jaws in you: it costs you ground, and in the game some life. */
 function bite(r: Ride, land: Land, c: Foe, cost = BITE[c.kind]) {
   // It snaps where you were.
@@ -1354,8 +1621,36 @@ function hideScorpions(r: Ride, land: Land, dt: number) {
 
 function stepCrab(r: Ride, land: Land, c: Foe, dt: number) {
   const spec = FOES[c.kind];
+  if (c.struck !== undefined) c.struck += dt;
+  if (c.stun && c.stun > 0 && c.state !== 'pop' && c.state !== 'leap') {
+    c.stun = Math.max(0, c.stun - dt);
+    c.hurt = Math.max(0, c.hurt - dt * 6);
+    c.pos = land.hold([c.pos[0] + c.push[0] * dt, c.pos[1] + c.push[1] * dt], 1, c.y);
+    if (c.state !== 'drop') c.y = land.floor(...c.pos);
+    const fade = Math.exp(-6 * dt);
+    c.push = [c.push[0] * fade, c.push[1] * fade];
+    return;
+  }
   if (c.scorpion && c.state !== 'pop') {
     stepScorpion(c, c.scorpion, land, preyOf(r, land, c), dt);
+    return;
+  }
+  if (c.raider && c.state !== 'pop') {
+    stepRaider(
+      c,
+      c.raider,
+      land,
+      {
+        pos: youAt(r).pos,
+        y: r.you.y,
+        over: r.over,
+        others: r.crabs,
+        rand: r.rand,
+        bite: (cost) => bite(r, land, c, cost),
+        tell: (what, from, to) => r.events.push({ type: 'raider', what, from, to }),
+      },
+      dt,
+    );
     return;
   }
   // What he and his lobster do is their own (tantrum-boss.ts).
@@ -1528,6 +1823,9 @@ const withNests = (r: Ride, land: Land): Land =>
     }),
   );
 
+/** Whether Fire gathers a big ray when you hold it: aimed by hand, with the ray gun. */
+export const gathers = (r: Ride) => r.sight !== null && onFeet(r) && r.gun === 'ray' && !r.over;
+
 /** One step of the ride. Leaps and getting on or off are their own calls, between steps. */
 export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
   // With no life left the lizard only lies there.
@@ -1541,8 +1839,10 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
     if (!r.riding) follow(r, ground, dt);
   } else {
     const you = r.you;
+    const slide = you.roll?.slide;
     const roll = stepRoll(you, dt);
-    if (!roll) you.yaw = wrap(you.yaw - pad.x * WALK_TURN * dt);
+    const { sight } = r;
+    if (!roll && !sight) you.yaw = wrap(you.yaw - pad.x * WALK_TURN * dt);
     const { pos: at } = you;
     const wary =
       pad.fire ||
@@ -1555,12 +1855,31 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
           Math.hypot(c.pos[0] - at[0], c.pos[1] - at[1]) < WARY,
       );
     if (wary) brokeStride(you);
-    if (!roll) {
+    const boxing = box(r, ground, dt);
+    const on = sight && wayOn(sight, pad);
+    if (sight && on) {
+      if (pad.fire) sight.hot = KEEPS_ON;
+      lookAlong(sight, pad.x, wary, dt);
+      if (pad.fire && r.gun !== 'saber') drawLook(r, dt);
+      if (!roll && !boxing) {
+        // With somebody about you keep your face to where you look; alone you turn where you go.
+        const faces = wary || sight.hot > 0 ? sight.yaw : on.push > 0.1 ? on.yaw : you.yaw;
+        you.yaw = wrap(you.yaw + wrap(faces - you.yaw) * (1 - Math.exp(-(wary ? 16 : 11) * dt)));
+        const ahead = paceOf(you, { y: on.push }, { walk: WALK, run: SPRINT_ON_FOOT }, dt);
+        // Backward is slower, but never slow.
+        const back = wary && pad.y < 0 ? 1 + 0.25 * pad.y : 1;
+        you.speed = toward(you.speed, ahead * back, 34 * dt);
+      }
+      // Down on your hip you still turn to where you aim.
+      if (slide !== undefined)
+        you.yaw = wrap(you.yaw + wrap(sight.yaw - you.yaw) * (1 - Math.exp(-16 * dt)));
+    } else if (!roll && !boxing) {
       const ahead = paceOf(you, pad, { walk: WALK, run: SPRINT_ON_FOOT }, dt);
       you.speed = toward(you.speed, pad.y < 0 ? pad.y * WALK * 0.5 : ahead, 30 * dt);
     }
-    const way = you.yaw + (roll?.turn ?? 0);
-    const by = (roll?.speed ?? you.speed) * dt;
+    if (on && on.push > 0.1 && slide === undefined) r.going = on.yaw;
+    const way = slide ?? (roll || !sight ? you.yaw + (roll?.turn ?? 0) : r.going);
+    const by = (roll?.speed ?? (boxing ? 0 : you.speed)) * dt;
     const to: Vec2 = [you.pos[0] + Math.sin(way) * by, you.pos[1] + Math.cos(way) * by];
     you.pos = settle(ground, you.pos, to, 0.6, dt, 'walks');
     if (Math.hypot(you.pos[0] - at[0], you.pos[1] - at[1]) < Math.abs(by) * 0.5) brokeStride(you);
@@ -1591,14 +1910,33 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
     }
   }
   r.spare = Math.max(0, r.spare - dt);
-  const target = findTarget(r);
+  r.hush = Math.max(0, r.hush - dt);
+  const seen = crossOn(r, land);
+  // A blade needs nobody under the cross.
+  const target = seen && r.gun !== 'saber' ? seen.foe : findTarget(r);
   r.target = target?.id ?? null;
-  aimGun(r, target, dt);
+  const goal = seen && r.gun !== 'saber' ? seen.at : target && middle(target);
+  const ready = !seen || pad.fire || (r.sight?.hot ?? 0) > 0 || target !== null;
+  aimGun(r, ready ? goal : null, dt);
   r.cool = Math.max(0, r.cool - dt);
-  const fires = pad.fire && !rollingOnFoot(r);
-  if (r.gun !== 'saber' && fires && r.cool === 0) {
-    shoot(r, land, r.gun, target);
-    r.cool = GUNS[r.gun].every;
+  const free = (!rollingOnFoot(r) || sliding(r.you)) && !punching(r.fists);
+  const fires = pad.fire && free;
+  if (gathers(r)) {
+    // A tap shoots; held down it gathers, and letting go gives the big ray.
+    stepCharge(r.charge, pad.fire, dt, r.target !== null);
+    const { owes } = r.charge;
+    if (owes && free && r.cool === 0) {
+      shoot(r, land, 'ray', goal, owes === 'big');
+      r.charge.owes = null;
+      r.cool = GUNS.ray.every;
+      if (r.sight) r.sight.hot = KEEPS_ON;
+    }
+  } else {
+    r.charge = newCharge();
+    if (r.gun !== 'saber' && fires && r.cool === 0) {
+      shoot(r, land, r.gun, goal);
+      r.cool = GUNS[r.gun].every;
+    }
   }
   slash(r, target, fires, dt);
   flyBolts(r, dt);
@@ -1614,7 +1952,8 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
         r.popped++;
         return false;
       }
-      if (c.since < (c.kind === 'lizardman' ? FALL_TIME : POP_TIME)) return true;
+      if (c.since < (c.kind === 'lizardman' ? FALL_TIME : c.raider ? DOWN_TIME : POP_TIME))
+        return true;
       r.popped++;
       r.events.push({ type: 'pop', pos: middle(c), kind: likeCrab(c.kind), id: c.id });
       return false;

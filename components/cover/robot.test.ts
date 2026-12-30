@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STANCES } from '@/components/mafia/made-men';
 import { BELL_MOVES, BOXER_MOVES } from '@/components/tower/gang';
+import { FLINCH } from '@/lib/art/combat';
 import { COVER_STAGES, newCoverFight, partAt, type Robot, TALL } from '@/lib/art/cover-fight';
 import { floorAt } from '@/lib/art/cover-ground';
 import { comesOff, fallen, mirrored, poseOf, RobotView } from './robot';
@@ -29,7 +30,48 @@ describe('one of the gang in the fight', () => {
     expect(at(0.1)).toBe(BOXER_MOVES.wind);
     expect(at(0.8)).toBe(BOXER_MOVES.fly);
     expect(at(1.3)).toBe(BOXER_MOVES.strike);
-    expect(poseOf(one('bell', { act: 'reel' }))).toBe(BELL_MOVES.hurt);
+  });
+
+  it('is thrown back by a hit, and stands as before a moment later', () => {
+    const head = (kind: Robot['kind'], t: number) =>
+      poseOf(one(kind, { act: 'reel', t, sting: 'head' }));
+    expect(head('bell', FLINCH.back).hips.distanceTo(BELL_MOVES.hurt.hips)).toBeLessThan(0.01);
+    for (const kind of ['mask', 'bell'] as const) {
+      const [before, hit, after] = [0, FLINCH.back, FLINCH.straight + 0.05].map((t) =>
+        head(kind, t),
+      );
+      expect(hit.hips.distanceTo(before.hips), kind).toBeGreaterThan(0.02);
+      expect(after.hips.distanceTo(before.hips), kind).toBeLessThan(1e-6);
+    }
+  });
+
+  it('takes a hit otherwise by where it lands, and stands as before when it is over', () => {
+    const at = (sting: Robot['sting'], t: number) =>
+      poseOf(one('mask', { act: 'reel', t, sting, hold: 0.95 }));
+    const ready = at('legs', 0);
+    // Down on a knee; doubled over; turned round.
+    expect(at('legs', 0.4).hips.y).toBeLessThan(ready.hips.y - 0.35);
+    expect(at('heart', 0.4).chest?.[0]).toBeGreaterThan((ready.chest?.[0] ?? 0) + 0.4);
+    expect(at('arm', 0.4).turn?.[1]).toBeLessThan((ready.turn?.[1] ?? 0) - 0.4);
+    for (const part of ['legs', 'heart', 'arm'] as const)
+      expect(at(part, 0.95).hips.distanceTo(ready.hips)).toBeLessThan(1e-6);
+  });
+
+  it('crackles where it is hurt, and moves on without its head', () => {
+    const v = new RobotView('mask', null, 0.4);
+    const r = one('mask', { act: 'run', hits: { head: 0, heart: 0, arm: 1, legs: 1 } });
+    v.update(0, r, 1 / 30);
+    expect(v.crackles).toHaveLength(2);
+    expect(v.stumps).toHaveLength(0);
+    const poses = (['roams', 'stiff', 'whirls', 'feels'] as const).map((how) => {
+      const fall = { how: 'front', from: [0, 0, 0], to: [0, 0, 0], time: 0.5 } as const;
+      const lost = { ...fall, from: [...fall.from], to: [...fall.to], lost: { how, until: 2 } };
+      return poseOf({ ...r, act: 'down', life: 0, t: 1, fall: lost as Robot['fall'] });
+    });
+    expect(new Set(poses.map((p) => p.hands[0].at.toArray().join())).size).toBe(4);
+    // Both hands up at the neck, where it was.
+    expect(poses[3].hands[0].at.y).toBeGreaterThan(poses[1].hands[0].at.y + 0.7);
+    v.dispose();
   });
 
   it('stands on the ground, falls over, and its lights go out', () => {

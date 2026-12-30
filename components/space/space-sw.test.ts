@@ -74,6 +74,7 @@ describe('the space offline worker', () => {
     expect(kept.filter((k) => !k.startsWith('/sounds/space/')).sort()).toEqual([
       '/_next/static/chunks/a.js',
       '/_next/static/css/b.css',
+      '/models/canyon-army.bin',
       '/models/canyon-folk.bin',
       '/models/detective.bin',
       '/space-play',

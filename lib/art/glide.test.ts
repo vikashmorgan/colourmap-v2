@@ -9,7 +9,7 @@ import {
   stepGlider,
   takeGlideEvents,
 } from './glide';
-import { glideCue, glideTone } from './glide-sound';
+import { glideCue } from './glide-sound';
 import type { Land, Vec2 } from './lizard-ride';
 
 const flat: Land = { floor: () => 0, hold: (p) => p, sand: () => true };
@@ -27,11 +27,7 @@ const run = (g: Glider, land: Land, secs: number, pad = {}, each = () => {}) => 
 };
 
 describe('flying low', () => {
-  it.each([
-    'megalodon',
-    'seahorse',
-    'ship',
-  ] as const)('%s keeps its height, and its speed', (id) => {
+  it.each(['megalodon', 'seahorse'] as const)('%s keeps its height, and its speed', (id) => {
     const g = newGlider(flat, [0, 0], 0, id);
     run(g, flat, 8, { y: 1 });
     expect(g.speed).toBeCloseTo(GLIDERS[id].cruise, 0);
@@ -40,7 +36,7 @@ describe('flying low', () => {
   });
 
   it('is over a hill in time, at every speed', () => {
-    for (const id of ['megalodon', 'seahorse', 'ship'] as const) {
+    for (const id of ['megalodon', 'seahorse'] as const) {
       const g = newGlider(hill, [0, 0], 0, id);
       let least = 99;
       run(g, hill, 20, { y: 1 }, () => {
@@ -60,7 +56,7 @@ describe('flying low', () => {
   });
 
   it('turns left and right, and backs up slowly', () => {
-    const g = newGlider(flat, [0, 0], 0, 'ship');
+    const g = newGlider(flat, [0, 0], 0, 'megalodon');
     run(g, flat, 1, { x: -1 });
     expect(g.yaw).toBeGreaterThan(0.4);
     run(g, flat, 3, { x: 1 });
@@ -83,7 +79,7 @@ describe('flying low', () => {
   });
 
   it('is stopped by a wall, and says so once it is hard', () => {
-    const g = newGlider(wall, [0, 0], 0, 'ship');
+    const g = newGlider(wall, [0, 0], 0, 'megalodon');
     run(g, wall, 6, { y: 1 });
     expect(g.pos[1]).toBeLessThanOrEqual(100 - g.feel.wide);
     expect(takeGlideEvents(g).some((e) => e.type === 'bump')).toBe(true);
@@ -92,13 +88,10 @@ describe('flying low', () => {
 });
 
 describe('what it sounds like', () => {
-  it('bumps harder when hit harder, and the engine rises with the speed', () => {
+  it('bumps harder when hit harder', () => {
     const hard = (n: number) => glideCue({ type: 'bump', hard: n }).gain;
     expect(hard(1)).toBeGreaterThan(hard(0.4));
     expect(glideCue({ type: 'dash' }).kind).toBe('sonic');
-    const tone = (speed: number, d = 0) => glideTone({ speed, dash: d, feel: GLIDERS.ship });
-    expect(tone(70).freq).toBeGreaterThan(tone(0).freq);
-    expect(tone(70, 1).rumble).toBeGreaterThan(tone(70).rumble);
   });
 });
 
@@ -111,7 +104,7 @@ describe('between walls and under rock', () => {
   };
 
   it('does not rise over a wall it cannot pass, nor climb through the rock overhead', () => {
-    const g = newGlider(cutting, [0, 0], 0.3, 'ship');
+    const g = newGlider(cutting, [0, 0], 0.3, 'megalodon');
     for (let i = 0; i < 90; i++) stepGlider(g, cutting, { x: 0, y: 1, climb: false }, 1 / 30);
     expect(g.y).toBeLessThan(12);
     g.yaw = 0;

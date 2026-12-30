@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { newDuel } from '@/lib/art/blade-duel';
 import { DuelBody } from './body';
-import { BONE, limbBone, livingMats, musclesOf } from './scale-man';
+import { BONE, limbBone, livingMats, musclesOf, ScaleMan } from './scale-man';
 
 const DT = 1 / 60;
 const KINDS = ['hunter', 'stalker'] as const;
@@ -25,6 +25,20 @@ describe('a living lizard man', () => {
       return trunk.reduce((a, l) => a + l.r0, 0) / trunk.length;
     });
     expect(thick[0]).toBeGreaterThan(thick[1]);
+  });
+
+  it('has a racer with all its limbs, and a smooth head and neck', () => {
+    expect(new Set(musclesOf('racer').all.map((l) => l.bone)).size).toBeGreaterThan(20);
+    const [chest, hips] = [new THREE.Group(), new THREE.Group()];
+    const corners = (kind: 'racer' | 'stalker') => {
+      const man = new ScaleMan(kind, livingMats(kind, null), chest, hips, null, false);
+      const horn = man.root.children.filter((m) => m instanceof THREE.SkinnedMesh)[1];
+      const bone = (horn as THREE.SkinnedMesh).geometry.attributes.skinIndex;
+      return Array.from({ length: bone.count }, (_, i) => bone.getX(i));
+    };
+    expect(corners('stalker')).toContain(BONE.neck);
+    expect(corners('racer')).not.toContain(BONE.neck);
+    expect(corners('racer')).not.toContain(limbBone(false, 0, 1));
   });
 
   it('is one skin all over', () => {

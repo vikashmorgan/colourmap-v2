@@ -79,6 +79,11 @@ export interface Post {
 
 /** Jack, to the left of where the jetty ends. */
 export const JACK: Post = { x: -3, z: 13.1, yaw: toward([-3, 13.1], [0, 20.5]) };
+/** His bodyguards, behind him to both sides; on a phone only the first is there. */
+export const BODYGUARDS: (Post & { who: 'crocodile' | 'agent' })[] = [
+  { who: 'crocodile', x: -6.1, z: 13.2, yaw: 0.42 },
+  { who: 'agent', x: -0.5, z: 11.2, yaw: 0.2 },
+];
 /** Where you stand when he speaks to you. */
 export const BEFORE_JACK: Spot = [-0.5, 17.9];
 export const COMES_IN: Post = { x: 0, z: 73, yaw: Math.PI };
@@ -101,7 +106,11 @@ export type Deed =
   | 'hair'
   | 'laugh'
   | 'turn'
-  | 'toast';
+  | 'toast'
+  /** Morning stretches: on one leg, a long lunge, a bend to the side. */
+  | 'tree'
+  | 'lunge'
+  | 'bend';
 /** One of the party: a person of people.ts by number, from 10 on a woman of cyborgs.ts, or a robot in an evening coat. */
 export interface PartyGuest extends Post {
   who: number | 'robot';
@@ -136,8 +145,8 @@ export const GUESTS: PartyGuest[] = [
   as(sipB, 5, 'talk', true),
   as(guest(0.95, 5.2, [DESK.x, DESK.z]), 15, 'drink'),
   as(guest(-1.0, 5.3, [DESK.x, DESK.z]), 'robot', 'drink'),
-  as(guest(-1.9, 14.9, [-60, -30]), 14, 'dance'),
   as(guest(-0.55, 14.9, [0, 24]), 10, 'hair'),
+  as(guest(-1.9, 14.9, [-60, -30]), 14, 'dance'),
 ];
 
 /** A lamp boat going slowly round: its middle, how wide it goes, how fast, and where it began. */
@@ -166,8 +175,14 @@ export function boatAt(b: Boat, t: number): Post {
   };
 }
 
+/** Who is there. A phone draws one bodyguard, and not the one who dances alone behind the house. */
+export const company = (phone: boolean) =>
+  phone
+    ? { guests: GUESTS.slice(0, -1), guards: BODYGUARDS.slice(0, 1) }
+    : { guests: GUESTS, guards: BODYGUARDS };
+
 /** Everything round that stops you: middle x and z, and how wide. */
-export function solids(): [number, number, number][] {
+export function solids({ guests, guards } = company(false)): [number, number, number][] {
   const out: [number, number, number][] = [];
   for (let i = 0; i < HOUSE.columns; i++) {
     const a = ((i + 0.5) / HOUSE.columns) * Math.PI * 2;
@@ -176,8 +191,9 @@ export function solids(): [number, number, number][] {
   for (let a = -WALL.round; a <= WALL.round; a += 0.04)
     out.push([Math.sin(Math.PI + a) * WALL.r, Math.cos(Math.PI + a) * WALL.r, 0.35]);
   for (const s of [DESK, CHAIR, COLUMN, TANK]) out.push([s.x, s.z, s.r]);
-  for (const g of GUESTS) out.push([g.x, g.z, 0.6]);
+  for (const g of guests) out.push([g.x, g.z, 0.6]);
   out.push([JACK.x, JACK.z, 1.1]);
+  for (const g of guards) out.push([g.x, g.z, 0.8]);
   return out;
 }
 
@@ -237,9 +253,14 @@ const HEARD: Record<Answer, string> = {
 const PAGE: Choice = {
   id: 'page',
   text: 'A page from the tower. With my name on it.',
-  reply:
-    'I buy pages, I don’t read them. Yours is here somewhere. Bring me something I don’t have, and I will look.',
+  reply: 'I buy pages, I don’t read them. Yours is here somewhere.',
 };
+/** What he wants for it: the next thing you have to do. */
+const TAPE = [
+  'I had a saxophone on this terrace once. The best there was. Then he broke down, and broke everything he had.',
+  'He still plays. The Scavengers have tapes of him. I have everything else.',
+  'Bring me one tape, and I will look for the page with your name.',
+];
 
 /** What he says; `told` is only known in the story. */
 export function jackTalk(told?: Answer): Talk {
@@ -272,9 +293,20 @@ export function jackTalk(told?: Answer): Talk {
             },
           ]),
     ],
-    after: ['Look round. Touch nothing gold. I count it before I sleep, and I sleep badly.'],
+    after: told
+      ? TAPE
+      : ['Look round. Touch nothing gold. I count it before I sleep, and I sleep badly.'],
   };
 }
+
+/** The morning after, at his yoga out on the water: the red lamp, and those who sit in its house. */
+export const JOB: { who: string; text: string }[] = [
+  'Breathe in. Not you. You I can hear from the jetty.',
+  'There is a gas station out in the sand. The Red Lamp. An old bird keeps it. Nine nights now his lamp blinks wrong, and nobody comes back with fuel.',
+  'These damn Scavengers. They are destroying everything. They ate a road sign. Who eats a sign?',
+  'Go and take care of them. And find out what is wrong with that lamp. I count my breathing by it.',
+  'The tape can wait. He is used to it. And breathe out.',
+].map((text) => ({ who: JACK_NAME, text }));
 
 /** What you say to yourself on the way in: from how near, and what. */
 const THOUGHTS: { near: number; text: string }[] = [
@@ -383,7 +415,7 @@ export function viewOf(tale: LakeTale, tall: boolean): View | null {
   return tall
     ? {
         at: [3.7 - 0.4 * near, y + 2.5, 20.9 - 0.9 * near],
-        look: [-2.5, y + 2.3, JACK.z],
+        look: [-2.5, y + 3.7, JACK.z],
         fov: 58 - 8 * near,
       }
     : {

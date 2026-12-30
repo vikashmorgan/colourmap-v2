@@ -125,6 +125,8 @@ describe('space sound rules', () => {
     expect(cue('beat')?.kind).toBe('cannon');
     expect(cue('beat')?.pitch).toBeGreaterThan(1.5);
     expect(cue('swing')?.kind).toBe('sonic');
+    // A light of the start bangs on, heavier than any fire.
+    expect(cue('light')?.kind).toBe('bigBoom');
     expect(cue('wall')?.gain ?? 0).toBeGreaterThan(cue('blast')?.gain ?? 1);
   });
 

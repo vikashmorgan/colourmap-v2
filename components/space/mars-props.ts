@@ -26,6 +26,7 @@ import { formations } from './formations';
 import { harvestTerraces } from './harvest-terraces';
 import { HULL, hullSkin } from './hull-skin';
 import { landedShip } from './landed-ship';
+import { loneBuildings } from './lone-buildings';
 import { magma } from './magma';
 import { inAir, marsSkyDome, skyToward, stepAir } from './mars-air';
 import { marsCacti } from './mars-cacti';
@@ -190,16 +191,40 @@ export function marsGate(to: Place): THREE.Group {
 export interface MarsWorldView {
   group: THREE.Group;
   update(t: number, camera?: THREE.Camera): void;
+  /** You come down to Mars at this moment: the three elephants walk out of the dust before you. */
+  arrive(t: number): void;
   /** The colour of the haze where the camera looks, for the ships' own fog. */
   haze(camera: THREE.Camera, out: THREE.Color): void;
 }
 
-/** Everything below and around the fight over Mars. */
-export function marsWorld(): MarsWorldView {
+/** What of Mars is seen from only one of its two races, and what is seen from neither. */
+export type MarsLot = 'rallyLand' | 'canyonLand' | 'wide';
+
+/**
+ * Everything below and around the fight over Mars. `apart` is handed the making of each lot that not
+ * every race sees, to have it made when it is wanted, after the rest; left out, all is made here.
+ */
+export function marsWorld(apart?: (lot: MarsLot, make: () => THREE.Group) => void): MarsWorldView {
   const group = new THREE.Group();
   const devils = dustDevils();
+  let into = group;
   // Each big piece in its turn, so the whole can be built a little at a time (slices.ts).
-  const add = (make: () => THREE.Object3D) => later(() => group.add(make()));
+  const add = (make: () => THREE.Object3D) => {
+    const to = into;
+    later(() => to.add(make()));
+  };
+  const lot = (name: MarsLot, fill: () => void) => {
+    const make = () => {
+      const own = new THREE.Group();
+      group.add(own);
+      into = own;
+      fill();
+      into = group;
+      return own;
+    };
+    if (apart) apart(name, make);
+    else make();
+  };
   /** The same for a piece planned from the floor, which stands at the ground's height. */
   const stand = (make: () => THREE.Object3D) =>
     add(() => {
@@ -217,21 +242,13 @@ export function marsWorld(): MarsWorldView {
   });
   add(mesas);
   add(boulders);
-  add(farTown);
   later(() => group.add(devils, wall, spindrift(), walkers));
   add(marsEggs);
-  // Cactuses stand on the desert, or on the race's own ground where that lies over it.
-  add(() => {
-    const plainSand = readDesert(sand[0]);
-    const floor = (x: number, z: number) => MARS_GROUND + (rallyFloor(x, z) || plainSand(x, z).y);
-    return marsCacti(MARS_CACTI, { floor });
-  });
   let eagles: ReturnType<typeof marsEagles> | null = null;
   add(() => {
     eagles = marsEagles([...DUNE_KETTLES, ...SKY_KETTLES]);
     return eagles.mesh;
   });
-  stand(fallenRing);
   // The radio-dish fields, twice the racing map's size, each field turned its own way.
   const spots = marsDishSpots();
   const metal = inAir(
@@ -264,49 +281,71 @@ export function marsWorld(): MarsWorldView {
       n++;
     }
   });
-  later(() => group.add(dishes, lampField(lamps)));
-  // Two motherships that landed long ago and became towns.
-  for (const plan of MARS_SHIPS) stand(() => landedShip(plan));
-  // The mounds the aliens build (docs/specs/drive-mounds.md).
-  add(moundField);
   // The huge orange moon, low ahead of the fight.
   add(marsMoon);
-  // The Rebel city: the works, the towers in the dust and the dome city (lib/art/mars-city.ts).
-  let city: MarsCityView | null = null;
-  add(() => {
-    city = marsCity(MARS_GROUND);
-    return city.group;
-  });
   // The cliff city, the crater city and the mesa towns (lib/art/mars-towns.ts).
   add(() => marsTowns(MARS_GROUND).group);
-  add(() => formations(MARS_GROUND));
   // The copper crystals and the fallen meteorite (lib/art/space-crystals.ts).
   let crystals: ReturnType<typeof marsCrystals> | null = null;
   add(() => {
     crystals = marsCrystals(MARS_GROUND);
     return crystals.group;
   });
-  stand(sulfurLakes);
-  // The magma: fields, rivers, spouts and wells (lib/art/mars-magma.ts).
-  stand(magma);
-  // The deep mine, and the terraces where its liquid is harvested (lib/art/deep-mine.ts).
-  const deep: { update(t: number): void }[] = [];
-  for (const make of [deepMine, harvestTerraces])
-    stand(() => {
-      const d = make();
-      deep.push(d);
-      return d.group;
-    });
-  // The oasis, out past the dome city (lib/art/mars-oasis.ts).
-  add(() => marsOasis(MARS_GROUND));
   // The high railway that joins them all (lib/art/mars-rail.ts).
   let rail: ReturnType<typeof marsRail> | null = null;
   stand(() => {
     rail = marsRail();
     return rail.group;
   });
-  // The clay town by its shore (lib/art/desert-town.ts).
-  add(() => desertTown(MARS_GROUND));
+  let city: MarsCityView | null = null;
+  let lone: ReturnType<typeof loneBuildings> | null = null;
+  lot('rallyLand', () => {
+    add(farTown);
+    // Cactuses stand on the desert, or on the race's own ground where that lies over it.
+    add(() => {
+      const plainSand = readDesert(sand[0]);
+      const floor = (x: number, z: number) => MARS_GROUND + (rallyFloor(x, z) || plainSand(x, z).y);
+      return marsCacti(MARS_CACTI, { floor });
+    });
+    // The Rebel city: the works, the towers in the dust and the dome city (lib/art/mars-city.ts).
+    add(() => {
+      city = marsCity(MARS_GROUND);
+      return city.group;
+    });
+    stand(sulfurLakes);
+    // The magma: fields, rivers, spouts and wells (lib/art/mars-magma.ts).
+    stand(magma);
+    // Far off, but over its horizon: the fallen ring, the dishes, two motherships that landed long ago
+    // and became towns, the great rocks, and three buildings alone in the empty land
+    // (lib/art/lone-buildings.ts).
+    stand(fallenRing);
+    add(() => dishes);
+    add(() => lampField(lamps));
+    for (const plan of MARS_SHIPS) stand(() => landedShip(plan));
+    add(() => formations(MARS_GROUND));
+    add(() => {
+      lone = loneBuildings(MARS_GROUND);
+      return lone.group;
+    });
+  });
+  // The deep mine, and the terraces where its liquid is harvested (lib/art/deep-mine.ts).
+  const deep: { update(t: number): void }[] = [];
+  lot('canyonLand', () => {
+    for (const make of [deepMine, harvestTerraces])
+      stand(() => {
+        const d = make();
+        deep.push(d);
+        return d.group;
+      });
+  });
+  lot('wide', () => {
+    // The mounds the aliens build (docs/specs/drive-mounds.md).
+    add(moundField);
+    // The oasis, out past the dome city (lib/art/mars-oasis.ts), and the clay town by its shore
+    // (lib/art/desert-town.ts).
+    add(() => marsOasis(MARS_GROUND));
+    add(() => desertTown(MARS_GROUND));
+  });
   const look = new THREE.Vector3();
   return {
     group,
@@ -321,7 +360,11 @@ export function marsWorld(): MarsWorldView {
       eagles?.update(t);
       city?.update(t);
       rail?.update(t, camera);
+      lone?.update(t);
       for (const d of deep) d.update(t);
+    },
+    arrive(t) {
+      (walkers.userData.meet as (t: number) => void)(t);
     },
     haze(camera, out) {
       skyToward(camera.getWorldDirection(look), camera.position, out);

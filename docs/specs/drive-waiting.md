@@ -68,6 +68,35 @@ space and Mars. Think how we can fluidify the menus."
 - **The canyon's light is worked out quicker** (2026-12-29): it was a third of all the work of making Mars,
   in pieces of up to 0.7 s. Now the same light comes in small pieces, in about a third of the time.
 
+## A race waits only for what it shows
+
+Asked 2026-12-29: "It takes a lot of time to charge. What is it that makes the charger go faster?"
+
+What was found: the files are the small part (about 1.2 MB of code, 1.7 MB of people, 1.5 MB of sound, kept
+after the first time). Nearly all of the wait is the device itself making Mars, and then the graphics card
+making its shaders. So the way to a faster start is to make less before it, and to let both work at once.
+
+- **Mars is made in lots** (`Lot` in `components/space/scene.ts`; `marsWorld` hands over the land): the
+  ground both races see, the land of the rally, the land of the canyon, what neither sees, the canyon's
+  walls, each race, and the canyon's people. A race waits for its own lots only. What a lot holds was
+  chosen by looking along the whole of each track, straight on and to both sides: nothing that is left out
+  can be seen from the race.
+- **The rest comes after the race**: a little at a time once you are over the line, then behind the atom
+  when you leave for the fight, where you can fly anywhere. While you race nothing is made.
+- **Sent straight to Mars, the fight in space is not made first** (`straight`). It is made when you go
+  there.
+- **Shaders are asked for while the rest is still built**, so the graphics card works beside the page and
+  not after it. All lots are built before the first is drawn.
+- **One shader for one look**: surfaces with the same words in `inAir` share it, whatever they are called.
+  About 30 were made twice or more.
+- **The soldiers and the crowd are fetched when the canyon is chosen**, not once it is built: they are there
+  when the film begins.
+- **The metal balls of the start menu** wait until the menu has come to rest. They need a renderer of their
+  own, and were drawn even when a menu had already sent you to a race.
+- Measured in a browser without a graphics card, from opening the address to the grid: Mars Rally 30 s
+  before, 15 s after; Canyon Race 36 s before, 22 s after; the choice of your ride 8 s before, 3 s after.
+  What is left of the canyon is mostly its robots: each is a whole figure, made on the spot.
+
 ## Leaving a place
 
 - Every place ends with `letGo`, and drops the pictures of its materials first (`dropPictures`). After
@@ -80,3 +109,5 @@ space and Mars. Think how we can fluidify the menus."
 - Open it with `openPlace` behind `<AtomWait>`; a game that builds itself in one go is wrapped in
   `<WaitFor>` by its page.
 - Its door in a menu is a `<WaitLink>`.
+- Something new on Mars goes in the lot of the race that sees it, or in the ground if both do. Seen from
+  neither, it goes in `wide`.

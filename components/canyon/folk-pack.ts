@@ -30,6 +30,8 @@ export const FOLK_POSES: Record<FolkName, { mood: Mood; armed: boolean }[]> = {
   keeper: free('lean', 'wave'),
   watch: armed('guard', 'lean', 'cheer'),
   sentry: armed('guard', 'lean', 'cheer'),
+  hauler: free('push', 'wave'),
+  carter: free('push', 'wave'),
 };
 
 export interface FolkShape {
@@ -40,7 +42,7 @@ export interface FolkShape {
   colour: Float32Array;
   /** How much of a mirror a point is, 0 to 1; 2 gives light of its own. */
   shine: Float32Array;
-  move: Uint8Array;
+  move: Uint8Array | Uint16Array;
   index: Uint16Array;
 }
 
@@ -107,7 +109,7 @@ export function readFolk(buf: ArrayBuffer): Map<string, FolkShape> {
           normal: three(face, (x) => x / 127),
           colour: three(paint, (x) => (x / 255) ** 2),
           shine: Float32Array.from({ length: n }, (_, i) => paint[i * 4 + 3] / SHINE),
-          move: Uint8Array.from({ length: n }, (_, i) => place[i * 4 + 3]),
+          move: Uint16Array.from({ length: n }, (_, i) => place[i * 4 + 3]),
           index,
         },
       ];
@@ -128,6 +130,11 @@ export function folkShape(
     if (!s) throw new Error(`${FOLK_FILE} has no ${name} ${part} ${level}`);
     return s;
   });
+  return wholeShape(parts, size);
+}
+
+/** Its parts as one, `size` times as big. */
+export function wholeShape(parts: FolkShape[], size = 1): THREE.BufferGeometry {
   const total = parts.reduce((n, s) => n + s.move.length, 0);
   const all = {
     position: new Float32Array(total * 3),
@@ -157,18 +164,21 @@ export function folkShape(
   return g;
 }
 
-let file: Promise<Map<string, FolkShape>> | null = null;
+const files = new Map<string, Promise<Map<string, FolkShape>>>();
 /** Everybody in the file, fetched once. A failed fetch is asked again the next time. */
-export function loadFolk(): Promise<Map<string, FolkShape>> {
-  file ??= fetch(FOLK_FILE)
+export function loadFolk(path = FOLK_FILE): Promise<Map<string, FolkShape>> {
+  const had = files.get(path);
+  if (had) return had;
+  const file = fetch(path)
     .then((r) => {
-      if (!r.ok) throw new Error(`${FOLK_FILE}: ${r.status}`);
+      if (!r.ok) throw new Error(`${path}: ${r.status}`);
       return r.arrayBuffer();
     })
     .then(readFolk)
     .catch((e) => {
-      file = null;
+      files.delete(path);
       throw e;
     });
+  files.set(path, file);
   return file;
 }

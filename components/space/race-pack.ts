@@ -9,12 +9,33 @@ import { fireMaterial, glowSprite } from '@/components/drive/vehicles';
 import { FIRES } from '@/lib/art/drive-design';
 import type { RaceTrack, RivalId } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
-import { newRally, type Racer, type RacerId, type Rally } from '@/lib/art/space-rally';
+import { revAt } from '@/lib/art/space-race-launch';
+import { newRally, RACERS, type Racer, type RacerId, type Rally } from '@/lib/art/space-rally';
+import { type LaunchView, launchView, type Plume } from './race-launch';
 import { buildCar, type CarId } from './rally-cars';
 import { Dust, LongShadow, Tracks } from './rally-fx';
 
 /** How many puffs hang in the air at most: fewer on a phone. */
 export const DUST = { desk: 620, phone: 280 };
+
+/** The low trail of sand right behind a racer (asked 2026-12-29: "not too much that it blinds you when
+ * you're behind"). Its puffs are small, so they may come close to the eye, and they are gone within
+ * about two seconds. (The same day: "Add a bit of dust behind the racers": thicker, longer, higher.)
+ * `share` of the cloud's puffs, how many a second at full speed, how big and how high (m, m/s), how long
+ * they last (s), and how much of the racer's speed drags them along. */
+export const TRAIL = {
+  share: 3.5,
+  rate: 240,
+  size: [2.4, 2.2],
+  up: [0.8, 2.6],
+  life: [1.1, 1],
+  drag: 0.68,
+  /** Blown out from under those who wait on the grid: how many a second, and how fast (m/s). */
+  wait: 26,
+  blow: [2, 3.5],
+  /** Torn up as they pull away: how many a second more. */
+  pull: 45,
+};
 
 /** What a rival rides. */
 export interface Ridden {
@@ -25,6 +46,8 @@ export interface Ridden {
   shadow: LongShadow;
   /** How much dust it throws, how wide, and from how far behind its middle (m). */
   dust: { heavy: number; wide: number; back: number };
+  /** Where its fire leaves it. */
+  plume: Plume;
 }
 
 interface Burn {
@@ -79,8 +102,17 @@ export function inCar(id: CarId): Ridden {
     b.set(0, 0);
     return b;
   });
+  const mid = car.pipes.reduce((s, p) => s.add(p), new THREE.Vector3());
+  mid.divideScalar(car.pipes.length);
   return {
     group: car.group,
+    // The truck's tail blows from under it, not out of its stacks.
+    plume: {
+      group: car.group,
+      at: big ? new THREE.Vector3(0, 1.1, -4.2) : mid,
+      spread: big ? 0.9 : Math.max(...car.pipes.map((p) => Math.abs(p.x - mid.x))),
+      size: big ? 1.7 : 1.25,
+    },
     update(c, t, dt, heat) {
       car.group.position.set(...c.pos);
       car.group.rotation.set(-c.pitch, c.yaw, 0, 'YXZ');
@@ -95,6 +127,14 @@ export function inCar(id: CarId): Ridden {
   };
 }
 
+/** What the scene knows of you: where the fire leaves your bike (your ship has its own), and whether
+ * the drone still films. */
+export interface Own {
+  plume: Plume | null;
+  film: boolean;
+}
+const ALONE: Own = { plume: null, film: false };
+
 interface Pack {
   id: RacerId;
   /** Null for you: the scene draws your ship or your bike. */
@@ -105,14 +145,20 @@ interface Pack {
   dust: Ridden['dust'];
   /** Puffs owed: a share of one each step. */
   owed: number;
+  owedTrail: number;
   wasAir: boolean;
+  /** How fast it was a step ago (m/s). */
+  was: number;
 }
 
 export class RacePack {
   readonly group = new THREE.Group();
   private packs: Pack[];
   private dust: Dust;
+  private trail: Dust;
   private racing = false;
+  /** The fire behind the engines and at the go. */
+  readonly launch: LaunchView;
 
   constructor(
     readonly track: RaceTrack,
@@ -120,14 +166,27 @@ export class RacePack {
     puffs: number,
   ) {
     this.dust = new Dust(puffs);
-    this.group.add(this.dust.points);
+    this.trail = new Dust(Math.round(puffs * TRAIL.share), 'trail');
+    this.launch = launchView(track, puffs < DUST.desk);
+    this.group.add(this.dust.points, this.trail.points, this.launch.group);
     const pack = (id: RacerId, on: Ridden | null): Pack => {
       const tracks = on?.tracks ?? new Tracks(2.1, 0);
       const shadow = on?.shadow ?? new LongShadow(3.8, 6, 2);
       this.group.add(tracks.mesh, shadow.mesh);
       if (on) this.group.add(on.group);
       const dust = on?.dust ?? { heavy: 1, wide: 1, back: 2.4 };
-      return { id, on, heat: 0, tracks, shadow, dust, owed: 0, wasAir: false };
+      return {
+        id,
+        on,
+        heat: 0,
+        tracks,
+        shadow,
+        dust,
+        owed: 0,
+        owedTrail: 0,
+        wasAir: false,
+        was: 0,
+      };
     };
     this.packs = [...[...rivals].map(([id, on]) => pack(id, on)), pack('you', null)];
     this.park();
@@ -138,11 +197,13 @@ export class RacePack {
     this.racing = false;
     const parked = newRally(this.track);
     this.dust.clear();
+    this.trail.clear();
     for (const p of this.packs) {
       p.tracks.clear();
       p.tracks.mesh.visible = false;
       p.heat = 0;
       p.shadow.mesh.visible = p.id !== 'you';
+      if (p.on) p.on.group.visible = true;
       const c = parked.racers.find((r) => r.id === p.id);
       if (c && p.on) this.place(p, c, 0, 0);
     }
@@ -154,40 +215,60 @@ export class RacePack {
   }
 
   /** `tall` is the picture's height in pixels, for the size of the puffs. */
-  update(rally: Rally | null, t: number, dt: number, tall: number) {
+  update(rally: Rally | null, t: number, dt: number, tall: number, own: Own = ALONE) {
     if (!rally) {
+      this.launch.update(null, t, []);
       if (this.racing) this.park();
       return;
     }
     if (!this.racing) {
       this.racing = true;
-      for (const p of this.packs) {
-        p.tracks.mesh.visible = true;
-        p.shadow.mesh.visible = true;
-      }
     }
+    const rev = revAt(rally, own.film);
     for (const p of this.packs) {
       const c = rally.racers.find((r) => r.id === p.id);
+      // Whoever you race as is not there twice.
+      if (p.on) p.on.group.visible = !!c;
+      p.tracks.mesh.visible = p.shadow.mesh.visible = !!c;
       if (!c) continue;
-      p.heat += ((c.flame ? 1 : 0) - p.heat) * Math.min(1, dt * 9);
+      p.heat += (Math.max(c.flame ? 1 : 0, rev) - p.heat) * Math.min(1, dt * 9);
       this.place(p, c, t, dt);
       p.tracks.update(c.pos[0], c.pos[2], c.yaw, !c.air && !c.wet && c.speed > 4, dt);
       this.kick(p, c, dt);
     }
+    this.launch.update(
+      rally,
+      t,
+      rally.racers.map((c) => {
+        const p = this.packs.find((q) => q.id === c.id);
+        // Some fire at any speed, more with the flame lit.
+        const pace = Math.min(1, c.speed / (130 * (this.track.pace ?? 1)));
+        const plume = c.id === 'you' ? own.plume : (p?.on?.plume ?? null);
+        return { plume, heat: Math.max(0.42 * pace, p?.heat ?? 0) };
+      }),
+    );
     this.dust.update(dt, tall);
+    this.trail.update(dt, tall);
   }
 
   /** What a racer throws up this step: dust off its back, more in a slide or a landing; water. */
   private kick(p: Pack, c: Racer, dt: number) {
     const landed = p.wasAir && !c.air;
     p.wasAir = c.air;
+    // How hard it pulls away: a start tears more sand up than riding does.
+    const pull = dt > 0 && c.speed < 60 ? Math.min(1, Math.max(0, (c.speed - p.was) / dt / 30)) : 0;
+    p.was = c.speed;
     if (c.air) return;
     const slide = Math.min(1, Math.abs(Math.sin(c.yaw - c.heading)) * 3);
+    this.drag(p, c, dt, slide, landed, pull);
     const { heavy, wide, back } = p.dust;
     // A phone's smaller cloud is made of fewer puffs, so each still lives its whole life.
     const thick = this.dust.size / DUST.desk;
     p.owed +=
-      thick * (dt * (c.speed / 130) * (30 + 22 * slide + (c.flame ? 10 : 0)) + (landed ? 12 : 0));
+      thick *
+      (dt * (c.speed / (130 * (this.track.pace ?? 1))) * (30 + 22 * slide + (c.flame ? 10 : 0)) +
+        dt * pull * TRAIL.pull +
+        (landed ? 12 : 0));
     const [fx, fz] = [Math.sin(c.yaw), Math.cos(c.yaw)];
     const from = new THREE.Vector3();
     const go = new THREE.Vector3();
@@ -207,6 +288,44 @@ export class RacePack {
       );
       if (c.wet) this.dust.puff(from, go, 2.6 * heavy, 0.9 + 0.4 * Math.random(), 'spray');
       else this.dust.puff(from, go, (4 + 3.4 * Math.random()) * heavy, 2.4 + 2.2 * Math.random());
+    }
+  }
+  /** The low trail: sand sucked along behind it, on whatever it rides. */
+  private drag(p: Pack, c: Racer, dt: number, slide: number, landed: boolean, pull: number) {
+    if (c.wet) return;
+    const fast = c.speed / (130 * (this.track.pace ?? 1));
+    const thick = this.trail.size / (DUST.desk * TRAIL.share);
+    p.owedTrail +=
+      thick * (dt * Math.min(1.3, fast) * TRAIL.rate * (1 + 0.5 * slide) + (landed ? 14 : 0));
+    p.owedTrail += thick * dt * pull * TRAIL.pull;
+    const [fx, fz] = [Math.sin(c.yaw), Math.cos(c.yaw)];
+    const { heavy, wide, back } = p.dust;
+    const waits = c.speed < 1 && !!p.on;
+    if (waits) p.owedTrail += thick * dt * TRAIL.wait;
+    const some = ([least, more]: number[]) => least + more * Math.random();
+    const from = new THREE.Vector3();
+    const go = new THREE.Vector3();
+    while (p.owedTrail >= 1) {
+      p.owedTrail--;
+      const s = Math.random() < 0.5 ? -1 : 1;
+      const x = s * wide * (0.3 + 0.7 * Math.random());
+      const lag = back * 0.6 + Math.random() * c.speed * dt;
+      from.set(c.pos[0] - fx * lag + fz * x, 0, c.pos[2] - fz * lag - fx * x);
+      // In the ship and the pipes the sand lies high over the desert.
+      from.y =
+        0.3 +
+        (c.deck ? c.pos[1] - RACERS[c.id].ride : MARS_GROUND + this.track.floor(from.x, from.z));
+      if (waits) {
+        // Its jets keep it off the ground, and the sand flies out behind it and to both sides.
+        const blow = some(TRAIL.blow);
+        go.set(-fx * blow + fz * s * blow, 0.5 + 0.6 * Math.random(), -fz * blow - fx * s * blow);
+        this.trail.puff(from, go, some(TRAIL.size) * heavy, 1.4 * some(TRAIL.life));
+        continue;
+      }
+      const along = TRAIL.drag * c.speed * (0.8 + 0.4 * Math.random());
+      const out = s * (1 + 3 * Math.random());
+      go.set(fx * along + fz * out, some(TRAIL.up), fz * along - fx * out);
+      this.trail.puff(from, go, some(TRAIL.size) * heavy, some(TRAIL.life));
     }
   }
 }

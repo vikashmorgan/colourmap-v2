@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { COPPER } from '@/components/space/copper';
 import type { V3 } from '@/lib/art/lizard';
 import type { Foe } from '@/lib/art/lizard-ride';
-import { SNIP, STING } from '@/lib/art/scorpion';
+import { SNIP, STING, stuck, stuckFor } from '@/lib/art/scorpion';
 import { POP_TIME } from '@/lib/art/space-crabs';
 import { DARK, forge, horn, lathe, loft, moved, type Piece, RIM, V } from './forge';
 import { lizardSkin, warmLight } from './skin';
@@ -65,12 +65,12 @@ const smooth = (a: number, b: number, v: number) => {
 };
 
 /** How its tail stands, `since` seconds into a sting: back, held, over in a flash, and up again. */
-export function tailAt(since: number): TailPose {
-  const { wind, stab, stuck } = STING;
+export function tailAt(since: number, stays: number = STING.stuck): TailPose {
+  const { wind, stab } = STING;
   if (since < wind) return mixPose(TAIL_POSE.rest, TAIL_POSE.wind, smooth(0, wind * 0.7, since));
   if (since < wind + stab)
     return mixPose(TAIL_POSE.wind, TAIL_POSE.stab, ((since - wind) / stab) ** 2);
-  const up = smooth(wind + stab + stuck * 0.45, wind + stab + stuck, since);
+  const up = smooth(wind + stab + stays - 0.5, wind + stab + stays, since);
   return mixPose(TAIL_POSE.stab, TAIL_POSE.rest, up);
 }
 
@@ -662,6 +662,8 @@ export function buildScorpion(env: THREE.Texture | null, n: number): FoeView {
     kind: 'scorpion',
     update(t, c: Foe, floor, dt) {
       const act = c.scorpion?.act ?? 'hunt';
+      const stays = c.scorpion ? stuckFor(c.scorpion) : STING.stuck;
+      const held = !!c.scorpion && stuck(c, c.scorpion);
       const [x, z] = c.pos;
       if (c.id !== id) planted = false;
       const fresh = c.id !== id;
@@ -681,8 +683,7 @@ export function buildScorpion(env: THREE.Texture | null, n: number): FoeView {
             : act === 'sting'
               ? -0.12 * smooth(0, STING.wind, c.since) +
                 0.24 * smooth(STING.wind, STING.wind + STING.stab, c.since) -
-                0.12 *
-                  smooth(STING.wind + STING.stab, STING.wind + STING.stab + STING.stuck, c.since)
+                0.12 * smooth(STING.wind + STING.stab, STING.wind + STING.stab + stays, c.since)
               : 0;
       want.multiply(new THREE.Quaternion().setFromAxisAngle(side.set(1, 0, 0), rear));
       lean.slerp(want, fresh ? 1 : 1 - Math.exp(-14 * dt));
@@ -698,7 +699,7 @@ export function buildScorpion(env: THREE.Texture | null, n: number): FoeView {
         pop > 0
           ? mixPose(TAIL_POSE.rest, TAIL_POSE.limp, pop)
           : act === 'sting'
-            ? tailAt(c.since)
+            ? tailAt(c.since, stays)
             : TAIL_POSE.rest,
         t,
         act === 'sting' || pop > 0 ? 0 : 1,
@@ -712,10 +713,11 @@ export function buildScorpion(env: THREE.Texture | null, n: number): FoeView {
         t,
       );
       drawLegs(floor, dt, free, t);
-      // The venom boils up before it stabs, and is spent after.
-      const boil = 1 + 1.1 * (wind - hit) + 0.12 * Math.sin(t * 5);
+      // The venom boils up before it stabs. While its sting is stuck it throbs: shoot it now.
+      const throb = held ? 1.5 + 0.7 * Math.sin(t * 16) : 0;
+      const boil = 1 + 1.6 * (wind - hit) + 0.12 * Math.sin(t * 5) + throb;
       venom.color.set(look.venom).multiplyScalar(1.2 * boil);
-      drop.scale.setScalar(0.92 + 0.16 * (wind - hit) + 0.03 * Math.sin(t * 7));
+      drop.scale.setScalar(0.92 + 0.3 * (wind - hit) + 0.12 * throb + 0.03 * Math.sin(t * 7));
       skin.emissiveIntensity = Math.max(c.hurt * 0.25, pop);
     },
     dispose() {

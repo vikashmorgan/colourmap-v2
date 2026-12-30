@@ -303,7 +303,9 @@ export type RallyNews =
   /** Fire: a pair of mouths going off beside the track, and an arch bursting into a wall of it. */
   | 'blast'
   | 'beat'
-  | 'wall';
+  | 'wall'
+  /** One of the three lights over the start bangs on. */
+  | 'light';
 
 /** Where the fight is: out in space, low over the Mars desert (asked 2026-12-20: "a portal to
  * Mars and another space fight above Mars landscape … with those satellite fields on Mars"), or over
@@ -549,10 +551,12 @@ export const STATION_CLEAR = 170;
 export const WARP_OUT = 40;
 export const WARP_COOL = 3;
 
-/** The Mars gate: in space it stands off the Ember side of the field; over Mars the same spot
- * holds the gate home. Flying through swaps the place. */
+/** The Mars gate: in space it stands off the Ember side of the field. Over Mars the gate home stands
+ * far out over the open west (asked 2026-12-29: "you start a bit behind, a bit more back when you
+ * arrive in Mars"), so the whole city lies before you, its triumphal arch in the middle, with the
+ * magma to cross on the way. Flying through swaps the place. */
 export const GATE_SPACE: Portal = { pos: far([-800, 200, -150]), yaw: 1.2 };
-export const GATE_MARS: Portal = { pos: [-800, 60, -150], yaw: 1.2 };
+export const GATE_MARS: Portal = { pos: [-1400, -40, -300], yaw: 1.444 };
 /** Over Mars: the desert floor's height, how close above it you can fly, what a crash costs. */
 export const MARS_GROUND = -320;
 /** The door in the desert to the jungle side, and the door there that leads home. */

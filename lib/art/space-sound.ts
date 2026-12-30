@@ -106,6 +106,7 @@ function rallyCue(what: RallyNews): Cue | null {
   if (what === 'flip') return own('jam', 0.35, 0.8);
   if (what === 'beat') return own('cannon', 0.22, 1.9);
   if (what === 'blast') return own('boom', 0.2, 1.4);
+  if (what === 'light') return own('bigBoom', 0.5, 0.72);
   if (what === 'wall') return own('sonic', 0.5, 0.75);
   return own('bump', what === 'land' ? 0.45 : 0.25, what === 'land' ? 0.8 : 1.3);
 }

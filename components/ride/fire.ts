@@ -141,6 +141,18 @@ export class FireBreath {
     this.puff(at, 9, 5, 0.9, 0.35);
   }
 
+  /** A tongue of flame for `dt` seconds along `way`: whoever has drunk something he should not have. */
+  blow(at: THREE.Vector3, way: THREE.Vector3, size: number, dt: number) {
+    this.flash = 0.22;
+    this.light.position.copy(at).addScaledVector(way, size);
+    this.owed += 90 * dt;
+    for (; this.owed >= 1; this.owed--) {
+      const go = way.clone().multiplyScalar(size * rand(4.5, 7));
+      const off = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1));
+      this.lick(at, go.addScaledVector(off, size * 0.75), size * rand(0.5, 0.9), rand(0.22, 0.5));
+    }
+  }
+
   burst(at: [number, number, number]) {
     const p = new THREE.Vector3(...at);
     this.flash = 1.4;

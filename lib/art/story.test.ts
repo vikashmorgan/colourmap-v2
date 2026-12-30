@@ -4,11 +4,13 @@ import {
   begin,
   after as beyond,
   CAMP,
-  CHIEF_TIME,
+  CHIEF_TALK,
   CLIMB,
   type Desert,
   type DesertEvent,
+  DISH_LINES,
   endFilm,
+  FIGHT_LINES,
   FILM_LINES,
   FILM_TIME,
   type Film,
@@ -16,6 +18,8 @@ import {
   goalOf,
   isAnswer,
   isStep,
+  LAMP,
+  type Line,
   lineAt,
   newDesert,
   ROAM,
@@ -25,9 +29,9 @@ import {
   startOf,
   stepDesert,
   stretchOf,
-  TALK,
   taskOf,
 } from './story';
+import { partsOf } from './talk';
 
 const AWAY: [number, number] = [0, 0];
 const quiet = { you: AWAY, foes: 0, down: false, open: false };
@@ -71,10 +75,16 @@ describe('the steps', () => {
     expect(steps(out)).toEqual(['walk']);
     expect(films(out)).toEqual(['wake']);
     expect(goalOf(d)).toBeNull();
-    run(d, FILM_TIME.wake + 0.2);
+    // Somebody plays on the broken radio, once, before you may walk.
+    expect(films(run(d, FILM_TIME.wake + 0.2))).toEqual(['radio']);
+    expect(taskOf(d)).toBeNull();
+    expect(run(d, FILM_TIME.radio + 0.2)).toEqual([{ type: 'over', film: 'radio' }]);
     // Nowhere you have to go: words, and no mark on the ground.
     expect(goalOf(d)).toBeNull();
-    expect(taskOf(d)).toBe('Walk, any way you like');
+    expect(taskOf(d)).toMatchObject({
+      text: 'Walk, any way you like',
+      why: expect.stringContaining('saxophone'),
+    });
     // Whoever only stands there is left alone with the music.
     expect(run(d, 300)).toEqual([]);
   });
@@ -97,14 +107,14 @@ describe('the steps', () => {
   it('send both rushes of the sand, each only once the one before is beaten', () => {
     const d = newDesert('sand');
     expect(run(d, 5)).toEqual([]);
-    expect(taskOf(d)).toBe('Keep walking');
+    expect(taskOf(d)?.text).toBe('Keep walking');
     const first = run(d, 3);
     expect(first).toEqual([{ type: 'rush', foes: RUSHES.sand?.[0].foes, n: 0 }]);
     expect(run(d, 20, { foes: 1 })).toEqual([]);
     expect(run(d, 6)).toEqual([{ type: 'rush', foes: RUSHES.sand?.[1].foes, n: 1 }]);
     expect(steps(run(d, 4))).toEqual(['ambush']);
     expect(goalOf(d)).toBeNull();
-    expect(taskOf(d)).toBe('Keep walking');
+    expect(taskOf(d)?.text).toBe('Keep walking');
   });
 
   it('spring the ambush wherever you go, after some quiet, and on whoever only stands there', () => {
@@ -145,22 +155,33 @@ describe('the steps', () => {
     expect(films(next)).toEqual(['chief']);
   });
 
-  it('are lost to the chief by design: when you go down, or when he has had enough', () => {
-    for (const [secs, down] of [
-      [0.2, true],
-      [CHIEF_TIME + 0.2, false],
-    ] as const) {
-      const d = newDesert('chief');
-      begin(d, 'chief');
-      run(d, FILM_TIME.chief + 0.2, { foes: 1 });
-      expect(films(run(d, secs, { foes: 1, down }))).toEqual(['talk']);
-      expect(d.lost).toBe(false);
-      // He waits for your answer as long as it takes.
-      expect(run(d, 300)).toEqual([]);
-      const out = endFilm(d);
-      expect(steps(out)).toEqual(['camp']);
-      expect(films(out)).toEqual(['camp']);
-    }
+  it('say whom to take down in every fight, and how many are left', () => {
+    const d = newDesert('ambush');
+    walk(d, ROAM.quiet + 5, [1, 0]);
+    d.film = null;
+    const all = (RUSHES.ambush ?? []).reduce((n, r) => n + r.foes.length, 0);
+    const first = RUSHES.ambush?.[0].foes.length ?? 0;
+    expect(taskOf(d, first)).toMatchObject({ text: 'Take down the lizard men', left: all });
+    expect(taskOf(d, first - 1)?.left).toBe(all - 1);
+    const sand = newDesert('sand');
+    run(sand, 8);
+    expect(taskOf(sand, 1)?.text).toBe('Shoot the scorpion');
+    for (let i = 0; i < 100 && !(sand.rush === 1 && sand.out); i++) run(sand, 0.1);
+    expect(taskOf(sand, 3)).toMatchObject({ text: 'Shoot the scorpion and the crabs', left: 3 });
+  });
+
+  it('let the chief simply beat you: a film, and then he talks to you', () => {
+    const d = newDesert('chief');
+    begin(d, 'chief');
+    expect(d.film?.id).toBe('chief');
+    expect(taskOf(d, 1)).toBeNull();
+    expect(films(run(d, FILM_TIME.chief + 0.2, { foes: 1 }))).toEqual(['talk']);
+    expect(d.lost).toBe(false);
+    // He waits for your answer as long as it takes.
+    expect(run(d, 300)).toEqual([]);
+    const out = endFilm(d);
+    expect(steps(out)).toEqual(['camp']);
+    expect(films(out)).toEqual(['camp']);
   });
 
   it('take you home to their fire, where the chief shows you the mountain and then the rocks', () => {
@@ -205,6 +226,9 @@ describe('the steps', () => {
     for (const [i, s] of CLIMB.entries()) expect(beyond(s, CLIMB[i - 1] ?? 'gap')).toBe(true);
     expect(beyond('lake', 'top')).toBe(true);
     expect(beyond('guest', 'lake')).toBe(true);
+    // Then the station, and the way to the Rebel town.
+    for (const [i, s] of LAMP.entries()) expect(beyond(s, LAMP[i - 1] ?? 'guest')).toBe(true);
+    expect(beyond('rebels', 'bike')).toBe(true);
   });
 
   it('do nothing for a skip when no film runs', () => {
@@ -235,23 +259,52 @@ describe('what is said', () => {
     expect(lineAt(undefined, 1)).toBeNull();
   });
 
+  it('leaves the nine seconds to the saxophone, and the hole in the minute', () => {
+    const quiet = (lines: Line[], a: number, b: number) => {
+      for (let t = a; t < b; t += 0.1) expect(lineAt(lines, t), `at ${t}`).toBeNull();
+    };
+    quiet(FILM_LINES.radio, 3.6, 10.6);
+    quiet(DISH_LINES, 17, 35.7);
+  });
+
   it('fits inside its film', () => {
     for (const [film, lines] of Object.entries(FILM_LINES))
       for (const l of lines) expect(l.at).toBeLessThan(FILM_TIME[film as Film] - 2);
   });
 
-  it('has an answer of the chief for everything you can say', () => {
-    for (const a of TALK.answers) {
-      expect(isAnswer(a.id)).toBe(true);
-      expect(TALK.replies[a.id].length).toBeGreaterThan(0);
-    }
+  it('leads from every answer you can give the chief to his fire', () => {
+    const beat = (id?: string) => CHIEF_TALK.find((b) => b.id === id);
+    const ends = (id: string | undefined, seen: string[] = []): string[] => {
+      const b = beat(id);
+      if (!b) throw new Error(`no beat ${id} after ${seen}`);
+      expect(partsOf(b.says ?? '').length).toBeGreaterThan(0);
+      if (b.choices) return b.choices.flatMap((c) => ends(c.to, [...seen, b.id]));
+      return b.to ? ends(b.to, [...seen, b.id]) : [b.id];
+    };
+    expect(new Set(ends('ask'))).toEqual(new Set(['come']));
+    // The first answer is the one others have heard of later.
+    expect(beat('ask')?.choices?.every((c) => isAnswer(c.id))).toBe(true);
     expect(isAnswer('pirate')).toBe(false);
   });
 
-  it('is told by a man who has lost his name, and not by the detective', () => {
-    const said = [...Object.values(FILM_LINES), ...Object.values(STEP_LINES)].flat();
-    expect(said.some((l) => !l.who && l.text.includes('except my name'))).toBe(true);
-    expect(TALK.answers.map((a) => a.text)).toContain('A man.');
-    expect(said.concat(TALK.answers as never[]).some((l) => /detective/i.test(l.text))).toBe(false);
+  it('says in the first minute who you are, what you look for and why', () => {
+    const open = FIGHT_LINES.open.map((l) => l.text).join(' ');
+    expect(open).toMatch(/didn’t know my name/);
+    expect(open).toMatch(/song on a saxophone/);
+    expect(open).toMatch(/from Mars/);
+    expect(FILM_LINES.radio.map((l) => l.text).join(' ')).toMatch(/My song/);
+    expect(STEP_LINES.walk?.map((l) => l.text).join(' ')).toMatch(
+      /find the man with the saxophone/,
+    );
+  });
+
+  it('names every place before you go there, with what for', () => {
+    expect(FILM_LINES.lights.map((l) => l.text).join(' ')).toMatch(/radio tower.*your song/);
+    expect(FILM_LINES.gap.map((l) => l.text).join(' ')).toMatch(/canyon.*detective/);
+    for (const step of ['camp', 'gap'] as const) {
+      const d = newDesert(step);
+      d.film = null;
+      expect(goalOf(d)?.why.length).toBeGreaterThan(5);
+    }
   });
 });

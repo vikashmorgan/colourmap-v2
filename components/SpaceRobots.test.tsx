@@ -61,8 +61,9 @@ describe('free roam', () => {
     press(/^Seahorse/);
     expect(screen.getByRole('heading').textContent).toBe('Choose where you start');
     expect(screen.getByText('Seahorse')).toBeTruthy();
-    expect(hrefs()).toHaveLength(8);
+    expect(hrefs()).toHaveLength(11);
     expect(hrefs()).toContain('/space-robots/ride?on=seahorse&from=oasis');
+    expect(hrefs()).toContain('/space-robots/ride?on=seahorse&from=post');
   });
 
   it('lets you change your ride before you go', () => {
@@ -86,7 +87,16 @@ describe('free roam', () => {
       '/rebel-town',
       '/pirate-town',
       '/pirate-outpost',
+      '/neon-street',
       '/geometry-field/mothership',
+      '/space-robots/jazz-cellar',
+      '/space-robots/commune/hall',
+      '/space-robots/commune/works',
+      '/space-robots/commune/pit',
+      '/space-robots/biker-bar',
+      '/space-robots/mafia-restaurant',
+      '/jacks-lake/yoga',
+      '/jacks-lake/platform',
     ]);
     press('Back');
     expect(screen.getByRole('heading').textContent).toBe('Choose your ride');

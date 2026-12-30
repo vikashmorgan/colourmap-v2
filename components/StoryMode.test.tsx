@@ -1,8 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Answer, Step } from '@/lib/art/story';
+import type { BarStep } from '@/lib/art/rebel-bar';
+import type { Tune } from '@/lib/art/rebel-shop';
+import type { LampStep } from '@/lib/art/red-lamp';
+import { type Answer, DISH_LINES, type Step } from '@/lib/art/story';
+import type { Fate } from '@/lib/art/toll-talk';
 import type { CoverMount } from './CoverFight';
+import type { FloatMount } from './JackFloat';
 import type { LakeMount } from './JackLake';
+import type { RebelPlace } from './story/StoryRebels';
 
 const parts = vi.hoisted(() => ({
   start: vi.fn(),
@@ -17,6 +23,22 @@ const parts = vi.hoisted(() => ({
   down: () => {},
   climb: null as null | CoverMount,
   lake: null as null | LakeMount,
+  water: null as null | FloatMount,
+  lamp: null as null | {
+    step: LampStep;
+    fate?: Fate;
+    onStep: (s: LampStep) => void;
+    onFate: (f: Fate) => void;
+    onEnd: () => void;
+  },
+  race: null as null | { tune: Tune; onEnd: (place: number) => void; onLeave: () => void },
+  rebels: null as null | {
+    place: RebelPlace;
+    onStep?: (s: BarStep) => void;
+    onTune?: (t: Tune) => void;
+    onEnd: () => void;
+    onLeave: () => void;
+  },
   outpost: null as null | { told?: Answer; onEnd: () => void; onLeave: () => void },
 }));
 vi.mock('./story/StoryOutpost', () => ({
@@ -29,6 +51,30 @@ vi.mock('./CoverFight', () => ({
   default: (p: CoverMount) => {
     parts.climb = p;
     return <p>climb {p.stage}</p>;
+  },
+}));
+vi.mock('./JackFloat', () => ({
+  default: (p: FloatMount) => {
+    parts.water = p;
+    return <p>water</p>;
+  },
+}));
+vi.mock('./story/StoryLamp', () => ({
+  default: (p: NonNullable<typeof parts.lamp>) => {
+    parts.lamp = p;
+    return <p>lamp {p.step}</p>;
+  },
+}));
+vi.mock('./story/StoryRace', () => ({
+  default: (p: NonNullable<typeof parts.race>) => {
+    parts.race = p;
+    return <p>race {p.tune}</p>;
+  },
+}));
+vi.mock('./story/StoryRebels', () => ({
+  default: (p: NonNullable<typeof parts.rebels>) => {
+    parts.rebels = p;
+    return <p>the {p.place.at}</p>;
   },
 }));
 vi.mock('./JackLake', () => ({
@@ -107,6 +153,7 @@ describe('story mode', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go up the mountain' }));
     expect(screen.getByText('climb 0')).toBeTruthy();
     expect(parts.climb?.who).toBe('yellow');
+    expect(parts.climb?.heard).toBe(DISH_LINES);
     act(() => parts.climb?.onStage?.(1));
     expect(loadStory()?.step).toBe('bend');
     act(() => parts.climb?.onStage?.(4));
@@ -118,8 +165,37 @@ describe('story mode', () => {
     expect(screen.getByText('lake')).toBeTruthy();
     expect(parts.lake).toMatchObject({ who: 'yellow', told: 'neither' });
     act(() => parts.lake?.onDone?.());
-    expect(screen.getByRole('heading', { name: 'To be continued' })).toBeTruthy();
     expect(loadStory()).toMatchObject({ step: 'guest', who: 'neither' });
+    // The morning after, at his yoga, he sends you to the red lamp.
+    expect(screen.getByText('water')).toBeTruthy();
+    expect(parts.water?.talk?.some((l) => l.text.includes('damn Scavengers'))).toBe(true);
+    act(() => parts.water?.onDone?.());
+    expect(screen.getByText('lamp signs')).toBeTruthy();
+    expect(loadStory()?.step).toBe('signs');
+    act(() => parts.lamp?.onFate('saved'));
+    act(() => parts.lamp?.onStep('yard'));
+    expect(loadStory()).toMatchObject({ step: 'yard', who: 'neither', fate: 'saved' });
+    act(() => parts.lamp?.onEnd());
+    expect(loadStory()).toMatchObject({ step: 'rebels', fate: 'saved' });
+    // The third mission: the bar, the shop, the race, the pit.
+    fireEvent.click(screen.getByRole('button', { name: 'To the Rebel town' }));
+    expect(screen.getByText('the bar')).toBeTruthy();
+    expect(parts.rebels?.place).toEqual({ at: 'bar', step: 'rebels' });
+    act(() => parts.rebels?.onStep?.('drinks'));
+    expect(loadStory()?.step).toBe('drinks');
+    expect(screen.getByText('the bar')).toBeTruthy();
+    act(() => parts.rebels?.onEnd());
+    expect(screen.getByText('the shop')).toBeTruthy();
+    act(() => parts.rebels?.onTune?.('fast'));
+    act(() => parts.rebels?.onEnd());
+    expect(screen.getByText('race fast')).toBeTruthy();
+    expect(loadStory()).toMatchObject({ step: 'lap', tune: 'fast', fate: 'saved' });
+    act(() => parts.race?.onEnd(1));
+    expect(parts.rebels?.place).toEqual({ at: 'pit', won: true });
+    expect(loadStory()).toMatchObject({ step: 'pit', first: true, tune: 'fast' });
+    act(() => parts.rebels?.onEnd());
+    expect(screen.getByRole('heading', { name: 'To be continued' })).toBeTruthy();
+    expect(loadStory()?.step).toBe('downed');
   });
 
   it('goes on where you were, by name', async () => {
@@ -145,11 +221,41 @@ describe('story mode', () => {
   });
 
   it('shows the end again to whoever has been there', async () => {
-    saved({ step: 'guest', run: 1 });
+    saved({ step: 'downed', run: 1 });
     render(<StoryMode />);
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: /^Continue ?Crocodile Jack/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?One of them/ }));
     expect(screen.getByRole('heading', { name: 'To be continued' })).toBeTruthy();
+  });
+
+  it('goes on among the bikers, with the bike he built and how you rode', async () => {
+    saved({ step: 'drinks', run: 1 });
+    render(<StoryMode />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The shots/ }));
+    expect(parts.rebels?.place).toEqual({ at: 'bar', step: 'drinks' });
+    cleanup();
+    saved({ step: 'pit', run: 1, first: false });
+    render(<StoryMode />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The pit/ }));
+    expect(parts.rebels?.place).toEqual({ at: 'pit', won: false });
+    act(() => parts.rebels?.onLeave());
+    cleanup();
+    // A race from an old save, without what he built: the firm one.
+    saved({ step: 'lap', run: 1 });
+    render(<StoryMode />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The first race/ }));
+    expect(screen.getByText('race steady')).toBeTruthy();
+  });
+
+  it('goes on in the middle of the station, with what you did on the way', async () => {
+    saved({ step: 'mast', run: 1, fate: 'left' });
+    render(<StoryMode />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The roof/ }));
+    expect(parts.lamp).toMatchObject({ step: 'mast', fate: 'left' });
   });
 
   it('leaves the desert for the first screen, and goes on at the same step', async () => {

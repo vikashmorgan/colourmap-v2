@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BIKERS_DOOR,
   fromTown,
   inTown,
   MARKET,
@@ -19,9 +20,10 @@ import {
   STEW,
   TOWNS,
 } from './faction-towns';
+import { TELLER } from './fortune';
 import { MARS_SUN } from './mars-light';
 import { SULFUR, sulfurAt } from './mars-sulfur';
-import { ARENA, ringAt } from './rebel-plan';
+import { ARENA, BIKER_BAR, ringAt } from './rebel-plan';
 
 describe('where the towns stand', () => {
   it('lays the Rebels’ street straight into the low sun', () => {
@@ -70,6 +72,8 @@ describe('the parts of a town', () => {
     expect(part(-40, 40)).toBe('Behind the street');
     expect(part(...ringAt(30, 270))).toBe('The square');
     expect(part(...ringAt(95, ARENA))).toBe('The arena');
+    expect(part(...ringAt(BIKER_BAR.rad, BIKER_BAR.deg))).toBe(BIKERS_DOOR);
+    expect(part(TELLER.x, TELLER.z)).toBe('The fortune teller');
     expect(part(-60, 190)).toBe('The open sand');
   });
 

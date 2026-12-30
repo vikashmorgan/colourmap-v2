@@ -39,20 +39,21 @@ export interface Shop {
   /** Metres from where a racer can still ride to its counter. */
   out: number;
   wide: number;
+  /** In Russian: parts, petrol, soup, tins, lamps, tea, repairs, radio. */
   sign: string;
   /** A water tank on stilts over a van, a small round tower, or an old van or truck; else a hut. */
   kind?: 'tank' | 'round' | 'van' | 'truck';
   seed: number;
 }
 export const SHOPS: Shop[] = [
-  { s: CANYON_START + 55, side: 1, out: 12, wide: 14, sign: 'PARTS', kind: 'round', seed: 5 },
-  { s: CANYON_START + 119, side: 1, out: 7, wide: 8, sign: 'FUEL', seed: 6 },
-  { s: CANYON_START + 23, side: -1, out: 9.5, wide: 9, sign: 'SOUP', kind: 'van', seed: 7 },
-  { s: CANYON_START + 36, side: -1, out: 11, wide: 8, sign: 'TINS', seed: 8 },
-  { s: CANYON_START + 54, side: -1, out: 10, wide: 9, sign: 'LAMPS', kind: 'truck', seed: 10 },
-  { s: CANYON_START + 72, side: -1, out: 13, wide: 15, sign: 'TEA', kind: 'tank', seed: 11 },
-  { s: CANYON_START + 89, side: -1, out: 9, wide: 9, sign: 'REPAIRS', seed: 12 },
-  { s: CANYON_START + 105, side: -1, out: 9, wide: 10, sign: 'RADIOS', seed: 9 },
+  { s: CANYON_START + 55, side: 1, out: 12, wide: 14, sign: 'ДЕТАЛИ', kind: 'round', seed: 5 },
+  { s: CANYON_START + 119, side: 1, out: 7, wide: 8, sign: 'БЕНЗИН', seed: 6 },
+  { s: CANYON_START + 23, side: -1, out: 9.5, wide: 9, sign: 'СУП', kind: 'van', seed: 7 },
+  { s: CANYON_START + 36, side: -1, out: 11, wide: 8, sign: 'БАНКИ', seed: 8 },
+  { s: CANYON_START + 54, side: -1, out: 10, wide: 9, sign: 'ЛАМПЫ', kind: 'truck', seed: 10 },
+  { s: CANYON_START + 72, side: -1, out: 13, wide: 15, sign: 'ЧАЙ', kind: 'tank', seed: 11 },
+  { s: CANYON_START + 89, side: -1, out: 9, wide: 9, sign: 'РЕМОНТ', seed: 12 },
+  { s: CANYON_START + 105, side: -1, out: 9, wide: 10, sign: 'РАДИО', seed: 9 },
 ];
 /** The lookout on its rock, past the last shop. */
 export const LOOKOUT = { s: CANYON_START + 122, side: -1 as Side, out: 12 };

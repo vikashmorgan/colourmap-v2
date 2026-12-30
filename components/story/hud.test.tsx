@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Answers, Bar, Goal, Said, Stage, Task, ThumbStick } from './hud';
+import { Bar, Goal, Said, Stage, Task, ThumbStick } from './hud';
 
 afterEach(cleanup);
 
@@ -19,29 +19,22 @@ describe('what lies over the picture', () => {
   });
 
   it('points where to go, and says how far', () => {
-    render(<Goal name="Their fire" far={42} side={0.5} />);
-    expect(screen.getByTestId('goal').textContent).toBe('Their fire42 m');
+    render(<Goal name="Their fire" why="Hear the chief" far={42} side={0.5} />);
+    expect(screen.getByTestId('goal').textContent).toBe('Their fire42 mHear the chief');
     expect(screen.getByTestId('goal').querySelector('svg')?.style.transform).toBe('rotate(0.5rad)');
   });
 
   it('says what to do when there is nowhere you have to go', () => {
     render(<Task text="Walk, any way you like" />);
-    expect(screen.getByText('Walk, any way you like')).toBeTruthy();
+    expect(screen.getByTestId('task').textContent).toBe('Walk, any way you like');
+    cleanup();
+    render(<Task text="Take down the lizard men" why="Hold Fire." left={3} />);
+    expect(screen.getByTestId('task').textContent).toBe('Take down the lizard men3 leftHold Fire.');
   });
 
-  it('hands back the answer you give', () => {
-    const pick = vi.fn();
-    render(
-      <Answers
-        choices={[
-          { id: 'a', text: 'My name.' },
-          { id: 'b', text: 'Nothing.' },
-        ]}
-        onPick={pick}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Nothing.' }));
-    expect(pick).toHaveBeenCalledWith('b');
+  it('puts its words on a dark ground of their own', () => {
+    render(<Said text="Quiet." film={false} />);
+    expect(screen.getByTestId('line').style.background).not.toBe('');
   });
 
   it('keeps a long press from opening a menu', () => {

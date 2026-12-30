@@ -51,10 +51,16 @@ interface Shell {
   /** How much further out it is in front (m). */
   front?: (a: number, v: number) => number;
   seed?: number;
+  /** How far soot and rust have run down it, 0 (not at all) to 1. */
+  streaks?: number;
 }
 
 /** Beaten sheet metal: turned, then knocked about; soot on it from above and rust from below. */
-function beaten(s: Site, g: THREE.Object3D, { line, color, dents = [], front, seed = 0 }: Shell) {
+export function beaten(
+  s: Site,
+  g: THREE.Object3D,
+  { line, color, dents = [], front, seed = 0, streaks = 0 }: Shell,
+) {
   const { p } = s;
   const fall = through(line);
   const base = new THREE.Color(color);
@@ -74,7 +80,16 @@ function beaten(s: Site, g: THREE.Object3D, { line, color, dents = [], front, se
     const a = u * TURN;
     const n = noise(Math.sin(a) * 2.4 + seed, v * 3.2, Math.cos(a) * 2.4);
     c.copy(base).lerp(SOOT, Math.min(0.85, Math.max(0, 0.9 * (1 - v * 2) + 0.75 * n)));
-    return `#${c.lerp(RUST, Math.max(0, (v - 0.55) * 0.7 - 0.5 * n)).getHexString()}`;
+    c.lerp(RUST, Math.max(0, (v - 0.55) * 0.7 - 0.5 * n));
+    if (streaks) {
+      const [sx, sz] = [Math.sin(a), Math.cos(a)];
+      const run =
+        noise(sx * 4 + seed, v * 1.3, sz * 4) + 0.5 * noise(sx * 11, v * 2.2, sz * 11 + seed);
+      const stain = noise(sx * 5, v * 9, sz * 5 + seed);
+      c.lerp(SOOT, streaks * Math.max(0, Math.min(0.85, 0.25 + 0.8 * run)));
+      c.lerp(RUST, streaks * Math.max(0, Math.min(0.7, 0.9 * stain)));
+    }
+    return `#${c.getHexString()}`;
   };
   return mesh(sheet(at, [p.n(96), p.n(60)], { base: color, dye }, true), p.skin(true), g);
 }

@@ -1,0 +1,51 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BIKE_IDS, keepBike, OWN_COAT } from './bikes';
+import { bikeFor, coatFor, keepRacer, loadRacer, RACER_IDS, racerOf } from './racers';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.localStorage.clear();
+});
+
+describe('who you can race as', () => {
+  it('begins with your robot, on the bike you chose last', () => {
+    expect(RACER_IDS[0]).toBe('you');
+    keepBike('nomad');
+    expect(bikeFor('you')).toBe('nomad');
+    expect(coatFor('you', 'nomad')).toEqual(OWN_COAT);
+  });
+
+  it('gives every other racer a name and a bike of their own, no two alike', () => {
+    const others = RACER_IDS.slice(1).map(racerOf);
+    const own = others.map((r) => r.own?.bike);
+    expect(new Set(own).size).toBe(others.length);
+    for (const b of own) expect(BIKE_IDS).toContain(b);
+    expect(new Set(others.map((r) => r.name)).size).toBe(others.length);
+  });
+
+  it('keeps their paint on their bike alone, until you paint it yourself', () => {
+    const skink = racerOf('skink').own;
+    expect(coatFor('skink', 'bobber')).toEqual(skink?.coat);
+    expect(coatFor('skink', 'racer')).toEqual(OWN_COAT);
+    const mine = { ...OWN_COAT, main: '#112233' };
+    expect(coatFor('skink', 'bobber', mine)).toEqual(mine);
+  });
+
+  it('remembers who you were, and knows nobody it has not got', () => {
+    expect(loadRacer()).toBe('you');
+    keepRacer('ram');
+    expect(loadRacer()).toBe('ram');
+    window.localStorage.setItem('ride.racer', 'somebody');
+    expect(loadRacer()).toBe('you');
+  });
+
+  it('does without storage', () => {
+    const shut = () => {
+      throw new Error('shut');
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(shut);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(shut);
+    keepRacer('ram');
+    expect(loadRacer()).toBe('you');
+  });
+});

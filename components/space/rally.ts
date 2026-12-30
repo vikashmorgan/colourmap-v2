@@ -14,7 +14,8 @@ import { RALLY_HULLS, RALLY_LAND, RALLY_LIGHTS } from '@/lib/art/space-rally-shi
 import { rowsView } from './canyon-rows';
 import { shipView } from './canyon-ship';
 import { type CrystalField, crystalField } from './crystal-land';
-import { DUST, inCar, RacePack } from './race-pack';
+import { type FansView, fansView } from './race-fans';
+import { DUST, inCar, type Own, RacePack } from './race-pack';
 import { CARS } from './rally-cars';
 import { type RallyDust, rallyDust } from './rally-dust';
 import { type FireView, fireView, mouthsCopper } from './rally-fire';
@@ -43,6 +44,8 @@ export class RallyView {
   /** The rows of orange lamps, the dust and the last lap's storm. */
   private rows = rowsView(RALLY_LAND, RALLY_LIGHTS);
   private dust: RallyDust;
+  /** Who came to the start (race-fans.ts); the scene moves them. */
+  fans: FansView | null = null;
   /** What you hear of the fires this step. */
   heard: FireSound[] = [];
   /** The copper crystals, a field for each colony, so far ones are drawn the light way. */
@@ -75,6 +78,10 @@ export class RallyView {
       () => shipView(RALLY_HULLS),
     ])
       later(() => this.group.add(make()));
+    later(() => {
+      this.fans = fansView(RALLY_TRACK, phone);
+      this.group.add(this.fans.group);
+    });
     this.mines = minesView(this.time);
     this.group.add(this.way.group, this.fire.group, this.works.group, this.smoke.points);
     this.dust = rallyDust(phone);
@@ -84,7 +91,14 @@ export class RallyView {
   }
 
   /** `tall` is the picture's height in pixels, for the size of the puffs. */
-  update(rally: Rally | null, t: number, dt: number, tall: number, camera?: THREE.Camera) {
+  update(
+    rally: Rally | null,
+    t: number,
+    dt: number,
+    tall: number,
+    camera?: THREE.Camera,
+    own?: Own,
+  ) {
     this.time.value = t;
     this.works.update(t);
     this.mines.update(t);
@@ -94,7 +108,12 @@ export class RallyView {
     this.dust.update(rally ? yourRacer(rally) : null, dt);
     if (camera) for (const c of this.crystals) c.update(t, camera);
     this.breathe(dt, tall);
-    this.pack.update(rally, t, dt, tall);
+    this.pack.update(rally, t, dt, tall, own);
+  }
+
+  /** What goes off at the start this step (race-launch.ts). */
+  get launched() {
+    return this.pack.launch.heard;
   }
 
   /** The stacks smoke: one slow puff after another from each. */

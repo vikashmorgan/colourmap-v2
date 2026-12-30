@@ -38,11 +38,14 @@ describe('the Pirate town', () => {
 
   it('runs red in its pipes, never the cities’ gold', () => {
     const keys: string[] = [];
+    const glows: string[] = [];
     town.traverse((o) => {
-      if (o instanceof THREE.Mesh)
-        keys.push((o.material as THREE.Material).customProgramCacheKey());
+      if (!(o instanceof THREE.Mesh)) return;
+      const m = o.material as THREE.MeshStandardMaterial;
+      keys.push(m.customProgramCacheKey());
+      if (m.emissive) glows.push(m.emissive.getHexString());
     });
-    expect(keys.some((k) => k.includes('pirate-pipe'))).toBe(true);
+    expect(glows).toContain('5a0c05');
     expect(keys).not.toContain('conduit');
   });
 

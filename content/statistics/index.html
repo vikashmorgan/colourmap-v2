@@ -409,7 +409,7 @@ textarea[aria-label="Your note"] { padding-right: 40px !important; }
   .reads dt { font: 600 13.5px/1.5 ui-monospace, 'Cascadia Code', Consolas, monospace; overflow-wrap: anywhere; }
   .reads dd { margin: 0; font-size: 15px; line-height: 1.45; }
   .reads .flow-label { margin: 0 0 2px; }
-  /* What each piece means / Try it with numbers: closed pills, opened on demand */
+  /* What each piece means / Example: closed pills, opened on demand */
   .pill-fold > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; width: fit-content; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font: 600 11px system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); user-select: none; }
   .pill-fold > summary::-webkit-details-marker { display: none; }
   .pill-fold > summary::after { content: '▸'; font-size: 10px; }
@@ -417,6 +417,13 @@ textarea[aria-label="Your note"] { padding-right: 40px !important; }
   .pill-fold > summary:hover, .pill-fold > summary:focus-visible { color: var(--ink); border-color: var(--soft); }
   .pill-fold[open] > summary { margin-bottom: 6px; }
   .reads + .walk { margin-top: 6px; }
+  /* The Example pill, the same in every School class that has one (asked 2026-12-29). */
+  .ex-fold { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
+  .ex-fold > summary { padding: 4px 16px; border-color: var(--accent); color: var(--ink); font: 600 14px/1.5 system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+  .ex-fold > summary::after, .ex-fold[open] > summary::after { content: none; }
+  .ex-fold > summary:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .ex-fold[open] > summary { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+  [data-theme="night"] .ex-fold .steps { background: none; border: 1px solid var(--line); }
   sub, sup { font-size: .72em; line-height: 0; }
   .ex { display: grid; gap: 8px; padding: 12px 0 4px; }
   .ex > .foot { margin-top: 2px; }
@@ -1420,6 +1427,51 @@ const READS = {
 
 /* ---------- Store: this browser first, then the account ---------- */
 // The same marks and notes as the Python page, under keys that start with stats|.
+/* ---------- An example for the cards whose formula has no worked numbers ----------
+ * Asked for 2026-12-29, for all the School classes: "put a pill where I can see examples".
+ * Same shape as a walk in READS. It comes last on the card, so saved highlights keep their place. */
+const EXAMPLES = {
+  '1|meaning': { intro: 'Take 30 days on which the forecast said 20 %:', steps: [['days in all', '30'], ['days with rain', '6'], ['the frequency', '6 / 30 = 0.20'], ['so "20 %" was', 'right for these days', true]] },
+  '1|model': { intro: 'Nookery’s model of one order, both parts:', steps: [['1. the list Ω', 'ω₁, ω₂, ω₃, ω₄'], ['2. the law P', '0.80, 0.06, 0.10, 0.04'], ['check', '0.80 + 0.06 + 0.10 + 0.04 = 1', true]] },
+  '1|event': { intro: 'An order comes back as ω₃: late, no refund. Which events occurred?', steps: [['L = {ω₃, ω₄}', 'ω₃ is in it: L occurred'], ['R = {ω₂, ω₄}', 'ω₃ is not in it: R did not'], ['L ∪ R = {ω₂, ω₃, ω₄}', 'ω₃ is in it: it occurred', true], ['before you knew, P(L ∪ R)', '0.06 + 0.10 + 0.04 = 0.20']] },
+  '1|not-equal': { intro: 'The same question, "is it late?", done the wrong way and the right way:', steps: [['counting', '2 of 4 cells = 0.50, wrong'], ['adding', '0.10 + 0.04 = 0.14, right', true], ['on a fair die', 'even = 3 of 6 faces = 0.50. Counting is right here, because the faces are equally likely']] },
+  '1|prop-a': { intro: 'A = late and refunded, B = late. A is inside B:', steps: [['P(A)', '0.04'], ['the rest of B', 'late, not refunded: 0.10'], ['P(B)', '0.04 + 0.10 = 0.14'], ['P(A) ≤ P(B)', '0.04 ≤ 0.14', true]] },
+  '1|prop-d': { intro: 'On a die, A = {1, 2}, B = {2, 3} and C = {3, 4, 5}:', steps: [['all of A', '{1, 2}: 2/6'], ['what B adds', '{3}: 1/6, since 2 is already in A'], ['what C adds', '{4, 5}: 2/6, since 3 is already in B'], ['P(A ∪ B ∪ C)', '2/6 + 1/6 + 2/6 = 5/6', true], ['check by counting', '{1, 2, 3, 4, 5}: 5 faces of 6']] },
+  '1|settle': { intro: 'The true probability of late is 0.14. One late order more or less:', steps: [['20 orders, 2 late', '2/20 = 0.10'], ['20 orders, 3 late', '3/20 = 0.15: one order moves it by 0.05'], ['5,000 orders, 700 late', '700/5000 = 0.1400'], ['5,000 orders, 701 late', '701/5000 = 0.1402: one order hardly moves it', true]] },
+  '2|law-given': { intro: 'The 200 express orders, 10 of them late:', steps: [['P(L ∣ E)', '10/200 = 0.05'], ['P(Lᶜ ∣ E)', '190/200 = 0.95'], ['the two together', '0.05 + 0.95 = 1', true]] },
+  '2|prior': { intro: 'An order is late. North ships 70 % of orders and is late on 10 %; South ships 30 % and is late on 20 %:', steps: [['prior of South', '0.3'], ['likelihood', '0.2'], ['prior × likelihood', '0.3 × 0.2 = 0.06'], ['the same for North', '0.7 × 0.1 = 0.07'], ['P(B), the sum', '0.06 + 0.07 = 0.13'], ['posterior of South', '0.06 / 0.13 = 0.46', true], ['posterior of North', '0.07 / 0.13 = 0.54'], ['check', '0.46 + 0.54 = 1']] },
+  '2|demere-2': { intro: 'First with only 2 rolls, then with 4:', steps: [['no six on 1 roll', '5/6 = 0.833'], ['no six on 2 rolls', '0.833 × 0.833 = 0.694'], ['a six in 2 rolls', '1 − 0.694 = 0.306'], ['no six on 4 rolls', '0.694 × 0.694 = 0.482'], ['a six in 4 rolls', '1 − 0.482 = 0.518', true]] },
+  '2|fallacy': { intro: 'A fair coin has just given heads 3 times. What about a 4th?', steps: [['3 heads in a row', '1/2 × 1/2 × 1/2 = 1/8'], ['4 heads in a row', '1/2 × 1/8 = 1/16'], ['a 4th, given the first 3', '(1/16) / (1/8) = 1/2', true], ['so', 'the run was rare, the next toss is not']] },
+  '2|cond-indep': { intro: 'Half the days are sunny. A = many ice creams sold, B = many sunburns:', steps: [['on a sunny day', 'P(A) = 0.8, P(B) = 0.5'], ['both, when sunny', '0.8 × 0.5 = 0.40'], ['on a grey day', 'P(A) = 0.2, P(B) = 0.1'], ['both, when grey', '0.2 × 0.1 = 0.02'], ['A over all days', '0.5 × 0.8 + 0.5 × 0.2 = 0.50'], ['B over all days', '0.5 × 0.5 + 0.5 × 0.1 = 0.30'], ['both over all days', '0.5 × 0.40 + 0.5 × 0.02 = 0.21'], ['if independent', '0.50 × 0.30 = 0.15'], ['so', '0.21 is not 0.15: linked overall, independent once you know the weather', true]] },
+  '3|galton-answer': { intro: 'A small board with only 4 rows, so 2 × 2 × 2 × 2 = 16 routes:', steps: [['routes to bin 4', '1: right every time'], ['P(X = 4)', '1/16 = 0.0625'], ['routes to bin 2', '6: RRLL, RLRL, RLLR, LRRL, LRLR, LLRR'], ['P(X = 2)', '6/16 = 0.375', true]] },
+  '3|conditions': { intro: 'Each of 10 different visitors buys with chance 0.2. X = how many buy:', steps: [['1. fixed number', 'yes, n = 10'], ['2. yes or no', 'yes, buys or not'], ['3. independent', 'yes, different people'], ['4. same chance', 'yes, p = 0.2 for all'], ['so', 'X ∼ Bin(10, 0.2)', true], ['for example, P(X = 2)', '45 × 0.2² × 0.8⁸ = 0.302']] },
+  '3|bin-or-pois': { intro: '50 parcels, each damaged with chance 0.02. The chance that none is:', steps: [['tries fixed?', 'yes, n = 50: a binomial'], ['Bin(50, 0.02)', '0.98⁵⁰ = 0.364', true], ['the average', '50 × 0.02 = 1, so λ = 1'], ['Pois(1)', 'e^(−1) = 0.368: almost the same']] },
+  '3|long-run': { intro: 'X is 1, 2 or 3 with chances 0.5, 0.3 and 0.2. Take 10 orders that follow them exactly:', steps: [['five orders of 1', '5 × 1 = 5'], ['three orders of 2', '3 × 2 = 6'], ['two orders of 3', '2 × 3 = 6'], ['their average', '(5 + 6 + 6) / 10 = 1.7'], ['E[X]', '1 × 0.5 + 2 × 0.3 + 3 × 0.2 = 1.7', true]] },
+  '3|spread': { intro: 'Both means are 2 days. Average the squared distance to 2:', steps: [['North, 1 or 3 days', 'distance 1, chance 0.25 each'], ['Var for North', '1 × 0.25 + 1 × 0.25 = 0.5'], ['SD for North', '√0.5 = 0.71 days', true], ['South, 1 or 3 days', 'distance 1, chance 0.15 each'], ['South, 0 or 4 days', 'distance 2, chance 0.20 each'], ['Var for South', '2 × 1 × 0.15 + 2 × 4 × 0.20 = 1.9'], ['SD for South', '√1.9 = 1.38 days', true]] },
+  '3|models-moments': { intro: 'Put the numbers in the table, for three cases:', steps: [['Ber(0.2)', 'mean 0.2, Var = 0.2 × 0.8 = 0.16, SD = 0.4'], ['Bin(10, 0.2)', 'mean 10 × 0.2 = 2, Var = 10 × 0.2 × 0.8 = 1.6, SD = 1.26'], ['Pois(4)', 'mean 4, Var = 4, SD = √4 = 2']] },
+  '4|bins': { intro: 'Say 24 of 100 parcels take between 36 and 44 hours:', steps: [['share of parcels', '24 / 100 = 0.24'], ['width of the bin', '44 − 36 = 8 hours'], ['height of the bar', '0.24 / 8 = 0.03'], ['area of the bar', '8 × 0.03 = 0.24, the share again', true]] },
+  '4|zero': { intro: 'The courier comes between 9:00 and 12:00, a window of 180 minutes. Make the interval smaller and smaller:', steps: [['20 minutes', '20/180 = 0.111'], ['1 minute', '1/180 = 0.0056'], ['1 second', '(1/60) / 180 = 0.00009'], ['one exact instant', '0/180 = 0', true]] },
+  '4|one-table': { intro: 'Two different questions that turn out to be the same one:', steps: [['parcel within 60 hours', '(60 − 48) / 6 = 2 SDs above the mean'], ['packed within 18 minutes', '(18 − 12) / 3 = 2 SDs above the mean'], ['both', 'Φ(2) = 0.9772', true]] },
+  '4|model-gives': { intro: 'The same density with θ = 2 minutes, for quicker tickets:', steps: [['μ = 2θ', '2 × 2 = 4 minutes'], ['σ_X = √2 × θ', '1.414 × 2 = 2.83 minutes'], ['so', 'a different θ, a different mean and SD', true]] },
+  '4|boxplot': { intro: 'Six tickets, sorted: 3, 4, 5, 5, 6 and 70 minutes:', steps: [['median', '(5 + 5) / 2 = 5'], ['Q₁', 'the middle of 3, 4, 5 = 4'], ['Q₃', 'the middle of 5, 6, 70 = 6'], ['IQR', '6 − 4 = 2'], ['1.5 × IQR', '1.5 × 2 = 3'], ['lowest allowed', '4 − 3 = 1, so the whisker stops at 3'], ['highest allowed', '6 + 3 = 9, so the whisker stops at 6'], ['outlier', '70, because it is above 9', true]] },
+  '5|zero-corr': { intro: 'Three deliveries: 1 day early, on time, 1 day late. Y is the drop in the score, 1, 0 and 1:', steps: [['the pairs', '(−1, 1), (0, 0), (1, 1)'], ['the means', '0 and 2/3'], ['early', '(−1 − 0) × (1 − 2/3) = −1/3'], ['on time', '(0 − 0) × (0 − 2/3) = 0'], ['late', '(1 − 0) × (1 − 2/3) = 1/3'], ['their sum', '−1/3 + 0 + 1/3 = 0, so r = 0', true], ['and yet', 'the day tells you Y exactly']] },
+  '5|causation': { intro: 'Four made-up weeks, ads in thousand euros and orders:', steps: [['regular weeks', 'ads 4: 900 orders. ads 6: 900 orders'], ['holiday weeks', 'ads 20: 1,600 orders. ads 22: 1,600 orders'], ['all four together', 'more ads, more orders: they look linked'], ['inside one season', '2 more of ads, 0 more orders'], ['so', 'the season made the difference, not the ads', true]] },
+  '5|not-prob': { intro: 'Two visitors: the first buys, the second does not. So L(p) = p × (1 − p):', steps: [['L(0.2)', '0.2 × 0.8 = 0.16'], ['L(0.5)', '0.5 × 0.5 = 0.25, the largest', true], ['L(0.8)', '0.8 × 0.2 = 0.16'], ['the three added', '0.57, not 1: they are not probabilities of p']] },
+  '5|four-steps': { intro: 'Three visitors: yes, no, no. Candidates p = 0.2, 0.3 and 0.4:', steps: [['the formula', 'L(p) = p × (1 − p) × (1 − p)'], ['L(0.2)', '0.2 × 0.8 × 0.8 = 0.128'], ['L(0.3)', '0.3 × 0.7 × 0.7 = 0.147'], ['L(0.4)', '0.4 × 0.6 × 0.6 = 0.144'], ['the largest', '0.147, so p̂ = 0.3', true]] },
+  '5|grid': { intro: 'Two lines of the table, worked out: 6 buyers and 34 who did not buy.', steps: [['p = 0.10', '0.10⁶ = 0.000001, and 0.90³⁴ = 0.0278'], ['L(0.10)', '0.000001 × 0.0278 = 2.78 × 10⁻⁸'], ['p = 0.15', '0.15⁶ = 0.0000114, and 0.85³⁴ = 0.00398'], ['L(0.15)', '0.0000114 × 0.00398 = 4.54 × 10⁻⁸', true]] },
+  '5|poor-model': { intro: 'How the best bell gives 0.076 to negative times:', steps: [['the bell', 'N(10.3, 7.2)'], ['z for 0 minutes', '(0 − 10.3) / 7.2 = −1.43'], ['Φ(−1.43)', '1 − Φ(1.43) = 1 − 0.924 = 0.076', true], ['in the data', '0 tickets of 500 are below 0']] },
+  '6|see-xbar': { intro: 'Two people each time 3 tickets, chosen at random:', steps: [['first sample', '8, 12, 10'], ['its average', '(8 + 12 + 10) / 3 = 10'], ['second sample', '15, 6, 12'], ['its average', '(15 + 6 + 12) / 3 = 11'], ['X̄₃', 'the rule: it gave 10, then 11'], ['x̄', 'the one number you got', true]] },
+  '6|sampling-dist': { intro: 'A tiny case you can list in full. A value is 1, 2 or 3, equally likely, and you average 2 of them. There are 9 equal pairs:', steps: [['average 1', '(1,1): 1/9'], ['average 1.5', '(1,2), (2,1): 2/9'], ['average 2', '(1,3), (2,2), (3,1): 3/9'], ['average 2.5', '(2,3), (3,2): 2/9'], ['average 3', '(3,3): 1/9'], ['centre', '2, the same as for one value'], ['SD of one value', '√(2/3) = 0.82'], ['SD of the average', '0.82 / √2 = 0.58', true]] },
+  '6|spread-compare': { intro: 'Start from σ = 7.07 and change only n:', steps: [['n = 1', '7.07 / 1 = 7.07 minutes'], ['n = 4', '7.07 / 2 = 3.54 minutes'], ['n = 100', '7.07 / 10 = 0.71 minutes', true], ['so', 'four times the tickets, half the spread']] },
+  '6|lln': { intro: 'How often does the average miss μ by 1 minute or more? With the bell, roughly:', steps: [['n = 40', 'SD 1.12, z = 1 / 1.12 = 0.89'], ['the two tails', '2 × (1 − 0.813) = 0.37'], ['n = 400', 'SD 0.354, z = 1 / 0.354 = 2.83'], ['the two tails', '2 × (1 − 0.9977) = 0.005', true]] },
+  '6|averages-not-data': { intro: 'With dice, by counting:', steps: [['one die', 'every face has 1/6: flat, whatever you do'], ['average 1 of two dice', 'only (1,1): 1/36'], ['average 3.5 of two dice', 'six pairs add up to 7: 6/36'], ['so', 'the averages pile up in the middle, the single die stays flat', true]] },
+  '6|any-shape': { intro: 'Each of 100 visitors buys with chance 0.2. How likely are more than 28 buyers?', steps: [['mean of the total', '100 × 0.2 = 20'], ['SD of the total', '√(100 × 0.2 × 0.8) = 4'], ['z', '(28 − 20) / 4 = 2'], ['area to the right', '1 − Φ(2) = 1 − 0.977 = 0.023, roughly', true]] },
+  '6|ci-not': { intro: 'The 40 tickets gave the interval from 8.40 to 12.60. Three sentences to test:', steps: [['"μ is plausibly 11"', 'fine: 11 is inside'], ['"one ticket took 23.5, so it is wrong"', 'no: the interval is for the mean, not for one ticket'], ['"95 % chance that μ is inside"', 'no: 95 % is how often the method works', true]] },
+  '6|many-intervals': { intro: 'Three samples from a model where μ = 10. Each interval is x̄ ± 1.96 SE:', steps: [['x̄ = 10.5, SE = 1.07', '8.40 to 12.60: covers 10'], ['x̄ = 11.2, SE = 1.20', '8.85 to 13.55: covers 10'], ['x̄ = 8.1, SE = 0.90', '6.34 to 9.86: misses 10', true], ['in real life', 'you have one of these, and cannot see which']] },
+  '6|which-h': { intro: 'Try the two half-widths around x̄ = 10.50:', steps: [['h = 2.10, 40 tickets', '10.50 + 2.10 = 12.60, above 12: no decision'], ['h = 1', '10.50 + 1 = 11.50, below 12: the plan is safe', true]] },
+  '6|when-holds': { intro: 'Only 5 tickets, true σ = 7.07, but the sample happens to give s = 4:', steps: [['SE from s', '4 / √5 = 1.79'], ['half-width', '1.96 × 1.79 = 3.51 minutes'], ['SE from the true σ', '7.07 / √5 = 3.16'], ['half-width', '1.96 × 3.16 = 6.20 minutes'], ['so', 'the interval you draw is almost half as wide as it should be', true]] },
+};
+
 const ON_BRAIN = location.pathname.startsWith('/statistics');
 const MARKS_URL = '/api/coding/marks';
 const NOTES_URL = '/api/coding/notes';
@@ -1865,8 +1917,12 @@ function mathHtml(s) {
     return LETTERS[key] ? letterSpan(key, m) : `<span class="kw" data-kw="${key}">${m}</span>`;
   }));
 }
+// A formula or an idea worked out on small numbers, closed behind the Example pill.
+function walkHtml(w) {
+  return `<details class="pill-fold walk ex-fold"><summary>Example</summary><p>${kwText(w.intro)}</p><dl class="steps"><div class="steps-head"><dt>The piece</dt><dd>In numbers</dd></div>${w.steps.map(([piece, nums, result]) => `<div${result ? ' class="result"' : ''}><dt>${mathHtml(piece)}</dt><dd>${mathHtml(nums)}</dd></div>`).join('')}</dl></details>`;
+}
 function readsHtml(r) {
-  return `<details class="pill-fold reads"><summary>What each piece means</summary><dl>${r.parts.map(([sym, say]) => `<div><dt>${mathHtml(sym)}</dt><dd>${kwText(say)}</dd></div>`).join('')}</dl></details>${r.walk ? `<details class="pill-fold walk"><summary>Try it with numbers</summary><p>${kwText(r.walk.intro)}</p><dl class="steps"><div class="steps-head"><dt>The piece</dt><dd>In numbers</dd></div>${r.walk.steps.map(([piece, nums, result]) => `<div${result ? ' class="result"' : ''}><dt>${mathHtml(piece)}</dt><dd>${mathHtml(nums)}</dd></div>`).join('')}</dl></details>` : ''}`;
+  return `<details class="pill-fold reads"><summary>What each piece means</summary><dl>${r.parts.map(([sym, say]) => `<div><dt>${mathHtml(sym)}</dt><dd>${kwText(say)}</dd></div>`).join('')}</dl></details>${r.walk ? walkHtml(r.walk) : ''}`;
 }
 const PARA = String.fromCharCode(10, 10);
 const paras = t => t.split(PARA).map(p => `<p>${kwText(p)}</p>`).join('');
@@ -1887,6 +1943,7 @@ function cardHtml(s, c, gi) {
     ${r ? readsHtml(r) : ''}
     ${x.say ? `<p>${kwText(x.say)}</p>` : ''}${x.f ? `<pre>${mathHtml(x.f)}</pre>` : ''}
     ${c.watch ? `<p class="watch"><b>Watch out</b>${kwText(c.watch)}</p>` : ''}
+    ${EXAMPLES[`${s.n}|${c.id}`] ? walkHtml(EXAMPLES[`${s.n}|${c.id}`]) : ''}
     <div class="notes"></div>
     <div class="foot"><button type="button" class="note-btn" aria-pressed="false">Question or comment</button>${caseOf(key) ? '<button type="button" class="case-btn" aria-controls="case-pad">The case</button>' : ''}${ON_BRAIN && c.slide ? `<a class="slide-link" href="/api/coding/slides/Stats${s.n}.pdf#page=${c.slide}" target="_blank" rel="noopener" aria-label="Slide ${c.slide} of ${s.pages}">Slide ${c.slide}<span class="of">/${s.pages}</span> ›</a>` : ''}
       ${marksHtml(m)}</div>

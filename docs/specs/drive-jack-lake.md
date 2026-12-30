@@ -27,17 +27,29 @@ Vikash, 2026-12-27:
 - Beachwear and evening wear side by side: crop tops, wide high trousers, open shirts, swim shorts, one-pieces with a wrap, a retro two-piece under an open shirt. Nothing skimpy, no suggestive pose, no camera that goes over a body.
 - Everybody does something: four dance in a ring, two and two talk, some drink the golden juice, one leans at the rail, others come by boat. They turn their heads to you when you pass.
 
+- Two bodyguards stand behind Jack, a crocodile and a black robot, both in black suits with a coiled wire at the ear (`drive-bodyguards.md`). On a phone only the crocodile, and the woman who dances alone behind the house is left out to keep it light.
+
 ## What happens
 
 1. `in`: you stand at the foot of the jetty. The goal reads "The house on the lake". Three thoughts of yours on the way.
-2. `jack`: within 6.4 m of him he speaks. You go on with a tap or Enter, or it goes on by itself; at his question you pick one of three answers. What you told the chief of the lizard men changes his first line. In the story one of the answers asks for the page with your name (`drive-story.md`).
+2. `jack`: within 6.4 m of him he speaks. You go on with a tap or Enter, or it goes on by itself; at his question you pick one of three answers. His words and yours are painted iron plates (`drive-talk.md`). What you told the chief of the lizard men changes his first line. In the story one of the answers asks for the page with your name, and at the end he always asks for a tape of the saxophonist who was his star (`drive-story.md`).
 3. `free`: you look round as long as you like.
 
 You walk, run and roll as everywhere else on foot (`drive-mothership.md`, "Your roll"), except while he speaks.
 
+## The song
+
+Asked by Vikash, 2026-12-29: "Do the Barry white song in English. Call it crocodile life. With crocodile lake paradise lyrics. And put it in the game".
+
+- "Crocodile Life" (`public/sounds/lake/crocodile-life.mp3`, 4:20): a slow soul love song, words and music our own, sung by a very deep crocodile with three backing singers, a saxophone and a muted trumpet. No real singer is copied, and nothing in the game names one.
+- It is the music of the party, in place of the story's music. It begins with your first tap, or at once when you come from the story. Quiet at the foot of the jetty, louder the nearer you come, soft while Jack speaks, full when you look round. After 8 s of rest it is sung again.
+- The game's sound switch turns it off. Rules in `components/lake/song.ts`.
+
 ## For the story
 
-`<JackLake who told score onLeave onDone />` (`components/JackLake.tsx`). It saves nothing. In `free` a "Go on" button calls `onDone`; without `onDone` there is no button. Without `onLeave`, Leave goes back to space. A `score` that is handed in plays on when it closes. Alone it is the page `/jacks-lake`.
+`<JackLake who told onLeave onDone />` (`components/JackLake.tsx`). It saves nothing. In `free` a "Go on" button calls `onDone`; without `onDone` there is no button. Without `onLeave`, Leave goes back to space. Alone it is the page `/jacks-lake`.
+
+The morning after, he sends you to the Red Lamp Station (`JOB` in `lib/art/jack-lake.ts`, `drive-story.md`).
 
 ## How it is built
 

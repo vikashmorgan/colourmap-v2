@@ -30,8 +30,11 @@ import {
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** `straight` ones fall loose to the ankle and are turned up, over metal feet; `boots` blouse into the
- * bucket boots of rebel-robot.ts; `biker` ones are narrow and go into tall boots (biker-jackets.ts). */
-export type TrouserCut = 'straight' | 'boots' | 'biker';
+ * bucket boots of rebel-robot.ts; `biker` ones are narrow and go into tall boots (biker-jackets.ts);
+ * `army` ones are fuller at the thigh and go into a soldier's boots (army-coats.ts); `space` ones belong to
+ * a pressure suit, with bellows at the knee; `flared` ones are narrow to the knee and wide over the foot
+ * (drive-groovy-clothes.md). */
+export type TrouserCut = 'straight' | 'boots' | 'biker' | 'army' | 'space' | 'flared';
 
 /** How wide each cut is round the leg (m) at each height under the waist. */
 const LINE: Record<TrouserCut, Point[]> = {
@@ -73,6 +76,48 @@ const LINE: Record<TrouserCut, Point[]> = {
     [0.092, -0.5],
     [0.09, -0.58],
     [0.084, -0.66],
+  ],
+  army: [
+    [0.114, 0.052],
+    [0.114, -0.05],
+    [0.116, -0.13],
+    [0.12, -0.19],
+    [0.122, -0.225],
+    [0.122, -0.3],
+    [0.108, -0.42],
+    [0.097, -0.5],
+    [0.092, -0.58],
+    [0.084, -0.66],
+  ],
+  space: [
+    [0.114, 0.052],
+    [0.114, -0.05],
+    [0.118, -0.13],
+    [0.124, -0.19],
+    [0.127, -0.225],
+    [0.13, -0.32],
+    [0.122, -0.42],
+    [0.116, -0.5],
+    [0.118, -0.58],
+    [0.12, -0.64],
+    [0.108, -0.71],
+    [0.085, -0.77],
+  ],
+  flared: [
+    [0.112, 0.052],
+    [0.112, -0.05],
+    [0.113, -0.13],
+    [0.114, -0.19],
+    [0.113, -0.225],
+    [0.107, -0.3],
+    [0.094, -0.42],
+    [0.087, -0.53],
+    [0.093, -0.64],
+    [0.112, -0.75],
+    [0.138, -0.86],
+    [0.158, -0.945],
+    [0.161, -0.962],
+    [0.154, -0.95],
   ],
 };
 
@@ -151,9 +196,17 @@ function cloth(cut: TrouserCut, side: 1 | -1, wear: Wear) {
         0.011 * crease(s * 1.2 + side * 3, y * 10, c * 1.2) +
         0.006 * Math.sin(y * 105 + s * 2.4 * side) * Math.max(knee, 0.6 * hip) +
         0.006 * Math.sin(y * 82 + s * 1.6 + side) * foot;
+      // Hoops sewn in where a stiff suit has to bend.
+      const bellows =
+        cut === 'space'
+          ? 0.013 *
+            (Math.abs(Math.sin((y + 0.505) * 78)) ** 0.6 - 0.5) *
+            ease(y, -0.36, -0.4) *
+            ease(y, -0.65, -0.61)
+          : 0;
       const loose = ease(y, 0.02, -0.06) * ease(p.x, 0, 0.05) * ease(y, hem - 0.01, hem + 0.05);
       const way = V(p.x - HIP_JOINT[0], 0, p.z).normalize();
-      p.addScaledVector(way, fold * (cut === 'straight' && y < -0.78 ? 0.3 : loose));
+      p.addScaledVector(way, (fold + bellows) * (cut === 'straight' && y < -0.78 ? 0.3 : loose));
       return V(side * p.x, p.y, p.z);
     },
     DETAIL,
@@ -270,8 +323,22 @@ export const TROUSERS = {
     ...plain('#4a3a30', '#8d7152', '#1f1712'),
     dye: (u: number) => (Math.abs(((u * 9) % 1) - 0.5) < 0.13 ? DYE.burgundy : '#4a3a30'),
   },
+  /** For the army (army-coats.ts): washed khaki, an officer's dark blue with a red stripe, and the canvas of a pressure suit, and grey-green. */
+  khaki: { ...plain('#77704a', '#b0a679', '#36321f'), folds: 0.7 },
+  officer: {
+    ...plain('#2c333b', '#5f676c', '#12161b'),
+    folds: 0.6,
+    dye: (u: number) => (Math.abs(u - OUTER / 2) < 0.03 ? '#8f2018' : '#2c333b'),
+  },
+  canvas: { ...plain('#a39d80', '#d8d0ae', '#4a4433'), folds: 0.8 },
+  /** The orange a cosmonaut is found by, after years of sun. */
+  signal: { ...plain('#935a3a', '#cda587', '#452616'), folds: 0.8 },
+  fieldgrey: { ...plain('#45463a', '#7b7a63', '#1b1b16'), folds: 0.7 },
   /** The two the bikers wear, each of its own stuff (biker-jackets.ts). */
   leather: plain('#131011', '#4d4440', '#040303'),
   jeans: { ...plain('#5b7a95', '#b3c2c9', '#2f465c'), folds: 0.55 },
+  /** Corduroy, for the flared ones (groovy.ts). */
+  tobacco: plain('#80502c', '#bd8a58', '#3d2212'),
+  plum: plain('#5a3540', '#97707a', '#291620'),
 } satisfies Record<string, Wear>;
 export type TrouserCloth = keyof typeof TROUSERS;

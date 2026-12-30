@@ -8,6 +8,7 @@ vi.mock('next/font/google', () => ({
   Outfit: () => ({ variable: 'outfit-font' }),
   Righteous: () => ({ variable: 'righteous-font' }),
   Shrikhand: () => ({ variable: 'shrikhand-font' }),
+  Stardos_Stencil: () => ({ variable: 'stardos-font' }),
   Caveat: () => ({ variable: 'caveat-font' }),
   Kalam: () => ({ variable: 'kalam-font' }),
 }));
@@ -28,6 +29,7 @@ describe('RootLayout', () => {
 
     expect(html).toContain('geist-font');
     expect(html).toContain('shrikhand-font');
+    expect(html).toContain('stardos-font');
     expect(html).toContain('min-h-screen');
     expect(html).toContain('Child content');
   });

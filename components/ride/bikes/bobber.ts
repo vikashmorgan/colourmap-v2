@@ -9,7 +9,10 @@ import { bar, bolts, hang, pipe, ring } from '@/components/robots/kit';
 import { type BikeCoat, bikeOf } from '@/lib/art/bikes';
 import { type BikeView, finish, handlebar, lamp, spring, stuff, V } from '../bike-kit';
 import { machinePaint } from '../plating';
-import { cover, dart, exhaust, pegs, rear, saddle, tank, twin } from './custom-parts';
+import { cover, dart, exhaust, pegs, saddle, tank, twin } from './custom-parts';
+import { exhausts } from './pipes';
+import { reactor } from './reactors';
+import { girth } from './rockets';
 
 const DENIM = '#4b5f76';
 
@@ -31,7 +34,8 @@ export function bobber(env: THREE.Texture | null, fine: boolean, coat?: BikeCoat
   );
   const { s, g } = m;
   const engine = V(0, 0.42, -0.06);
-  const darts = [1, -1].map((x) => dart(m, V(x * 0.15, 0.37, 1.72), 0.86, 0.125, false));
+  const apart = Math.max(0.15, 0.137 * girth(m.nose));
+  const darts = [1, -1].map((x) => dart(m, V(x * apart, 0.37, 1.72), 0.86, 0.125, false));
   for (const x of [1, -1]) {
     const [head, foot] = [V(x * 0.1, 1.2, 0.5), V(x * 0.15, 0.46, 1.32)];
     const at = (k: number) => head.clone().lerp(foot, k);
@@ -69,10 +73,14 @@ export function bobber(env: THREE.Texture | null, fine: boolean, coat?: BikeCoat
   bar(s, hang(g, V(0.14, 1.2, 0.5), V(-1, 0, 0)), 0.034, 0, 0.28, m.steel);
   bar(s, hang(g, V(0.2, 0.44, 1.38), V(-1, 0, 0)), 0.026, 0, 0.4, m.dark);
   twin(m, engine, 0.24);
-  const pipes = [
-    exhaust(m, engine, -1, true, V(-0.27, 0.3, -1.3), 0.036),
-    exhaust(m, engine, -1, false, V(-0.27, 0.46, -1.42), 0.036),
-  ];
+  const pipes = exhausts(
+    m,
+    { from: V(0.15, 0.7, -0.02), end: V(0.33, 0.29, -1.3), foot: V(0.3, 0.55, -0.84) },
+    (to) => [
+      exhaust(m, engine, -1, true, to(V(-0.27, 0.3, -1.3)), 0.036),
+      exhaust(m, engine, -1, false, to(V(-0.27, 0.46, -1.42)), 0.036),
+    ],
+  );
   // On the other side, a round oil tank in raw steel.
   const oil = hang(g, V(0.17, 0.56, -0.44), V(1, 0, 0));
   bar(s, oil, 0.12, -0.05, 0.09, m.steel, 40);
@@ -102,10 +110,11 @@ export function bobber(env: THREE.Texture | null, fine: boolean, coat?: BikeCoat
     4,
   );
   cover(m, [
-    [-0.6, 0.56, 0.06, 0.06],
-    [-0.82, 0.68, 0.16, 0.13],
-    [-1.2, 0.62, 0.165, 0.13],
-    [-1.46, 0.5, 0.08, 0.06],
+    [-0.6, 0.58, 0.07, 0.06],
+    [-0.76, 0.7, 0.16, 0.12],
+    [-0.95, 0.72, 0.178, 0.13],
+    [-1.12, 0.65, 0.175, 0.125],
+    [-1.23, 0.53, 0.15, 0.1],
   ]);
   pegs(m, V(0.33, 0.38, 0.2), 0.12);
   const eye = lamp(m, g, V(0, 1.02, 0.94), 0.095, m.second);
@@ -117,13 +126,18 @@ export function bobber(env: THREE.Texture | null, fine: boolean, coat?: BikeCoat
     [V(0, 1.25, 0.5), V(0.14, 1.27, 0.5), V(0.3, 1.25, 0.44), V(0.44, 1.21, 0.32)],
     0.017,
   );
+  const rear = reactor(m, { at: V(0, 0.4, -1.22), r: 0.185, long: 0.74 });
   return finish(m, {
     fit: { seat: V(0, 1.0, -0.42), grip: V(0.42, 1.217, 0.34), peg: V(0.3, 0.45, 0.2), back: 0.12 },
     wheel,
     fans: darts.flatMap((d) => d.fan ?? []),
-    jets: [rear(m, V(0, 0.42, -1.3), 0.12, 0.55), ...darts.map((d) => d.jet), ...pipes],
+    jets: [...rear, ...darts.map((d) => d.jet), ...pipes],
     lamps: [eye],
-    tails: [{ at: V(0, 0.52, -1.5), wide: 0.1 }],
+    tails: [
+      m.tail === 'none'
+        ? { at: V(0, 0.74, -0.8), wide: 0.1 }
+        : { at: V(0, 0.54, -1.34), wide: 0.12 },
+    ],
     pads: [
       { at: V(0.15, 0.22, 1.32), r: 0.07 },
       { at: V(-0.15, 0.22, 1.32), r: 0.07 },
