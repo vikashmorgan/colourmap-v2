@@ -184,7 +184,7 @@ describe('the desert', () => {
         <StoryDesert step="walk" score={score as unknown as Score} {...calls} />
       </NarratorHere.Provider>,
     );
-    await screen.findByRole('button', { name: /Change weapon/ });
+    await screen.findByTestId('fire');
     const s = FakeScene.made[0];
     expect(room).toHaveBeenCalled();
     // Enter outside a film ends nothing.
