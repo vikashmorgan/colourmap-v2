@@ -206,8 +206,9 @@ export interface Robot {
   life: number;
   hits: Record<Part, number>;
   hurt: number;
-  /** The way the last shot went that hit it. */
+  /** The way the last shot went that hit it, and where. */
   blow: number;
+  sting: Part;
   fall: Fall | null;
   /** Whether it has called the others. */
   called: boolean;
@@ -223,6 +224,12 @@ export function lastsOf(kind: RobotKind, p: Part): number {
   return p === 'head' && kind !== 'boxer' ? 1 : 2;
 }
 export const broken = (r: Robot, p: Part) => r.hits[p] >= lastsOf(r.kind, p);
+/** Whether a part is hit and still on: an arm hangs and crackles, a leg drags. */
+export const injured = (r: Robot, p: Part) => !broken(r, p) && r.hits[p] >= lastsOf(r.kind, p) / 2;
+/** Whether it is down in the fight, but its body does not know yet. */
+export const headless = (r: Robot): boolean => !!r.fall?.lost && r.t < r.fall.lost.until;
+/** How long it has been falling (s). */
+export const falling = (r: Robot): number => r.t - (r.fall?.lost?.until ?? 0);
 /** Whether a part has come off for good: head and arm fly away whole, but the Boxer's head is in his
  * chest. Of the legs one is left. */
 export const gone = (r: Robot, p: Part) =>
@@ -230,14 +237,27 @@ export const gone = (r: Robot, p: Part) =>
 
 /** How one of them goes down: thrown on its back, spun round, onto its face, first to its knees, or
  * headlong off a roof or out of a window. */
-export type FallHow = 'back' | 'spin' | 'front' | 'knees' | 'off';
+export type FallHow = 'back' | 'spin' | 'front' | 'knees' | 'off' | 'board';
+/** What a body does that has lost its head, before it falls: it wanders about and feels its way, stands
+ * there stiff, whirls round, or feels for the head that is not there. */
+export type Lost = 'roams' | 'stiff' | 'whirls' | 'feels';
+export const LOST_HEAD: Record<Lost, { time: number; how: FallHow }> = {
+  roams: { time: 2.8, how: 'front' },
+  stiff: { time: 0.9, how: 'board' },
+  whirls: { time: 1.2, how: 'spin' },
+  feels: { time: 1.9, how: 'knees' },
+};
+/** One after the other, so that no two heads in a row come off alike; now and then it is just thrown. */
+const HEADS: (Lost | null)[] = ['roams', 'stiff', 'whirls', 'feels', null];
 export interface Fall {
   how: FallHow;
   /** Where the middle of its body was, and where it comes to lie. */
   from: V3;
   to: V3;
-  /** When it hits the ground (s). */
+  /** How long the fall takes until it hits the ground (s). */
   time: number;
+  /** Still on its feet without its head, and until when. */
+  lost?: { how: Lost; until: number };
 }
 
 export interface Bolt {
@@ -314,6 +334,8 @@ export interface CoverFight {
   events: CoverEvent[];
   rand: () => number;
   next: number;
+  /** How many heads have come off: each goes another way. */
+  heads: number;
   /** How far beside your shoulder you look from: less on a narrow screen. */
   beside: number;
 }
@@ -421,6 +443,7 @@ function robot(d: CoverFight, kind: RobotKind, spot: Spot, i: number, bold = fal
     hits: { head: 0, heart: 0, arm: 0, legs: 0 },
     hurt: 0,
     blow: 0,
+    sting: 'heart',
     fall: null,
     called: false,
     turns: 0,
@@ -489,6 +512,7 @@ export function newCoverFight(at = 0, rand: () => number = Math.random): CoverFi
     events: [],
     rand,
     next: 1,
+    heads: 0,
     beside: 1,
   };
   enter(d, stage);
@@ -556,7 +580,9 @@ const BODY: Record<RobotKind, Parts> = {
 
 /** Whether it stands up to its full height: it hides folded, and runs and shoots tall. */
 export const stands = (r: Robot) =>
-  r.act === 'stalk' || r.act === 'run' || r.act === 'leap' || r.act === 'reel' ? 1 : r.out;
+  r.act === 'stalk' || r.act === 'run' || r.act === 'leap' || r.act === 'reel' || headless(r)
+    ? 1
+    : r.out;
 
 /** How much lower it stands with a leg shot off (in its own space). */
 export const LOW: Record<RobotKind, number> = {
@@ -591,23 +617,29 @@ const LIES: Record<RobotKind, number> = {
 /** On its knees. */
 export const KNEELS = 0.5;
 
+/** How far over it lies on the ground (rad), and how far it has tipped, stiff as a board: slowly over its
+ * heels, then all at once. */
+export const FLAT = 1.5;
+export const tips = (u: number) => FLAT * clamp(u) ** 2.4;
+
 /** Where the middle of its body is, also while it falls, bounces and slides. */
 export function bodyAt(r: Robot): V3 {
   const k = TALL[r.kind];
   const { fall: f } = r;
-  if (!f) {
-    const y = alive(r) ? r.up + MID[r.kind] * k : LIES[r.kind] * k;
+  if (!f || headless(r)) {
+    const y = alive(r) || f ? r.up + MID[r.kind] * k : LIES[r.kind] * k;
     return [r.pos[0], floorAt(r.pos) + y, r.pos[1]];
   }
   const along = (u: number): Vec2 => [mix(f.from[0], f.to[0], u), mix(f.from[2], f.to[2], u)];
-  if (r.t >= f.time) {
+  const t = falling(r);
+  if (t >= f.time) {
     // Once more off the ground, and a little way on.
-    const b = r.t - f.time;
+    const b = t - f.time;
     const [x, z] = along(1 + 0.14 * (1 - Math.exp(-5 * b)));
     const hop = 0.2 * Math.abs(Math.sin(b * 8.5)) * Math.exp(-5.5 * b);
     return [x, floorAt([x, z]) + (LIES[r.kind] + hop) * k, z];
   }
-  let u = r.t / f.time;
+  let u = t / f.time;
   if (f.how === 'knees') {
     const down = Math.min(1, u / 0.35);
     const knees = floorAt([f.from[0], f.from[2]]) + KNEELS * k;
@@ -615,6 +647,11 @@ export function bodyAt(r: Robot): V3 {
     u = (u - 0.62) / 0.38;
     const [x, z] = along(u);
     return [x, mix(knees, f.to[1], u ** 3), z];
+  }
+  if (f.how === 'board') {
+    const a = tips(u);
+    const [x, z] = along(Math.sin(a) / Math.sin(FLAT));
+    return [x, mix(f.from[1], f.to[1], (1 - Math.cos(a)) / (1 - Math.cos(FLAT))), z];
   }
   const [x, z] = along(1 - (1 - u) ** 1.35);
   const high = f.how === 'front' ? 0.12 : f.how === 'off' ? 0.5 : 0.38;
@@ -626,12 +663,14 @@ const THROWS: Record<Part, number> = { head: 1.2, heart: 2.1, arm: 1.3, legs: -0
 
 /** How it goes down: by what hit it, and where it stands. */
 function fallOf(d: CoverFight, r: Robot, part: Part): Fall {
-  const from = bodyAt(r);
   const k = TALL[r.kind];
   const spot = spotOf(r);
   const big = r.kind === 'boxer' || r.kind === 'boss';
-  const how: FallHow =
-    (spot?.kind === 'roof' || (spot?.kind === 'window' && !big)) && r.act !== 'run'
+  const lost = r.fall?.lost;
+  const from: V3 = lost ? [r.pos[0], floorAt(r.pos) + r.up + MID[r.kind] * k, r.pos[1]] : bodyAt(r);
+  const how: FallHow = lost
+    ? LOST_HEAD[lost.how].how
+    : (spot?.kind === 'roof' || (spot?.kind === 'window' && !big)) && r.act !== 'run'
       ? 'off'
       : big
         ? 'knees'
@@ -647,15 +686,25 @@ function fallOf(d: CoverFight, r: Robot, part: Part): Fall {
     to = [edge[0] + ((edge[0] - r.pos[0]) / l) * 1.3, edge[1] + ((edge[1] - r.pos[1]) / l) * 1.3];
   } else {
     // As far as nothing stands in the way of it.
-    const far = (big ? -0.9 : THROWS[part]) * (d.second ? 1.3 : 1);
-    const way = r.blow + (far < 0 ? Math.PI : 0);
+    const far = lost
+      ? how === 'spin'
+        ? 1
+        : 0.8
+      : (big ? -0.9 : THROWS[part]) * (d.second ? 1.3 : 1);
+    // Without its head it falls the way it went: on its face, or stiff on its back.
+    const way = lost ? r.yaw + (how === 'board' ? Math.PI : 0) : r.blow + (far < 0 ? Math.PI : 0);
     const dir: V3 = [Math.sin(way), 0, Math.cos(way)];
     const go = Math.max(0, Math.min(Math.abs(far), reachOf(from, dir, Math.abs(far) + 0.9) - 0.9));
     to = [r.pos[0] + dir[0] * go, r.pos[1] + dir[2] * go];
   }
   to = keepOnWay(to, 0.3);
   const y = floorAt(to) + LIES[r.kind] * k;
-  const time = how === 'knees' ? (r.kind === 'boss' ? 1.7 : 1.35) : how === 'front' ? 0.5 : 0.62;
+  const times: Partial<Record<FallHow, number>> = {
+    knees: r.kind === 'boss' ? 1.7 : 1.35,
+    front: 0.5,
+    board: 0.95,
+  };
+  const time = times[how] ?? 0.62;
   return {
     how,
     from,
@@ -667,7 +716,7 @@ function fallOf(d: CoverFight, r: Robot, part: Part): Fall {
 export function partAt(r: Robot, part: Part): { at: V3; r: number } {
   const b = BODY[r.kind][part];
   const k = TALL[r.kind];
-  if (!alive(r)) return { at: bodyAt(r), r: b.r * k };
+  if (!alive(r) && !headless(r)) return { at: bodyAt(r), r: b.r * k };
   const u = stands(r);
   const low = lowOf(r) * u * (part === 'legs' ? 0.6 : 1);
   const [x, y, z] = [0, 1, 2].map((i) => (mix(b.hid[i], b.out[i], u) - (i === 1 ? low : 0)) * k);
@@ -750,7 +799,6 @@ function yours(you: You): { at: V3; r: number }[] {
 
 /* ── Hitting ───────────────────────────────────────────────── */
 
-/** The first part of a robot on a line, before anything stops it. */
 /** Whether somebody is where the cross points. */
 function underCross(d: CoverFight): boolean {
   const { aim } = d.you;
@@ -764,7 +812,7 @@ function underCross(d: CoverFight): boolean {
 function allOn(d: CoverFight, a: V3, dir: V3, far: number) {
   const met: { robot: Robot; part: Part }[] = [];
   for (const robot of d.robots) {
-    if (!alive(robot)) continue;
+    if (!alive(robot) && !headless(robot)) continue;
     let best: { part: Part; off: number } | null = null;
     for (const part of PARTS) {
       if (gone(robot, part)) continue;
@@ -780,10 +828,11 @@ function allOn(d: CoverFight, a: V3, dir: V3, far: number) {
   return met;
 }
 
+/** The first part of a robot on a line, before anything stops it. */
 function firstOn(d: CoverFight, a: V3, dir: V3, far: number) {
   let best: { robot: Robot; part: Part; t: number } | null = null;
   for (const r of d.robots) {
-    if (!alive(r)) continue;
+    if (!alive(r) && !headless(r)) continue;
     for (const part of PARTS) {
       if (gone(r, part)) continue;
       const p = partAt(r, part);
@@ -818,14 +867,24 @@ export function harm(
   { tears = 1, fist, big }: Blow = {},
 ) {
   wake(d);
+  r.blow = Math.atan2(r.pos[0] - d.you.pos[0], r.pos[1] - d.you.pos[1]);
+  r.sting = part;
+  if (r.fall?.lost) {
+    // It was only still standing: this ends it.
+    r.fall.lost.until = r.t;
+    dropDead(d, r);
+    d.events.push({ type: 'hit', id: r.id, part, at, broke: false, ...(big && { big }) });
+    return;
+  }
   r.life -= damage * (fist ? 1 : WORTH[part]);
   const was = broken(r, part);
   if (!fist) r.hits[part] += tears;
+  // Nobody lives long without his head; but the Boss does not care.
+  if (gone(r, 'head') && !heavy(r)) r.life = Math.min(r.life, 0);
   // The last shot takes off whatever it hits.
   if (r.life <= 0) r.hits[part] = Math.max(r.hits[part], lastsOf(r.kind, part));
   const broke = !was && broken(r, part) && part !== 'heart';
   r.hurt = 1;
-  r.blow = Math.atan2(r.pos[0] - d.you.pos[0], r.pos[1] - d.you.pos[1]);
   d.events.push({
     type: 'hit',
     id: r.id,
@@ -840,6 +899,16 @@ export function harm(
     r.act = 'down';
     r.t = 0;
     r.vel = [0, 0];
+    // A head comes off, and the body goes on for a while: not off a roof, or thrown by the big ray.
+    if (gone(r, 'head') && !heavy(r) && !big && r.fall.how !== 'off') {
+      const how = HEADS[d.heads++ % HEADS.length];
+      // On one leg nobody walks about.
+      const does = how === 'roams' && broken(r, 'legs') ? 'feels' : how;
+      if (does) {
+        r.fall.lost = { how: does, until: LOST_HEAD[does].time };
+        r.spot = null;
+      }
+    }
     d.events.push({ type: 'fell', id: r.id });
     d.charge = Math.min(LONG_SECOND.shots, d.charge + 1);
     return;
@@ -869,6 +938,36 @@ export function harm(
     r.shove = [Math.sin(r.blow) * CHARGE.shoves, Math.cos(r.blow) * CHARGE.shoves];
     r.spot = null;
   }
+}
+
+/** Now the body knows it too. */
+function dropDead(d: CoverFight, r: Robot) {
+  const lost = r.fall?.lost;
+  r.fall = { ...fallOf(d, r, 'head'), ...(lost && { lost }) };
+  r.vel = [0, 0];
+}
+
+/** Without its head: what is left of it goes about for a moment, and then falls. */
+function wander(d: CoverFight, r: Robot, dt: number) {
+  const lost = r.fall?.lost;
+  if (!lost || dt <= 0) return;
+  r.up = toward(r.up, 0, dt * 8);
+  if (lost.how === 'whirls') r.yaw = wrap(r.yaw + 15 * dt * Math.min(1, r.t * 5));
+  if (lost.how === 'roams') {
+    // Here and there, never straight; and whatever it runs into turns it round.
+    const was = r.pos;
+    const f = ahead(r.yaw);
+    // Never into your face: near you it turns away.
+    const to: Vec2 = [d.you.pos[0] - was[0], d.you.pos[1] - was[1]];
+    const blocked =
+      reachOf([was[0], floorAt(was) + 0.8, was[1]], [f[0], 0, f[1]], 1.2) < 1.1 ||
+      (Math.hypot(...to) < 11 && to[0] * f[0] + to[1] * f[1] > 0.35 * Math.hypot(...to));
+    r.yaw = wrap(r.yaw + dt * (blocked ? 5 : 2.6 * Math.sin(r.t * 3.1 + r.id * 2)));
+    const fast = blocked ? 0 : 1.7 * Math.min(1, r.t * 2);
+    r.pos = keepOnWay([was[0] + f[0] * fast * dt, was[1] + f[1] * fast * dt], 0.3);
+    r.vel = [(r.pos[0] - was[0]) / dt, (r.pos[1] - was[1]) / dt];
+  }
+  if (r.t >= lost.until) dropDead(d, r);
 }
 
 /** With half his life gone he calls, and more of them come running round the tower. */
@@ -1272,6 +1371,7 @@ function bolt(d: CoverFight, r: Robot) {
   // Its ear or its eye gone, it only guesses; and it never quite leads you.
   const wild =
     (broken(r, 'head') ? 0.09 : (TRAITS[r.kind].gun?.wild ?? 0.02)) +
+    (injured(r, 'arm') ? 0.035 : 0) +
     (Math.hypot(...you.vel) > 2 ? 0.042 : 0);
   const v: V3 = [you.pos[0] - from[0], y - from[1], you.pos[1] - from[2]];
   const far = Math.hypot(...v);
@@ -1333,11 +1433,14 @@ function wound(d: CoverFight, damage: number, from: V3) {
 
 function stepRobot(d: CoverFight, r: Robot, dt: number) {
   const { you } = d;
+  const [stood, fell] = [headless(r), falling(r)];
   r.t += dt;
   r.hurt = Math.max(0, r.hurt - dt * 3);
   if (r.act === 'down') {
+    if (stood) wander(d, r, dt);
     const f = r.fall;
-    if (f && r.t >= f.time && r.t - dt < f.time)
+    const t = falling(r);
+    if (f && t >= f.time && fell < f.time)
       d.events.push({
         type: 'crash',
         id: r.id,
@@ -1439,7 +1542,7 @@ function stepRobot(d: CoverFight, r: Robot, dt: number) {
   else if (r.act === 'run') {
     const to = spot ? hideAt(spot, 1) : you.pos;
     const off = dist(to, r.pos);
-    const speed = TRAITS[r.kind].runs * (lame ? 0.4 : 1);
+    const speed = TRAITS[r.kind].runs * (lame ? 0.4 : injured(r, 'legs') ? 0.65 : 1);
     if (spot && off < 0.3) duck(d, r);
     else if (rush && gap < near - (lame ? 0 : 1)) {
       r.act = 'leap';
@@ -1649,7 +1752,9 @@ export function behindShot(eye: V3, target: V3, u: number): V3 {
 
 /** How long you stay with the one that was hit: until it lies on the ground. */
 const afterOf = (r: Robot) =>
-  r.fall ? STOP.time + (r.fall.time + 0.45) / FALLS : LONG_SECOND.after;
+  r.fall
+    ? STOP.time + (Math.min(1.3, (r.fall.lost?.until ?? 0) + r.fall.time) + 0.45) / FALLS
+    : LONG_SECOND.after;
 /** When a chosen shot lands, everything holds its breath. */
 const STOP = { time: 0.11, pace: 0.03 };
 const FALLS = 0.5;

@@ -19,6 +19,8 @@ import {
   freeze,
   gone,
   harm,
+  headless,
+  injured,
   inReach,
   LONG_SECOND,
   lastsOf,
@@ -477,14 +479,63 @@ describe('the Robot Mafia', () => {
     }
   });
 
-  it('takes the head off a gunner with one shot: he aims wild, and nobody can hit it again', () => {
+  /** One in the open, his head just shot off, as the `n`th of the fight. */
+  const beheaded = (n: number, how: Partial<Robot> = {}) => {
     const d = hidden();
-    const r = shown(d);
+    const r = Object.assign(shown(d), { spot: null, pos: onPath(30, 0), up: 0, ...how });
+    d.heads = n;
     harm(d, r, 'head', GUNS.pistol.damage, [0, 0, 0]);
-    expect(alive(r)).toBe(true);
+    return { d, r };
+  };
+
+  it('beats a gunner with one shot in the head, and the body wanders about before it falls', () => {
+    const { d, r } = beheaded(0);
     expect(gone(r, 'head')).toBe(true);
     expect(chanceOf(d, r, 'head')).toBe(0);
-    expect(chanceOf(d, r, 'heart')).toBeGreaterThan(0);
+    expect(alive(r)).toBe(false);
+    expect(d.events.some((e) => e.type === 'fell')).toBe(true);
+    const was = r.pos;
+    expect(run(d, 1.5).some((e) => e.type === 'crash')).toBe(false);
+    expect(headless(r)).toBe(true);
+    expect(bodyAt(r)[1] - floorAt(r.pos)).toBeGreaterThan(0.7);
+    expect(Math.hypot(r.pos[0] - was[0], r.pos[1] - was[1])).toBeGreaterThan(0.4);
+    expect(run(d, 3).filter((e) => e.type === 'crash')).toHaveLength(1);
+    const [x, y, z] = bodyAt(r);
+    expect(y - floorAt([x, z])).toBeLessThan(0.4);
+  });
+
+  it('never lets two heads in a row go alike, and all of them fall in the end', () => {
+    const seen = [0, 1, 2, 3, 4].map((n) => {
+      const { d, r } = beheaded(n);
+      const how = r.fall?.lost?.how;
+      expect(run(d, 5).filter((e) => e.type === 'crash')).toHaveLength(1);
+      return how;
+    });
+    expect(new Set(seen).size).toBe(5);
+  });
+
+  it('ends a headless one with another shot, and nobody wanders on one leg', () => {
+    const { d, r } = beheaded(0);
+    run(d, 0.5);
+    harm(d, r, 'heart', GUNS.pistol.damage, [0, 0, 0]);
+    expect(headless(r)).toBe(false);
+    expect(run(d, 1).some((e) => e.type === 'crash')).toBe(true);
+    const lame = beheaded(0, { hits: { head: 0, heart: 0, arm: 0, legs: 9 } });
+    expect(lame.r.fall?.lost?.how).toBe('feels');
+  });
+
+  it('hurts an arm or a leg first, and takes it off with the next', () => {
+    const d = hidden();
+    for (const part of ['arm', 'legs'] as const) {
+      const r = Object.assign(shown(d), { life: 900 });
+      harm(d, r, part, 1, [0, 0, 0]);
+      expect(injured(r, part)).toBe(true);
+      expect(broken(r, part)).toBe(false);
+      expect(r.sting).toBe(part);
+      harm(d, r, part, 1, [0, 0, 0]);
+      expect(injured(r, part)).toBe(false);
+      expect(broken(r, part)).toBe(true);
+    }
   });
 
   it('needs more for the Boss, and leaves the Boxer his head', () => {

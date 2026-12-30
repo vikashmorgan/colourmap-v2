@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { Limb, type Loose, Shards, tumble } from './wreck';
+import { Arcs, Limb, type Loose, Shards, tumble } from './wreck';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const flat = () => 0;
@@ -72,5 +72,29 @@ describe('what comes off', () => {
     s.clear();
     s.draw(0, flat);
     expect(size()).toBe(0);
+  });
+});
+
+describe('electricity on torn wires', () => {
+  it('jumps from where they hang out, rests in between, and goes out', () => {
+    let next = 0;
+    const arcs = new Arcs(2, () => next);
+    const drawn = () => {
+      const m = new THREE.Matrix4();
+      let n = 0;
+      for (let i = 0; i < arcs.mesh.count; i++) {
+        arcs.mesh.getMatrixAt(i, m);
+        if (Math.abs(m.determinant()) > 1e-12) n++;
+      }
+      return n;
+    };
+    const wire = [new THREE.Vector3(1, 2, 3)];
+    expect(drawn()).toBe(0);
+    arcs.update(0.1, wire);
+    expect(drawn()).toBe(arcs.mesh.count / 2);
+    next = 0.9;
+    arcs.update(0.1, wire);
+    expect(drawn()).toBe(0);
+    arcs.dispose();
   });
 });

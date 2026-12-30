@@ -68,11 +68,22 @@ can't shoot as well".
 
 - A few sparks fly from the wound, bent plates when something breaks, and the body is thrown about by it: the
   head snaps back, a shot in the arm turns it round, a shot in the leg folds it. Then it stands straight again.
+- Where it lands shows, also without the long second: one in the body doubles it over, one in the arm turns
+  it round holding the arm, one in the leg brings it down on a knee. Then it stands again.
+- The first hit only hurts an arm or a leg: the arm shakes, sinks and shoots worse; the leg gives way at
+  every other step, and it is slower. Small warm threads of electricity jump from the place, and go on
+  jumping from the stump when the arm or the leg is off.
 - An arm, a head or a leg comes off whole, flies, bounces and stays lying in the sand. Its wires spark.
-- Without the arm it cannot shoot, and comes at you with the hand it has left. Without the head it shoots
-  and jumps wild. On one leg it is low and slow, and crawls out beside its stone instead of rising over it.
+- Without the arm it cannot shoot, and comes at you with the hand it has left. On one leg it is low and slow, and crawls out beside its stone instead of rising over it.
 - One shot takes a gunner's head, two an arm or a leg; the Boss needs four. The Boxer's head is in his
   chest and stays there.
+- Without the head it is beaten, but its body does not know yet. No two in a row go alike: one wanders about
+  with its arms out for some three seconds and falls on its face; one stands stiff as a post and tips over;
+  one whirls round and round; one feels with both hands for the head that is not there and sinks to its
+  knees; and now and then one is simply thrown. Another shot ends it at once. Off a roof it falls headlong,
+  and on one leg nobody wanders. The Boss fights on without his, wild. (Asked 2026-12-30: "lose a leg, or
+  … have one leg injured … little sparks of electricity on the broken arm, or lose their head and they
+  still like roam around for a few seconds before dying … different animations for the headshots".)
 - They fall as they were hit: thrown on the back, spun round, onto the face. The Boxer and the Boss go to
   their knees first. From a roof or a window they fall headlong. They hit the ground with dust, and you
   feel it.

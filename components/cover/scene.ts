@@ -44,6 +44,7 @@ import {
   crouch,
   dirOf,
   eyeOf,
+  falling,
   freeze,
   gone,
   gunHeld,
@@ -91,7 +92,7 @@ import { onTop, SIZE, towerShift } from '@/lib/art/tower-fight';
 import { ChestView, laserGun, OPENS } from './chest';
 import { barricades, rocks, shacks } from './ground';
 import { RobotView } from './robot';
-import { Shards } from './wreck';
+import { Arcs, Shards } from './wreck';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const of = (p: V3) => V(...p);
@@ -229,6 +230,7 @@ export class CoverScene {
   private light = new Streaks(420);
   private sparks = new Sparks(170);
   private shards: Shards;
+  private arcs = new Arcs();
   /** The flash of a shot that lands. */
   private struck = glowSprite('#ffc070', 0.6, 1);
   private blaze = 0;
@@ -321,7 +323,7 @@ export class CoverScene {
     this.field.add(this.chest.group, this.chest.gun.group);
     this.shards = new Shards(env);
     this.struck.renderOrder = 7;
-    this.field.add(this.you.group, this.shards.mesh, this.struck);
+    this.field.add(this.you.group, this.shards.mesh, this.arcs.mesh, this.struck);
     for (const kind of CAST) {
       const v = new RobotView(kind, env, opts.light ? 0.4 : 0.5);
       v.group.visible = false;
@@ -578,6 +580,7 @@ export class CoverScene {
     });
 
     const seen = new Set<number>();
+    const wires: THREE.Vector3[] = [];
     for (const r of d.robots) {
       seen.add(r.id);
       let v = this.seats.get(r.id);
@@ -591,6 +594,7 @@ export class CoverScene {
       }
       const pace = dt * paceOf(d, r);
       v.update(this.t, r, pace);
+      wires.push(...v.crackles);
       // Wires spark where something came off.
       for (const at of v.stumps) if (Math.random() < pace * 7) this.sparks.burst(at, 5, 2.4, null);
       for (const at of v.struck) {
@@ -603,6 +607,8 @@ export class CoverScene {
         v.group.visible = false;
         this.seats.delete(id);
       }
+
+    this.arcs.update(dt * (s ? 0.35 : 1), wires);
 
     const hand = this.gunEnd();
     this.chest.update(this.t, dt, d.chest, {
@@ -747,6 +753,7 @@ export class CoverScene {
         // One view for all of it: from behind you, after the shot, to where it lands.
         const target = partAt(r, p.part).at;
         const u = (s.t - leaves(s)) / LONG_SECOND.fly;
+        const long = Math.max(0.1, of(eyeOf(d)).distanceTo(of(target)));
         // A second one for the same robot is seen from where you are already.
         const before = s.picks[s.at - 1];
         const there = s.at > 0 && before.robot === p.robot;
@@ -757,9 +764,12 @@ export class CoverScene {
         look = of(target).lerp(of(p.hit ? target : missOf(p, target)), 0.3);
         fov = tall ? 56 : 42;
         rate = u > 0 && !there ? 60 : 9;
+        if (r.fall?.lost)
+          // Back along the line, to see all of him wander about.
+          pos.lerp(of(eyeOf(d)), Math.min(1, 2.8 / long) * ease(r.t / 0.7));
         if (r.fall) {
           // From higher up, or the stone he hid behind would hide him still; and wide enough for all of it.
-          const k = ease(r.t / r.fall.time);
+          const k = ease(Math.max(0, falling(r)) / r.fall.time);
           pos.add(V(0, 1.5 * k, 0));
           fov += 16 * k;
         }
