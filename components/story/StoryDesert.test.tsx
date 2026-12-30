@@ -9,8 +9,8 @@ const base: StoryStatus = {
   step: 'sand',
   film: null,
   line: null,
-  asks: false,
-  goal: { name: 'Their fire', far: 120, side: 0.4 },
+  choices: [],
+  goal: { name: 'Their fire', why: 'Hear the chief', far: 120, side: 0.4 },
   life: 60,
   gun: 'ray',
   task: null,
@@ -32,6 +32,8 @@ class FakeScene {
   roll = vi.fn();
   skip = vi.fn();
   say = vi.fn();
+  goOn = vi.fn();
+  face = () => null;
   retry = vi.fn();
   resize = vi.fn();
   dispose = vi.fn();
@@ -86,7 +88,7 @@ afterEach(cleanup);
 describe('the desert', () => {
   it('shows your life, where to go and your weapon, and walks and fires', async () => {
     const s = await mount();
-    expect(screen.getByTestId('goal').textContent).toBe('Their fire120 m');
+    expect(screen.getByTestId('goal').textContent).toBe('Their fire120 mHear the chief');
     expect(screen.getByRole('meter').getAttribute('value')).toBe('0.6');
     fireEvent.pointerDown(screen.getByTestId('fire'), { pointerId: 3 });
     expect(s.pad.fire).toBe(true);
@@ -109,7 +111,7 @@ describe('the desert', () => {
 
   it('says to walk any way you like while there is nowhere you have to go', async () => {
     const s = await mount();
-    show(s, { goal: null, task: 'Walk, any way you like' });
+    show(s, { goal: null, task: { text: 'Walk, any way you like' } });
     expect(screen.getByText('Walk, any way you like')).toBeTruthy();
     expect(screen.queryByTestId('goal')).toBeNull();
   });
@@ -163,14 +165,31 @@ describe('the desert', () => {
     expect(s.skip).toHaveBeenCalled();
   });
 
-  it('lets you answer the chief, and only that', async () => {
+  it('lets you read what the chief asks while you choose, and answer him', async () => {
     const s = await mount('chief');
-    show(s, { film: 'talk', asks: true, line: { text: 'Who are you?', who: 'The chief' } });
+    show(s, {
+      film: 'talk',
+      line: { text: 'So who are you?', who: 'The chief' },
+      choices: [
+        { id: 'man', text: 'A man.' },
+        { id: 'unknown', text: 'I don’t know.' },
+      ],
+    });
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'I don’t know.' }));
-    expect(s.say).toHaveBeenCalledWith('unknown');
+    // On the plates, not in the line of a film as well.
+    expect(screen.getAllByTestId('line')).toHaveLength(1);
+    const yes = await screen.findByRole('button', { name: 'I don’t know.' }, { timeout: 5000 });
+    expect(document.body.textContent).toContain('So who are you?');
+    fireEvent.click(yes);
+    await waitFor(() => expect(s.say).toHaveBeenCalledWith('unknown'));
     s.onAnswer('unknown');
     expect(calls.onAnswer).toHaveBeenCalledWith('unknown');
+  });
+
+  it('says whom to take down, and how many are left', async () => {
+    const s = await mount('ambush');
+    show(s, { goal: null, task: { text: 'Take down the lizard men', left: 5 } });
+    expect(screen.getByTestId('task').textContent).toBe('Take down the lizard men5 left');
   });
 
   it('plays as the yellow robot, whoever is chosen elsewhere', async () => {

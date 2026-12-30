@@ -121,7 +121,7 @@ describe('the talks', () => {
   it('end outside, looking at the red light, and then the story goes on', () => {
     const tale = at(newTale(), HAT);
     goOn(tale);
-    answer(tale, 'hand');
+    answer(tale, 'song');
     goOn(tale);
     goOn(tale);
     expect(goOn(tale)).toEqual([{ type: 'stage', stage: 'light' }]);

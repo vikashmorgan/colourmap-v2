@@ -35,7 +35,7 @@ Vikash, 2026-12-29:
 - `components/talk/Talk.tsx`: plate, arrow, answers, keys. `enamel.ts` paints the iron.
 - A scene gives `<Talk />` the line, the choices, the paint, and `mouth()`: where his face is on the screen, asked every frame (`mouthOf` in `framing.ts`).
 - A choice with `cut` is taken in the same frame, for something that happens in place of a word.
-- Used by Crocodile Jack (`drive-jack-lake.md`), the keeper of the radio and the detective (`drive-story.md`). The chief of the lizard men still has the older buttons.
+- Used by Crocodile Jack (`drive-jack-lake.md`), the keeper of the radio and the detective (`drive-story.md`). The chief of the lizard men has them too (asked 2026-12-30: "overlapping, was the stuff I was supposed to answer. So it was unclear because I couldn't read what he had said").
 
 ## Not yet
 

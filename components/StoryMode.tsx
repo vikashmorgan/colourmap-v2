@@ -393,7 +393,9 @@ export default function StoryMode({
             {end ? 'To be continued' : 'Story'}
           </h1>
           <p style={{ margin: '0 0 16px', fontSize: 20, lineHeight: 1.5 }}>
-            {end ? ONE_OF_US : 'He comes down on Mars with a man’s memories and no name.'}
+            {end
+              ? ONE_OF_US
+              : 'You have a man’s memories and no name, and you remember one song. Somebody on Mars plays it. Find him.'}
           </p>
           {error && (
             <p role="alert" style={{ margin: 0, fontSize: 16 }}>

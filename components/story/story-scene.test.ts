@@ -30,7 +30,8 @@ import * as THREE from 'three';
 import { buildLizardMan } from '@/components/ride/lizard-men';
 import { AIR } from '@/components/space/mars-air';
 import { MARS_DAY } from '@/lib/art/mars-night';
-import { CAMP, type DesertEvent, FILM_TIME, GAP, RADIO, ROAM, TALK } from '@/lib/art/story';
+import { CAMP, type DesertEvent, FILM_TIME, GAP, RADIO, ROAM } from '@/lib/art/story';
+import { HITS } from '@/lib/art/story-film';
 import { StoryScene, type StoryStatus } from './story-scene';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -78,13 +79,13 @@ const beat = () => {
 
 // One story, told in order: each test goes on where the one before stopped.
 describe('the opening, drawn', () => {
-  it('comes down loudly, with you out of sight, and hits the sand once', () => {
+  it('comes down loudly, with you out of sight, and takes every blow once', () => {
     expect(s.tale.film?.id).toBe('crash');
     run(FILM_TIME.crash - 1);
     expect(seen.at(-1)).toMatchObject({ film: 'crash', goal: null });
     expect(Math.max(...roars)).toBe(1);
     expect(roars.at(-1)).toBe(0);
-    expect(hit).toHaveBeenCalledOnce();
+    expect(hit).toHaveBeenCalledTimes(HITS.length);
     const c = s.camera.position;
     expect(c.y).toBeGreaterThan(s.world.land.floor(c.x, c.z));
   });
@@ -107,7 +108,7 @@ describe('the opening, drawn', () => {
     s.skip();
     run(0.2);
     expect(s.ride.you.yaw).not.toBeCloseTo(toRadio, 1);
-    expect(seen.at(-1)).toMatchObject({ goal: null, task: 'Walk, any way you like' });
+    expect(seen.at(-1)).toMatchObject({ goal: null, task: { text: 'Walk, any way you like' } });
     expect(s.scene.getObjectByName('marker')?.parent?.visible).toBe(false);
     const from = [...s.ride.you.pos];
     run(2, { y: 1 });
@@ -145,7 +146,14 @@ describe('the opening, drawn', () => {
     s.tale.walked = ROAM.quiet;
     run(0.2);
     expect(s.tale.film?.id).toBe('rise');
+    const rocks = () => s.scene.getObjectsByProperty('name', 'rock cloth').filter((o) => o.visible);
+    // Those of the next rush lie there too, and their chief.
+    expect(rocks().length).toBeGreaterThan(s.ride.crabs.length);
+    // Under the cloth they are still down in the sand; then they stand on it.
     run(FILM_TIME.rise);
+    expect(s.ride.crabs.every((c) => !c.sunk)).toBe(true);
+    const whole = seen.at(-1)?.task;
+    expect(whole).toMatchObject({ text: 'Take down the lizard men', left: 7 });
     let most = 0;
     for (let i = 0; i < 60 && s.tale.step === 'ambush'; i++) {
       run(1);
@@ -158,27 +166,35 @@ describe('the opening, drawn', () => {
     expect(s.tale.step).toBe('chief');
   });
 
-  it('lets the chief put you down, asks who you are, and takes you home', () => {
-    run(FILM_TIME.chief + 0.3);
+  it('lets the chief simply beat you, asks who you are, and takes you home', () => {
+    const blows = hit.mock.calls.length;
+    expect(s.tale.film?.id).toBe('chief');
     expect(s.ride.crabs.map((c) => c.kind)).toContain('chief');
-    s.ride.life = 0;
-    run(0.2);
-    expect(s.tale.film?.id).toBe('talk');
     vi.mocked(buildLizardMan).mockClear();
+    // Nothing for you to do, and nothing you could do.
+    run(1);
+    expect(seen.at(-1)).toMatchObject({ film: 'chief', task: null });
+    for (let i = 0; i < 90 && s.tale.film?.id === 'chief'; i++) run(0.1);
+    expect(hit.mock.calls.length).toBe(blows + 1);
+    expect(s.tale.film?.id).toBe('talk');
+    expect(s.tale.lost).toBe(false);
     s.skip();
     expect(s.tale.film?.id).toBe('talk');
-    expect(seen.at(-1)?.line).toMatchObject({ who: 'The chief', text: TALK.asks[0] });
-    run(5);
-    expect(seen.at(-1)?.asks).toBe(true);
+    const until = (done: () => boolean) => {
+      for (let i = 0; i < 60 && !done(); i++) run(0.5);
+      expect(done()).toBe(true);
+    };
+    until(() => (seen.at(-1)?.choices.length ?? 0) > 0);
+    // What he asked is still there to read.
+    expect(seen.at(-1)?.line).toMatchObject({ who: 'The chief' });
+    expect(seen.at(-1)?.line?.text).toContain('who are you?');
     s.say('unknown');
     s.say('neither');
     expect(answered.mock.calls).toEqual([['unknown']]);
-    run(1);
-    expect(seen.at(-1)).toMatchObject({ asks: false, line: { text: TALK.replies.unknown } });
-    run(5);
-    expect(seen.at(-1)?.line?.text).toBe(TALK.comes);
-    run(6);
-    expect(s.tale.film?.id).toBe('camp');
+    until(() => seen.at(-1)?.choices[0]?.id === 'song');
+    s.say('song');
+    expect(answered).toHaveBeenCalledOnce();
+    until(() => s.tale.film?.id === 'camp');
     // Everybody at the camp was made during the talk, one at a time, so that the cut does not stop.
     expect(vi.mocked(buildLizardMan)).toHaveBeenCalledTimes(
       s.scene.children.filter((o) => /^(lizardman|chief)$/.test(o.name)).length,
@@ -217,7 +233,7 @@ describe('the opening, drawn', () => {
 
   it('gets dark on the way to the canyon, and ends there', () => {
     s.skip();
-    run(12);
+    run(14);
     expect(AIR.uLate.value).toBeGreaterThan(0.6);
     expect(seen.at(-1)?.goal?.name).toBe('The canyon');
     put(GAP);
