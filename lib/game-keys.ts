@@ -20,7 +20,7 @@ export interface KeyAction {
 }
 
 export interface GameKeySet {
-  /** What the four moving keys do, in the line of keys. */
+  /** What the four moving keys do, in the line of keys; empty where nothing moves. */
   move: string;
   actions: KeyAction[];
   /** One more thing to know, under the list. */
@@ -205,6 +205,15 @@ export const GAME_KEYS = {
       { id: 'skip', label: 'Skip a film', key: 'Enter' },
     ],
   },
+  rebels: {
+    move: '',
+    actions: [
+      { id: 'hit', label: 'Punch; hold it to push with your arm', hint: 'punch', key: 'Space' },
+      { id: 'duck', label: 'Duck', hint: 'duck', key: 'KeyS', also: ['ArrowDown'] },
+      { id: 'big', label: 'Wreck him, when its button is up', hint: 'wreck him', key: 'KeyE' },
+      { id: 'skip', label: 'Skip a film', key: 'Enter' },
+    ],
+  },
   storyTown: {
     move: 'walk',
     actions: [
@@ -361,13 +370,14 @@ export function keyName(code: string, layout: Layout = null): string {
 /** The keys in one line, for the foot of the screen: "WASD or arrows ride · Space fire". */
 export function hintLine(game: GameId, binds: Binds, layout: Layout = null, only?: string[]) {
   const { actions, move } = keySet(game);
-  const four = actions.slice(0, 4).map((a) => keyName(keyOfAction(a, binds), layout));
+  const walks = move ? 4 : 0;
+  const four = actions.slice(0, walks).map((a) => keyName(keyOfAction(a, binds), layout));
   const keys = four.every((n) => n.length === 1) ? four.join('') : four.join(', ');
   const rest = actions
-    .slice(4)
+    .slice(walks)
     .filter((a) => a.hint && (!only || only.includes(a.id)))
     .map((a) => `${keyName(keyOfAction(a, binds), layout)} ${a.hint}`);
-  return [`${keys} or arrows ${move}`, ...rest].join(' · ');
+  return [...(move ? [`${keys} or arrows ${move}`] : []), ...rest].join(' · ');
 }
 
 /* ── Kept on this device ───────────────────────────────────── */

@@ -103,16 +103,16 @@ export class BikeScene {
   onEvents: (events: BikeEvent[]) => void = () => {};
   /** Every frame, for the engine's sound. */
   onRun: (b: Bike, gas: number) => void = () => {};
-  private body!: ReturnType<typeof yourBody>;
+  protected body!: ReturnType<typeof yourBody>;
   private cape!: ReturnType<typeof yourCape>;
   private dust: Dust;
   private glow: THREE.Mesh;
   private beam!: BikeBeam;
-  private fill = new THREE.HemisphereLight();
-  private sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
-  private env: THREE.Texture;
+  protected fill = new THREE.HemisphereLight();
+  protected sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
+  protected env: THREE.Texture;
   private budget: FrameBudget;
-  private t = 0;
+  protected t = 0;
   private last = 0;
   private raf = 0;
   private statusAt = -1;
@@ -131,7 +131,16 @@ export class BikeScene {
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { autoplay?: boolean; bike?: BikeId; world?: RideWorld; begin?: Begin } = {},
+    opts: {
+      autoplay?: boolean;
+      bike?: BikeId;
+      /** What hangs on it; left out, what you chose in the garage. */
+      coat?: BikeCoat;
+      world?: RideWorld;
+      begin?: Begin;
+      /** No columns of light over the towns. */
+      plain?: boolean;
+    } = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const r = new THREE.WebGLRenderer({
@@ -166,11 +175,11 @@ export class BikeScene {
     const { at, yaw } = opts.begin ?? START;
     this.bike = newBike(this.world.land, at, yaw);
     this.world.ground.around(...at, true);
-    this.mount(opts.bike ?? 'racer');
+    this.mount(opts.bike ?? 'racer', opts.coat);
     this.dust = new Dust(this.phone ? 160 : 360);
     this.glow = groundBlob('#ff8a3a', 3.4, 6, true, 0.35);
     this.scene.add(this.world.group, this.dust.points, this.glow);
-    for (const s of STOPS) {
+    for (const s of opts.plain ? [] : STOPS) {
       const b = beacon();
       b.position.set(s.at[0], this.world.land.floor(...s.at) - 2, s.at[1]);
       this.scene.add(b);

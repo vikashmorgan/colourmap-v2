@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BAR, SPOTS } from '@/lib/art/biker-bar';
-import { barFolk } from './folk';
+import { ACTS, barFolk } from './folk';
 
 describe('who is in the bikers’ bar', () => {
   const lamp = new THREE.Group();
@@ -34,5 +34,8 @@ describe('who is in the bikers’ bar', () => {
 
   it('is ten and one who rode in on a computer', () => {
     expect(barFolk(null, new THREE.Group(), { fine: false }).seats).toHaveLength(11);
+    // In the story some of them have a part to play: those are not here twice.
+    const story = barFolk(null, new THREE.Group(), { fine: false, without: ACTS });
+    expect(story.seats).toHaveLength(11 - ACTS.length);
   }, 60_000);
 });

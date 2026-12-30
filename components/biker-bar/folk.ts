@@ -260,6 +260,9 @@ function men(): Man[] {
 
 /** Who is there when the machine can carry fewer: the barman, the sleeper, one over his cue, two at cards. */
 const FEWER = [0, 3, 4, 6, 8];
+/** Those who act in the story instead (components/story/rebels/): Bell, Hound, Bulldog, Hammer and the
+ * leader. */
+export const ACTS = [1, 3, 4, 5, 6];
 
 export interface BarFolk {
   group: THREE.Group;
@@ -274,7 +277,11 @@ export interface BarFolk {
 export function barFolk(
   env: THREE.Texture | null,
   lamp: THREE.Group,
-  { fine = true, few = false }: { fine?: boolean; few?: boolean } = {},
+  {
+    fine = true,
+    few = false,
+    without = [],
+  }: { fine?: boolean; few?: boolean; without?: number[] } = {},
 ): BarFolk {
   const group = new THREE.Group();
   const seats: THREE.Object3D[] = [];
@@ -286,7 +293,7 @@ export function barFolk(
         m.castShadow = m.receiveShadow = true;
     });
   men().forEach((g, nr) => {
-    if (few && !FEWER.includes(nr)) return;
+    if ((few && !FEWER.includes(nr)) || without.includes(nr)) return;
     later(() => {
       const body = rebelRobot('plain', env, g.choice, fine);
       const seat = new THREE.Group();

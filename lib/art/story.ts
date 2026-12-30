@@ -31,6 +31,11 @@ export const STEPS = [
   'mast',
   'bike',
   'rebels',
+  'drinks',
+  'shop',
+  'lap',
+  'pit',
+  'downed',
 ] as const;
 export type Step = (typeof STEPS)[number];
 export const STEP_NAMES: Record<Step, string> = {
@@ -57,7 +62,12 @@ export const STEP_NAMES: Record<Step, string> = {
   lamps: 'Three switches',
   mast: 'The roof',
   bike: 'The first motorbike',
-  rebels: 'The road to the Rebel town',
+  rebels: 'The bikers’ bar',
+  drinks: 'The shots',
+  shop: 'The bike shop',
+  lap: 'The first race',
+  pit: 'The pit',
+  downed: 'One of them',
 };
 /** The first mission, by the stretches of the way up (lib/art/cover-fight.ts): a save for each. */
 export const CLIMB = ['tower', 'bend', 'ledge', 'boss', 'top'] as const satisfies Step[];
@@ -71,6 +81,10 @@ export const LAMP = [
   'mast',
   'bike',
 ] as const satisfies Step[];
+/** The third mission, the bikers of the Rebel town (docs/specs/drive-story-rebels.md). */
+export const REBEL = ['rebels', 'drinks', 'shop', 'lap', 'pit'] as const satisfies Step[];
+export type RebelStep = (typeof REBEL)[number];
+export const isRebelStep = (v: Step): v is RebelStep => REBEL.includes(v as RebelStep);
 /** Which stretch a step begins, or -1 for one that is not on the mountain. */
 export const stretchOf = (step: Step) => CLIMB.indexOf(step as (typeof CLIMB)[number]);
 export const isStep = (v: unknown): v is Step => STEPS.includes(v as Step);
@@ -394,6 +408,9 @@ export const SOUTH = [
 ];
 export const RIDDEN_OUT =
   'He rode on my left, because she pulls to the left and he wanted to be there when she did. The gang in the Rebel town was one bird short. We went to tell them which one.';
+/** The bikers have taken you in, and nobody has asked yet whose side they are on. */
+export const ONE_OF_US =
+  'Hammer slept it off under the drum and woke up my friend. They gave me a jacket. It had somebody else’s name in it, which was still one name more than I had.';
 
 /** While the great dish plays what it caught, in time with /sounds/tower/dish.mp3. */
 export const DISH_LINES: Line[] = [

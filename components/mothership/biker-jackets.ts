@@ -263,7 +263,7 @@ export function snap(p: Cloth, at: THREE.Vector3, r: number, colour: string) {
 }
 
 /** A zip along a line: its teeth, on a dark tape. */
-function zip(p: Cloth, at: (t: number) => THREE.Vector3, long: number, colour: string) {
+export function zip(p: Cloth, at: (t: number) => THREE.Vector3, long: number, colour: string) {
   p.edge(at, 20, 0.0055, '#0d0a09');
   const n = p.n(long / 0.0095) | 0;
   const tall = (0.5 * long) / n;
@@ -277,7 +277,7 @@ function zip(p: Cloth, at: (t: number) => THREE.Vector3, long: number, colour: s
 }
 
 /** The slider at the end of a zip, with its long pull hanging. */
-function pull(p: Cloth, at: THREE.Vector3, colour: string) {
+export function pull(p: Cloth, at: THREE.Vector3, colour: string) {
   const o = outOf(at);
   const c = at.clone().addScaledVector(o, 0.008);
   const face = Math.atan2(o.x, o.z);
@@ -299,7 +299,12 @@ function pull(p: Cloth, at: THREE.Vector3, colour: string) {
 }
 
 /** Two rows of thread along a line on the jacket. */
-function stitches(p: Cloth, at: (t: number, off: number) => THREE.Vector3, colour: string, n = 18) {
+export function stitches(
+  p: Cloth,
+  at: (t: number, off: number) => THREE.Vector3,
+  colour: string,
+  n = 18,
+) {
   for (const off of [0, 1]) p.edge((t) => at(t, off), n, 0.0017, colour);
 }
 
@@ -668,7 +673,7 @@ export const straight = (points: Point[]) => (t: number) => {
   return mix(x, y, clamp((t - a) / (b - a)));
 };
 
-function neck(p: Cloth, cut: BikerCut) {
+export function neck(p: Cloth, cut: BikerCut) {
   const wear = WEARS[cut.hide];
   const [thread, metal] = [THREAD[cut.hide].front, METAL[cut.hide]];
   // Cut like the collar of a shirt: a band that stands, and a flat leaf folded down over it, that
@@ -770,7 +775,7 @@ function neck(p: Cloth, cut: BikerCut) {
 }
 
 /** A sleeve set in under the padded shoulder: whole, or rolled up over the elbow. */
-function sewSleeve(
+export function sewSleeve(
   arm: HungLimb,
   side: 1 | -1,
   mats: Mats,

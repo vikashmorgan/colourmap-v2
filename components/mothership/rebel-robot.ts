@@ -646,6 +646,8 @@ export interface RobotChoice extends HeadChoice {
   coat?: { kind: CoatKind; leather: Wear; lining: Wear };
   /** A biker's jacket or vest in place of any coat, and how it is worn. */
   biker?: BikerWear;
+  /** The jacket itself is left out: `extra` hangs on clothes of its own, with sleeves like it. */
+  sewn?: boolean;
   /** Russian army clothes in place of any coat (army-coats.ts). */
   army?: ArmyWear;
   /** A shirt or a jacket of the jazz bars' guests, over the chest it has. */
@@ -772,8 +774,9 @@ export function rebelRobot(
         ? armyRolled(army)
         : !suit && !choice.coat && (!!body || !!crate || !!choice.torso || !!hands);
   if (suit) tails = [];
-  else if (biker) bikerJacket(b.chest, b.arms, mats, biker, fine);
-  else if (groovy) groovyClothes(b.chest, b.arms, b.legs, mats, groovy, fine);
+  else if (biker) {
+    if (!choice.sewn) bikerJacket(b.chest, b.arms, mats, biker, fine);
+  } else if (groovy) groovyClothes(b.chest, b.arms, b.legs, mats, groovy, fine);
   else if (army) tails = armyCoat(b.chest, b.arms, mats, p.skin(true), army, fine);
   else if (cloak) poncho(b.chest, b.arms, mats, cloak, choice.seed ?? 0, fine);
   else if (!bare && lining)

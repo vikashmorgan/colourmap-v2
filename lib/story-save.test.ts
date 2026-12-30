@@ -47,6 +47,17 @@ describe('a save', () => {
     expect(parseSave({ step: 'gap', run: 2, who: 'x' })).toEqual({ step: 'gap', run: 2 });
     // What you did with the postman stays with you.
     expect(parseSave({ step: 'yard', run: 2, fate: 'saved' })?.fate).toBe('saved');
+    // And so does what the mechanic built, and how the race went.
+    expect(parseSave({ step: 'pit', run: 2, tune: 'fast', first: true })).toEqual({
+      step: 'pit',
+      run: 2,
+      tune: 'fast',
+      first: true,
+    });
+    expect(parseSave({ step: 'pit', run: 2, tune: 'x', first: 1 })).toEqual({
+      step: 'pit',
+      run: 2,
+    });
     expect(parseSave({ step: 'yard', run: 2, fate: 'x' })).toEqual({ step: 'yard', run: 2 });
     // From before the first mission: the opening's last step leads up the mountain now.
     expect(parseSave({ step: 'end', run: 2 })).toEqual({ step: 'tower', run: 2 });
