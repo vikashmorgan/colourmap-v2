@@ -31,6 +31,7 @@ const suit = (
   discs: false,
   dome: true,
   pack: 'air',
+  star: 'back',
 });
 
 export const COSMONAUTS = {

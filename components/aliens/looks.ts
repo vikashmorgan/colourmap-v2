@@ -9,6 +9,7 @@ import { type AlienHold, alienForearm, alienHand, type PawKind, type Tone } from
 import { type Face, face } from './face';
 import { Clay } from './flesh';
 import { antennas, ears, fins, pineapple, quiff, roots, veil } from './hair';
+import { type Shades, wearShades } from './shades';
 
 interface Look {
   /** Which of the drawn heads it is. */
@@ -179,10 +180,12 @@ const toneOf = ({ face: { skin, deep, pale, spots }, fin }: Look): Tone => ({
 });
 
 /** A head with its neck: the eyes a little over 0, ahead +z, about 0.2 m high without its hair. */
-export function alienHead(who: AlienName, fine = 1): THREE.BufferGeometry {
+export function alienHead(who: AlienName, fine = 1, shades?: Shades): THREE.BufferGeometry {
   const look: Look = ALIENS[who];
   const c = new Clay(fine);
-  look.hair(c, face(c, look.face));
+  const skull = face(c, look.face);
+  look.hair(c, skull);
+  if (shades) wearShades(c, skull, look.face, shades);
   return c.done();
 }
 /** Its arm on this side, in two pieces: see arm.ts for how they lie. */
