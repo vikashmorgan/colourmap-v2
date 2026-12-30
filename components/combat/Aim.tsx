@@ -19,8 +19,17 @@ export interface Hands {
   /** Somebody is under the cross; somebody is near enough to punch. */
   on: boolean;
   close: boolean;
+  /** The big ray is ready; and you run, so the Roll button slides you. */
+  full: boolean;
+  slides: boolean;
 }
-export const IDLE: Hands = { aims: false, on: false, close: false };
+export const IDLE: Hands = {
+  aims: false,
+  on: false,
+  close: false,
+  full: false,
+  slides: false,
+};
 
 /** The handlers of whatever you aim with; `shoots`: it is the Fire button too. */
 export function useAim(turn: (yaw: number, pitch: number) => void, fire: (on: boolean) => void) {
@@ -56,8 +65,17 @@ export const AIM_ZONE: CSSProperties = {
   touchAction: 'none',
 };
 
-/** Where the shot goes: four short strokes, close together once you can shoot, warm on somebody. */
-export function Cross({ wide = false, on = false }: { wide?: boolean; on?: boolean }) {
+/** Where the shot goes: four short strokes, close together once you can shoot, warm on somebody. With
+ * the big ray ready a thin warm circle closes round it. */
+export function Cross({
+  wide = false,
+  on = false,
+  full = false,
+}: {
+  wide?: boolean;
+  on?: boolean;
+  full?: boolean;
+}) {
   const [out, near] = wide ? [-20, -13] : [-12, -6];
   const ink = on ? '#FFB46A' : '#F5ECDC';
   return (
@@ -82,6 +100,12 @@ export function Cross({ wide = false, on = false }: { wide?: boolean; on?: boole
           <line y1={out} y2={near} stroke={ink} strokeWidth="1.75" />
         </g>
       ))}
+      {full && (
+        <g data-testid="full" fill="none">
+          <circle r="17" stroke="#2a160c" strokeWidth="4" />
+          <circle r="17" stroke="#FFB46A" strokeWidth="2" />
+        </g>
+      )}
       <circle r="1.6" fill={ink} />
     </svg>
   );

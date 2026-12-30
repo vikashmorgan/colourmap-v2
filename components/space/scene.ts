@@ -117,6 +117,7 @@ import {
 import { revAt } from '@/lib/art/space-race-launch';
 import {
   type DroneShot,
+  type DroneView,
   droneAt,
   HANDOVER,
   lengthOf,
@@ -132,6 +133,7 @@ import {
   type RallyStatus,
   rallyStatus,
   shipFollows,
+  standings,
   stepRally,
   yourRacer,
 } from '@/lib/art/space-rally';
@@ -164,6 +166,7 @@ import {
   StunMarks,
 } from './feel';
 import { buildFighter, CRUISE_POSE, type FighterView, type Pose } from './fighters';
+import { FinaleShow } from './finale-show';
 import { gateTunnel, type TunnelView } from './gate-tunnel';
 import { Glow } from './glow';
 import { GoldShot } from './gold-shot';
@@ -269,6 +272,9 @@ export interface SpaceStatus {
   race: RallyStatus | null;
   /** The film before the race (space-race-opening.ts): what is written over it, or null after it. */
   film: { says: 'race' | 'riders' | null } | null;
+  /** After it: you roll on over the line, then the party and the cup (finale-show.ts); null before,
+   * and once the result is due. */
+  finale: 'line' | 'film' | null;
   /** Whether you are in the tunnel behind a gate. */
   falling: boolean;
   /** Whether you are on your way out of your mothership. */
@@ -582,6 +588,8 @@ export class SpaceScene {
   private rallyRide: RallyRide = 'ship';
   private rallyAs: RacerId = 'you';
   private rallyBike: RallyBike | null = null;
+  /** What comes after the line: the party, the podium and the cup. */
+  private finale: FinaleShow | null = null;
   /** You on the still water of the canyon's yellow hall. */
   private twin = new WaterTwin();
   private rallyRest = 0;
@@ -1565,7 +1573,17 @@ export class SpaceScene {
       this.rallyBike = new RallyBike(this.rallyRide, this.env, !this.phone, this.rallyAs);
       this.scene.add(this.rallyBike.group);
     }
-    this.rally = newRally(this.track, this.rallyRide === 'ship' ? '' : this.rallyAs);
+    const as = this.rallyRide === 'ship' ? '' : this.rallyAs;
+    this.rally = newRally(this.track, as);
+    if (this.finale?.track !== this.track || this.finale.as !== as) {
+      this.finale?.dispose();
+      this.finale = new FinaleShow(this.track, as, this.phone, (group) => {
+        // Their shaders are made while you race, not as the picture cuts to them.
+        this.renderer.compileAsync(group, this.camera, this.scene).catch(() => {});
+      });
+      this.scene.add(this.finale.group);
+    }
+    this.finale.reset();
     shipFollows(playerOf(b), yourRacer(this.rally));
     this.trails.clear();
     this.smoke.clear();
@@ -1593,6 +1611,43 @@ export class SpaceScene {
     this.battle.events = this.rally.events;
     for (const e of this.rally.events) this.onEvent(e);
     this.sendStatus(true);
+  }
+
+  /** Enough of the party: the result. */
+  endFinale() {
+    if (!this.finale?.film) return;
+    this.finale.end();
+    this.sound.endScore(true);
+    this.sendStatus(true);
+  }
+
+  /** After the line: the party by itself, and what you hear of it. */
+  private celebrate(rally: Rally, dt: number) {
+    const show = this.finale;
+    if (!show) return;
+    const film = show.film;
+    const cue = show.step(rally, dt);
+    if (cue === 'begin') this.sound.score(standings(rally)[0] === 'you' ? 'start' : 'start-short');
+    if (cue === 'five' || cue === 'applause') this.sound.hands(cue);
+    if (film && !show.film) this.sound.endScore(false);
+    if (cue === 'begin' || film !== show.film) this.sendStatus(true);
+  }
+
+  /** The drone round the party. */
+  private filmFinale({ eye, look, lens }: DroneView) {
+    this.snapCamera();
+    // On a phone held upright it stands further back, or only the first step would be seen.
+    const back = 1 + 0.75 * Math.max(0, Math.min(1, (1.2 - this.width / this.height) / 0.7));
+    const [x, y, z] = eye.map((e, i) => look[i] + (e - look[i]) * back);
+    this.camera.position.set(
+      x + 0.05 * Math.sin(this.t * 1.3),
+      y + 0.05 * Math.sin(this.t * 1.9 + 1),
+      z,
+    );
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(...look);
+    this.camera.fov = lens * (fovFor(this.width, this.height) / fovFor(16, 9));
+    this.camera.updateProjectionMatrix();
   }
 
   /** The drone's own view of the start, turning into the one you race with. */
@@ -1627,6 +1682,7 @@ export class SpaceScene {
     if (!this.rally) return;
     const deep = this.rally.track.id === 'canyon';
     this.rally = null;
+    this.finale?.reset();
     this.film = null;
     this.sound.score(null);
     this.rallyRest = RALLY_REST;
@@ -1666,6 +1722,7 @@ export class SpaceScene {
     this.onOut?.();
     this.onOut = null;
     this.rally = null;
+    this.finale?.reset();
     this.film = null;
     this.rallyRest = 0;
     this.battle = newBattle(seed, {
@@ -1881,8 +1938,12 @@ export class SpaceScene {
     if (this.leavingAt >= 0 && !this.showing) this.leave(dt);
     if (riding || this.showing || this.leavingAt >= 0) this.battle.events = [];
     else if (this.film) this.battle.events = [];
-    else if (this.rally) this.race(this.rally, dt);
-    else {
+    else if (this.rally) {
+      // While they celebrate, the race stands still behind the picture.
+      if (this.finale?.on) this.battle.events = [];
+      else this.race(this.rally, dt);
+      this.celebrate(this.rally, dt);
+    } else {
       const before = playerOf(this.battle).pos;
       this.battle.clock = this.t;
       step(this.battle, this.pad, dt);
@@ -2227,12 +2288,16 @@ export class SpaceScene {
   /** The two race grounds of Mars, each with the race when it is run there. */
   private drawRaces(dt: number) {
     const tall = this.height * RATIO_STEPS[this.budget.step];
-    const on = (id: RaceTrack['id']) => (this.rally?.track.id === id ? this.rally : null);
+    const party = this.finale?.on ? this.finale : null;
+    const on = (id: RaceTrack['id']) => (this.rally?.track.id === id && !party ? this.rally : null);
+    // At the end the crowd is as close as it was at the start.
+    const seen = (id: RaceTrack['id']) => (party?.track.id === id ? party.crowd : on(id));
     // The bearers clear the way as the drone comes down behind you.
     const left = this.film ? lengthOf(this.film.shots) - this.film.t : 0;
-    const film = { on: !!this.film, clear: !!this.rally && left < HANDOVER };
+    const film = { on: !!this.film || !!party, clear: !!this.rally && left < HANDOVER };
     this.canyonView?.fans?.update({
-      rally: on('canyon'),
+      rally: seen('canyon'),
+      party: !!party,
       film: film.on,
       clear: film.clear,
       t: this.t,
@@ -2243,7 +2308,8 @@ export class SpaceScene {
     army?.update({ rally: on('canyon'), film: this.film, dt, camera: this.camera });
     if (army && army.stamp > 0) this.sound.boots(army.stamp);
     this.rallyView?.fans?.update({
-      rally: on('rally'),
+      rally: seen('rally'),
+      party: !!party,
       film: film.on,
       clear: film.clear,
       t: this.t,
@@ -2251,7 +2317,7 @@ export class SpaceScene {
       camera: this.camera,
     });
     const plume = this.onBike() ? (this.rallyBike?.plume ?? null) : null;
-    const own = { plume, film: film.on };
+    const own = { plume, film: film.on, party: !!party };
     this.canyonView?.update(on('canyon'), this.t, dt, tall, this.camera, own);
     // After it: the wind is one, and blows where you race.
     this.rallyView?.update(on('rally'), this.t, dt, tall, this.camera, own);
@@ -2280,9 +2346,9 @@ export class SpaceScene {
     // While you race, the fight waits out of sight, and your ship too when you ride the bike.
     const biking = this.onBike();
     if (this.rallyBike) this.rallyBike.rev = this.rally ? revAt(this.rally, !!this.film) : 0;
-    const flying = biking ? [] : this.rally ? [playerOf(b)] : b.crafts;
+    const flying = biking || this.finale?.on ? [] : this.rally ? [playerOf(b)] : b.crafts;
     this.rallyBike?.update(
-      biking && this.rally ? yourRacer(this.rally) : null,
+      biking && this.rally && !this.finale?.on ? yourRacer(this.rally) : null,
       this.t,
       dt,
       this.pad.turn,
@@ -2470,7 +2536,9 @@ export class SpaceScene {
       this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1, stun: null });
       this.onGoal({ visible: false, x: 0, y: 0, name: '', range: 0, edge: false });
     } else {
-      if (this.film) this.drone(dt);
+      const party = this.rally ? this.finale?.look() : null;
+      if (party) this.filmFinale(party);
+      else if (this.film) this.drone(dt);
       else this.chase(dt);
       this.mark();
       this.goal();
@@ -2715,6 +2783,7 @@ export class SpaceScene {
       film: this.film && {
         says: droneAt(this.track, this.film.shots, this.film.t)?.shot.says ?? null,
       },
+      finale: !this.rally || !this.finale?.waiting ? null : this.finale.film ? 'film' : 'line',
       falling: this.tunnelAt >= 0,
       leaving: this.leavingAt >= 0,
       landing: this.landing !== null || this.unseen > 0,
@@ -2752,7 +2821,7 @@ export class SpaceScene {
     }
     this.sound.engine(
       engineTone(
-        falling ? BOOST : this.showing ? 0 : you.speed,
+        falling ? BOOST : this.showing || this.finale?.on ? 0 : you.speed,
         falling ||
           (this.rally ? yourRacer(this.rally).flame : this.pad.boost || this.battle.burst > 0),
         you.alive,

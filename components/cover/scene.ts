@@ -18,10 +18,21 @@ import { rebelTown } from '@/components/space/rebel-town';
 import { mountain } from '@/components/tower/mountain';
 import { TURN } from '@/components/tower/place';
 import { radioTower } from '@/components/tower/radio-tower';
-import { armOut, HUSH, LASER, PUNCHES, SPARKS } from '@/lib/art/combat';
+import {
+  armOut,
+  chargeOf,
+  flowOf,
+  HUSH,
+  LASER,
+  PUNCHES,
+  pressFire,
+  SPARKS,
+  WEIGHT,
+} from '@/lib/art/combat';
 import {
   againFrom,
   alive,
+  behindShot,
   type Choice,
   COVER_STAGES,
   type CoverEvent,
@@ -33,6 +44,7 @@ import {
   crouch,
   dirOf,
   eyeOf,
+  falling,
   freeze,
   gone,
   gunHeld,
@@ -41,6 +53,7 @@ import {
   leaves,
   letGo,
   lookAt,
+  maySlide,
   missOf,
   newCoverFight,
   PARTS,
@@ -62,7 +75,6 @@ import {
 } from '@/lib/art/cover-fight';
 import {
   ahead,
-  clear,
   floorAt,
   GROUND,
   leftOf,
@@ -73,13 +85,14 @@ import {
 } from '@/lib/art/cover-ground';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { DISH, DISH_WON, LOOKOUT, PEAK } from '@/lib/art/radio-tower';
+import { sliding } from '@/lib/art/roll';
 import { MARS_GROUND } from '@/lib/art/space';
 import { standing } from '@/lib/art/stand-still';
 import { onTop, SIZE, towerShift } from '@/lib/art/tower-fight';
 import { ChestView, laserGun, OPENS } from './chest';
 import { barricades, rocks, shacks } from './ground';
 import { RobotView } from './robot';
-import { Shards } from './wreck';
+import { Arcs, Shards } from './wreck';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const of = (p: V3) => V(...p);
@@ -113,6 +126,9 @@ export interface CoverStatus {
   behind: boolean;
   /** Crouched; and whether the button would hide you behind something, here. */
   low: boolean;
+  /** The big ray is ready; and you run, so Crouch slides you. */
+  full: boolean;
+  slides: boolean;
   cover: boolean;
   /** Somebody is near enough for your fists. */
   close: boolean;
@@ -153,6 +169,8 @@ interface Tracer {
   time: number;
   /** A line of the ray gun: there all at once, and gone. */
   laser?: boolean;
+  /** The big ray: thick, from end to end. */
+  big?: boolean;
 }
 
 /** What takes longest to make: all of Mars, and the town in the crashed ship. */
@@ -175,7 +193,16 @@ export class CoverScene {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(50, 1, 0.05, 26000);
   fight: CoverFight;
-  pad: CoverPad = { x: 0, y: 0, fire: false };
+  private held: CoverPad = { x: 0, y: 0, fire: false };
+  get pad(): CoverPad {
+    return this.held;
+  }
+  /** A tap shorter than a frame still shoots. */
+  set pad(to: CoverPad) {
+    if (to.fire && !this.held.fire && this.fight.you.gun === 'pistol')
+      pressFire(this.fight.you.charge);
+    this.held = to;
+  }
   onStatus: (s: CoverStatus) => void = () => {};
   onEvents: (e: CoverEvent[]) => void = () => {};
 
@@ -203,6 +230,7 @@ export class CoverScene {
   private light = new Streaks(420);
   private sparks = new Sparks(170);
   private shards: Shards;
+  private arcs = new Arcs();
   /** The flash of a shot that lands. */
   private struck = glowSprite('#ffc070', 0.6, 1);
   private blaze = 0;
@@ -231,7 +259,7 @@ export class CoverScene {
   private wonBy = 0;
   /** 0 while time goes, 1 while it stands still: the picture fades to old paper. */
   private still = 0;
-  /** Where the camera waits for the shot that plays now, from what it is meant for. */
+  /** Where the shot that plays now is seen from. */
   private seat: { pick: Choice; at: THREE.Vector3 } | null = null;
   private grade: ReturnType<typeof paper>;
 
@@ -295,7 +323,7 @@ export class CoverScene {
     this.field.add(this.chest.group, this.chest.gun.group);
     this.shards = new Shards(env);
     this.struck.renderOrder = 7;
-    this.field.add(this.you.group, this.shards.mesh, this.struck);
+    this.field.add(this.you.group, this.shards.mesh, this.arcs.mesh, this.struck);
     for (const kind of CAST) {
       const v = new RobotView(kind, env, opts.light ? 0.4 : 0.5);
       v.group.visible = false;
@@ -385,7 +413,7 @@ export class CoverScene {
   frame(real: number) {
     const d = this.fight;
     this.hush = Math.max(0, this.hush - real);
-    const dt = this.hush > 0 && !d.second ? real * HUSH.pace : real;
+    const dt = d.second ? real : real * flowOf(this.hush);
     stepCover(d, dt, this.pad);
     const { events } = d;
     for (const e of events) this.happens(e);
@@ -403,13 +431,20 @@ export class CoverScene {
         from,
         to: of(e.to),
         t: 0,
-        time: slow ? LONG_SECOND.fly : this.fast ? LASER.stays : from.distanceTo(of(e.to)) / 210,
+        big: !!e.big,
+        time: e.big
+          ? 0.3
+          : slow
+            ? LONG_SECOND.fly
+            : this.fast
+              ? LASER.stays
+              : from.distanceTo(of(e.to)) / 210,
         laser: this.fast && !slow,
       });
       this.you.shoot();
       this.flash.position.copy(from);
       this.flash.intensity = this.fast ? 6 : 10;
-      this.jolt = Math.max(this.jolt, this.fast ? 0.35 : 1);
+      this.jolt = Math.max(this.jolt, this.fast ? 0.35 : e.big ? 1.7 : 1);
     } else if (e.type === 'chip') {
       const at = of(e.at);
       this.sparks.burst(at, SPARKS.chip, 3.6, null, DUST);
@@ -417,6 +452,7 @@ export class CoverScene {
     } else if (e.type === 'hit') {
       const r = this.fight.robots.find((o) => o.id === e.id);
       if (r) this.strikes(r, of(e.at), e);
+      if (e.big || (e.fist && this.fight.you.fists.n === PUNCHES.length - 1)) this.hush = WEIGHT;
     } else if (e.type === 'crash') {
       // The whole weight of it, and the mountain feels it.
       const r = this.fight.robots.find((o) => o.id === e.id);
@@ -438,7 +474,7 @@ export class CoverScene {
       this.you.hit(this.field.localToWorld(of(e.from)));
       if (this.fight.over === 'lost') this.you.fall();
     } else if (e.type === 'fell') {
-      if (!this.fight.second) this.hush = HUSH.time;
+      if (!this.fight.second) this.hush = Math.max(this.hush, HUSH.time);
     } else if (e.type === 'opens') this.fresh = true;
     else if (e.type === 'fill') this.you.reload();
     else if (e.type === 'land') this.jolt = 1.6;
@@ -452,7 +488,11 @@ export class CoverScene {
 
   /** A shot or a fist lands: the body is thrown back by it, and a few sparks leave the wound. More only
    * when something breaks. */
-  private strikes(r: Robot, at: THREE.Vector3, e: { part: Part; broke: boolean; fist?: boolean }) {
+  private strikes(
+    r: Robot,
+    at: THREE.Vector3,
+    e: { part: Part; broke: boolean; fist?: boolean; big?: boolean },
+  ) {
     const slow = !!this.fight.second;
     const light = this.fast && !slow && !e.fist && !e.broke && alive(r);
     const hard = (e.broke ? 1.5 : 1) * (slow ? 1.25 : 1) * (e.fist ? 1.3 : light ? 0.4 : 1);
@@ -467,7 +507,10 @@ export class CoverScene {
     if (!light) this.puff(at.clone(), e.fist ? 0.5 : e.broke ? 0.6 : 0.3);
     this.struck.position.copy(at).addScaledVector(back, 0.12);
     this.blaze = Math.max(this.blaze, e.fist ? 0 : e.broke ? 0.75 : light ? 0.22 : 0.42);
-    this.jolt = Math.max(this.jolt, slow ? 2 : e.fist ? 1.1 : light ? 0 : e.broke ? 0.9 : 0.35);
+    this.jolt = Math.max(
+      this.jolt,
+      slow ? 2 : e.big ? 2.4 : e.fist ? 1.1 : light ? 0 : e.broke ? 0.9 : 0.35,
+    );
   }
 
   /** The end of his gun, in the fight's metres. */
@@ -518,7 +561,15 @@ export class CoverScene {
     if (!given) g.gun.group.visible = !waits;
     const blow = PUNCHES[you.fists.n];
     g.update(dt * (s?.mode === 'play' ? 0.5 : slow), {
-      stance: spot ? (spot.kind === 'wall' ? 'wall' : 'low') : you.low ? 'crouch' : 'stand',
+      stance: sliding(you.legs)
+        ? 'slide'
+        : spot
+          ? spot.kind === 'wall'
+            ? 'wall'
+            : 'low'
+          : you.low
+            ? 'crouch'
+            : 'stand',
       // Seen with his back to the stone, his left is your left's other side.
       side: spot ? (you.side === 0 ? 0 : (-you.side as 1 | -1)) : 0,
       // It has come to him: he holds it up before him.
@@ -529,6 +580,7 @@ export class CoverScene {
     });
 
     const seen = new Set<number>();
+    const wires: THREE.Vector3[] = [];
     for (const r of d.robots) {
       seen.add(r.id);
       let v = this.seats.get(r.id);
@@ -542,6 +594,7 @@ export class CoverScene {
       }
       const pace = dt * paceOf(d, r);
       v.update(this.t, r, pace);
+      wires.push(...v.crackles);
       // Wires spark where something came off.
       for (const at of v.stumps) if (Math.random() < pace * 7) this.sparks.burst(at, 5, 2.4, null);
       for (const at of v.struck) {
@@ -555,6 +608,8 @@ export class CoverScene {
         this.seats.delete(id);
       }
 
+    this.arcs.update(dt * (s ? 0.35 : 1), wires);
+
     const hand = this.gunEnd();
     this.chest.update(this.t, dt, d.chest, {
       at: hand,
@@ -567,6 +622,14 @@ export class CoverScene {
     }
     this.jolt *= Math.exp(-7 * dt);
     this.flash.intensity *= Math.exp(-(s ? 5 : 22) * dt);
+    const full = chargeOf(you.charge);
+    if (full > 0 && !s) {
+      // What you gather glows at the mouth of the gun, and beats once it is ready.
+      this.flash.position.copy(hand);
+      this.flash.intensity = 7 * full * full * (full < 1 ? 1 : 1 + 0.16 * Math.sin(this.t * 22));
+    }
+    if (sliding(you.legs) && Math.random() < dt * 40)
+      this.puff(V(you.pos[0] + f[0] * 0.7, floorAt(you.pos) + 0.4, you.pos[1] + f[1] * 0.7), 0.3);
     // What flies about goes on where you watch it, more slowly.
     const hit = s?.mode === 'play' && d.robots.find((o) => o.id === s.picks[s.at].robot);
     this.glow(dt, slow, hit ? Math.max(slow, paceOf(d, hit)) : slow);
@@ -581,6 +644,13 @@ export class CoverScene {
     light.clear();
     this.tracers = this.tracers.filter((x) => {
       x.t += dt;
+      if (x.big) {
+        // Thick, from end to end, and gone softly.
+        const k = 1 - x.t / x.time;
+        if (k <= 0) return false;
+        light.add(x.from, x.to, 0.03 + 0.07 * k, MINE, 2.4 * k, 0.45);
+        return true;
+      }
       if (x.laser) {
         // Thin and straight, from end to end: white in its middle, with a tight skin of its colour.
         const k = 1 - x.t / x.time;
@@ -680,49 +750,28 @@ export class CoverScene {
       const p = s.picks[s.at];
       const r = d.robots.find((o) => o.id === p.robot);
       if (r) {
-        const target = of(partAt(r, p.part).at);
-        const gun = this.gunEnd();
-        const way = target.clone().sub(gun);
-        const far = way.length();
-        way.normalize();
-        const side = V(way.z, 0, -way.x).normalize();
-        const go = leaves(s);
-        const u = (s.t - go) / LONG_SECOND.fly;
-        if (s.at === 0 && u < 0.18) {
-          // Before the gun and beside it: the barrel, and his face behind it.
-          pos = gun
-            .clone()
-            .addScaledVector(side, -0.62)
-            .addScaledVector(way, 1.05 + 0.25 * s.t)
-            .add(V(0, -0.1, 0));
-          look = gun
-            .clone()
-            .addScaledVector(way, -0.35)
-            .add(V(0, 0.12, 0));
-          fov = tall ? 62 : 44;
-          rate = 60;
-        } else {
-          // With the shot, and then low before the one it was meant for.
-          const w = Math.min(1, Math.max(0, u));
-          const near = this.beside(s, target, way, side).addScaledVector(
-            way,
-            -0.35 * Math.max(0, u - 1),
-          );
-          const along = gun
-            .clone()
-            .lerp(target, w * 0.94)
-            .addScaledVector(way, -1.6)
-            .add(V(0, 0.28, 0))
-            .addScaledVector(side, 0.35);
-          const close = s.at > 0 ? 1 : ease((u - 0.55) / 0.4);
-          pos = along.lerp(near, close);
-          const by = p.hit ? target : of(missOf(p, partAt(r, p.part).at));
-          look = target.clone().lerp(by, 0.3);
-          // It goes down before you, and the picture opens to hold all of it.
-          fov = (tall ? 58 : 42) + (r.fall ? 16 * ease(r.t / r.fall.time) : 0);
-          // From higher up, or the stone it hid behind would hide it still.
-          if (r.fall) pos.add(V(0, 1.5 * ease(r.t / r.fall.time), 0));
-          rate = far > 0 ? 60 : 18;
+        // One view for all of it: from behind you, after the shot, to where it lands.
+        const target = partAt(r, p.part).at;
+        const u = (s.t - leaves(s)) / LONG_SECOND.fly;
+        const long = Math.max(0.1, of(eyeOf(d)).distanceTo(of(target)));
+        // A second one for the same robot is seen from where you are already.
+        const before = s.picks[s.at - 1];
+        const there = s.at > 0 && before.robot === p.robot;
+        if (this.seat?.pick !== p || !s.landed)
+          this.seat = { pick: p, at: of(behindShot(eyeOf(d), target, there ? 1 : u)) };
+        // It stays where it is, whatever the shot does to him.
+        pos = this.seat.at.clone();
+        look = of(target).lerp(of(p.hit ? target : missOf(p, target)), 0.3);
+        fov = tall ? 56 : 42;
+        rate = u > 0 && !there ? 60 : 9;
+        if (r.fall?.lost)
+          // Back along the line, to see all of him wander about.
+          pos.lerp(of(eyeOf(d)), Math.min(1, 2.8 / long) * ease(r.t / 0.7));
+        if (r.fall) {
+          // From higher up, or the stone he hid behind would hide him still; and wide enough for all of it.
+          const k = ease(Math.max(0, falling(r)) / r.fall.time);
+          pos.add(V(0, 1.5 * k, 0));
+          fov += 16 * k;
         }
       }
     }
@@ -840,34 +889,6 @@ export class CoverScene {
     };
   }
 
-  /** A place near the one that is shot at, with nothing in between: kept for the whole shot. */
-  private beside(
-    s: { at: number; picks: Choice[] },
-    target: THREE.Vector3,
-    way: THREE.Vector3,
-    side: THREE.Vector3,
-  ): THREE.Vector3 {
-    const pick = s.picks[s.at];
-    if (this.seat?.pick !== pick) {
-      const first = s.at % 2 ? -1 : 1;
-      const tries = [1.3, -1.3, 0.7, -0.7, 0.25].map((u) =>
-        target
-          .clone()
-          .addScaledVector(way, -2.9)
-          .addScaledVector(side, u * first)
-          .setY(target.y - 0.2),
-      );
-      const open = tries.find((p) =>
-        [0, 0.45, -0.45].every((u) =>
-          clear(p.toArray(), target.clone().addScaledVector(side, u).toArray()),
-        ),
-      );
-      this.seat = { pick, at: open ?? tries[4] };
-    }
-    // It stays where it is, whatever the shot does to the one before it.
-    return this.seat.at.clone();
-  }
-
   /** The planet round it: its light follows you, its lamps burn at the nearest shack. */
   private surround() {
     const { you } = this.fight;
@@ -952,6 +973,8 @@ export class CoverScene {
       hidden: d.you.spot !== null && d.you.out < 0.2,
       behind: d.you.spot !== null,
       low: d.you.low,
+      full: chargeOf(d.you.charge) === 1,
+      slides: maySlide(d),
       cover: coverNear(d) !== null,
       close: d.second === null && d.over === 'none' && inReach(d) !== null,
       laser: d.you.gun === 'laser',

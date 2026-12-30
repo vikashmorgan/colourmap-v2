@@ -283,6 +283,15 @@ describe('the start of a race', () => {
     s.dispose();
   });
 
+  it('claps after the race: one high five, or everybody', async () => {
+    const { s, ctx } = await ready();
+    s.hands('five');
+    s.hands('applause');
+    await vi.waitFor(() => expect(played(ctx)).toContain('five'));
+    expect(played(ctx)).toContain('applause');
+    s.dispose();
+  });
+
   it('plays the drums under the film, and stops them when you skip it', async () => {
     const { s, ctx } = await ready();
     s.score('start');

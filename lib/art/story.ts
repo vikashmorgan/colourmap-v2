@@ -278,11 +278,11 @@ export function taskOf(d: Desert, foes = 0): Task | null {
     const rest = (RUSHES.ambush ?? []).slice(d.rush + (d.out ? 1 : 0));
     const left = (d.out ? foes : 0) + rest.reduce((n, r) => n + r.foes.length, 0);
     return left > 0
-      ? { text: 'Take down the lizard men', why: 'Aim, hold Fire. Punch up close.', left }
+      ? { text: 'Take down the lizard men', why: 'Tap Fire, or hold it for a big ray.', left }
       : null;
   }
   // Its sting sits deep in the sand once you are out of its way (scorpion.ts).
-  const how = 'Aim, hold Fire. Roll away from its sting.';
+  const how = 'Hold Fire for a big ray. Roll from its sting.';
   if (d.step === 'sand' && d.out)
     return d.rush === 0
       ? { text: 'Shoot the scorpion', why: how }

@@ -53,6 +53,13 @@ export const FOLK: readonly Folk[] = [
     },
     manner: { sway: 0.9, arms: 0.9, late: 4.1 },
   },
+  // The aliens of the town (asked 2026-12-30: "and some in the rebels town").
+  {
+    name: 'pineapple',
+    kind: 'robot-plain',
+    choice: { alien: 'pine', groovy: 'sheepskin', cut: 'boots', cloth: 'jeans' },
+    manner: { sway: 1.3, arms: 1.2, late: 28.6 },
+  },
   {
     name: 'white anvil',
     kind: 'robot-tall',
@@ -74,6 +81,12 @@ export const FOLK: readonly Folk[] = [
       cloth: 'dark',
     },
     manner: { sway: 1.1, arms: 0.8, late: 11 },
+  },
+  {
+    name: 'one eye',
+    kind: 'robot-plain',
+    choice: { alien: 'trio', groovy: 'swirl', cut: 'boots', cloth: 'sand' },
+    manner: { sway: 1.2, arms: 1.3, late: 31.9 },
   },
   {
     name: 'two lines',
@@ -99,6 +112,12 @@ export const FOLK: readonly Folk[] = [
       cut: 'boots',
     },
     manner: { sway: 1, arms: 1, late: 18.2 },
+  },
+  {
+    name: 'red roots',
+    kind: 'robot-tall',
+    choice: { alien: 'roots', poncho: 'sand', seed: 13.1, cut: 'boots', cloth: 'dark' },
+    manner: { sway: 1.05, arms: 0.9, late: 35.2 },
   },
   {
     name: 'green crate',

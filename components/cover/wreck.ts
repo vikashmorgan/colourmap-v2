@@ -47,6 +47,71 @@ export function tumble(o: Loose, dt: number, floor: (p: Vec2) => number): boolea
   return hard > 1.2;
 }
 
+/** Small crooked threads of electricity, jumping from torn wires: warm, thin, gone in a blink. */
+export class Arcs {
+  readonly mesh: THREE.InstancedMesh;
+  private left = 0;
+
+  constructor(
+    readonly most = 8,
+    private rand: () => number = Math.random,
+  ) {
+    this.mesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial({
+        color: '#ffd080',
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+      most * ARC.bends,
+    );
+    this.mesh.frustumCulled = false;
+    this.draw([]);
+  }
+
+  /** `at`: where wires hang out now. They jump anew many times a second, and rest in between. */
+  update(dt: number, at: THREE.Vector3[]) {
+    this.left -= dt;
+    if (this.left > 0) return;
+    this.left = ARC.lasts;
+    this.draw(at.filter(() => this.rand() < ARC.often));
+  }
+
+  private draw(at: THREE.Vector3[]) {
+    const { mesh, rand } = this;
+    const [m, q, way, size] = [new THREE.Matrix4(), new THREE.Quaternion(), V(), V()];
+    const ahead = V(0, 0, 1);
+    const any = () => V(rand() - 0.5, rand() - 0.5, rand() - 0.5);
+    let n = 0;
+    for (const from of at.slice(0, this.most)) {
+      const p = from.clone();
+      const goes = any().normalize();
+      for (let i = 0; i < ARC.bends; i++) {
+        way.copy(goes).add(any().multiplyScalar(2.2)).normalize();
+        const long = ARC.long * (0.6 + rand() * 0.8);
+        const thin = ARC.thin * (1 - (0.6 * i) / ARC.bends);
+        q.setFromUnitVectors(ahead, way);
+        p.addScaledVector(way, long / 2);
+        mesh.setMatrixAt(n++, m.compose(p, q, size.set(thin, thin, long)));
+        p.addScaledVector(way, long / 2);
+      }
+    }
+    size.set(0, 0, 0);
+    for (; n < mesh.count; n++) mesh.setMatrixAt(n, m.compose(V(), q, size));
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  dispose() {
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+    this.mesh.dispose();
+  }
+}
+/** How many bends one has, how long and thin each is (m), how long it is seen (s), and how often. */
+const ARC = { bends: 5, long: 0.085, thin: 0.009, lasts: 0.05, often: 0.5 } as const;
+
 const COATS = ['#e6d6b4', '#5a4336', '#a89a88', '#c98a3a', '#8a3a24'];
 
 /** Bent plates, bolts and rings, all in one draw. */

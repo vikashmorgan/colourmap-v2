@@ -84,6 +84,31 @@ export const BODYGUARDS: (Post & { who: 'crocodile' | 'agent' })[] = [
   { who: 'crocodile', x: -6.1, z: 13.2, yaw: 0.42 },
   { who: 'agent', x: -0.5, z: 11.2, yaw: 0.2 },
 ];
+/** The Miami crew at his party (docs/specs/drive-miami-crew.md): who, and what he does. */
+export interface CrewPost extends Post {
+  who: 'flamingo' | 'aqua' | 'palm' | 'sunset' | 'coral' | 'deco' | 'lilac' | 'mint';
+  act: 'cool' | 'drink' | 'shades' | 'dance' | 'groove' | 'talk' | 'show';
+}
+const crew = (who: CrewPost['who'], act: CrewPost['act'], at: Spot, to: Spot): CrewPost => ({
+  who,
+  act,
+  x: at[0],
+  z: at[1],
+  yaw: toward(at, to),
+});
+/** Two behind Jack, one beside the dancers, three with one who tells it bigger than it was. On a phone
+ * only the first ones. */
+export const CREW: CrewPost[] = [
+  crew('flamingo', 'groove', [-5.4, 8.6], [-1, 16]),
+  crew('palm', 'dance', [6.3, 8.9], [6, 16]),
+  crew('coral', 'talk', [-7.9, 7.3], [-4.4, 10.5]),
+  crew('mint', 'drink', [2.3, 8.3], [1.2, 16]),
+  crew('lilac', 'show', [8.7, 3.4], [6.6, 7]),
+  crew('aqua', 'cool', [6.3, 5.7], [9.4, 4.4]),
+  crew('deco', 'drink', [9.6, 6.2], [7.6, 3.6]),
+  crew('sunset', 'shades', [12.7, 6.7], [5, 16]),
+];
+
 /** Where you stand when he speaks to you. */
 export const BEFORE_JACK: Spot = [-0.5, 17.9];
 export const COMES_IN: Post = { x: 0, z: 73, yaw: Math.PI };
@@ -175,14 +200,19 @@ export function boatAt(b: Boat, t: number): Post {
   };
 }
 
-/** Who is there. A phone draws one bodyguard, and not the one who dances alone behind the house. */
+/** Who is there. A phone draws one bodyguard and two of the crew, and not the two who sip at the far
+ * rail, the woman at his desk, nor the one who dances alone behind the house. */
 export const company = (phone: boolean) =>
   phone
-    ? { guests: GUESTS.slice(0, -1), guards: BODYGUARDS.slice(0, 1) }
-    : { guests: GUESTS, guards: BODYGUARDS };
+    ? {
+        guests: GUESTS.filter((_, i) => ![6, 7, 8, GUESTS.length - 1].includes(i)),
+        guards: BODYGUARDS.slice(0, 1),
+        crew: CREW.slice(0, 2),
+      }
+    : { guests: GUESTS, guards: BODYGUARDS, crew: CREW };
 
 /** Everything round that stops you: middle x and z, and how wide. */
-export function solids({ guests, guards } = company(false)): [number, number, number][] {
+export function solids({ guests, guards, crew } = company(false)): [number, number, number][] {
   const out: [number, number, number][] = [];
   for (let i = 0; i < HOUSE.columns; i++) {
     const a = ((i + 0.5) / HOUSE.columns) * Math.PI * 2;
@@ -193,7 +223,7 @@ export function solids({ guests, guards } = company(false)): [number, number, nu
   for (const s of [DESK, CHAIR, COLUMN, TANK]) out.push([s.x, s.z, s.r]);
   for (const g of guests) out.push([g.x, g.z, 0.6]);
   out.push([JACK.x, JACK.z, 1.1]);
-  for (const g of guards) out.push([g.x, g.z, 0.8]);
+  for (const g of [...guards, ...crew]) out.push([g.x, g.z, 0.8]);
   return out;
 }
 

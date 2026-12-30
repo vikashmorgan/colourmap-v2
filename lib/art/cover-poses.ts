@@ -10,7 +10,7 @@
 import type { Punch } from './combat';
 import { ANKLE } from './detective-walk';
 
-export type CoverStance = 'stand' | 'crouch' | 'wall' | 'low';
+export type CoverStance = 'stand' | 'crouch' | 'slide' | 'wall' | 'low';
 /** The edge he leans round: his right (-1), his left (1), or over the top (0; a low rock only). */
 export type CoverSide = -1 | 0 | 1;
 
@@ -123,6 +123,19 @@ const CROUCH_OUT: CoverPose = {
   aim: 1,
   feet: [foot(0.17, 0.3, 0.1), foot(-0.15, -0.3, -0.25, 1.0, 0.16)],
   knees: [0.25, 0.3],
+};
+
+/** On one hip through the sand, a boot ahead, the other leg folded under him, the gun up. */
+const SLIDE: CoverPose = {
+  ...CROUCH_OUT,
+  hips: [0, 0.2, -0.1],
+  pelvis: [-0.5, -0.25, 0.12],
+  chest: [-0.12, -0.05, 0],
+  head: [0.5, 0.15, 0],
+  gun: [-0.18, 0.3, 0.4],
+  barrel: [0.05, -0.05],
+  feet: [foot(0.16, 0.86, 0.1, -0.5, 0.16), foot(-0.2, 0.34, -0.9, 0.2, 0.12)],
+  knees: [0.12, 0.8],
 };
 
 /** Flat against a wall, the gun up by his face, one boot set back against the stone. */
@@ -346,6 +359,7 @@ export function coverPose(
   peek: number = side,
 ): CoverPose {
   if (stance === 'stand') return mixPose(STAND, STAND_OUT, out);
+  if (stance === 'slide') return mixPose({ ...SLIDE, both: 0.3, aim: 0.5 }, SLIDE, out);
   if (stance === 'crouch') return mixPose(CROUCH, CROUCH_OUT, out);
   const low = stance === 'low';
   const hidden = low ? LOW : WALL;

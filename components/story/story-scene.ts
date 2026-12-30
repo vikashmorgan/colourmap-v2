@@ -641,9 +641,11 @@ export class StoryScene extends RideScene {
   step(dt: number) {
     const { film } = this.tale;
     if (film || this.tale.lost) {
-      const fire = film?.id === 'chief' && film.t > CHIEF.fire && this.struck === null;
+      const shoots = film?.id === 'chief' && film.t > CHIEF.fire && this.struck === null;
+      // One quick shot after the other.
+      const fire = shoots && film.t % 0.5 < 0.25;
       this.pad = { ...STILL, fire };
-      if (fire) this.faceChief();
+      if (shoots) this.faceChief();
       dropRoll(this.ride.you);
     }
     this.stepRocks(dt);
