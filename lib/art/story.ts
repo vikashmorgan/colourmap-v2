@@ -274,12 +274,15 @@ const SEEK = 'Find people who know the saxophone player';
 /** What to do while there is nowhere you have to go. `foes`: how many are still up in this rush. */
 export function taskOf(d: Desert, foes = 0): Task | null {
   if (d.film || d.lost) return null;
-  const how = 'Hold Fire. Roll out of their way.';
   if (d.step === 'ambush' && (d.out || d.rush > 0)) {
     const rest = (RUSHES.ambush ?? []).slice(d.rush + (d.out ? 1 : 0));
     const left = (d.out ? foes : 0) + rest.reduce((n, r) => n + r.foes.length, 0);
-    return left > 0 ? { text: 'Take down the lizard men', why: how, left } : null;
+    return left > 0
+      ? { text: 'Take down the lizard men', why: 'Aim, hold Fire. Punch up close.', left }
+      : null;
   }
+  // Its sting sits deep in the sand once you are out of its way (scorpion.ts).
+  const how = 'Aim, hold Fire. Roll away from its sting.';
   if (d.step === 'sand' && d.out)
     return d.rush === 0
       ? { text: 'Shoot the scorpion', why: how }

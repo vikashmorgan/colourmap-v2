@@ -174,7 +174,18 @@ describe('the opening, drawn', () => {
     // Nothing for you to do, and nothing you could do.
     run(1);
     expect(seen.at(-1)).toMatchObject({ film: 'chief', task: null });
+    // Your robot fires by itself, and at him, wherever you looked before.
+    s.turn(2, 0.4);
+    const ends: number[] = [];
+    s.onEvents = (events) => {
+      const him = s.ride.crabs.find((c) => c.kind === 'chief');
+      for (const e of events)
+        if (e.type === 'shot' && him)
+          ends.push(Math.hypot(e.to[0] - him.pos[0], e.to[2] - him.pos[1]));
+    };
     for (let i = 0; i < 90 && s.tale.film?.id === 'chief'; i++) run(0.1);
+    expect(ends.length).toBeGreaterThan(1);
+    expect(Math.max(...ends)).toBeLessThan(6);
     expect(hit.mock.calls.length).toBe(blows + 1);
     expect(s.tale.film?.id).toBe('talk');
     expect(s.tale.lost).toBe(false);
@@ -279,9 +290,8 @@ describe('the opening, drawn', () => {
   });
 });
 
-it('has guns and no light blade yet', () => {
-  const held = [s.swapGun(), s.swapGun(), s.swapGun(), s.swapGun()];
-  expect(new Set(held)).toEqual(new Set(['ray', 'machine']));
+it('has one ray gun: no laser and no light blade yet', () => {
+  expect([s.swapGun(), s.swapGun()]).toEqual(['ray', 'ray']);
 });
 
 it('gives the day back when it is gone', () => {

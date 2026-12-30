@@ -86,6 +86,8 @@ export function through(line: [number, number[]][], t: number): number[] {
 }
 
 export class LizardBones {
+  /** Thrown over by a hit: forward (+) or back, and to his right (+) or left (combat.ts). */
+  reel: readonly [number, number] = [0, 0];
   /** Everything hangs in here, at size 1; the lizard's own group scales it. */
   readonly root = new THREE.Group();
   readonly at = {} as Record<BoneName, THREE.Group>;
@@ -207,8 +209,10 @@ export class LizardBones {
     );
     const lean = own ? own.lean * (1 - go) + (0.1 + 0.52 * run) * go : s.lean;
     const deep = own ? own.breath : 0;
+    const [over, aside] = this.reel;
     at.chest.rotation.set(
       lean +
+        0.6 * over +
         c.hips[0] +
         c.chest[0] +
         0.02 * deep * breath * still -
@@ -219,7 +223,7 @@ export class LizardBones {
         (c.hips[1] + c.chest[1]) * (1 + 0.6 * run) -
         0.55 * wind +
         0.5 * fall,
-      c.hips[2] + c.chest[2] + 0.18 * sink,
+      c.hips[2] + c.chest[2] + 0.18 * sink + 0.5 * aside,
       'YXZ',
     );
     // No higher than the legs that carry him let him be.
@@ -256,7 +260,7 @@ export class LizardBones {
     const chin = own ? own.chin * (1 - run) + 0.04 * run : s.lean;
     at.neck.position.set(0, 0.58 - 0.02 * run, own ? own.neck * (1 - go) + 0.07 * go : 0);
     at.neck.rotation.set(
-      chin - at.chest.rotation.x * (own ? 1 : 1 - 0.25 * sink) + 0.45 * sink,
+      chin - at.chest.rotation.x * (own ? 1 : 1 - 0.25 * sink) + 0.45 * sink + 1.1 * over,
       seen.turn * still - at.chest.rotation.y * 0.85,
       ((own ? own.tilt : 0) + seen.cock) * still - at.chest.rotation.z * 0.8,
     );

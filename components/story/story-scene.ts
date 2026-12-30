@@ -16,7 +16,7 @@ import { mouthOf } from '@/components/talk/framing';
 import { canyonPosts, TORCHES } from '@/lib/art/canyon';
 import type { ShipParts } from '@/lib/art/drive-design';
 import { holdIn, type Post } from '@/lib/art/lizard-land';
-import { ambush, type Foe, LIFE, STILL, type Vec2 } from '@/lib/art/lizard-ride';
+import { ambush, FOES, type Foe, LIFE, STILL, type Vec2 } from '@/lib/art/lizard-ride';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { FALLEN_RING } from '@/lib/art/mars-ring';
 import { dropRoll } from '@/lib/art/roll';
@@ -643,6 +643,7 @@ export class StoryScene extends RideScene {
     if (film || this.tale.lost) {
       const fire = film?.id === 'chief' && film.t > CHIEF.fire && this.struck === null;
       this.pad = { ...STILL, fire };
+      if (fire) this.faceChief();
       dropRoll(this.ride.you);
     }
     this.stepRocks(dt);
@@ -676,6 +677,17 @@ export class StoryScene extends RideScene {
       this.told = this.t;
       this.onStory(this.now());
     }
+  }
+
+  /** In his film your robot aims for itself: at the chief, wherever you looked last. */
+  private faceChief() {
+    const { crabs, sight, you } = this.ride;
+    const him = crabs.find((x) => x.kind === 'chief');
+    if (!him || !sight) return;
+    const [dx, dz] = [him.pos[0] - you.pos[0], him.pos[1] - you.pos[1]];
+    const up = him.y + FOES.chief.mid - (you.y + 2);
+    const yaw = Math.atan2(dx, dz);
+    Object.assign(sight, { yaw, pitch: Math.atan2(up, Math.hypot(dx, dz)), eye: null, dir: null });
   }
 
   /** How many are still to take down in this rush. */
@@ -783,8 +795,9 @@ export class StoryScene extends RideScene {
   }
 
   private sideOf(at: Vec2): number {
-    const { pos, yaw } = this.ride.you;
-    const a = yaw - Math.atan2(at[0] - pos[0], at[1] - pos[1]);
+    const { you, sight } = this.ride;
+    const { pos } = you;
+    const a = (sight?.yaw ?? you.yaw) - Math.atan2(at[0] - pos[0], at[1] - pos[1]);
     return Math.atan2(Math.sin(a), Math.cos(a));
   }
 
@@ -809,20 +822,6 @@ export class StoryScene extends RideScene {
   /** In a film the fine sand lies round what the camera sees, not round you. */
   protected middle(you: Vec2): Vec2 {
     return this.middleAt ?? you;
-  }
-
-  /** Low and close behind you: more sky, and you are small under it. */
-  protected camWant() {
-    const { you } = this.ride;
-    const { floor } = this.world.land;
-    const { pos, yaw, y } = you;
-    const [bx, bz] = from(pos, yaw, -6.4, -0.95);
-    const [lx, lz] = from(pos, yaw, 12);
-    const rise = Math.max(-4, Math.min(5, floor(lx, lz) - y));
-    return {
-      at: new THREE.Vector3(bx, Math.max(y + 2.5, floor(bx, bz) + 1.3), bz),
-      look: new THREE.Vector3(lx, y + 2.5 + rise * 0.6, lz),
-    };
   }
 
   private shade(half: number) {
@@ -905,10 +904,13 @@ export class StoryScene extends RideScene {
     g.position.set(you.pos[0], you.y + 0.06 * down, you.pos[1]);
   }
 
-  /** Guns only: the light blade comes later in the story. */
+  /** One ray gun is all he has: the laser waits on the mountain, the light blade after it. */
   swapGun() {
-    const gun = super.swapGun();
-    return gun === 'saber' ? super.swapGun() : gun;
+    return this.ride.gun;
+  }
+
+  punch(): boolean {
+    return !this.tale.film && !this.tale.lost && super.punch();
   }
 
   dispose() {

@@ -31,6 +31,11 @@ describe('what the way up sounds like', () => {
       { type: 'shot', from: [0, 0, 0], to: [0, 0, 1], hit: false },
       { type: 'hit', id, part: 'head', at: [0, 0, 0], broke: true },
       { type: 'hit', id, part: 'head', at: [0, 0, 0], broke: false },
+      { type: 'hit', id, part: 'heart', at: [0, 0, 0], broke: false, fist: true },
+      { type: 'swing' },
+      { type: 'hums' },
+      { type: 'opens' },
+      { type: 'armed' },
       { type: 'crash', id, at: [0, 0, 0] },
       { type: 'leap', id },
       { type: 'land', id },
@@ -45,5 +50,12 @@ describe('what the way up sounds like', () => {
     ];
     expect(new Set(all.map((e) => coverCue(e, d)?.kind)).size).toBe(all.length);
     expect(coverCue({ type: 'empty' }, d)).toBeNull();
+  });
+
+  it('gives the ray gun a lighter voice than the pistol', () => {
+    const shot: CoverEvent = { type: 'shot', from: [0, 0, 0], to: [0, 0, 1], hit: false };
+    const [pistol, laser] = [newCoverFight(1), newCoverFight(2)].map((f) => coverCue(shot, f));
+    expect([pistol?.kind, laser?.kind]).toEqual(['gun', 'laser']);
+    expect(laser?.gain).toBeLessThan(pistol?.gain ?? 0);
   });
 });

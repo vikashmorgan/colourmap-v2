@@ -8,8 +8,10 @@ import { hold, type MadeMan, madeMan, STANCES } from '@/components/mafia/made-me
 import { BELL_MOVES, BOXER_MOVES, type GangKind, gangster } from '@/components/tower/gang';
 import { between, KEYS, strideOf, walking } from '@/components/tower/moves';
 import { HEAD, LIMBS, type TowerPose, type TowerRobot } from '@/components/tower/robots';
+import { flinch } from '@/lib/art/combat';
 import {
   alive,
+  BARE,
   bodyAt,
   broken,
   type FallHow,
@@ -54,20 +56,24 @@ const BENT: TowerPose = {
   head: [-0.42, -0.2, 0.05],
 };
 
-/** What it is doing, before its walk is put under it. */
+/** What it is doing, before its walk is put under it. A hit throws it back, and it stands again. */
 export function poseOf(r: Robot): TowerPose {
   const { rush } = TRAITS[r.kind];
   if (rush) {
     const M = r.kind === 'bell' ? BELL_MOVES : gone(r, 'arm') ? LEFT_HANDED : BOXER_MOVES;
     if (r.act === 'leap')
       return r.t < rush.wind ? M.wind : r.t < rush.wind + LEAP.time * 0.6 ? M.fly : M.strike;
-    if (r.act === 'reel' || r.act === 'down') return M.hurt;
+    if (r.act === 'down') return M.hurt;
+    if (r.act === 'reel') return between(M.ready, M.hurt, flinch(r.t));
     return r.act === 'run' ? M.ready : M.duck;
   }
-  if (r.act === 'reel' || r.act === 'down') return L.hurt;
+  if (r.act === 'down') return L.hurt;
   const who = made(r.kind);
   const [ready, aim] = who ? [STANCES[who].ready.pose, STANCES[who].aim.pose] : [L.ready, L.aim];
-  if (r.act === 'run' || r.act === 'leap' || (who && r.act === 'wait')) return ready;
+  if (r.act === 'reel') return between(ready, L.hurt, flinch(r.t));
+  // Too close to shoot: the butt of the gun.
+  if (r.act === 'leap') return r.t < BARE.wind * 0.8 ? L.draw : L.swing;
+  if (r.act === 'run' || (who && r.act === 'wait')) return ready;
   const p = between(who ? BENT : L.duck, aim, stands(r));
   // The barrel follows you up and down.
   const [s, c] = [Math.sin(r.pitch * r.out), Math.cos(r.pitch * r.out)];
@@ -241,6 +247,8 @@ export class RobotView {
   private swing = V(0, 0, 0);
   private rush = V(0, 0, 0);
   private knock: Part = 'heart';
+  /** To which side the next one throws it. */
+  private turn: 1 | -1 = 1;
 
   constructor(
     readonly kind: Robot['kind'],
@@ -268,8 +276,9 @@ export class RobotView {
   hit(part: Part, hard: number) {
     this.knock = part;
     const heavy = this.kind === 'boxer' || this.kind === 'boss' ? 0.6 : 1;
-    const side = part === 'arm' ? (this.kind === 'bell' ? 1 : -1) : Math.random() < 0.5 ? 1 : -1;
-    const k = 9 * hard * heavy;
+    this.turn = this.turn > 0 ? -1 : 1;
+    const side = part === 'arm' ? (this.kind === 'bell' ? 1 : -1) : this.turn;
+    const k = 5.5 * hard * heavy;
     if (part === 'arm') this.rush.add(V(k * 0.4, k * 1.3 * side, k * 0.25 * side));
     else if (part === 'legs') this.rush.add(V(-k * 0.7, k * 0.2 * side, k * 0.5 * side));
     else this.rush.add(V(k, k * 0.35 * side, k * 0.15 * side));
@@ -278,14 +287,14 @@ export class RobotView {
   update(t: number, r: Robot, dt: number) {
     const { body, kind } = this;
     const speed = Math.hypot(...r.vel);
-    const walks = r.act === 'run' ? Math.min(1, speed / 1.4) : 0;
+    const walks = r.act === 'run' || r.act === 'stalk' ? Math.min(1, speed / 1.4) : 0;
     this.go += (walks - this.go) * Math.min(1, dt * 9);
     this.phase += (speed * dt) / (TALL[kind] * strideOf(this.gait));
     this.low += (lowOf(r) * stands(r) - this.low) * (1 - Math.exp(-10 * dt));
     // Stiff springs: shaken, and still again in half a second.
     for (let left = Math.min(dt, 0.1); left > 0; left -= 0.012) {
       const h = Math.min(left, 0.012);
-      this.rush.addScaledVector(this.swing, -190 * h).multiplyScalar(Math.exp(-11 * h));
+      this.rush.addScaledVector(this.swing, -190 * h).multiplyScalar(Math.exp(-15 * h));
       this.swing.addScaledVector(this.rush, h);
     }
     const dead = alive(r) ? null : fallen(r);
@@ -328,7 +337,7 @@ export class RobotView {
       (a?.[2] ?? 0) + swing.z * k,
     ];
     // What is hit goes first, and takes the rest with it.
-    p.head = add(p.head, this.knock === 'head' ? 1.5 : 0.5);
+    p.head = add(p.head, this.knock === 'head' ? 1.2 : 0.5);
     p.chest = add(p.chest, this.knock === 'head' ? 0.5 : 0.9);
     p.turn = add(p.turn, 0.4);
     const push = V(swing.y * 0.12, -Math.abs(swing.x) * 0.1, -swing.x * 0.22);

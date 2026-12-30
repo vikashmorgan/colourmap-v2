@@ -11,6 +11,8 @@ class FakeScene {
   now = {} as CoverStatus;
   turn = vi.fn();
   freeze = vi.fn();
+  crouch = vi.fn();
+  punch = vi.fn();
   other = vi.fn();
   choose = vi.fn();
   back = vi.fn();
@@ -66,7 +68,7 @@ vi.mock('@/components/tower/music', () => ({
   },
 }));
 
-import CoverFight, { type CoverMount, hintOf, sameLook } from './CoverFight';
+import CoverFight, { type CoverMount, crouchWord, hintOf, sameLook } from './CoverFight';
 
 const status = (o: Partial<CoverStatus> = {}): CoverStatus => ({
   life: 1,
@@ -76,7 +78,11 @@ const status = (o: Partial<CoverStatus> = {}): CoverStatus => ({
   canFreeze: true,
   hidden: true,
   behind: true,
-  next: true,
+  low: false,
+  cover: false,
+  close: false,
+  laser: false,
+  chest: 'shut',
   second: null,
   over: 'none',
   tower: 'theirs',
@@ -120,12 +126,14 @@ describe('the way up to the tower', () => {
   });
 
   it('takes the player’s own keys, and shows them', async () => {
-    localStorage.setItem('games.keys', '{"cover":{"fire":"KeyE","freeze":"KeyR"}}');
+    localStorage.setItem('games.keys', '{"cover":{"fire":"KeyG","freeze":"KeyR"}}');
     const s = await mount();
-    expect(screen.getByTestId('keys').textContent).toBe('WASD or arrows walk · E fire · R freeze');
-    fireEvent.keyDown(window, { code: 'KeyE', key: 'e' });
+    expect(screen.getByTestId('keys').textContent).toBe(
+      'WASD or arrows walk · G fire · C crouch · E punch · R freeze',
+    );
+    fireEvent.keyDown(window, { code: 'KeyG', key: 'g' });
     expect(s.pad.fire).toBe(true);
-    fireEvent.keyUp(window, { code: 'KeyE', key: 'e' });
+    fireEvent.keyUp(window, { code: 'KeyG', key: 'g' });
     expect(s.pad.fire).toBe(false);
     fireEvent.keyDown(window, { code: 'KeyR', key: 'r' });
     expect(s.freeze).toHaveBeenCalledOnce();
@@ -145,6 +153,35 @@ describe('the way up to the tower', () => {
     fireEvent.pointerMove(aim, { pointerId: 2, clientX: 140, clientY: 90 });
     expect(s.turn.mock.calls[0][0]).toBeLessThan(0);
     expect(s.turn.mock.calls[0][1]).toBeGreaterThan(0);
+  });
+
+  it('crouches only by its button or key, which says what it will do', async () => {
+    const s = await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Crouch' }));
+    fireEvent.keyDown(window, { key: 'c' });
+    expect(s.crouch).toHaveBeenCalledTimes(2);
+    await act(async () => s.tell(status({ cover: true })));
+    expect(screen.getByRole('button', { name: 'Hide' })).toBeTruthy();
+    expect(crouchWord(status({ low: true, cover: true }))).toBe('Stand');
+  });
+
+  it('shows Punch only with somebody near', async () => {
+    const s = await mount();
+    expect(screen.queryByRole('button', { name: 'Punch' })).toBeNull();
+    await act(async () => s.tell(status({ close: true })));
+    fireEvent.click(screen.getByRole('button', { name: 'Punch' }));
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(s.punch).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the stretch you have come to, also with somebody left behind you', async () => {
+    const onStage = vi.fn();
+    const s = await mount(undefined, { onStage });
+    await act(async () => s.onEvents([{ type: 'reach', stage: 2 }]));
+    await act(async () => s.onEvents([{ type: 'reach', stage: 1 }]));
+    expect(onStage.mock.calls).toEqual([[2]]);
+    await act(async () => s.onEvents([{ type: 'armed' }]));
+    expect(screen.getByTestId('stage').textContent).toBe('The ray gun');
   });
 
   it('freezes only when there is somebody to hit', async () => {
@@ -275,12 +312,14 @@ describe('the way up to the tower', () => {
 
 describe('its few words', () => {
   it('says what to do next', () => {
-    expect(hintOf(status({ behind: false, hidden: false }), false)).toMatch(/Walk up to a rock/);
-    expect(hintOf(status(), false)).toMatch(/Push ahead/);
+    expect(hintOf(status(), false)).toBe('');
+    expect(hintOf(status({ chest: 'hums' }), true)).toMatch(/iron chest/);
+    expect(hintOf(status({ chest: 'opens' }), true)).toBe('');
     expect(hintOf(status(), true)).toMatch(/freeze time/);
     expect(hintOf(status({ charge: 0 }), true)).toMatch(/Hold Fire/);
     expect(hintOf(status({ hidden: false }), true)).toBe('');
-    expect(hintOf(status({ hidden: false, behind: false }), true)).toBe('Take cover');
+    expect(hintOf(status({ hidden: false, behind: false }), true)).toBe('');
+    expect(hintOf(status({ hidden: false, cover: true }), true)).toMatch(/^Hide/);
     expect(hintOf(status({ over: 'lost' }), true)).toBe('');
     expect(hintOf(status({ tower: 'top' }), false)).toBe('Walk out to the end');
   });
