@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { TEAM_IDS } from './race-teams';
 import { CANYON_TRACK } from './race-track';
 import { MARS_GROUND } from './space';
 import { pitSpot } from './space-race-pit';
+import { TEAM_IDS } from './space-race-stations';
 
 it('gives each team a place of its own beside the grid, off the way, on the ground', () => {
   const spots = TEAM_IDS.map((t) => pitSpot(t));

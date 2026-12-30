@@ -38,12 +38,12 @@ Each lever lies between two things. Toward one is away from the other, so nothin
 
 | Who you race as | Team | Who speaks |
 | --- | --- | --- |
-| Ram | the communists | the scientist, with his notes |
-| Skink | the space pirates | Captain Hask |
-| Buzzard, Hound | the bikers | the mechanic |
-| Your robot | the miners | Stoker |
+| Ram | the communists | the Professor, the Russian scientist with his notes |
+| Skink | the space pirates | Bragg, while Captain Hask stands by his throne |
+| Buzzard, Hound | the bikers | Iron Jaw, the mechanic |
+| Your robot | the miners | Lamp, with Stoker beside him |
 
-The aliens and the mafia have a station and their words too; they come into play once you can race for them. Which racer belongs to which team is a proposal.
+The stations and their people are the ones you see before the race (`drive-race-stations.md`). The aliens (Frond) and the mafia (the Boss) have their words too; they come into play once you can race for them. Which racer belongs to which team is a proposal.
 
 Clarity comes before style: every line says what the thing does. The team's manner is in how short, dry or grand it is.
 
@@ -55,7 +55,7 @@ Clarity comes before style: every line says what the thing does. The team's mann
 
 ## How it is made
 
-`lib/art/bike-tune.ts` the levers and what they multiply; `lib/art/race-teams.ts` who belongs where and what they say; `lib/art/space-rally.ts` the phase `pit`; `components/space/pit-view.ts` the camera at the station; `components/space/PitStop.tsx` the talk and the levers.
+`lib/art/bike-tune.ts` the levers and what they multiply; `lib/art/race-teams.ts` who belongs where and what they say; `lib/art/space-rally.ts` the phase `pit`; `lib/art/space-race-pit.ts` your bike's place there and the speaker's; `components/space/pit-view.ts` the camera at the station; `components/space/PitStop.tsx` the talk and the levers.
 
 ## Not checked
 

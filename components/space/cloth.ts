@@ -28,6 +28,14 @@ export const DYES = {
   linen: '#80664a',
   beige: '#b8986c',
   umber: '#5a3d28',
+  // The racing teams' own (stations).
+  scarlet: '#96190f',
+  olive: '#4d4d2c',
+  soot: '#211915',
+  cream: '#d8c39a',
+  violet: '#5a2a80',
+  rose: '#b04468',
+  tangerine: '#cc6424',
 } as const;
 export type Dye = keyof typeof DYES;
 

@@ -6,6 +6,7 @@ import {
   BODYGUARDS,
   boatAt,
   COMES_IN,
+  CREW,
   closedAt,
   company,
   DECK,
@@ -126,11 +127,25 @@ describe('the party', () => {
     }
   });
 
+  it('has the whole Miami crew on the terrace, out of the way', () => {
+    expect(new Set(CREW.map((c) => c.who)).size).toBe(8);
+    for (const c of CREW) {
+      expect(onDeck(c.x, c.z)).toBe(true);
+      expect(Math.hypot(c.x - BEFORE_JACK[0], c.z - BEFORE_JACK[1])).toBeGreaterThan(4);
+      expect(Math.abs(c.x) > JETTY.wide / 2 || c.z < 10, c.who).toBe(true);
+      const others = solids().filter(([x, z]) => x !== c.x || z !== c.z);
+      for (const [x, z, r] of others)
+        expect(Math.hypot(c.x - x, c.z - z), c.who).toBeGreaterThan(Math.min(r, 0.8) + 0.3);
+      expect(solids()).toContainEqual([c.x, c.z, 0.8]);
+    }
+  });
+
   it('draws fewer on a phone, and lets you walk where they would be', () => {
     const few = company(true);
     expect(few.guards.map((g) => g.who)).toEqual(['crocodile']);
-    expect(few.guests).toHaveLength(GUESTS.length - 1);
-    expect(solids(few)).toHaveLength(solids().length - 2);
+    expect(few.guests).toHaveLength(GUESTS.length - 4);
+    expect(few.crew).toEqual(CREW.slice(0, 2));
+    expect(solids(few)).toHaveLength(solids().length - 5 - (CREW.length - 2));
   });
 
   it('stops you at every column, guest and at Jack', () => {

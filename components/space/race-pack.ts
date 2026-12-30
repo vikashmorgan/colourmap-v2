@@ -10,6 +10,7 @@ import { FIRES } from '@/lib/art/drive-design';
 import type { RaceTrack, RivalId } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
 import { revAt } from '@/lib/art/space-race-launch';
+import type { TeamId } from '@/lib/art/space-race-stations';
 import { newRally, RACERS, type Racer, type RacerId, type Rally } from '@/lib/art/space-rally';
 import { type LaunchView, launchView, type Plume } from './race-launch';
 import { buildCar, type CarId } from './rally-cars';
@@ -132,6 +133,10 @@ export function inCar(id: CarId): Ridden {
 export interface Own {
   plume: Plume | null;
   film: boolean;
+  /** Seconds into the film, or null after it. */
+  into?: number | null;
+  /** The team whose station you stand at now (pit-view.ts). */
+  team?: TeamId | null;
 }
 const ALONE: Own = { plume: null, film: false };
 

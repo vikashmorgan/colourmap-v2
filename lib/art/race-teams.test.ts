@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { asItCame, moved } from './bike-tune';
-import { ASKS, pitTalk, TEAM_IDS, teamOf, WORDS } from './race-teams';
+import { ASKS, pitTalk, teamOf, WORDS } from './race-teams';
 import { RACER_IDS } from './racers';
+import { TALKERS, TEAM_IDS } from './space-race-stations';
 import { contrast, inkOn, partsOf, TalkRun } from './talk';
 
 describe('the teams', () => {
@@ -11,7 +12,10 @@ describe('the teams', () => {
 
   it('are told how you stand', () => {
     for (const team of TEAM_IDS) {
-      expect(pitTalk(team, true)[0].says).toBe(WORDS[team].first);
+      expect(pitTalk(team, true)[0]).toMatchObject({
+        who: TALKERS[team],
+        says: WORDS[team].first,
+      });
       expect(pitTalk(team, false)[0].says).toBe(WORDS[team].behind);
     }
   });

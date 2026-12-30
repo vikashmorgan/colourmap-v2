@@ -4,13 +4,22 @@ import { FOLK } from './folk';
 
 describe('who lives in the Rebel town', () => {
   it('has no two alike', () => {
-    const heads = FOLK.map(({ choice: { head } }) => `${head?.skull} ${head?.face} ${head?.ears}`);
+    const heads = FOLK.map(
+      ({ choice: { alien, head } }) => alien ?? `${head?.skull} ${head?.face} ${head?.ears}`,
+    );
     expect(new Set(heads).size).toBe(FOLK.length);
     expect(new Set(FOLK.map((f) => f.manner.late)).size).toBe(FOLK.length);
   });
 
   it('looks at you with glass eyes or one slot: no slanted ones', () => {
     for (const { choice, name } of FOLK) expect(choice.head?.face, name).not.toBe('slits');
+  });
+
+  it('has three aliens among eight robots, two of them early enough to be out on a phone', () => {
+    const at = FOLK.flatMap(({ choice }, i) => (choice.alien ? [i] : []));
+    expect(FOLK).toHaveLength(11);
+    expect(at).toHaveLength(3);
+    expect(at.filter((i) => i < 6)).toHaveLength(2);
   });
 
   it('wears mostly plain ponchos and painted chests', () => {

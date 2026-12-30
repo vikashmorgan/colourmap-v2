@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { TEAM_IDS } from '@/lib/art/race-teams';
 import { CANYON_TRACK } from '@/lib/art/race-track';
 import { SHIP_HANDLING } from '@/lib/art/ship-feel';
 import { pitSpot } from '@/lib/art/space-race-pit';
+import { TEAM_IDS } from '@/lib/art/space-race-stations';
 import { newRally, yourRacer } from '@/lib/art/space-rally';
-import { type PitLook, PitView, SEE } from './pit-view';
+import { BESIDE, type PitLook, PitView, SEE } from './pit-view';
 
 const SCREENS = [
   [1280, 720],
@@ -50,16 +50,35 @@ describe('you at the station', () => {
     }
   });
 
-  it.each(SCREENS)('has your bike above the levers in a picture %i by %i', (w, h) => {
+  it('sees the front of whoever speaks, not the back', () => {
+    for (const team of TEAM_IDS) {
+      const { pit, camera } = make(team);
+      wait(pit, SEE + 2, [1280, 720]);
+      const { at, yaw } = pit.spot.speaker;
+      const to = Math.atan2(camera.position.x - at[0], camera.position.z - at[2]);
+      expect(Math.cos(to - yaw)).toBeGreaterThan(0.2);
+    }
+  });
+
+  it.each(
+    SCREENS,
+  )('has your bike above the levers, or beside them, in a picture %i by %i', (w, h) => {
     for (const team of TEAM_IDS) {
       const { pit, camera } = make(team);
       pit.look = 'levers';
       wait(pit, 2, [w, h]);
       const [x, y, z] = pit.spot.bike.at;
       const p = new THREE.Vector3(x, y + 1.2, z).project(camera);
-      expect(Math.abs(p.x)).toBeLessThan(0.6);
-      expect(p.y).toBeGreaterThan(-0.05);
-      expect(p.y).toBeLessThan(0.8);
+      if (w / h >= BESIDE) {
+        expect(p.x).toBeGreaterThan(-0.75);
+        expect(p.x).toBeLessThan(-0.3);
+      } else {
+        expect(Math.abs(p.x)).toBeLessThan(0.6);
+        expect(p.y).toBeGreaterThan(-0.05);
+      }
+      // All of you is in the picture.
+      const head = new THREE.Vector3(x, y + 2.9, z).project(camera);
+      expect(head.y).toBeLessThan(0.95);
     }
   });
 

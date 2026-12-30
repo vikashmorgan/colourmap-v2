@@ -79,6 +79,14 @@ describe('the drill before the race', () => {
     expect(end.pose.legs).toEqual(attention().legs);
   });
 
+  it('waits up the way until it is time, however long the film is', () => {
+    const early = at(2);
+    expect(early.pose.legs).toEqual(attention().legs);
+    expect(early.ahead).toBe(at(9).ahead);
+    expect(early.ahead).toBeLessThan(32);
+    expect(at(armyAt - 2).ahead).toBeLessThan(early.ahead);
+  });
+
   it('has its officer salute first', () => {
     const t = whole.salute[0];
     expect(at(t).officer.salute).toBe(1);

@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { TRACKS } from '@/lib/art/race-track';
+import { MARS_GROUND } from '@/lib/art/space';
+import { droneAt, SHOTS } from '@/lib/art/space-race-opening';
+import { inStation, PLOT, TALKER, TEAM_IDS } from '@/lib/art/space-race-stations';
+import { placesOf, StationsView, TEAMS } from '.';
+import { FAVOURITES } from './communist';
+
+/** A camera in the front of a team's station. */
+const outside = (id: (typeof TEAM_IDS)[number]) => {
+  const [x, y, z] = inStation(id, [-14, 4, 0]);
+  return new THREE.Vector3(x, y + MARS_GROUND, z);
+};
+const seen = (o: THREE.Object3D | undefined) => {
+  for (let q: THREE.Object3D | null | undefined = o; q; q = q.parent) if (!q.visible) return false;
+  return !!o;
+};
+
+describe('the stations beside the grid', () => {
+  const v = new StationsView(null, true);
+  const find = (name: string) => v.group.getObjectByName(name);
+  v.group.updateMatrixWorld(true);
+
+  it('are six, each with its own people', () => {
+    expect(TEAMS.map((t) => t.id)).toEqual([...TEAM_IDS]);
+    for (const id of TEAM_IDS) {
+      const all = placesOf(id);
+      expect(all.length, id).toBeGreaterThanOrEqual(4);
+      expect(all.some((p) => p.at === TALKER.at)).toBe(true);
+      expect(new Set(all.map((p) => p.name)).size).toBe(all.length);
+    }
+  });
+
+  it('have his six favourite Russians in the communist one', () => {
+    expect(Object.keys(FAVOURITES)).toEqual(['1', '3', '4', '8', '10', '11']);
+    const names = placesOf('communist').map((p) => p.name);
+    for (const n of ['one', 'three', 'four', 'eight', 'ten', 'eleven']) expect(names).toContain(n);
+  });
+
+  it('are lived in only where you are: one at a time on a phone, none from far', () => {
+    v.update(1, 0.02, outside('miners'));
+    expect(seen(find('lamp'))).toBe(true);
+    expect(seen(find('professor'))).toBe(false);
+    v.update(1, 0.02, outside('communist'));
+    expect(seen(find('lamp'))).toBe(false);
+    expect(seen(find('professor'))).toBe(true);
+    v.update(1, 0.02, outside('communist').setY(900));
+    expect(seen(find('professor'))).toBe(false);
+  });
+
+  it('are light enough for a phone', () => {
+    v.update(1, 0.02, outside('miners'));
+    for (const id of TEAM_IDS) {
+      v.update(1, 0.02, outside(id));
+      let many = 0;
+      v.group.traverseVisible((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const g = o.geometry as THREE.BufferGeometry;
+        many += (g.index ?? g.attributes.position).count / 3;
+      });
+      expect(many, id).toBeLessThan(800_000);
+    }
+  });
+
+  it('let the Professor walk round the bike with his notes, and wait for you when you stop there', () => {
+    const at = () => find('professor')?.position.clone() ?? new THREE.Vector3();
+    const eye = outside('communist');
+    v.update(100, 0.02, eye, { into: 0 });
+    const home = at();
+    v.update(105, 0.02, eye, { into: 12 });
+    expect(at().distanceTo(home)).toBeGreaterThan(2);
+    v.update(106, 0.02, eye, { talking: 'communist' });
+    expect(at().distanceTo(home)).toBeLessThan(0.01);
+  });
+
+  it('leave the place of the bike free when your own stands there', () => {
+    const bikes = () => {
+      let n = 0;
+      v.group.traverseVisible((o) => {
+        if (o instanceof THREE.Mesh) n++;
+      });
+      return n;
+    };
+    v.update(1, 0.02, outside('bikers'));
+    const all = bikes();
+    v.away = 'bikers';
+    v.update(1, 0.02, outside('bikers'));
+    expect(bikes()).toBeLessThan(all);
+    v.away = null;
+  });
+
+  it('goes through every team’s station, names it, and flies through nobody there', () => {
+    const track = TRACKS.canyon;
+    let from = 0;
+    for (const shot of SHOTS.canyon) {
+      const id = TEAM_IDS.find((t) => t === shot.id);
+      if (id) {
+        expect(shot.says).toBe(id);
+        const end = droneAt(track, SHOTS.canyon, from + shot.secs - 0.01)?.eye ?? [0, 0, 0];
+        // It ends on their floor.
+        expect(Math.abs(track.on(end[0], end[2]).off)).toBeGreaterThan(
+          PLOT.off - PLOT.deep / 2 - 3,
+        );
+        for (let t = 0; t < shot.secs; t += 0.1) {
+          const eye = droneAt(track, SHOTS.canyon, from + t)?.eye ?? [0, 0, 0];
+          for (const { name, at } of placesOf(id)) {
+            const [x, , z] = inStation(id, at);
+            expect(Math.hypot(x - eye[0], z - eye[2]), `${name} ${t}`).toBeGreaterThan(1.2);
+          }
+        }
+      }
+      from += shot.secs;
+    }
+  });
+});

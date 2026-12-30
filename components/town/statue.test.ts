@@ -72,6 +72,22 @@ describe('somebody seen from afar', () => {
     for (let i = 0; i < aShine.count; i++) expect(aShine.getX(i)).toBe(GLOWS);
   });
 
+  it('gives printed cloth the middling colour of its print', () => {
+    const texels = new Uint8Array(4 * 122).map((_, i) => [255, 0, 0, 255][i % 4]);
+    const map = new THREE.DataTexture(texels, 122, 1);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const shirt = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1, 4, 4, 4),
+      new THREE.MeshStandardMaterial({ map }),
+    );
+    const first = (prints: boolean) => {
+      const g = statue(new THREE.Group().add(shirt), 0.06, undefined, prints);
+      return [...g.attributes.color.array.slice(0, 3)];
+    };
+    expect(first(true)).toEqual([1, 0, 0]);
+    expect(first(false)).toEqual([1, 1, 1]);
+  });
+
   it('leaves out what is cut away', () => {
     const one = () => {
       const g = new THREE.PlaneGeometry(1, 1, 20, 20);

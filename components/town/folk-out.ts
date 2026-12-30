@@ -16,8 +16,8 @@ import { statue } from './statue';
 /** How many are built in full at most, how many of them are drawn at once, and how fine the far ones
  * are (m). */
 const AS = {
-  phone: { bodies: 5, most: 2, cell: 0.07 },
-  most: { bodies: 8, most: 5, cell: 0.05 },
+  phone: { bodies: 6, most: 2, cell: 0.07 },
+  most: { bodies: 11, most: 5, cell: 0.05 },
 };
 /** Nearer than this somebody is drawn in full (m). */
 const NEAR = 30;
@@ -114,7 +114,7 @@ export class FolkOut {
       this.arrive(body, who[0], 0);
       if (s.pace) v.update(0, 0);
       else this.pose(body, s, 20);
-      const g = statue(v.group, this.as.cell);
+      const g = statue(v.group, this.as.cell, undefined, true);
       const move = new THREE.InstancedBufferAttribute(new Float32Array(who.length * 2), 2);
       move.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute('aMove', move);

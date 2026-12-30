@@ -10,7 +10,8 @@
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Talk, { Plate } from '@/components/talk/Talk';
 import { doesNow, LEVERS, type Lever, MOST, moved, setTo, type Tune } from '@/lib/art/bike-tune';
-import { ASKS, type AskId, pitTalk, type TeamId, WORDS } from '@/lib/art/race-teams';
+import { ASKS, type AskId, pitTalk, WORDS } from '@/lib/art/race-teams';
+import type { TeamId } from '@/lib/art/space-race-stations';
 import { standing } from '@/lib/art/stand-still';
 import { inkOn, type Mouth, TalkRun, YOURS } from '@/lib/art/talk';
 import { tap } from '@/lib/hooks/tap';

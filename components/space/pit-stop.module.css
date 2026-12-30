@@ -118,6 +118,15 @@
   outline: 2px solid #f5ecdc;
   outline-offset: 2px;
 }
+/* A broad picture: to the right, and your bike stands to their left (BESIDE in pit-view.ts). */
+@media (min-aspect-ratio: 4 / 3) {
+  .levers {
+    left: auto;
+    right: calc(24px + env(safe-area-inset-right));
+    width: min(480px, calc(60% - 24px));
+    translate: none;
+  }
+}
 @media (max-width: 420px) {
   .levers {
     padding: 20px 16px;
@@ -127,7 +136,7 @@
     column-gap: 8px;
   }
 }
-/* A phone held sideways: low rows, so that the bike is still seen over them. */
+/* A phone held sideways: low rows, so that they all fit. */
 @media (max-height: 480px) {
   .levers {
     bottom: calc(8px + env(safe-area-inset-bottom));

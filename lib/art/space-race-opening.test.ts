@@ -11,26 +11,24 @@ import {
   SHOTS,
   shotsFor,
 } from './space-race-opening';
+import { STATIONS, type TeamId } from './space-race-stations';
 import { newRally, yourRacer } from './space-rally';
 
+/** The order the film takes them in: left, right, left. */
+const FILMED: TeamId[] = ['communist', 'aliens', 'miners', 'bikers', 'mafia', 'pirates'];
+const inTurn = (a: TeamId, b: TeamId) => FILMED.indexOf(a) - FILMED.indexOf(b);
 const IDS = ['canyon', 'rally'] as const;
 
 describe('the film before a race on Mars', () => {
   it('starts with the race’s name from the air, shows the riders, and ends coming down behind you', () => {
     for (const id of IDS) {
       const shots = shotsFor(id, false);
-      const army = id === 'canyon' ? ['army'] : [];
-      expect(shots.map((s) => s.id)).toEqual([
-        'flight',
-        'above',
-        'crowd',
-        ...army,
-        'riders',
-        'down',
-      ]);
+      const between =
+        id === 'canyon' ? [...STATIONS.map((s) => s.id).sort(inTurn), 'army'] : ['crowd'];
+      expect(shots.map((s) => s.id)).toEqual(['flight', 'above', ...between, 'riders', 'down']);
       expect(shots[0].says).toBe('race');
       expect(shots.find((s) => s.id === 'riders')?.says).toBe('riders');
-      expect(lengthOf(shots)).toBeLessThan(id === 'canyon' ? 23 : 20);
+      expect(lengthOf(shots)).toBeLessThan(id === 'canyon' ? 44 : 20);
     }
   });
 

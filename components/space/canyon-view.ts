@@ -59,6 +59,7 @@ import { type ArmyView, armyView } from './race-army';
 import { type FansView, fansView } from './race-fans';
 import { DUST, type Own, RacePack } from './race-pack';
 import { later } from './slices';
+import { StationsView } from './stations';
 
 const smooth = (a: number, b: number, v: number) => {
   const u = Math.max(0, Math.min(1, (v - a) / (b - a)));
@@ -111,6 +112,8 @@ export class CanyonView {
   fans: FansView | null = null;
   /** The soldiers who march before the race (race-army.ts); the scene moves them too. */
   army: ArmyView | null = null;
+  /** The racing teams' stations beside the grid. */
+  stations: StationsView | null = null;
   private riders = new Map<RivalId, ReturnType<typeof onBike>>();
 
   /** `folk`: with its racers and the robots by the track; without them, `makeFolk` brings them later.
@@ -208,6 +211,10 @@ export class CanyonView {
       this.army = armyView(CANYON_TRACK, phone);
       return this.army.group;
     });
+    lot(() => {
+      this.stations = new StationsView(env, phone, false);
+      return this.stations.group;
+    });
     if (folk) later(this.makeFolk);
     later(() =>
       this.group.traverse((o) => {
@@ -240,6 +247,7 @@ export class CanyonView {
       });
       folk.add(this.band.group);
     });
+    later(() => this.stations?.makeFolk());
     for (const id of RIDER_IDS)
       later(() => {
         this.riders.set(id, onBike(id, env, !phone));
@@ -298,6 +306,12 @@ export class CanyonView {
     if (you) this.you.set(...you.pos);
     else this.you.copy(camera.position);
     this.cast?.update(t, camera.position, this.you);
+    if (this.stations) this.stations.away = own?.team ?? null;
+    if (canyon > 0)
+      this.stations?.update(t, dt, camera.position, {
+        into: own?.into ?? null,
+        talking: own?.team ?? null,
+      });
     if (canyon > 0) this.band?.step([this.you.x, this.you.z], dt);
   }
 

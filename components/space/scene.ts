@@ -123,6 +123,7 @@ import {
   droneAt,
   HANDOVER,
   lengthOf,
+  type Says,
   shotsFor,
 } from '@/lib/art/space-race-opening';
 import { pitSpot } from '@/lib/art/space-race-pit';
@@ -276,7 +277,7 @@ export interface SpaceStatus {
   /** The Mars Rally, while you race (lib/art/space-rally.ts), or null. */
   race: RallyStatus | null;
   /** The film before the race (space-race-opening.ts): what is written over it, or null after it. */
-  film: { says: 'race' | 'riders' | null } | null;
+  film: { says: Says | null } | null;
   /** Whether you are in the tunnel behind a gate. */
   falling: boolean;
   /** Whether you are on your way out of your mothership. */
@@ -2307,7 +2308,12 @@ export class SpaceScene {
       camera: this.camera,
     });
     const plume = this.onBike() ? (this.rallyBike?.plume ?? null) : null;
-    const own = { plume, film: film.on };
+    const own = {
+      plume,
+      film: film.on,
+      into: this.film?.t ?? null,
+      team: this.pit?.spot.team ?? null,
+    };
     this.canyonView?.update(on('canyon'), this.t, dt, tall, this.camera, own);
     // After it: the wind is one, and blows where you race.
     this.rallyView?.update(on('rally'), this.t, dt, tall, this.camera, own);
@@ -2343,8 +2349,9 @@ export class SpaceScene {
       this.t,
       dt,
       this.pad.turn,
-      this.view === 'cockpit' && !this.film,
+      this.view === 'cockpit' && !this.film && !this.pit,
     );
+    this.rallyBike?.group.scale.setScalar(this.pit?.spot.bike.scale ?? 1);
     for (const c of b.crafts) {
       const v = this.views.get(c.id);
       if (!v) continue;

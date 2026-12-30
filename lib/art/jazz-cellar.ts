@@ -32,6 +32,15 @@ export const STOOLS = [-4.4, -3.3, -2.2, -1.1, 0, 1.1, 2.2, 3.3];
 /** How far a chair stands from the middle of its table. */
 export const SEAT = 0.72;
 
+/** The Miami crew on their feet (docs/specs/drive-miami-crew.md): two at the end of the bar, two by the
+ * pump. On a phone only the first two. */
+export const CREW = [
+  { who: 'aqua', act: 'drink', x: 2.75, z: 3.75, yaw: -2.2 },
+  { who: 'flamingo', act: 'talk', x: 1.85, z: 4.45, yaw: 2.5 },
+  { who: 'coral', act: 'groove', x: -3.95, z: 3.5, yaw: 2.6 },
+  { who: 'palm', act: 'cool', x: -3.3, z: 4.45, yaw: 2.9 },
+] as const;
+
 /** How high the vault is over a place this far from the middle. */
 export function vaultAt(x: number): number {
   const u = Math.min(1, Math.abs(x) / ROOM.half);
@@ -64,6 +73,7 @@ export function solids(): [number, number, number][] {
     for (const a of t.seats) out.push([t.x + Math.sin(a) * SEAT, t.z + Math.cos(a) * SEAT, 0.26]);
   }
   for (const z of STOOLS) out.push([BAR.x - BAR.deep / 2 - 0.5, z, 0.2]);
+  for (const c of CREW) out.push([c.x, c.z, 0.3]);
   out.push([STAIR.x, STAIR.z, STAIR.r]);
   for (const z of [-4.4, 5]) out.push([-4.75, z, 0.42]);
   return out.map(([x, z, r]) => [x * SIZE, z * SIZE, r * SIZE]);

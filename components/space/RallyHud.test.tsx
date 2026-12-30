@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asItCame } from '@/lib/art/bike-tune';
+import type { Says } from '@/lib/art/space-race-opening';
 import type { RallyStatus } from '@/lib/art/space-rally';
 import { FlameTank, placeName, RallyBar, RallyCard, RallyFilm } from './RallyHud';
 
@@ -78,7 +79,7 @@ describe('the race screen', () => {
 
   it('names the race and then its riders over the drone, and a tap goes on to the count', () => {
     const skip = vi.fn();
-    const film = (says: 'race' | 'riders' | null, touch = true) => (
+    const film = (says: Says | null, touch = true) => (
       <RallyFilm race={race({ phase: 'grid' })} says={says} touch={touch} onSkip={skip} />
     );
     const { rerender } = render(film('race'));
@@ -90,6 +91,9 @@ describe('the race screen', () => {
       'Needle  ·  Rust  ·  The Ox  ·  You',
     );
     expect(screen.getByText('Enter to start')).toBeTruthy();
+    rerender(film('mafia'));
+    expect(screen.queryByTestId('rally-riders')).toBeNull();
+    expect(screen.getByTestId('rally-team').textContent).toBe('The Robot Mafia');
     fireEvent.click(screen.getByRole('button', { name: 'Skip to the start' }));
     expect(skip).toHaveBeenCalledOnce();
   });
