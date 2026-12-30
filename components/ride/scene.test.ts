@@ -23,9 +23,10 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
+import type { Hands } from '@/components/combat/Aim';
 import { EGG_TIME, type EggEvent, RIDDLES, SAND_SLOTS, TREASURE_SAY } from '@/lib/art/dali-eggs';
 import { ACTS, GREAT, mayStep, TIME } from '@/lib/art/dali-stroll';
-import { hunt, mouthOf, type RideEvent, RUN, STILL } from '@/lib/art/lizard-ride';
+import { ambush, hunt, mouthOf, type RideEvent, RUN, STILL } from '@/lib/art/lizard-ride';
 import { DUNE_CACTI } from '@/lib/art/mars-cacti';
 import { onTrail, TRAIL, toPlan } from '@/lib/art/rebel-trail';
 import { DEFAULT_SMALL } from '@/lib/art/small-robots';
@@ -572,5 +573,51 @@ describe('the road to the Rebel town, ridden', () => {
   it('is not in the game with the waves', () => {
     expect(s.trail).toBeNull();
     expect(s.band).toBeNull();
+  });
+});
+
+describe('on foot, drawn', () => {
+  it('looks over your shoulder along your aim, and shows your hands what they can do', () => {
+    const hands: Hands[] = [];
+    s.onHands = (h) => hands.push(h);
+    s.again();
+    s.ride.game = false;
+    s.ride.crabs = [];
+    s.ride.wait = 1e9;
+    run(0.3);
+    // Off the saddle.
+    expect(s.act()).toBe(true);
+    s.ride.gun = 'ray';
+    run(1.2);
+    expect(hands.at(-1)).toMatchObject({ aims: true, close: false });
+    const look = () => s.camera.getWorldDirection(new THREE.Vector3());
+    const level = look().y;
+    s.turn(0.4, 0.35);
+    run(0.1);
+    expect(look().y).toBeGreaterThan(level + 0.2);
+    // The cross is the middle of the picture.
+    const dir = s.ride.sight?.dir ?? [0, 0, 0];
+    expect(look().distanceTo(new THREE.Vector3(...dir))).toBeLessThan(0.02);
+  });
+
+  it('punches whoever is near, with sparks, and he takes it and stands again', () => {
+    const { you } = s.ride;
+    const a = s.ride.sight?.yaw ?? 0;
+    ambush(s.ride, s.world.land, 'scorpion', [you.pos[0], you.pos[1] + 9]);
+    const c = s.ride.crabs.find((o) => o.scorpion);
+    if (!c?.scorpion) throw new Error('nobody came');
+    c.scorpion.act = 'hunt';
+    c.pos = [you.pos[0] + Math.sin(a) * 3.2, you.pos[1] + Math.cos(a) * 3.2];
+    c.y = s.world.land.floor(...c.pos);
+    c.state = 'run';
+    run(0.03);
+    events.length = 0;
+    expect(s.punch()).toBe(true);
+    run(0.3);
+    expect(events.some((e) => e.type === 'fist' && e.what === 'hit')).toBe(true);
+    expect(c.struck).toBeDefined();
+    run(0.6);
+    s.ride.crabs = [];
+    run(0.1);
   });
 });

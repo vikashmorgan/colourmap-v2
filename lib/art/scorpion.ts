@@ -34,12 +34,14 @@ export const HUNT = {
 export const SNIP = { time: 0.55, at: 0.5, reach: 5.5, cost: 8, every: 0.9 };
 /**
  * The tail: it draws back for `wind` seconds with its eye on one place, then stabs there. Whoever
- * has moved `wide` away from it is safe. Then it stands `stuck`, and lets `every` seconds pass.
+ * has moved `wide` away from it is safe. Then it stands `stuck`, or `missed` when it met only sand:
+ * its sting is deep in it, and every shot at it counts twice. It lets `every` seconds pass.
  */
 export const STING = {
   wind: 0.75,
   stab: 0.16,
   stuck: 0.9,
+  missed: 1.7,
   reach: 10,
   wide: 2.6,
   every: 2.6,
@@ -77,6 +79,8 @@ export interface Scorpion {
   fled: boolean;
   /** The life it began with. */
   full: number;
+  /** Its last sting met only sand. */
+  missed: boolean;
 }
 export type ScorpionWhat = 'stir' | 'burst' | 'stab' | 'dive';
 
@@ -112,6 +116,7 @@ export const newScorpion = (full: number): Scorpion => ({
   behind: 0,
   fled: false,
   full,
+  missed: false,
 });
 
 /** A place ahead of you for one to hide: in sand, never in rock. Null when there is none. */
@@ -138,6 +143,12 @@ export const riseAt = (t: number) => {
   const u = clamp(t / RISE.time, 0, 1);
   return -UNDER * (1 - u) ** 2 + RISE.high * Math.sin(Math.PI * u ** 1.5);
 };
+
+/** How long its sting stays where it came down (s). */
+export const stuckFor = (s: Scorpion) => (s.missed ? STING.missed : STING.stuck);
+/** Its sting is in the sand, and it cannot get away: now. */
+export const stuck = (c: Pick<Foe, 'since'>, s: Scorpion) =>
+  s.act === 'sting' && c.since > STING.wind + STING.stab;
 
 const STATE: Record<ScorpionAct, Foe['state']> = {
   lurk: 'drop',
@@ -276,9 +287,10 @@ export function stepScorpion(c: Foe, s: Scorpion, land: Land, prey: Prey, dt: nu
         const at: Vec2 = [c.pos[0] + Math.sin(c.yaw) * STAB, c.pos[1] + Math.cos(c.yaw) * STAB];
         prey.tell('stab', [at[0], land.floor(...at), at[1]]);
         const off = Math.hypot(prey.pos[0] - at[0], prey.pos[1] - at[1]);
-        if (prey.low && off < STING.wide + prey.girth) prey.bite(STING.cost);
+        s.missed = !(prey.low && off < STING.wide + prey.girth);
+        if (!s.missed) prey.bite(STING.cost);
       }
-      if (c.since >= hit + STING.stuck) {
+      if (c.since >= hit + stuckFor(s)) {
         s.cool = STING.every / prey.haste;
         turnTo(c, s, 'hunt');
       }

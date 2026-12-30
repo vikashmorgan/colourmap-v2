@@ -176,6 +176,8 @@ export const WALL = 2.45;
 
 export interface Ground {
   boxes: Box[];
+  /** Behind the shacks, against the mountain: shots pass, but nobody walks into a dead end. */
+  nooks: Box[];
   spots: Spot[];
   rocks: Rock[];
   shacks: Shack[];
@@ -218,7 +220,7 @@ const SHACKS: [s: number, out: number, was: Shack['was']][] = [
 ];
 
 function build(): Ground {
-  const g: Ground = { boxes: [], spots: [], rocks: [], shacks: [] };
+  const g: Ground = { boxes: [], nooks: [], spots: [], rocks: [], shacks: [] };
   const spot = (o: Omit<Spot, 'id'>) => g.spots.push({ ...o, id: g.spots.length });
   const reels = REELS.map(([s, ...o]): Cover => [PATH_LONG + s, ...o, 'reel']);
   for (const [s, out, half, high, yours, was] of [...COVERS, ...reels]) {
@@ -274,6 +276,14 @@ function build(): Ground {
       },
       { at: place(0, long / 2), yaw, half, deep: long / 2, y: y + high, top: y + high + roof },
     );
+    g.nooks.push({
+      at: place(-half - 1, long / 2),
+      yaw,
+      half: 1,
+      deep: long / 2,
+      y: y - 1,
+      top: y + high,
+    });
     wall(...PARAPET, high + roof, high + roof + rail);
     const at0 = { yaw, deep: 0.07, y, yours: false };
     spot({ ...at0, kind: 'window', at: place(-0.75, 0), half: 0.65, sides: [0] });
@@ -296,6 +306,15 @@ export function hideAt(s: Spot, face: 1 | -1, along = 0): Vec2 {
   const [f, l] = [ahead(s.yaw), leftOf(s.yaw)];
   // They stand a step further back: a long rifle, and longer feet.
   const d = (s.deep + (s.yours ? 0.32 : 0.66)) * face;
+  return [s.at[0] + f[0] * d + l[0] * along, s.at[1] + f[1] * d + l[1] * along];
+}
+
+/** Whether you can hide here: behind any stone, theirs too, but not in their windows. */
+export const hidesYou = (s: Spot) => s.kind === 'low' || s.kind === 'wall';
+/** Where you are when you hide here: closer to the stone than they are. */
+export function youAt(s: Spot, face: 1 | -1, along = 0): Vec2 {
+  const [f, l] = [ahead(s.yaw), leftOf(s.yaw)];
+  const d = (s.deep + 0.32) * face;
   return [s.at[0] + f[0] * d + l[0] * along, s.at[1] + f[1] * d + l[1] * along];
 }
 
@@ -354,11 +373,14 @@ export function clear(a: V3, b: V3): boolean {
   return reachOf(a, [d[0] / far, d[1] / far, d[2] / far], far) >= far - 1e-6;
 }
 
+/** What stops feet. */
+const FEET = [...GROUND.boxes, ...GROUND.nooks];
+
 /** Holds a body of width `r` on the path and out of what stands on it. */
 export function keepOnWay(p: Vec2, r = 0.34): Vec2 {
   if (onTop(p)) return keepAtTower(p, 5);
   let q = keepAtTower(p, 1);
-  for (const b of GROUND.boxes) {
+  for (const b of FEET) {
     // What starts over your head does not stop you.
     const y = floorAt(q);
     if (b.y > y + 1.9 || b.top < y + 0.2) continue;
@@ -380,7 +402,7 @@ export function keepOnWay(p: Vec2, r = 0.34): Vec2 {
 const WIDE = 0.29;
 const OFF = 0.44;
 /** What stands in the way of feet, and not only of shots. */
-const IN_THE_WAY = GROUND.boxes.filter((b) => {
+const IN_THE_WAY = FEET.filter((b) => {
   const y = floorAt(b.at);
   return b.y < y + 1 && b.top > y + 0.4;
 });
@@ -460,4 +482,24 @@ export function roundTo(p: Vec2, to: Vec2): Vec2 {
     best = c;
   });
   return best;
+}
+
+/** Which way your steps go when your thumb says `dir` (a direction, one long): that way, or round the
+ * stone that stands in it. */
+export function stepRound(p: Vec2, dir: Vec2): Vec2 {
+  const at = (far: number): Vec2 => [p[0] + dir[0] * far, p[1] + dir[1] * far];
+  const near = IN_THE_WAY.filter((b) => gap(b.at, p) < b.half + b.deep + 2);
+  const into = [0.15, 0.4, 0.7, 1, 1.3].some((far) => near.some((b) => within(b, at(far))));
+  if (!into && straight(p, at(1.3))) return dir;
+  for (const far of [2, 3, 4.2]) {
+    const to = keepAtTower(at(far), 1);
+    if (IN_THE_WAY.some((b) => within(b, to))) continue;
+    const by = roundTo(p, to);
+    const l = gap(by, p);
+    if (l < 0.02) continue;
+    const way: Vec2 = [(by[0] - p[0]) / l, (by[1] - p[1]) / l];
+    // Never back the way you came.
+    if (way[0] * dir[0] + way[1] * dir[1] > -0.35) return way;
+  }
+  return dir;
 }

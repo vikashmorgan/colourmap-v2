@@ -4,6 +4,7 @@
  */
 
 import type { Vec2 } from './lizard-ride';
+import type { Beat } from './talk';
 
 /** The steps, in order. A save holds the furthest one reached. */
 export const STEPS = [
@@ -145,8 +146,6 @@ export const RUSHES: Partial<Record<Step, { wait: number; foes: Danger[] }[]>> =
   ],
   chief: [{ wait: 0, foes: ['chief'] }],
 };
-/** The chief wins at the latest after this long (s). */
-export const CHIEF_TIME = 45;
 /** Quiet after a step's last foe is down (s). */
 const BREATH = 2.5;
 
@@ -168,8 +167,9 @@ export const FILM_TIME: Record<Film, number> = {
   wake: 11,
   radio: 17,
   vista: 12,
-  rise: 4.2,
-  chief: 4.6,
+  rise: 6,
+  // At the latest: it is over once he has struck you.
+  chief: 9,
   talk: Number.POSITIVE_INFINITY,
   camp: 9,
   lights: 14,
@@ -254,18 +254,40 @@ export function startOf(step: Step): { at: Vec2; yaw: number } {
 }
 
 /** Where to go now, or null while there is something else to do. */
-export function goalOf(d: Desert): { name: string; at: Vec2 } | null {
+export function goalOf(d: Desert): { name: string; why: string; at: Vec2 } | null {
   if (d.film || d.lost) return null;
-  if (d.step === 'camp') return { name: 'Their fire', at: FIRESIDE };
-  if (d.step === 'gap') return { name: 'The canyon', at: GAP };
+  if (d.step === 'camp')
+    return { name: 'Their fire', why: 'Hear what the chief knows', at: FIRESIDE };
+  if (d.step === 'gap') return { name: 'The canyon', why: 'Find the detective behind it', at: GAP };
   return null;
 }
 
-/** What to do while there is nowhere you have to go. */
-export function taskOf(d: Desert): string | null {
-  if (d.film || d.lost || d.out) return null;
-  if (d.step === 'walk') return 'Walk, any way you like';
-  if (d.step === 'sand' || (d.step === 'ambush' && d.rush === 0)) return 'Keep walking';
+export interface Task {
+  text: string;
+  /** What it is for, or how to do it. */
+  why?: string;
+  /** How many you still have to take down. */
+  left?: number;
+}
+const SEEK = 'Find people who know the saxophone player';
+/** What to do while there is nowhere you have to go. `foes`: how many are still up in this rush. */
+export function taskOf(d: Desert, foes = 0): Task | null {
+  if (d.film || d.lost) return null;
+  if (d.step === 'ambush' && (d.out || d.rush > 0)) {
+    const rest = (RUSHES.ambush ?? []).slice(d.rush + (d.out ? 1 : 0));
+    const left = (d.out ? foes : 0) + rest.reduce((n, r) => n + r.foes.length, 0);
+    return left > 0
+      ? { text: 'Take down the lizard men', why: 'Aim, hold Fire. Punch up close.', left }
+      : null;
+  }
+  // Its sting sits deep in the sand once you are out of its way (scorpion.ts).
+  const how = 'Aim, hold Fire. Roll away from its sting.';
+  if (d.step === 'sand' && d.out)
+    return d.rush === 0
+      ? { text: 'Shoot the scorpion', why: how }
+      : { text: 'Shoot the scorpion and the crabs', why: how, left: foes };
+  if (d.step === 'walk') return { text: 'Walk, any way you like', why: SEEK };
+  if (d.step === 'sand' || d.step === 'ambush') return { text: 'Keep walking', why: SEEK };
   return null;
 }
 
@@ -306,6 +328,7 @@ function filmOver(d: Desert, film: Film, out: DesertEvent[]) {
   if (film === 'wake') play(d, 'radio', out);
   if (film === 'crash') enter(d, 'walk', out);
   if (film === 'vista') enter(d, 'sand', out);
+  if (film === 'chief') play(d, 'talk', out);
   if (film === 'talk') enter(d, 'camp', out);
   if (film === 'lights') {
     enter(d, 'gap', out);
@@ -321,7 +344,7 @@ function send(d: Desert, out: DesertEvent[]) {
   out.push({ type: 'rush', foes: rush.foes, n: d.rush });
 }
 
-/** Ends the film that runs: Skip, or your answer to the chief. */
+/** Ends the film that runs: Skip, the chief's blow, or the end of your talk with him. */
 export function endFilm(d: Desert): DesertEvent[] {
   const out: DesertEvent[] = [];
   if (d.film) filmOver(d, d.film.id, out);
@@ -342,10 +365,6 @@ export function stepDesert(
     return out;
   }
   d.t += dt;
-  if (d.step === 'chief' && d.out && (see.down || d.t > CHIEF_TIME)) {
-    play(d, 'talk', out);
-    return out;
-  }
   if (see.down) {
     d.lost = true;
     out.push({ type: 'lost' });
@@ -398,13 +417,14 @@ export interface Line {
 
 /** Between the pirates' fire and the mountain; between the tower and the lake; and at the end of the road. */
 export const ROAD = [
-  'He went back in to his lamp. Somebody has to be home when people turn up.',
-  'I had no name, a small gun and a red light to walk at. Men have started with less.',
+  'The tower on the mountain writes down every signal and every name on Mars.',
+  'I was going up there for two things: where the man with the saxophone was, and who I was.',
+  'A gang of machines held the way up.',
 ];
 export const SOUTH = [
-  'The machines were quiet. The tower had kept its book of names for forty years, and my page was torn out.',
-  'Sold, it said there. To Crocodile Jack, at the house on the lake.',
-  'The saxophone had a line in it too, and no name either. It said the same house.',
+  'The tower’s book had a line for each of us.',
+  'The page with my name was torn out. It was sold to Crocodile Jack, at the house on the lake.',
+  'The saxophone was last heard at the same house. So that was where I went.',
 ];
 export const RIDDEN_OUT =
   'He rode on my left, because she pulls to the left and he wanted to be there when she did. The gang in the Rebel town was one bird short. We went to tell them which one.';
@@ -414,106 +434,155 @@ export const ONE_OF_US =
 
 /** While the great dish plays what it caught, in time with /sounds/tower/dish.mp3. */
 export const DISH_LINES: Line[] = [
-  { at: 0.6, text: 'The dish had stopped at an empty piece of sky. It wasn’t empty.' },
-  { at: 6.4, text: 'The saxophone again.' },
-  { at: 13.4, text: 'It was no tape. I heard him breathe.' },
+  { at: 0.6, text: 'The great dish had caught something.' },
+  { at: 6.4, text: 'The saxophone. It was my song again.' },
+  { at: 13.4, text: 'This was no tape. I heard him breathe.' },
   // Between these two is the hole where the high note was.
-  { at: 36, text: 'He came to the note he had missed, and left it where it was.' },
+  { at: 36, text: 'He came to the note he had missed, and left it out.' },
   { at: 60.2, text: 'Then somebody switched him off.' },
 ];
 
 /** What the chief is called over his words. */
 export const CHIEF_NAME = 'The chief';
 
+/**
+ * Asked 2026-12-30: "it matters that there's always context to the stories, to why we're going somewhere,
+ * where we're going, what we're supposed to do … clarity over poetry". So the first words say who you are,
+ * what you look for and why: one song, and the man who plays it.
+ */
 /** While you fly. */
 export const FIGHT_LINES: Record<'open' | 'free' | 'hit', Line[]> = {
   open: [
-    { at: 0.5, text: 'Mars. It was red, the way they all said it would be.' },
-    { at: 5, text: 'Then the pirates came round it.' },
+    { at: 0.5, text: 'I woke up in this ship, and I didn’t know my name.' },
+    { at: 5, text: 'I remembered a kitchen, rain, and a song on a saxophone.' },
+    { at: 10, text: 'Then the ship’s radio played that song. It came from Mars. So I went.' },
+    { at: 16, text: 'Pirates were in the way.' },
   ],
-  free: [{ at: 0.3, text: 'Three down. There was a way through, close to the planet. I took it.' }],
-  hit: [{ at: 0.2, text: 'Pirates shoot red. Pirates shoot green. This was gold.' }],
+  free: [{ at: 0.3, text: 'Three down. The way to Mars was open.' }],
+  hit: [{ at: 0.2, text: 'A gold shot took my wing off. Pirates don’t shoot gold.' }],
 };
 
 export const FILM_LINES: Record<Film, Line[]> = {
   crash: [
-    { at: 0.6, text: 'She came down the way drunks come down stairs.' },
-    { at: 5, text: 'Every step.' },
-    { at: 14.4, text: 'And then the floor.' },
+    { at: 0.6, text: 'One wing, and no way to steer.' },
+    { at: 5.2, text: 'All I could do was hold on.' },
   ],
   wake: [
-    { at: 1.2, text: 'Then it was quiet, and there was smoke.' },
-    { at: 6, text: 'I got up. Nobody clapped.' },
+    { at: 1.2, text: 'I was alive. The ship would never fly again.' },
+    { at: 6, text: 'But its old radio still had power.' },
   ],
   // The nine seconds between are his.
   radio: [
-    { at: 0.2, text: 'The radio was broken. It played a saxophone.' },
-    { at: 11, text: 'He went up for a note, missed it, and went on. Where he went was better.' },
+    { at: 0.2, text: 'There it was. My song.' },
+    { at: 10.8, text: 'Somebody on Mars was playing it. If he knew my song, maybe he knew me.' },
   ],
   // The wide view is the music's.
-  vista: [{ at: 9.6, text: 'My shoulder was still burning. I put it out.' }],
-  rise: [{ at: 0.4, text: 'Cloth, in the sand. Nobody hangs washing out here.' }],
-  chief: [{ at: 0.8, text: 'The rest of them stepped back. That is never a good sign.' }],
+  vista: [{ at: 9.2, text: 'No road and no town. I went on.' }],
+  rise: [
+    { at: 0.2, text: 'I had not seen those rocks before.' },
+    { at: 3.2, text: 'They were lizard men, under cloth.' },
+  ],
+  chief: [
+    { at: 0.3, text: 'The biggest rock was their chief.' },
+    { at: 3.2, text: 'My shots did nothing to him.' },
+  ],
   talk: [],
   camp: [
-    { at: 1.4, text: 'He could have finished it. He took me home instead.' },
-    { at: 5.6, text: 'They had my wing already. It had washing on it.' },
+    { at: 1.4, text: 'They could have finished me. They took me home instead.' },
+    { at: 5.9, text: 'My lost wing was there. It had washing on it.' },
   ],
   lights: [
-    { at: 0.8, text: 'You came to look for something. Look there.', who: CHIEF_NAME },
+    { at: 0.8, text: 'Look at the mountain. On top of it is a radio tower.', who: CHIEF_NAME },
     {
       at: 5.2,
-      text: 'The mountain, under the sun. Machines took the tower on it.',
+      text: 'It hears every radio on Mars. It knows where your song comes from.',
       who: CHIEF_NAME,
     },
-    { at: 10, text: 'It talks all night and says nothing.', who: CHIEF_NAME },
+    { at: 10.2, text: 'But a gang of machines holds it.', who: CHIEF_NAME },
   ],
   gap: [
     {
       at: 0.6,
-      text: 'And there, where the smoke is: people. Pirates, but they have a fire. Start small.',
+      text: 'So go through the canyon first. Pirates have a hidden camp there.',
       who: CHIEF_NAME,
     },
     {
-      at: 6.8,
-      text: 'One of them wears a hat and finds people. Let him find you.',
+      at: 5.8,
+      text: 'Ask for the detective with the hat. He knows the way up.',
       who: CHIEF_NAME,
     },
   ],
-  arrive: [{ at: 4.2, text: 'Somebody was up there. He had a hat on. He didn’t wave.' }],
+  arrive: [{ at: 4.2, text: 'Somebody with a hat stood up there. The detective.' }],
 };
 export const STEP_LINES: Partial<Record<Step, Line[]>> = {
-  // His memories are his own, and he never doubts them. Only the name is gone.
   walk: [
-    { at: 1.5, text: 'I remembered a kitchen, and rain, and a hand in mine. Warm.' },
-    { at: 8, text: 'I looked at the hand I had now.' },
-    { at: 12.5, text: 'Everything was there except my name.' },
+    { at: 1.5, text: 'So I had one thing to do: find the man with the saxophone.' },
+    { at: 8, text: 'First I needed people. Somebody out here had to know him.' },
   ],
-  sand: [{ at: 0.8, text: 'Then the sand moved.' }],
-  chief: [{ at: 2, text: 'My shots slid off him like rain.' }],
+  sand: [{ at: 0.8, text: 'Something moved under the sand.' }],
+};
+/** Once the lizard men are at you. */
+export const RUSH_LINES: Partial<Record<Step, Line[]>> = {
+  ambush: [{ at: 0.3, text: 'They took me for a thief. There was no time to explain.' }],
 };
 
 export type Answer = 'man' | 'neither' | 'unknown';
 export const isAnswer = (v: unknown): v is Answer =>
   v === 'man' || v === 'neither' || v === 'unknown';
-/** What the chief says when you are down, what you can say, and what he says to that. */
-export const TALK = {
-  asks: [
-    'You fight like a pirate. You fell out of the sky like a rebel.',
-    'I have buried plenty of both. Who are you?',
-  ],
-  answers: [
-    { id: 'man', text: 'A man.' },
-    { id: 'neither', text: 'Not a pirate. Not a rebel.' },
-    { id: 'unknown', text: 'I don’t know.' },
-  ] satisfies { id: Answer; text: string }[],
-  replies: {
-    man: 'Under all that paint? Then go and find out which one.',
-    neither: 'Good. Stay that way as long as they let you.',
-    unknown: 'That is the first true thing anyone from the sky has told me.',
-  } satisfies Record<Answer, string>,
-  comes: 'Nobody should rust alone. There is a fire. Come.',
-};
+/** What the chief says when you are down, and what you can say (docs/specs/drive-talk.md). Your first answer is
+ * kept: others have heard of it later. */
+export const CHIEF_TALK: readonly Beat[] = [
+  {
+    id: 'ask',
+    who: CHIEF_NAME,
+    says: 'Enough. Scavengers come here to rob us. That is why we hide under stone. You are not one of them. So who are you?',
+    choices: [
+      { id: 'man', text: 'A man.', to: 'man' },
+      { id: 'neither', text: 'Not a pirate. Not a rebel.', to: 'neither' },
+      { id: 'unknown', text: 'I don’t know.', to: 'unknown' },
+    ],
+  },
+  {
+    id: 'man',
+    who: CHIEF_NAME,
+    says: 'A man, under all that paint. Then what does a man want out here?',
+    choices: [
+      { id: 'song', text: 'To find who plays a song.', to: 'song' },
+      { id: 'name', text: 'To find my name.', to: 'name' },
+    ],
+  },
+  {
+    id: 'neither',
+    who: CHIEF_NAME,
+    says: 'Good. Then we have no quarrel. What do you want out here?',
+    choices: [
+      { id: 'song', text: 'To find who plays a song.', to: 'song' },
+      { id: 'name', text: 'To find my name.', to: 'name' },
+    ],
+  },
+  {
+    id: 'unknown',
+    who: CHIEF_NAME,
+    says: 'That is an honest answer. What do you want out here?',
+    choices: [
+      { id: 'song', text: 'To find who plays a song.', to: 'song' },
+      { id: 'name', text: 'To find my name.', to: 'name' },
+    ],
+  },
+  {
+    id: 'song',
+    who: CHIEF_NAME,
+    says: 'The saxophone. We hear it too, some nights. I don’t know who he is, but I know who does.',
+    to: 'come',
+  },
+  {
+    id: 'name',
+    who: CHIEF_NAME,
+    says: 'I don’t know it. But there is a place that writes down every name on Mars.',
+    to: 'come',
+  },
+  { id: 'come', who: CHIEF_NAME, says: 'Come to our fire. I will show you.' },
+];
 
 /** How long a line takes to read (s). */
 export const readFor = (text: string) => Math.max(2.6, text.length * 0.075);

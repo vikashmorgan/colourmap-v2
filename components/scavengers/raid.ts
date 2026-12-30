@@ -203,6 +203,8 @@ export interface Doing {
   gesture?: { kind: RaiderGesture; t: number } | null;
   /** In the air, his weapon over his head. */
   leaps?: boolean;
+  /** Thrown over by a hit: forward (+) or back, and to his right (+) or left. */
+  reel?: readonly [number, number];
 }
 
 interface Mood {
@@ -210,6 +212,7 @@ interface Mood {
   quick: number;
   now: Bearing;
   t: number;
+  reel: readonly [number, number];
 }
 
 /** The pose laid over the stance. The blows are already smooth; everything else is eased into. */
@@ -230,6 +233,10 @@ function posed(b: Fitted, mood: Mood): Moves {
     b.chest.rotation.y += now.turn;
     b.head.rotation.x += now.nod - now.bow * 0.7;
     b.head.rotation.y += now.look - now.turn * 0.7;
+    const [over, aside] = mood.reel;
+    b.chest.rotation.x += 0.6 * over;
+    b.chest.rotation.z += 0.5 * aside;
+    b.head.rotation.x += 0.45 * over;
   };
 }
 
@@ -381,7 +388,7 @@ export interface RaiderBody {
 
 export function buildRaider(look: RaiderLook, env: THREE.Texture | null, fine = true): RaiderBody {
   const s = SPECS[look];
-  const mood: Mood = { want: READY, quick: 12, now: READY, t: 0 };
+  const mood: Mood = { want: READY, quick: 12, now: READY, t: 0, reel: [0, 0] };
   let body: Fitted | null = null;
   let tip: THREE.Object3D | null = null;
   const part = scavenger(
@@ -418,7 +425,12 @@ export function buildRaider(look: RaiderLook, env: THREE.Texture | null, fine = 
   return {
     group: man.group,
     look,
-    update(t, walk, { blow = null, aims = false, gesture: says = null, leaps = false } = {}) {
+    update(
+      t,
+      walk,
+      { blow = null, aims = false, gesture: says = null, leaps = false, reel = [0, 0] } = {},
+    ) {
+      mood.reel = [reel[0], reel[1]];
       mood.quick = blow === null ? 11 : 40;
       const both = says?.kind === 'grab' || (says?.kind === 'blinded' && s.gun?.[0] !== 0);
       for (const o of sticks) o.visible = !both;

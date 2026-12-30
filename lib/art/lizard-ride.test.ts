@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HUSH, PUNCHES } from './combat';
 import {
   act,
   actionOf,
@@ -10,15 +11,18 @@ import {
   broodOf,
   CLAW,
   crabsLeft,
+  crossOn,
   DEEP,
   FIRST_WAIT,
   FLIP,
   FOES,
   FOLLOW,
+  type Foe,
   findTarget,
   GLIDE,
   gameWave,
   gather,
+  inPunch,
   JUMP,
   kickflip,
   type Land,
@@ -30,6 +34,7 @@ import {
   muzzleOf,
   NEXT_WAIT,
   newRide,
+  punchOnFoot,
   RANGE,
   type Ride,
   type RideEvent,
@@ -52,6 +57,7 @@ import {
   youAt,
 } from './lizard-ride';
 import { SABER } from './ride-saber';
+import { lookBy, newSight, type Sight } from './sight';
 import { CRABS, type Crab, type CrabKind, waveOf } from './space-crabs';
 
 const FLAT: Land = { floor: () => 0, hold: (p) => p };
@@ -963,5 +969,121 @@ describe('the lizard men of the story', () => {
   it('send a scorpion up as a scorpion', () => {
     const r = alone();
     expect(ambush(r, FLAT, 'scorpion', near(r)).scorpion).toBeDefined();
+  });
+});
+
+describe('on foot, aiming by hand', () => {
+  /** On his own feet, looking along z, with the picture taken from behind his shoulder. */
+  function afoot() {
+    const r = quiet();
+    r.wild = [];
+    r.riding = false;
+    r.lizard.pos = [80, 80];
+    r.you.pos = [0, 0];
+    r.you.yaw = 0;
+    r.sight = newSight(0);
+    return r;
+  }
+  const him = (r: Ride, pos: [number, number]): Foe => put(r, pos);
+  const shots = (e: RideEvent[]) => e.flatMap((x) => (x.type === 'shot' ? [x] : []));
+
+  it('shoots where you look: up into the sky, and down into the sand', () => {
+    for (const [pitch, low, high] of [
+      [0.4, 8, 200],
+      [-0.4, -1, 0.5],
+    ]) {
+      const r = afoot();
+      lookBy(r.sight as Sight, 0.5, pitch);
+      const [shot] = shots(run(r, 0.4, go({ fire: true })));
+      expect(shot.to[1]).toBeGreaterThan(low);
+      expect(shot.to[1]).toBeLessThan(high);
+      expect(Math.atan2(shot.to[0], shot.to[2])).toBeCloseTo(0.5, 1);
+    }
+  });
+
+  it('does not find anybody by itself who is not under the cross', () => {
+    const r = afoot();
+    const c = him(r, [12, 12]);
+    c.hp = 999;
+    c.stun = 9;
+    run(r, 0.8, go({ fire: true }));
+    expect(c.hp).toBe(999);
+    lookBy(r.sight as Sight, Math.PI / 4, -0.1);
+    expect(crossOn(r, FLAT)?.foe?.id).toBe(c.id);
+    run(r, 0.8, go({ fire: true }));
+    expect(c.hp).toBeLessThan(999);
+  });
+
+  it('draws your look onto somebody almost under it while you hold Fire', () => {
+    const r = afoot();
+    const c = him(r, [2.6, 14]);
+    c.hp = 999;
+    c.stun = 9;
+    run(r, 0.5);
+    expect(r.sight?.yaw).toBeCloseTo(0);
+    run(r, 0.5, go({ fire: true }));
+    expect(r.sight?.yaw).toBeGreaterThan(0.08);
+  });
+
+  it('walks sideways and back while you keep looking at them', () => {
+    const r = afoot();
+    const c = him(r, [0, 14]);
+    c.stun = 9;
+    run(r, 1, go({ x: 0, y: -1 }));
+    expect(r.you.pos[1]).toBeLessThan(-2);
+    expect(Math.abs(r.you.yaw)).toBeLessThan(0.3);
+  });
+
+  it('stops a small one in his step with a hit, and he comes back to himself', () => {
+    const r = afoot();
+    const c = him(r, [0, 10]);
+    c.hp = 999;
+    lookBy(r.sight as Sight, 0, -0.1);
+    run(r, 0.25, go({ fire: true }));
+    expect(c.struck).toBeLessThan(0.3);
+    expect(Math.abs(c.sent ?? 9)).toBeLessThan(0.2);
+    run(r, 1);
+    expect(c.stun ?? 0).toBe(0);
+  });
+
+  it('punches three in a row at whoever is near, stuns him and sends him off', () => {
+    const r = afoot();
+    const c = him(r, [0, 2.4]);
+    c.hp = 999;
+    expect(inPunch(r)?.id).toBe(c.id);
+    const seen: RideEvent[] = [];
+    for (const p of PUNCHES) {
+      expect(punchOnFoot(r)).toBe(true);
+      seen.push(...run(r, p.lasts + 0.03));
+      expect(c.stun).toBeGreaterThan(0);
+    }
+    const fists = seen.flatMap((e) => (e.type === 'fist' ? [`${e.what}${e.hard ? '!' : ''}`] : []));
+    expect(fists).toEqual(['swing', 'hit', 'swing', 'hit', 'swing', 'hit!']);
+    expect(c.hp).toBeLessThan(999);
+    run(r, 0.4);
+    expect(Math.hypot(c.pos[0], c.pos[1])).toBeGreaterThan(2.4);
+  });
+
+  it('holds its breath a moment when the third punch lands', () => {
+    const r = afoot();
+    r.fists.next = 2;
+    r.fists.keeps = 1;
+    put(r, [0, 2.4]).hp = 999;
+    punchOnFoot(r);
+    let most = 0;
+    for (let i = 0; i < 30; i++) {
+      run(r, 1 / 60);
+      most = Math.max(most, r.hush);
+    }
+    expect(most).toBeGreaterThan(HUSH.time * 0.8);
+  });
+
+  it('has no fists in the saddle or in a roll, nor for whoever is far', () => {
+    const r = afoot();
+    him(r, [0, 12]).stun = 9;
+    expect(inPunch(r)).toBeNull();
+    rollOnFoot(r, STILL);
+    expect(punchOnFoot(r)).toBe(false);
+    expect(punchOnFoot(quiet())).toBe(false);
   });
 });

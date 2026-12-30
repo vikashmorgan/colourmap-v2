@@ -1,6 +1,7 @@
 /**
  * Lays a whole pose (lib/art/body-pose.ts) on a figure's bones, over whatever they did before: call it
- * after the body's own update(). His knees or his feet are on the ground, however he is bent.
+ * after the body's own update(). His knees or his feet are on the ground, however he is bent. `k`: how
+ * much of it shows over what he did before.
  */
 
 import type * as THREE from 'three';
@@ -18,7 +19,11 @@ export interface Posable {
 /** Half of a knee, plate and all (m). */
 const KNEE = 0.075;
 
-export function layPose(b: Posable, p: BodyPose) {
+export function layPose(b: Posable, p: BodyPose, k = 1) {
+  const limbs = [...b.legs, ...b.arms].flatMap((l) => [l.group, l.low, l.tip]);
+  const parts = [b.hips, b.chest, b.head, ...limbs];
+  const before = k < 1 ? parts.map((o) => o.quaternion.clone()) : [];
+  const low = b.hips.position.clone();
   const long = b.long ?? LEG;
   b.hips.position.set(0, hipsOver(p, long, { joint: HIP_JOINT[1], sole: SOLE, knee: KNEE }), 0);
   b.hips.rotation.set(...p.hips, 'YXZ');
@@ -38,4 +43,9 @@ export function layPose(b: Posable, p: BodyPose) {
     arm.low.rotation.set(bend, 0, 0);
     arm.tip.rotation.set(0, 0, 0);
   });
+  if (k >= 1) return;
+  parts.forEach((o, i) => {
+    o.quaternion.copy(before[i].slerp(o.quaternion.clone(), k));
+  });
+  b.hips.position.copy(low.lerp(b.hips.position.clone(), k));
 }

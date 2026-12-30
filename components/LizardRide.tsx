@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { BladeAudio } from '@/components/blade/sound';
+import { AIM_ZONE, Cross, IDLE, PunchButton, useAim } from '@/components/combat/Aim';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
@@ -145,6 +146,7 @@ export default function LizardRide({
   const [say, setSay] = useState('');
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [hands, setHands] = useState(IDLE);
   const [inRoom, setInRoom] = useState(false);
   const inRoomRef = useRef(false);
 
@@ -180,7 +182,7 @@ export default function LizardRide({
         if (k === 'f') enterRef.current();
         if (k === 'g') s.swapGun();
         if (k === 'q') s.breathe();
-        if (k === 'e' || k === 'enter') s.act();
+        if ((k === 'e' || k === 'enter') && !s.act() && k === 'e') s.punch();
         if (k === 'r') s[s.status().riding ? 'standUp' : 'roll']();
         if (k === 'j') s.gather();
         if (k === 'k') s.kickflip();
@@ -226,6 +228,7 @@ export default function LizardRide({
           setStatus(s);
           if (s.say) setSay(s.say);
         };
+        scene.onHands = setHands;
         scene.onEvents = (events, ear) => {
           for (const e of events) {
             const cue = rideCue(e, ear);
@@ -332,6 +335,8 @@ export default function LizardRide({
   const hold = (fire: boolean) => {
     if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, fire };
   };
+  const aim = useAim((yaw, pitch) => sceneRef.current?.turn(yaw, pitch), hold);
+  const afoot = !status.riding && !status.snail && !status.scene && !status.over;
 
   const pill = {
     border: `1px solid ${ink}0.35)`,
@@ -507,6 +512,8 @@ export default function LizardRide({
         onPointerCancel={stickUp}
         style={{ position: 'absolute', left: 0, top: '40%', bottom: 0, width: '50%' }}
       />
+      {afoot && <div data-testid="aim" {...aim(false)} style={AIM_ZONE} />}
+      {afoot && hands.aims && <Cross on={hands.on} />}
       {(touch || stick) && !status.scene && (
         <div
           aria-hidden
@@ -676,6 +683,9 @@ export default function LizardRide({
             )}
           </div>
         )}
+        {afoot && hands.close && (
+          <PunchButton onPunch={() => sceneRef.current?.punch()} look={{ ...pill, fontSize: 18 }} />
+        )}
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
           {status.riding && (
             <button
@@ -720,12 +730,7 @@ export default function LizardRide({
           <button
             type="button"
             data-testid="fire"
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-              hold(true);
-            }}
-            onPointerUp={() => hold(false)}
-            onPointerCancel={() => hold(false)}
+            {...aim(true)}
             onLostPointerCapture={() => hold(false)}
             style={{
               ...round(96),

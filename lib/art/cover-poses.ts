@@ -7,6 +7,7 @@
  * cover that is away from it, and the cover's face is at z -BACK.
  */
 
+import type { Punch } from './combat';
 import { ANKLE } from './detective-walk';
 
 export type CoverStance = 'stand' | 'crouch' | 'wall' | 'low';
@@ -19,6 +20,7 @@ export const BACK = 0.25;
 export const COVER = { low: [0.95, 1.15], wall: 2.1 } as const;
 
 type Three = [number, number, number];
+type PunchId = Punch['id'];
 
 export interface FootPose {
   /** Where the ankle is; which way the toes point (+ to his left); heel up (+) or toes up. */
@@ -217,6 +219,68 @@ export const FALLEN: CoverPose = {
   feet: [foot(0.13, -0.36, 0.1, 1.45, 0.11), foot(-0.13, -0.36, -0.1, 1.45, 0.11)],
   knees: [0.2, 0.2],
 };
+
+/** His guard between two punches: side on, knees soft, both fists before his face, the gun in one. */
+const GUARD: CoverPose = {
+  ...STAND,
+  hips: [0, 0.86, 0],
+  pelvis: [0.08, -0.3, 0],
+  chest: [0.16, -0.12, 0],
+  head: [0.1, 0.3, 0],
+  gun: [-0.17, 0.44, 0.24],
+  barrel: [0.5, 0.75],
+  free: [0.15, 0.5, 0.36],
+  reach: [-0.35, 0.75],
+  both: 0,
+  closed: 1,
+  aim: 0,
+  feet: [foot(0.16, 0.28, 0.1), foot(-0.17, -0.24, -0.6, 0.3, 0.12)],
+  knees: [0.2, 0.4],
+};
+/** The arm all the way out: his left straight, the fist with the gun straight, and the left wide round. */
+const STRUCK: Record<PunchId, CoverPose> = {
+  jab: {
+    ...GUARD,
+    hips: [0, 0.85, 0.1],
+    pelvis: [0.1, -0.5, 0],
+    chest: [0.18, -0.55, 0],
+    head: [0.05, 0.85, 0],
+    free: [0.02, 0.5, 0.74],
+    reach: [0, 0.02],
+  },
+  cross: {
+    ...GUARD,
+    hips: [0, 0.83, 0.16],
+    pelvis: [0.14, 0.45, 0],
+    chest: [0.22, 0.75, 0],
+    head: [0.04, -0.95, 0],
+    gun: [0.0, 0.5, 0.74],
+    barrel: [0.1, 0.25],
+    free: [0.2, 0.42, 0.2],
+    feet: [foot(0.17, 0.3, 0.2), foot(-0.16, -0.24, 0, 0.7, 0.16)],
+  },
+  hook: {
+    ...GUARD,
+    hips: [0.02, 0.8, 0.18],
+    pelvis: [0.16, -0.85, 0.05],
+    chest: [0.2, -0.95, 0.16],
+    head: [0.02, 1.2, 0],
+    free: [-0.16, 0.56, 0.58],
+    reach: [-1.15, 0.05],
+    feet: [foot(0.18, 0.24, -0.5, 0.5, 0.14), foot(-0.18, -0.22, -0.5)],
+  },
+};
+/** Drawn back before it goes. */
+const LOADED: Record<PunchId, Partial<CoverPose>> = {
+  jab: { free: [0.2, 0.44, 0.22], chest: [0.14, 0.1, 0] },
+  cross: { gun: [-0.28, 0.42, 0.06], chest: [0.12, -0.45, 0], pelvis: [0.08, -0.45, 0] },
+  hook: { free: [0.52, 0.42, 0.16], chest: [0.16, 0.6, -0.05], pelvis: [0.1, 0.3, 0] },
+};
+/** A punch as far as it is out: below 0 he draws back, 0 is his guard, 1 it has landed. */
+export function punchPose(id: PunchId, out: number): CoverPose {
+  if (out <= 0) return mixPose(GUARD, { ...GUARD, ...LOADED[id] }, Math.min(1, -out / 0.35));
+  return mixPose(GUARD, STRUCK[id], Math.min(1, out));
+}
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const list = <T extends readonly number[]>(a: T, b: T, k: number) =>

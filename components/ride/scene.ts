@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { type Hands, IDLE } from '@/components/combat/Aim';
 import { buildStroll, type StrollView } from '@/components/dali/stroll';
 import { gunsOf } from '@/components/mothership/hand-guns';
 import { type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
@@ -20,6 +21,7 @@ import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props
 import { spaceEnv } from '@/components/space/props';
 import { Dust } from '@/components/space/rally-fx';
 import { Walker } from '@/components/space/walker';
+import { HUSH, punching } from '@/lib/art/combat';
 import {
   type EggEvent,
   type Eggs,
@@ -53,6 +55,7 @@ import {
   type FoeKind,
   gather,
   hunt,
+  inPunch,
   kickflip,
   type Land,
   LIFE,
@@ -60,6 +63,7 @@ import {
   mountOf,
   mouthOf,
   newRide,
+  punchOnFoot,
   type Ride,
   type RideEvent,
   type RidePad,
@@ -78,10 +82,12 @@ import {
 import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import { fistsBody } from '@/lib/art/punch-pose';
 import { isRaider, type RaiderWhat } from '@/lib/art/raiders';
 import { PLAY_SPOTS, TRAIL_HEAD } from '@/lib/art/rebel-trail';
 import type { Weapon } from '@/lib/art/ride-saber';
 import type { ScorpionWhat } from '@/lib/art/scorpion';
+import { aheadOf, lookBy, newSight, TILT } from '@/lib/art/sight';
 import type { SmallBuild } from '@/lib/art/small-robots';
 import { CRABS, GUN_IDS, type GunId } from '@/lib/art/space-crabs';
 import {
@@ -99,6 +105,7 @@ import { FireBreath } from './fire';
 import { buildLizard, type LizardView } from './lizard';
 import { buildLizardMan } from './lizard-men';
 import { buildRaiderMan } from './raider-men';
+import { tip as tipOver, upright } from './reel';
 import { RideSaber, saberAim } from './saber';
 import { buildScorpion } from './scorpion';
 import { buildSnail, type SnailView, snailTrail, type TrailView } from './snail';
@@ -222,6 +229,9 @@ export class RideScene {
   readonly phone: boolean;
   pad: RidePad = { ...STILL };
   onStatus: (s: RideStatus) => void = () => {};
+  /** What your hands can do on foot, whenever it changes. */
+  onHands: (h: Hands) => void = () => {};
+  private hands: Hands = IDLE;
   onEvents: (events: (RideEvent | EggEvent)[], ear: Ear) => void = () => {};
   /** What happens on the road to the Rebel town: the guitar, and its gate. */
   onTrail: (e: TrailEvent) => void = () => {};
@@ -294,6 +304,16 @@ export class RideScene {
   private mouth = new THREE.Vector3();
   private lean = new THREE.Quaternion();
   private wasDown = [true, true, true, true];
+  /** What the camera turns about on foot, how near it has come for a fight, and how the land rises. */
+  private pivot = new THREE.Vector3();
+  private near = 0;
+  private lift = 0;
+  /** How much of your fists shows. */
+  private boxes = 0;
+  /** How far it has gone round to your side, to see them. */
+  private round = 0;
+  /** Seconds the camera has been over your shoulder. */
+  private afoot = 9;
   private camAt = new THREE.Vector3();
   private look = new THREE.Vector3();
 
@@ -515,9 +535,22 @@ export class RideScene {
     return rollOnFoot(this.ride, this.pad);
   }
 
+  /** On foot: turns your look. */
+  turn(yaw: number, pitch: number) {
+    if (this.ride.sight) lookBy(this.ride.sight, yaw, pitch);
+  }
+
+  /** On foot: a punch, at whoever is nearest. */
+  punch(): boolean {
+    return punchOnFoot(this.ride);
+  }
+
   /** Puts you in the saddle, or on your feet. */
   protected sit() {
     const g = this.you.group;
+    const r = this.ride;
+    const walks = !r.riding && r.on === null && !r.jump;
+    r.sight = walks ? (r.sight ?? newSight(r.you.yaw)) : null;
     const under = this.ride.riding ? this.lizard : this.mount();
     if (under) {
       under.seat.add(g);
@@ -574,8 +607,9 @@ export class RideScene {
   /** Everything of a frame but the drawing of it. */
   step(dt: number) {
     this.t += dt;
-    const live = this.flow(dt);
+    const live = this.flow(dt) * (this.ride.hush > 0 ? HUSH.pace : 1);
     if (live > 0) stepRide(this.ride, this.land, this.pad, live);
+    this.ride.hush = Math.max(0, this.ride.hush - (dt - live));
     const events = takeEvents(this.ride);
     const { pos } = youAt(this.ride);
     this.world.ground.around(...this.middle(pos));
@@ -624,6 +658,20 @@ export class RideScene {
     const said = found ?? (busy ? undefined : this.later);
     if (!busy) this.later = undefined;
     this.sendStatus(!!said, said);
+    this.tellHands();
+  }
+
+  private tellHands() {
+    const r = this.ride;
+    const h: Hands = {
+      aims: r.sight !== null && r.gun !== 'saber' && !r.over && !punching(r.fists),
+      on: r.target !== null,
+      close: r.sight !== null && inPunch(r) !== null,
+    };
+    if (h.aims === this.hands.aims && h.on === this.hands.on && h.close === this.hands.close)
+      return;
+    this.hands = h;
+    this.onHands(h);
   }
 
   /** The road to the Rebel town, and what it has to say. */
@@ -907,7 +955,9 @@ export class RideScene {
       ? false
       : saber
         ? r.cut !== null
-        : this.pad.fire || r.target !== null || this.sinceShot < 1;
+        : punching(r.fists)
+          ? false
+          : this.pad.fire || r.target !== null || this.sinceShot < 1;
     this.aimUp += ((up ? 1 : 0) - this.aimUp) * Math.min(1, dt * 12);
     const kick = r.gun === 'saber' ? 0 : kickOf(r.gun, this.sinceShot);
     const you = youAt(r);
@@ -970,6 +1020,9 @@ export class RideScene {
         }
       }
       this.you.aim(this.aimUp, arm.tilt, kick);
+      const body = fistsBody(r.fists);
+      this.boxes += ((body ? 1 : 0) - this.boxes) * (1 - Math.exp(-(body ? 34 : 12) * dt));
+      if (body) this.you.pose(body, this.boxes);
       if (r.jump) {
         // One somersault about your hips on the way across.
         const u = ease(r.jump.t) * Math.PI * 2;
@@ -1076,7 +1129,9 @@ export class RideScene {
         v = this.takeCrab(c.kind as Parameters<typeof buildFoe>[0], c.id);
         this.crabs.set(c.id, v);
       }
+      upright(v.group);
       v.update(this.t, c, this.world.land.floor, dt);
+      tipOver(v.group, c);
       if (c.kind === 'scorpion') this.drawFurrow(c);
     }
   }
@@ -1109,7 +1164,11 @@ export class RideScene {
       } else if (e.type === 'scorpion') this.drawScorpion(e.what, e.pos);
       else if (e.type === 'boss') this.drawBoss(e.what, e.pos, tip);
       else if (e.type === 'raider') this.drawRaider(e.what, e.from, e.to);
-      else if (e.type === 'dig') this.burst(e.pos, this.phone ? 8 : 14, 2.6, 6);
+      else if (e.type === 'fist') {
+        if (e.what === 'swing') continue;
+        this.fx.blow(new THREE.Vector3(...e.pos), e.hard);
+        this.shake = Math.max(this.shake, e.hard ? 0.32 : 0.12);
+      } else if (e.type === 'dig') this.burst(e.pos, this.phone ? 8 : 14, 2.6, 6);
       else if (e.type === 'leap') {
         const { pos, y } = this.ride.lizard;
         this.burst([pos[0], y, pos[1]], this.phone ? 6 : 12, 2.2, 3);
@@ -1220,7 +1279,60 @@ export class RideScene {
 
   /* ── The camera ───────────────────────────────────────────── */
 
+  /**
+   * On foot: over your right shoulder, and straight along your look, so that the cross in the middle
+   * of the picture is where the shot goes. It comes nearer for a fight.
+   */
+  private shoulder() {
+    const r = this.ride;
+    const s = r.sight ?? newSight(r.you.yaw);
+    const dir = new THREE.Vector3(
+      ...aheadOf({
+        yaw: s.yaw + 0.62 * this.round,
+        pitch: Math.max(TILT.down, Math.min(TILT.up, s.pitch + this.lift)),
+      }),
+    );
+    const back = 6.4 - 1.9 * this.near;
+    const right = (0.95 + 0.1 * this.near) * (1 - this.round);
+    const at = this.pivot.clone().addScaledVector(dir, -back);
+    at.x += Math.sin(s.yaw) * this.round;
+    at.z += Math.cos(s.yaw) * this.round;
+    at.y -= 0.6 * this.round;
+    at.x -= Math.cos(s.yaw) * right;
+    at.z += Math.sin(s.yaw) * right;
+    at.y = Math.max(at.y, this.world.land.floor(at.x, at.z) + 0.7);
+    return { at, look: at.clone().addScaledVector(dir, 20) };
+  }
+
+  /** What it turns about goes with you: at once along the ground, softly up and down. */
+  private goAlong(dt: number) {
+    const r = this.ride;
+    const { pos, y } = r.you;
+    const s = r.sight;
+    if (!s) return;
+    const { floor } = this.world.land;
+    const rise = (floor(pos[0] + Math.sin(s.yaw) * 12, pos[1] + Math.cos(s.yaw) * 12) - y) / 12;
+    // A little down, so that the cross lies on a chest and not over a head.
+    const lift = 0.6 * Math.max(-0.35, Math.min(0.42, rise)) - 0.07;
+    const fights = r.target !== null || s.hot > 0 || this.pad.fire || inPunch(r, 12) !== null;
+    const k = (pace: number) => (dt > 0 ? 1 - Math.exp(-pace * dt) : 1);
+    // While you aim, the hills leave your aim alone.
+    if (!fights || dt === 0) this.lift += (lift - this.lift) * k(1.8);
+    // Something big needs room in the picture.
+    const big = r.crabs.some(
+      (c) => FOES[c.kind].mid > 1.55 || c.kind === 'scorpion' || c.kind === 'golden',
+    );
+    this.near += ((fights ? (big ? 0.15 : 1) : 0) - this.near) * k(fights ? 5 : 1.6);
+    const boxing = punching(r.fists) || r.fists.keeps > 0;
+    this.round += ((boxing ? 1 : 0) - this.round) * k(boxing ? 11 : 5);
+    const to = new THREE.Vector3(pos[0], y + 2.5, pos[1]);
+    const up = this.pivot.y + (to.y - this.pivot.y) * k(9);
+    this.pivot.lerp(to, k(rollingOnFoot(r) ? 8 : 16));
+    this.pivot.y = up;
+  }
+
   protected camWant() {
+    if (this.ride.sight) return this.shoulder();
     const r = this.ride;
     const { pos, yaw } = youAt(r);
     const { floor } = this.world.land;
@@ -1258,6 +1370,11 @@ export class RideScene {
   }
 
   protected snapCamera() {
+    const s = this.ride.sight;
+    if (s) {
+      Object.assign(s, { yaw: this.ride.you.yaw, pitch: 0, eye: null, dir: null });
+      this.goAlong(0);
+    }
     const w = this.camWant();
     this.camAt.copy(w.at);
     this.look.copy(w.look);
@@ -1285,11 +1402,23 @@ export class RideScene {
     // Cut back behind you.
     if (this.staged) this.snapCamera();
     this.staged = false;
+    const { sight } = r;
+    this.goAlong(dt);
     const w = this.camWant();
-    // A roll toward the camera must not end under it.
-    const quick = rollingOnFoot(this.ride) ? 2 : 1;
-    this.camAt.lerp(w.at, 1 - Math.exp(-6 * quick * dt));
-    this.look.lerp(w.look, 1 - Math.exp(-10 * dt));
+    if (sight) {
+      // Off a saddle it glides in behind you; from then on it goes with your thumb at once.
+      this.afoot += dt;
+      const k = this.afoot < 0.8 ? 1 - Math.exp(-9 * dt) : 1;
+      this.camAt.lerp(w.at, k);
+      this.look.lerp(w.look, k);
+      const dir = this.look.clone().sub(this.camAt).normalize();
+      sight.eye = [this.camAt.x, this.camAt.y, this.camAt.z];
+      sight.dir = [dir.x, dir.y, dir.z];
+    } else {
+      this.afoot = 0;
+      this.camAt.lerp(w.at, 1 - Math.exp(-6 * dt));
+      this.look.lerp(w.look, 1 - Math.exp(-10 * dt));
+    }
     this.camera.position.copy(this.camAt);
     const wide = this.trail?.shot(
       { at: this.camAt, look: this.look, fov: this.wide },

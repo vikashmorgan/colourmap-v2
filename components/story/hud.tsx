@@ -5,7 +5,6 @@
 import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState } from 'react';
 import { NO_SELECT, walkOf } from '@/components/Mothership';
 import { STICK_REACH } from '@/components/SpaceFlight';
-import { tap } from '@/lib/hooks/tap';
 
 export const ink = 'rgba(245,236,220,';
 export const serif = 'var(--font-serif), Georgia, serif';
@@ -38,6 +37,9 @@ export const fireLook: CSSProperties = {
   fontSize: 20,
 };
 
+/** Punch sits over Fire, in the same letters. */
+export const punchLook: CSSProperties = { ...pill, fontSize: 18 };
+
 /** The whole screen, over the site's own bars. */
 export function Stage({ children }: { children: ReactNode }) {
   return (
@@ -67,7 +69,7 @@ export function Bar({ label, value }: { label: string; value: number }) {
       <span style={{ fontSize: 14 }}>{label}</span>
       <div
         style={{
-          width: 'min(44vw, 240px)',
+          width: 'min(40vw, 240px)',
           height: 12,
           padding: 2,
           borderRadius: 999,
@@ -102,14 +104,19 @@ export function Said({ text, who, film }: { text: string; who?: string; film: bo
         right: 16,
         ...(film
           ? { bottom: 'calc(96px + env(safe-area-inset-bottom))' }
-          : { top: 'calc(128px + env(safe-area-inset-top))' }),
+          : { top: 'calc(144px + env(safe-area-inset-top))' }),
         margin: '0 auto',
+        width: 'fit-content',
         maxWidth: 640,
+        boxSizing: 'border-box',
+        padding: '8px 16px',
+        borderRadius: 12,
+        // Its own dark ground: the sand and the fires behind it are as light as the letters.
+        background: 'rgba(28,20,14,0.72)',
         textAlign: 'center',
-        fontSize: 20,
+        fontSize: film ? 20 : 16,
         lineHeight: 1.5,
         color: CREAM,
-        textShadow: '0 1px 2px rgba(20,12,8,0.9), 0 2px 16px rgba(20,12,8,0.9)',
         pointerEvents: 'none',
       }}
     >
@@ -134,38 +141,50 @@ export function Bars() {
   );
 }
 
+/** The lines at the top right: what to do, and under it, smaller, what for. */
+const AIMS: CSSProperties = {
+  maxWidth: 'min(48vw, 320px)',
+  fontSize: 16,
+  lineHeight: 1.2,
+  textAlign: 'right',
+  textWrap: 'balance',
+  textShadow: '0 1px 2px rgba(20,12,8,0.9), 0 1px 8px rgba(20,12,8,0.9)',
+};
+const Why = ({ text }: { text: string }) => (
+  <span style={{ display: 'block', marginTop: 4, fontSize: 14 }}>{text}</span>
+);
+
+/** What to do, where there is no one place to go to; how many are left, and what it is for. */
+export function Task({ text, why, left }: { text: string; why?: string; left?: number }) {
+  return (
+    <div data-testid="task" style={AIMS}>
+      {text}
+      {left !== undefined && (
+        <span style={{ display: 'block', marginTop: 4, fontSize: 20 }}>{left} left</span>
+      )}
+      {why && <Why text={why} />}
+    </div>
+  );
+}
+
 export interface Aim {
   name: string;
+  /** What you go there for. */
+  why?: string;
   /** Metres. */
   far: number;
   /** + to your right (radians). */
   side: number;
 }
 
-/** What to do, where there is no one place to go to. */
-export function Task({ text }: { text: string }) {
+/** Where to go: its name, how far, what for, and an arrow that turns with you. */
+export function Goal({ name, why, far, side }: Aim) {
   return (
-    <p style={{ margin: 0, fontSize: 16, textShadow: '0 1px 8px rgba(20,12,8,0.9)' }}>{text}</p>
-  );
-}
-
-/** Where to go: its name, how far, and an arrow that turns with you. */
-export function Goal({ name, far, side }: Aim) {
-  return (
-    <div
-      data-testid="goal"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        fontSize: 16,
-        textAlign: 'right',
-        textShadow: '0 1px 8px rgba(20,12,8,0.9)',
-      }}
-    >
-      <span>
+    <div data-testid="goal" style={{ ...AIMS, display: 'flex', alignItems: 'center', gap: 12 }}>
+      <span style={{ flexGrow: 1 }}>
         {name}
-        <span style={{ display: 'block', fontSize: 14 }}>{far} m</span>
+        <span style={{ display: 'block', marginTop: 4, fontSize: 14 }}>{far} m</span>
+        {why && <Why text={why} />}
       </span>
       <svg
         aria-hidden
@@ -177,44 +196,6 @@ export function Goal({ name, far, side }: Aim) {
         <path d="M0 -13 L9 10 L0 5 L-9 10 Z" fill={AMBER} />
       </svg>
     </div>
-  );
-}
-
-/** What you can say, one under the other. */
-export function Answers<T extends string>({
-  choices,
-  onPick,
-}: {
-  choices: readonly { id: T; text: string }[];
-  onPick: (id: T) => void;
-}) {
-  return (
-    <fieldset
-      style={{
-        position: 'absolute',
-        left: 16,
-        right: 16,
-        bottom: 'calc(24px + env(safe-area-inset-bottom))',
-        margin: '0 auto',
-        maxWidth: 400,
-        display: 'grid',
-        gap: 12,
-        border: 'none',
-        padding: 0,
-      }}
-    >
-      <legend className="sr-only">Your answer</legend>
-      {choices.map((a) => (
-        <button
-          key={a.id}
-          type="button"
-          {...tap(() => onPick(a.id))}
-          style={{ ...pill, border: '1px solid rgba(242,172,58,0.7)' }}
-        >
-          {a.text}
-        </button>
-      ))}
-    </fieldset>
   );
 }
 

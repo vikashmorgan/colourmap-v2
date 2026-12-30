@@ -134,6 +134,7 @@ export const COATS = {
   jack: '#3d5238',
   keeper: '#6e3a26',
   detective: '#5b4632',
+  chief: '#6b2f26',
   leader: '#7a4530',
   bird: '#8a4f2c',
   anvil: '#62624a',

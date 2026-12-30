@@ -25,7 +25,7 @@ export interface DesertLizardView {
    * `t` is the time in seconds; `walk` 0 standing to 1 running (PACE
    * times his size, m/s), and on; `strike` 0 to 1 through one blow, or
    * null; `down` 0 to 1 as it falls; `point` a way to show with the free arm (radians from straight
-   * ahead, + to its left), or null.
+   * ahead, + to its left), or null; `reel` how a hit throws him (LizardBones.reel).
    */
   update(
     t: number,
@@ -33,6 +33,7 @@ export interface DesertLizardView {
     strike?: number | null,
     down?: number,
     point?: number | null,
+    reel?: readonly [number, number],
   ): void;
   dispose(): void;
 }
@@ -370,10 +371,11 @@ export function buildDesertLizard(
   return {
     group,
     size: stance.size,
-    update(t, walk = 0, strike = null, down = 0, point = null) {
+    update(t, walk = 0, strike = null, down = 0, point = null, reel = [0, 0]) {
       const dt = was === null ? 0 : Math.min(0.1, Math.max(0, t - was));
       was = t;
       wind.value = t + own;
+      bones.reel = reel;
       bones.pose(dt, walk, strike, down, point);
       hung?.step(dt);
     },
