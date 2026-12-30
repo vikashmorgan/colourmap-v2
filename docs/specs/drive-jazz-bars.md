@@ -17,6 +17,7 @@ Vikash, 2026-12-29:
 - The band plays in the mouth of the great copper pipe: Solace with his saxophone, the Delta man on the steel guitar, the electric man (`drive-band.md`). The pipe carries them under every street.
 - A bar with lit bottles along the right wall, six small tables with lamps, benches, a lamp made of horns, sepia photographs on the end wall. The lost saxophonist is in one of them.
 - Robots at the tables and at the bar. Their heads go with the beat and turn to the band. A barman.
+- Four of the Miami crew on their feet, two at the end of the bar and two by the pump (`drive-miami-crew.md`). On a phone two.
 
 ## What happens
 
@@ -38,8 +39,8 @@ Vikash, 2026-12-29:
 - `lib/art/jazz-cellar.ts`: where everything stands, where you can walk, the pictures while you listen. `lib/art/cellar-band.ts`: the notes. Both without three.js.
 - `components/jazz/`: `scene.ts` puts it together on `bar-scene.ts`, which it shares with the bikers' bar (`drive-biker-bar.md`); `cellar.ts` is the room, `furniture.ts`, `neon.ts`, `photos.ts`, `skins.ts` what it is made of, `folk.ts` and `cellar-folk.ts` the guests, `cellar-band.ts` the stage, `music.ts` the sound.
 - Drawn in metres for robots of 1.8 m and shown 1.62 times as big, because everybody in the game is about 3 m.
-- The lamps hang still: shadows are made once, and none on a phone. Fewer lamps and guests there (five instead of twelve). Metal and glass throw back the room itself.
-- Under 1,200,000 triangles on the phone setting, about 2,000,000 on a computer. Not measured on a real phone.
+- The lamps hang still: shadows are made once, and none on a phone. Fewer lamps and guests there (four instead of twelve). Metal and glass throw back the room itself.
+- Under 1,200,000 triangles on the phone setting, about 2,450,000 on a computer. Not measured on a real phone.
 
 ## Not yet
 

@@ -15,6 +15,20 @@ describe('who is in the bikers’ bar', () => {
     expect(cards).toHaveLength(2);
   });
 
+  it('has the gang’s alien at the card table, on a phone too', () => {
+    const flesh = (g: THREE.Object3D) => {
+      let n = 0;
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.material.customProgramCacheKey?.() === 'alien-flesh') n++;
+      });
+      return n;
+    };
+    const aliens = few.seats.filter((s) => flesh(s) > 0);
+    expect(aliens).toHaveLength(1);
+    // His head, which turns, and the rest of him.
+    expect(flesh(aliens[0])).toBe(2);
+  });
+
   it('hangs the chopper over the pool table, and it throws no shadow', () => {
     expect(lamp.children.length).toBeGreaterThan(1);
     lamp.traverse((o) => expect(o.castShadow).toBe(false));

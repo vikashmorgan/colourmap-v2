@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { crocodileJack, idle, JACK_POSES } from '@/components/croc/jack';
 import { groundBlob } from '@/components/drive/vehicles';
 import { Bodyguard } from '@/components/mafia/bodyguards';
+import { CrewGuest } from '@/components/mafia/miami-moves';
 import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { onFoot } from '@/components/mothership/tumble';
 import { dropPictures, letGo } from '@/components/space/let-go';
@@ -111,8 +112,10 @@ export class LakeScene {
   private shoal: Shoal | null = null;
   private boats: Boats | null = null;
   private guests: Reveller[] = [];
-  private guards: Bodyguard[] = [];
+  /** His bodyguards, then the Miami crew. */
+  private guards: (Bodyguard | CrewGuest)[] = [];
   private there: ReturnType<typeof company>;
+  private posts: { x: number; z: number; yaw: number }[];
   private blobs: THREE.InstancedMesh;
   /** A lamp that goes with you, and one on Jack's face while he speaks. */
   private lamp = new THREE.PointLight('#ff9a48', 9, 13, 1.5);
@@ -136,6 +139,7 @@ export class LakeScene {
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     this.there = company(this.phone);
+    this.posts = [...this.there.guards, ...this.there.crew];
     const r = new THREE.WebGLRenderer({
       canvas,
       antialias: !this.phone,
@@ -161,7 +165,7 @@ export class LakeScene {
     this.blobs = new THREE.InstancedMesh(
       (blob.geometry as THREE.BufferGeometry).rotateX(-Math.PI / 2),
       blob.material as THREE.Material,
-      this.there.guests.length + 2 + this.there.guards.length,
+      this.there.guests.length + 2 + this.posts.length,
     );
     this.blobs.frustumCulled = false;
     this.blobs.renderOrder = 5;
@@ -235,6 +239,15 @@ export class LakeScene {
         v.group.position.set(g.x, DECK.y, g.z);
         v.group.rotation.y = g.yaw;
         this.guards[i] = v;
+        scene.add(v.group);
+      });
+    });
+    this.there.crew.forEach((g, i) => {
+      later(() => {
+        const v = new CrewGuest(g.who, g.act, this.env, this.phone ? 0.3 : 0.4, i * 3.7);
+        v.group.position.set(g.x, DECK.y, g.z);
+        v.group.rotation.y = g.yaw;
+        this.guards[this.there.guards.length + i] = v;
         scene.add(v.group);
       });
     });
@@ -379,8 +392,8 @@ export class LakeScene {
       live(g, this.there.guests[i]);
     });
     this.guards.forEach((g, i) => {
-      live(g, this.there.guards[i]);
-      const { x, z } = this.there.guards[i];
+      live(g, this.posts[i]);
+      const { x, z } = this.posts[i];
       this.blobs.setMatrixAt(
         this.there.guests.length + 2 + i,
         at.makeTranslation(x, DECK.y + 0.03, z),

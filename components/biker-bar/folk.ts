@@ -210,12 +210,9 @@ function men(): Man[] {
       { kind: 'denim', rolled: true },
       { body: 'grille' },
     ),
-    rider(
-      { skull: 'boiler', face: 'lozenge', ears: 'pebble' },
-      paint('#c4ae86', '#7a2c10', '#ffb040'),
-      { kind: 'racer', sign: true },
-      { body: 'pistons' },
-    ),
+    // The alien of the gang, two gold rings in each ear (asked 2026-12-30: "Maybe one of them in the
+    // bikers as well").
+    { alien: 'goblin', biker: { kind: 'cutoff', sign: true }, cut: 'biker', cloth: 'leather' },
     rider({ skull: 'crate', face: 'straight', ears: 'shell' }, paint('#6b6a45', '#94663f'), {
       kind: 'studded',
       sign: true,

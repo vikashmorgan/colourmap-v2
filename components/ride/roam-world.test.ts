@@ -32,9 +32,10 @@ import { roamWorld } from './roam-world';
 import type { RideWorld } from './world';
 
 let world: RideWorld;
+// All of Mars at once: up to two minutes on a slow machine that also counts the coverage.
 beforeAll(() => {
   world = roamWorld(true);
-}, 120000);
+}, 300000);
 
 const STEP = 1 / 30;
 const sky = () => world.sky as Sky;
