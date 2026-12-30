@@ -309,7 +309,9 @@ export class CanyonView {
   /** The storm of the last lap: down in the canyon, less where there is a roof over you. */
   private blow(you: Racer | null, canyon: number, s: number, dt: number) {
     const roof = Math.max(this.dark, 0.6 * inPassage(s));
-    const gale = you ? canyon * galeAt(you.way, CANYON_TRACK.length) * (1 - 0.9 * roof) : 0;
+    const gale = you
+      ? canyon * galeAt(you.way, CANYON_TRACK.length, CANYON_TRACK.laps) * (1 - 0.9 * roof)
+      : 0;
     AIR.uGale.value = gale;
     AIR.uBlown.value += dt * (1 + 5 * gale);
     this.gale?.update(gale);

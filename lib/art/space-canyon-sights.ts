@@ -115,10 +115,10 @@ export function walkerAt(p: Party, i: number, t: number) {
   };
 }
 
-/** How hard the dust storm blows for somebody `way` metres into the race: nothing on the first lap; on
- * the second it rises over the first stretch and stays. */
-export function galeAt(way: number, lap: number): number {
-  const u = Math.max(0, Math.min(1, (way - lap - 40) / 900));
+/** How hard the dust storm blows for somebody `way` metres into a race of so many laps: nothing until the
+ * last one; there it rises over the first stretch and stays. */
+export function galeAt(way: number, lap: number, laps = 2): number {
+  const u = Math.max(0, Math.min(1, (way - lap * (laps - 1) - 40) / 900));
   return u * u * (3 - 2 * u);
 }
 

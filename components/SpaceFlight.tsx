@@ -28,14 +28,18 @@ import RideChoice from '@/components/ride/RideChoice';
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
 import LaunchRush, { endRush, rushing } from '@/components/space/LaunchRush';
+import PitStop from '@/components/space/PitStop';
+import type { PitLook } from '@/components/space/pit-view';
 import { FlameTank, RallyBar, RallyCard, RallyFilm, SHADE } from '@/components/space/RallyHud';
 import { ShipPaint, type ShipPart } from '@/components/space/ShipPaint';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
 import { loadMusic, loadMuted, type MusicChoice, nextMusic } from '@/components/space/sound';
 import { WeaponRings } from '@/components/space/WeaponRings';
 import { useHere } from '@/components/WaitFor';
+import type { Tune } from '@/lib/art/bike-tune';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { FIGHTS_HREF } from '@/lib/art/fights';
+import { teamOf } from '@/lib/art/race-teams';
 import { type RaceTrack, TRACKS } from '@/lib/art/race-track';
 import { bikeFor, loadRacer, type RacerId } from '@/lib/art/racers';
 import {
@@ -640,6 +644,10 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     if (launchingRef.current) closeMenu();
     sceneRef.current?.startRally(on, which, as);
   };
+  const pitMouth = useCallback(() => sceneRef.current?.pitMouth() ?? null, []);
+  const tunePit = useCallback((tune: Tune) => sceneRef.current?.tunePit(tune), []);
+  const lookPit = useCallback((look: PitLook) => sceneRef.current?.lookPit(look), []);
+  const goOn = useCallback(() => sceneRef.current?.goOn(), []);
   const leaveRace = () => {
     setMenu(false);
     setNote(null);
@@ -1157,7 +1165,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           </div>
         </div>
 
-        {!touch && !message && !designing && (
+        {!touch && !message && !designing && !rally?.pit && (
           <p
             style={{
               position: 'absolute',
@@ -1177,7 +1185,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           </p>
         )}
 
-        {rally && rally.phase !== 'done' && (
+        {rally && rally.phase !== 'done' && !rally.pit && (
           <div
             style={{
               position: 'absolute',
@@ -1346,6 +1354,17 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           says={status.film.says}
           touch={touch}
           onSkip={() => sceneRef.current?.endFilm()}
+        />
+      )}
+      {rally?.pit && (
+        <PitStop
+          team={teamOf(racer)}
+          first={rally.place === 1}
+          tune={rally.tune}
+          mouth={pitMouth}
+          onTune={tunePit}
+          onLook={lookPit}
+          onGo={goOn}
         />
       )}
       {rally?.phase === 'done' && (

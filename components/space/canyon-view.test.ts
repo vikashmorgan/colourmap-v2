@@ -146,9 +146,10 @@ describe('the canyon in the scene', () => {
       return AIR.uGale.value;
     };
     expect(ride(0, 2000)).toBe(0);
-    expect(ride(1, 2000)).toBeGreaterThan(0.9);
+    expect(ride(1, 2000)).toBe(0);
+    expect(ride(2, 2000)).toBeGreaterThan(0.9);
     const blown = AIR.uBlown.value;
-    ride(1, 2000);
+    ride(2, 2000);
     expect(AIR.uBlown.value).toBeGreaterThan(blown + 0.1);
     expect(ride(1, 4000)).toBeLessThan(0.15);
     look(at(2000, 5));

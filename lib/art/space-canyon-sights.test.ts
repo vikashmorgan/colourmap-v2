@@ -80,6 +80,9 @@ it('raises the storm over the start of the last lap, and never before', () => {
   expect(galeAt(6400, 6000)).toBeGreaterThan(0.2);
   expect(galeAt(6400, 6000)).toBeLessThan(0.6);
   expect(galeAt(7000, 6000)).toBe(1);
+  // Of three laps, the third.
+  expect(galeAt(11000, 6000, 3)).toBe(0);
+  expect(galeAt(13000, 6000, 3)).toBe(1);
 });
 
 describe('where the little robots play', () => {
