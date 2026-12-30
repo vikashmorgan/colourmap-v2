@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -41,6 +42,7 @@ vi.mock('three', async (importOriginal) => {
       if (this.wide === 1) this.unseen++;
     }
     compile() {}
+    async compileAsync() {}
     getViewport(out: import('three').Vector4) {
       return out.set(0, 0, this.wide, 800);
     }
@@ -61,6 +63,7 @@ vi.mock('three', async (importOriginal) => {
 
 import { DEPART_TIME } from '@/lib/art/departure';
 import { TUNNEL_SWAP, TUNNEL_TIME } from '@/lib/art/gate-tunnel';
+import { ROLL_ON } from '@/lib/art/race-finale';
 import {
   type BattleEvent,
   DOOR_MARS,
@@ -83,7 +86,7 @@ import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
 import { lengthOf, shotsFor } from '@/lib/art/space-race-opening';
 import { pitSpot } from '@/lib/art/space-race-pit';
-import { GRID_TIME, yourRacer } from '@/lib/art/space-rally';
+import { GRID_TIME, type Rally, yourRacer } from '@/lib/art/space-rally';
 import { GATES } from '@/lib/art/space-rally-land';
 import type { RallyBike } from './rally-bike';
 import {
@@ -1288,6 +1291,43 @@ describe('the Mars Rally in the scene', () => {
     expect(film()).toBeCloseTo(lengthOf(shotsFor('canyon', true)), 0);
     scene.endRally();
     expect(scene.status().film).toBeNull();
+  });
+
+  it('stands still after the line while they celebrate, then shows the result', async () => {
+    const files = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const raw = readFileSync(`public${url}`);
+      return new Response(new Uint8Array(raw));
+    });
+    const scene = overMars();
+    scene.startRally('ship', 'canyon');
+    for (let i = 0; scene.status().landing && i < 9000; i++) scene.frame(1 / 30);
+    scene.endFilm();
+    const rally = scene.rally as Rally;
+    rally.phase = 'race';
+    rally.time = 10;
+    run(scene, 0.2);
+    expect(scene.status().finale).toBeNull();
+    const party = () => files.mock.calls.filter(([url]) => `${url}`.includes('/party/'));
+    await vi.waitFor(() => expect(party()).toHaveLength(18), 5000);
+    await new Promise((r) => setTimeout(r, 50));
+    yourRacer(rally).done = rally.time;
+    rally.phase = 'done';
+    run(scene, 0.2);
+    expect(scene.status().finale).toBe('line');
+    // Too early to skip anything.
+    scene.endFinale();
+    run(scene, ROLL_ON);
+    expect(scene.status().finale).toBe('film');
+    const at = [...yourRacer(rally).pos];
+    run(scene, 1);
+    expect(yourRacer(rally).pos).toEqual(at);
+    scene.endFinale();
+    expect(scene.status().finale).toBeNull();
+    expect(scene.status().race?.phase).toBe('done');
+    scene.endRally();
+    run(scene, 0.2);
+    expect(scene.status().race).toBeNull();
+    files.mockRestore();
   });
 
   it('leaves for the fight, climbing', () => {

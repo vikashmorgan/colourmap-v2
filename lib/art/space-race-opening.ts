@@ -7,6 +7,7 @@
  * the way there. Pure; the scene moves its camera by it.
  */
 
+import type { Part } from './race-finale';
 import type { RaceTrack } from './race-track';
 import { MARS_GROUND } from './space';
 import { fromLine, type Spot, type TeamId } from './space-race-stations';
@@ -24,7 +25,8 @@ export interface DroneKey {
 export type Says = 'race' | 'riders' | TeamId;
 
 export interface DroneShot {
-  id: 'flight' | 'above' | 'crowd' | 'army' | 'riders' | 'down' | TeamId;
+  /** The film before a race, or a part of the one after it (race-finale.ts). */
+  id: 'flight' | 'above' | 'crowd' | 'army' | 'riders' | 'down' | TeamId | Part;
   secs: number;
   /** Evenly spread over the shot. */
   keys: DroneKey[];

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StorySave } from '@/lib/story-save';
@@ -21,22 +21,22 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the main menu', () => {
-  it('offers the story first, then free roam', async () => {
+  it('offers three modes and nothing else: story, race, fight', () => {
     render(<SpaceRobots />);
     expect(screen.getByRole('heading', { name: 'Space Robots' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Story mode' })).toBeDefined();
-    expect(hrefs()).toEqual(['/story?play=1', '/space-robots/roam', '/story']);
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Sign in' })).toBeDefined());
+    expect(screen.getByRole('link', { name: 'Race mode' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Fight mode' })).toBeDefined();
+    expect(hrefs()).toEqual(['/story', '/space-robots/roam?show=races', '/fights']);
   });
 
-  it('goes on with the story you began, and says where you are', async () => {
+  it('says where you are in the story you began', async () => {
     story.here = save('camp');
     story.there = save('boss');
     render(<SpaceRobots />);
     // The account's save is further on than this device's.
-    const go = await screen.findByRole('link', { name: 'Continue the story The Boss' });
-    expect(go.getAttribute('href')).toBe('/story?play=1');
-    expect(screen.getByRole('link', { name: 'Start over or sign in' })).toBeDefined();
+    const go = await screen.findByRole('link', { name: 'Story mode The Boss' });
+    expect(go.getAttribute('href')).toBe('/story');
   });
 
   it('is walked with the arrow keys', () => {
@@ -45,7 +45,7 @@ describe('the main menu', () => {
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
     expect(document.activeElement?.textContent).toBe('Story mode');
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
-    expect(document.activeElement?.textContent).toBe('Free roam');
+    expect(document.activeElement?.textContent).toBe('Race mode');
     fireEvent.keyDown(menu, { key: 'ArrowUp' });
     expect(document.activeElement?.textContent).toBe('Story mode');
   });
@@ -57,7 +57,7 @@ describe('free roam', () => {
   it('asks for your ride first, then where you start', () => {
     render(<Roam />);
     expect(screen.getByRole('heading').textContent).toBe('Choose your ride');
-    expect(hrefs()).toEqual(['/robot-builder', '/fights', '/space-robots']);
+    expect(hrefs()).toEqual(['/robot-builder', '/space-robots']);
     press(/^Seahorse/);
     expect(screen.getByRole('heading').textContent).toBe('Choose where you start');
     expect(screen.getByText('Seahorse')).toBeTruthy();
@@ -102,19 +102,11 @@ describe('free roam', () => {
     expect(screen.getByRole('heading').textContent).toBe('Choose your ride');
   });
 
-  it('has the two races on Mars, each straight to the choice of its ride', () => {
-    render(<Roam />);
-    press('Races');
-    expect(screen.getByRole('heading').textContent).toBe('Race on Mars');
-    expect(hrefs()).toEqual(['/space-play?mars=rally', '/space-play?mars=canyon']);
-    press('Back');
-    expect(screen.getByRole('heading').textContent).toBe('Choose your ride');
-  });
-
-  it('opens on the races when you come back to them', () => {
+  it('is race mode at its own address: the two races on Mars, and the way back to the main menu', () => {
     window.history.replaceState(null, '', '/space-robots/roam?show=races');
     render(<Roam />);
     expect(screen.getByRole('heading').textContent).toBe('Race on Mars');
+    expect(hrefs()).toEqual(['/space-robots', '/space-play?mars=rally', '/space-play?mars=canyon']);
     window.history.replaceState(null, '', '/');
   });
 

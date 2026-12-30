@@ -109,12 +109,21 @@ const LOUD = new Set<CueKind>(['boom', 'bigBoom', 'shockwave', 'hitYou', 'sonic'
 
 /** What only a race on Mars needs, fetched as its film begins: the crowd at the start, and the drums
  * under the drone's views, whole and short (made by our own script, ATTRIBUTIONS.md). */
-export const RACE_SOUNDS = ['crowd', 'boots', 'start', 'start-canyon', 'start-short'] as const;
-export type Score = Exclude<(typeof RACE_SOUNDS)[number], 'crowd' | 'boots'>;
+export const RACE_SOUNDS = [
+  'crowd',
+  'boots',
+  'five',
+  'applause',
+  'start',
+  'start-canyon',
+  'start-short',
+] as const;
+type RaceSound = (typeof RACE_SOUNDS)[number];
+export type Score = Extract<RaceSound, `start${string}`>;
 /** The crowd's loop, away from the ends of its file (s). */
 const CROWD_LOOP = { from: 0.5, long: 11 };
 /** How loud the crowd at its wildest and the drums are, before the whole mix. */
-const RACE_MIX = { crowd: 0.85, score: 1, boots: 0.9 };
+const RACE_MIX = { crowd: 0.85, score: 1, boots: 0.9, five: 0.8, applause: 0.55 };
 /** What is left of the soundtrack under the drums. */
 const UNDER_SCORE = 0.15;
 
@@ -389,7 +398,7 @@ export class SpaceSound {
     this.roar?.gain.setTargetAtTime(0.7 * deep, t, 0.25);
   }
 
-  private race(ctx: Ctx, name: (typeof RACE_SOUNDS)[number]) {
+  private race(ctx: Ctx, name: RaceSound) {
     const had = this.fetched.get(name) ?? fetchSample(ctx, name);
     this.fetched.set(name, had);
     return had;
@@ -425,14 +434,24 @@ export class SpaceSound {
 
   /** All the soldiers' boots come down at once (race-army.ts), `level` 0 to 1. */
   boots(level: number) {
+    // On the step or not at all.
+    this.once('boots', level, 0.08);
+  }
+
+  /** After a race: two hands meet, or everybody claps (finale-show.ts). */
+  hands(what: 'five' | 'applause') {
+    this.once(what, 1, what === 'five' ? 0.08 : 1);
+  }
+
+  /** One of the race's sounds, once, unless it comes more than `late` seconds after it was asked for. */
+  private once(name: 'boots' | 'five' | 'applause', level: number, late: number) {
     const { ctx, master } = this;
     if (!ctx || !master || level < 0.02) return;
     const asked = ctx.currentTime;
-    this.race(ctx, 'boots').then((buffer) => {
-      // On the step or not at all.
-      if (!buffer || this.ctx !== ctx || ctx.currentTime - asked > 0.08) return;
+    this.race(ctx, name).then((buffer) => {
+      if (!buffer || this.ctx !== ctx || ctx.currentTime - asked > late) return;
       const gain = ctx.createGain();
-      gain.gain.value = level * RACE_MIX.boots;
+      gain.gain.value = level * RACE_MIX[name];
       gain.connect(master);
       const source = ctx.createBufferSource();
       source.buffer = buffer;

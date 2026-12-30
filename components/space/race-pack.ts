@@ -137,6 +137,8 @@ export interface Own {
   into?: number | null;
   /** The team whose station you stand at now (pit-view.ts). */
   team?: TeamId | null;
+  /** After the race (race-finale.ts): the riders and the lights make room for the winners. */
+  party?: boolean;
 }
 const ALONE: Own = { plume: null, film: false };
 
@@ -221,6 +223,20 @@ export class RacePack {
 
   /** `tall` is the picture's height in pixels, for the size of the puffs. */
   update(rally: Rally | null, t: number, dt: number, tall: number, own: Own = ALONE) {
+    const lights = this.launch.group.getObjectByName('start lights');
+    if (lights) lights.visible = !own.party;
+    if (own.party) {
+      // Whatever comes next puts them back.
+      this.racing = true;
+      this.launch.update(null, t, []);
+      for (const p of this.packs) {
+        if (p.on) p.on.group.visible = false;
+        p.tracks.mesh.visible = p.shadow.mesh.visible = false;
+      }
+      this.dust.clear();
+      this.trail.clear();
+      return;
+    }
     if (!rally) {
       this.launch.update(null, t, []);
       if (this.racing) this.park();

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * What you see while a place is made (docs/specs/drive-waiting.md): the red halo of the main menu as
+ * What you see while a place is made (docs/specs/drive-waiting.md): the halo of the main menu as
  * an atom of neon, turning in 3D. Only turns and fades are animated, which the browser does by itself
  * even while the page is busy building, so it never stands still.
  */
@@ -26,21 +26,21 @@ const CSS = `
   .aw-gone { opacity: 0; pointer-events: none }
   .aw-atom { --s: clamp(168px, 30vmin, 264px); position: relative; width: var(--s); height: var(--s); perspective: calc(var(--s) * 3.2) }
   .aw-atom * { position: absolute; box-sizing: border-box; border-radius: 50% }
-  .aw-air { inset: -45%; background: radial-gradient(closest-side, rgba(255,44,60,.3), rgba(255,44,60,.1) 55%, rgba(255,44,60,0)); animation: aw-breathe 3.2s ease-in-out infinite }
+  .aw-air { inset: -45%; background: radial-gradient(closest-side, rgba(255,120,32,.3), rgba(255,120,32,.1) 55%, rgba(255,120,32,0)); animation: aw-breathe 3.2s ease-in-out infinite }
   .aw-halo, .aw-turn, .aw-path, .aw-lap { inset: 0; transform-style: preserve-3d }
   .aw-turn { animation: aw-turn 11s linear infinite }
   .aw-halo { animation: aw-sway 5.5s ease-in-out infinite alternate }
-  .aw-halo b { inset: 0; border: 4px solid #ffc9c4; box-shadow: 0 0 6px 1px #ff4a55, 0 0 22px 3px rgba(255,34,52,.75), inset 0 0 6px 1px #ff4a55, inset 0 0 22px 3px rgba(255,34,52,.55) }
+  .aw-halo b { inset: 0; border: 4px solid #ffe0bc; box-shadow: 0 0 6px 1px #ff9a3c, 0 0 22px 3px rgba(255,122,30,.75), inset 0 0 6px 1px #ff9a3c, inset 0 0 22px 3px rgba(255,122,30,.55) }
   .aw-halo b + b { box-shadow: none; transform: translateZ(2px) }
   .aw-halo b + b + b { transform: translateZ(-2px) }
-  .aw-path b { inset: 7%; border: 2px solid #ff7a7c; opacity: .85; box-shadow: 0 0 14px 2px rgba(255,34,52,.6), inset 0 0 14px 2px rgba(255,34,52,.45) }
+  .aw-path b { inset: 7%; border: 2px solid #ffae62; opacity: .85; box-shadow: 0 0 14px 2px rgba(255,122,30,.6), inset 0 0 14px 2px rgba(255,122,30,.45) }
   .aw-path b + b { box-shadow: none; transform: translateZ(1px) }
   .aw-path b + b + b { transform: translateZ(-1px) }
   .aw-lap { inset: 7%; animation: aw-lap linear infinite }
-  .aw-lap i { left: 50%; top: 0; width: 48px; height: 48px; margin: -23px -24px; background: radial-gradient(closest-side, #fff6ee 22%, #ff8a88 30%, rgba(255,44,60,.55) 40%, rgba(255,44,60,0)) }
+  .aw-lap i { left: 50%; top: 0; width: 48px; height: 48px; margin: -23px -24px; background: radial-gradient(closest-side, #fff6ee 22%, #ffb066 30%, rgba(255,120,32,.55) 40%, rgba(255,120,32,0)) }
   .aw-lap i + i { transform: rotateX(90deg) }
   .aw-lap i + i + i { transform: rotateY(90deg) }
-  .aw-heart { inset: 40%; background: radial-gradient(circle at 38% 34%, #fff6ee, #ff8d84 34%, #e31c30 72%, #8c0d1c); box-shadow: 0 0 18px 4px #ff3a48, 0 0 56px 16px rgba(255,34,52,.55) }
+  .aw-heart { inset: 40%; background: radial-gradient(circle at 38% 34%, #fff6ee, #ffb469 34%, #f07a1c 72%, #8a3d0c); box-shadow: 0 0 18px 4px #ff8a2c, 0 0 56px 16px rgba(255,122,30,.55) }
   .aw:not(.aw-screen, .aw-gone) ~ :not(header, aside) { visibility: hidden }
   .aw p { margin: 0; padding: 0 24px; font-size: 20px; line-height: 1.5; text-align: center }
   @keyframes aw-turn { from { transform: rotateX(-14deg) rotateY(0) } to { transform: rotateX(-14deg) rotateY(360deg) } }

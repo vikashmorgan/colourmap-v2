@@ -97,16 +97,20 @@ export function FlameTank({ tank, flow = 0 }: { tank: number; flow?: number }) {
   );
 }
 
-/** Over the drone's views before the count: a picture as wide as a cinema's, the race's name, who
+/** Over the drone's views before the count, and over the party after the race: a picture as wide as a
+ * cinema's, the race's name, who
  * rides, and the way out of it. A tap anywhere goes on to the count. */
 export function RallyFilm({
   race,
   says,
+  go = 'start',
   touch,
   onSkip,
 }: {
   race: RallyStatus;
   says: Says | null;
+  /** What a tap does, after "Tap to". */
+  go?: string;
   touch: boolean;
   onSkip: () => void;
 }) {
@@ -121,7 +125,7 @@ export function RallyFilm({
     <button
       type="button"
       data-testid="rally-film"
-      aria-label="Skip to the start"
+      aria-label={go === 'start' ? 'Skip to the start' : `Skip to ${go}`}
       onClick={onSkip}
       style={{
         position: 'absolute',
@@ -208,7 +212,7 @@ export function RallyFilm({
           color: `${ink}0.85)`,
         }}
       >
-        {touch ? 'Tap to start' : 'Enter to start'}
+        {touch ? 'Tap' : 'Enter'} to {go}
       </span>
     </button>
   );
@@ -245,7 +249,7 @@ export function RallyCard({
         display: 'grid',
         placeItems: 'center',
         // The others race on behind it.
-        background: 'rgba(11,9,7,0.5)',
+        background: 'rgba(11,9,7,0.62)',
       }}
     >
       <div style={{ textAlign: 'center', display: 'grid', gap: 16, justifyItems: 'center' }}>

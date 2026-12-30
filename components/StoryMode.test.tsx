@@ -320,7 +320,14 @@ describe('story mode', () => {
     expect(loadStory()).toMatchObject({ step: 'chief', run: 7 });
   });
 
-  it('plays at once from the main menu: on from the save, or from the beginning', async () => {
+  it('has free roam on its first screen', () => {
+    render(<StoryMode />);
+    expect(screen.getByRole('link', { name: 'Free roam' }).getAttribute('href')).toBe(
+      '/space-robots/roam',
+    );
+  });
+
+  it('plays at once when asked to: on from the save, or from the beginning', async () => {
     saved({ step: 'ambush', run: 1 });
     render(<StoryMode play />);
     await settle();

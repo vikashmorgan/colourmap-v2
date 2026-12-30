@@ -16,8 +16,8 @@ export const BIKER_BAR_HREF = `${MENU_HREF}/biker-bar`;
 export const TOWN_FROM_BAR = '/rebel-town?from=bar';
 /** Where the Robot Mafia eats (docs/specs/drive-mafia-restaurant.md). */
 export const RESTAURANT_HREF = `${MENU_HREF}/mafia-restaurant`;
-/** Straight into the story, without its own first page. */
-export const STORY_HREF = '/story?play=1';
+/** The story's own first page: begin or go on, free roam, sign in. */
+export const STORY_HREF = '/story';
 
 /** The two races on Mars, each a tap away (docs/specs/drive-waiting.md, "Straight to Mars"). */
 export const RACES_HREF = `${ROAM_HREF}?show=races`;

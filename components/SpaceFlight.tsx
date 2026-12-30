@@ -126,6 +126,7 @@ const START: SpaceStatus = {
   speed: 0,
   race: null,
   film: null,
+  finale: null,
   falling: false,
   leaving: false,
   landing: false,
@@ -475,6 +476,11 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         s.endFilm();
         return;
       }
+      if (finaleRef.current && (e.code === 'Enter' || e.code === 'Space')) {
+        e.preventDefault();
+        s.endFinale();
+        return;
+      }
       if (racingRef.current) {
         // In the race only the wheel, the flame, the brake, the view and the sound answer.
         if (e.code === 'Escape') {
@@ -744,6 +750,8 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   racingRef.current = rally?.phase ?? null;
   const filmRef = useRef(false);
   filmRef.current = !!status.film;
+  const finaleRef = useRef(false);
+  finaleRef.current = !!status.finale;
   const message = verdict(status, Math.max(0, downs - 1));
   // You are going down (or down): the screen is the fall, no buttons.
   const downed = status.hp <= 0 || status.phase === 'down';
@@ -797,7 +805,13 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         data-testid="hud"
         style={{
           display:
-            downed || launching || rush || status.leaving || status.landing || status.film
+            downed ||
+            launching ||
+            rush ||
+            status.leaving ||
+            status.landing ||
+            status.film ||
+            status.finale
               ? 'none'
               : 'contents',
         }}
@@ -1367,7 +1381,16 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           onGo={goOn}
         />
       )}
-      {rally?.phase === 'done' && (
+      {rally && status.finale === 'film' && (
+        <RallyFilm
+          race={rally}
+          says={null}
+          go="see the result"
+          touch={touch}
+          onSkip={() => sceneRef.current?.endFinale()}
+        />
+      )}
+      {rally?.phase === 'done' && !status.finale && (
         <RallyCard race={rally} onAgain={() => race()} onLeave={leaveRace} />
       )}
       {message && !designing && (
