@@ -176,8 +176,9 @@ far. Next: whether the gang joins Jack or goes against him.
   light standing in it that is seen from far off and thins out as you come near. The name, the way in metres
   and the arrow stay at the top right. Between the walls of the outpost it is always the next bend. There is
   no ring while you may walk any way you like, in a fight, or in a film.
-- **On foot.** You walk with the left thumb and fire with the right; the gun finds its target itself.
-  The other button changes weapon: ray gun or machine gun. He has no lightsaber yet: he finds it later
+- **On foot.** You walk, aim, shoot, roll and punch as everywhere on foot (`drive-combat.md`): left thumb walks,
+  right thumb aims and fires, **Punch** shows itself up close. In the desert he has his one ray gun; the laser
+  waits in the iron chest on the way up to the tower. He has no lightsaber yet: he finds it later
   in the story. No lizard to ride yet.
 - **Life.** Bites and blades cost life. A step won gives it all back. With none left the picture goes
   dark and that step starts again, in the sand where you fell; nothing else is lost.

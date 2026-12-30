@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { weaponName } from '@/lib/art/ride-saber';
+import type { Hands } from '@/components/combat/Aim';
 import type { DesertEvent, Step } from '@/lib/art/story';
 import { type Score, WIND } from './score';
 import type { StoryStatus } from './story-scene';
@@ -28,7 +28,9 @@ class FakeScene {
   onRoar: (k: number) => void = () => {};
   onHit = () => {};
   onAnswer: (a: string) => void = () => {};
-  swapGun = vi.fn();
+  onHands: (h: Hands) => void = () => {};
+  turn = vi.fn();
+  punch = vi.fn();
   roll = vi.fn();
   skip = vi.fn();
   say = vi.fn();
@@ -70,7 +72,7 @@ const calls = { onStep: vi.fn(), onAnswer: vi.fn(), onEnd: vi.fn(), onLeave: vi.
 async function mount(step: Step = 'sand') {
   render(<StoryDesert step={step} score={score as unknown as Score} {...calls} />);
   await waitFor(() => expect(FakeScene.made).toHaveLength(1));
-  await screen.findByRole('button', { name: /Change weapon/ });
+  await screen.findByRole('button', { name: 'Roll' });
   return FakeScene.made[0];
 }
 const show = (s: FakeScene, o: Partial<StoryStatus>) => act(() => s.onStory({ ...base, ...o }));
@@ -84,7 +86,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the desert', () => {
-  it('shows your life, where to go and your weapon, and walks and fires', async () => {
+  it('shows your life and where to go, and walks and fires', async () => {
     const s = await mount();
     expect(screen.getByTestId('goal').textContent).toBe('Their fire120 m');
     expect(screen.getByRole('meter').getAttribute('value')).toBe('0.6');
@@ -94,12 +96,31 @@ describe('the desert', () => {
     fireEvent.pointerDown(zone, { pointerId: 1, clientX: 90, clientY: 300 });
     fireEvent.pointerMove(zone, { pointerId: 1, clientX: 90, clientY: 200 });
     expect(s.pad.y).toBeGreaterThan(0.9);
-    fireEvent.click(screen.getByRole('button', { name: /Change weapon/ }));
-    expect(s.swapGun).toHaveBeenCalled();
-    show(s, { gun: 'machine' });
-    expect(
-      screen.getByRole('button', { name: `Change weapon, now ${weaponName('machine')}` }),
-    ).toBeTruthy();
+    // One gun is all he has out here.
+    expect(screen.queryByRole('button', { name: /weapon/ })).toBeNull();
+  });
+
+  it('aims with the right thumb, on the Fire button too, and shows the cross', async () => {
+    const s = await mount();
+    expect(screen.queryByTestId('cross')).toBeNull();
+    act(() => s.onHands({ aims: true, on: false, close: false }));
+    expect(screen.getByTestId('cross')).toBeTruthy();
+    for (const id of ['aim', 'fire']) {
+      s.turn.mockClear();
+      fireEvent.pointerDown(screen.getByTestId(id), { pointerId: 5, clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(screen.getByTestId(id), { pointerId: 5, clientX: 20, clientY: -20 });
+      expect(s.turn.mock.calls[0][0]).toBeLessThan(0);
+      expect(s.turn.mock.calls[0][1]).toBeGreaterThan(0);
+    }
+  });
+
+  it('shows Punch only up close, and has a key for it', async () => {
+    const s = await mount();
+    expect(screen.queryByTestId('punch')).toBeNull();
+    act(() => s.onHands({ aims: true, on: true, close: true }));
+    fireEvent.click(screen.getByTestId('punch'));
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(s.punch).toHaveBeenCalledTimes(2);
   });
 
   it('keeps its own evening, whatever the hour is on Mars', async () => {
@@ -130,9 +151,7 @@ describe('the desert', () => {
     expect(s.pad.fire).toBe(false);
     fireEvent.blur(window);
     expect(s.pad.y).toBe(0);
-    fireEvent.keyDown(window, { key: 'g' });
     fireEvent.keyDown(window, { key: 'Enter' });
-    expect(s.swapGun).toHaveBeenCalled();
     expect(s.skip).toHaveBeenCalled();
     expect(score.start).toHaveBeenCalled();
     fireEvent(window, new Event('resize'));
@@ -143,7 +162,7 @@ describe('the desert', () => {
     localStorage.setItem('games.keys', '{"story":{"fire":"KeyP"}}');
     const s = await mount();
     expect((await screen.findByTestId('keys')).textContent).toBe(
-      'WASD or arrows walk · P fire · R roll · G weapon',
+      'WASD or arrows walk · P fire · R roll · E punch',
     );
     fireEvent.keyDown(window, { code: 'KeyP', key: 'p' });
     expect(s.pad.fire).toBe(true);

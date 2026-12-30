@@ -263,9 +263,8 @@ describe('the opening, drawn', () => {
   });
 });
 
-it('has guns and no light blade yet', () => {
-  const held = [s.swapGun(), s.swapGun(), s.swapGun(), s.swapGun()];
-  expect(new Set(held)).toEqual(new Set(['ray', 'machine']));
+it('has one ray gun: no laser and no light blade yet', () => {
+  expect([s.swapGun(), s.swapGun()]).toEqual(['ray', 'ray']);
 });
 
 it('gives the day back when it is gone', () => {

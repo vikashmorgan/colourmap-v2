@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { buildDesertLizard } from '@/components/desert-lizards/crew';
+import { reelOf } from '@/components/ride/reel';
 import { inAir } from '@/components/space/mars-air';
 import type { DesertLizard } from '@/lib/art/desert-lizards';
 import { PACE } from '@/lib/art/lizard-manner';
@@ -73,6 +74,7 @@ export function buildLizardMan(
         c.state === 'snap' ? Math.min(1, c.since / SNAP_TIME) : null,
         down,
         way === null ? null : Math.atan2(Math.sin(way), Math.cos(way)),
+        reelOf(c),
       );
     },
     dispose: man.dispose,

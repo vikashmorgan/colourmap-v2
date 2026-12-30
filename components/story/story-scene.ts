@@ -599,8 +599,9 @@ export class StoryScene extends RideScene {
   }
 
   private sideOf(at: Vec2): number {
-    const { pos, yaw } = this.ride.you;
-    const a = yaw - Math.atan2(at[0] - pos[0], at[1] - pos[1]);
+    const { you, sight } = this.ride;
+    const { pos } = you;
+    const a = (sight?.yaw ?? you.yaw) - Math.atan2(at[0] - pos[0], at[1] - pos[1]);
     return Math.atan2(Math.sin(a), Math.cos(a));
   }
 
@@ -625,20 +626,6 @@ export class StoryScene extends RideScene {
   /** In a film the fine sand lies round what the camera sees, not round you. */
   protected middle(you: Vec2): Vec2 {
     return this.middleAt ?? you;
-  }
-
-  /** Low and close behind you: more sky, and you are small under it. */
-  protected camWant() {
-    const { you } = this.ride;
-    const { floor } = this.world.land;
-    const { pos, yaw, y } = you;
-    const [bx, bz] = from(pos, yaw, -6.4, -0.95);
-    const [lx, lz] = from(pos, yaw, 12);
-    const rise = Math.max(-4, Math.min(5, floor(lx, lz) - y));
-    return {
-      at: new THREE.Vector3(bx, Math.max(y + 2.5, floor(bx, bz) + 1.3), bz),
-      look: new THREE.Vector3(lx, y + 2.5 + rise * 0.6, lz),
-    };
   }
 
   private shade(half: number) {
@@ -719,10 +706,13 @@ export class StoryScene extends RideScene {
     g.position.set(you.pos[0], you.y + 0.06 * down, you.pos[1]);
   }
 
-  /** Guns only: the light blade comes later in the story. */
+  /** One ray gun is all he has: the laser waits on the mountain, the light blade after it. */
   swapGun() {
-    const gun = super.swapGun();
-    return gun === 'saber' ? super.swapGun() : gun;
+    return this.ride.gun;
+  }
+
+  punch(): boolean {
+    return !this.tale.film && !this.tale.lost && super.punch();
   }
 
   dispose() {

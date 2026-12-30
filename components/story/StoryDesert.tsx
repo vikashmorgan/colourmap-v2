@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
+import { AIM_ZONE, Cross, IDLE, PunchButton, useAim } from '@/components/combat/Aim';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { padOf } from '@/components/Mothership';
 import { loadSpaceDesign } from '@/components/SpaceFlight';
@@ -12,12 +13,10 @@ import { inTurns } from '@/components/space/slices';
 import { SpaceSound } from '@/components/space/sound';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { rideCue } from '@/lib/art/lizard-sound';
-import { type Weapon, weaponName } from '@/lib/art/ride-saber';
 import { STORY_SHIP_COLOUR } from '@/lib/art/space-paint';
 import { type Answer, type DesertEvent, type Step, TALK } from '@/lib/art/story';
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
-import { useHold } from '@/lib/hooks/use-hold';
 import { meetRobot } from '@/lib/my-robot';
 import {
   AMBER,
@@ -27,6 +26,7 @@ import {
   fireLook,
   Goal,
   pill,
+  punchLook,
   round,
   Said,
   Stage,
@@ -80,6 +80,7 @@ export default function StoryDesert({
   const [status, setStatus] = useState<StoryStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [touch, setTouch] = useState(true);
+  const [hands, setHands] = useState(IDLE);
   const calls = useRef({ onStep, onAnswer, onEnd });
   calls.current = { onStep, onAnswer, onEnd };
   const first = useRef(step);
@@ -102,7 +103,7 @@ export default function StoryDesert({
     };
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      if (!e.repeat && k === 'g') sceneRef.current?.swapGun();
+      if (!e.repeat && k === 'e') sceneRef.current?.punch();
       if (!e.repeat && k === 'r') sceneRef.current?.roll();
       if (!e.repeat && k === 'enter') sceneRef.current?.skip();
       keys.add(k);
@@ -141,6 +142,7 @@ export default function StoryDesert({
         });
         sceneRef.current = scene;
         scene.onStory = setStatus;
+        scene.onHands = setHands;
         scene.onRoar = (k) => score.roar(k);
         scene.onHit = () => score.hit();
         scene.onAnswer = (who) => calls.current.onAnswer(who);
@@ -185,10 +187,13 @@ export default function StoryDesert({
     };
   }, [score]);
 
-  const fire = useHold((on) => {
-    const s = sceneRef.current;
-    if (s) s.pad = { ...s.pad, fire: on };
-  });
+  const aim = useAim(
+    (yaw, pitch) => sceneRef.current?.turn(yaw, pitch),
+    (fire) => {
+      const s = sceneRef.current;
+      if (s) s.pad = { ...s.pad, fire };
+    },
+  );
   const push = (x: number, y: number) => {
     const s = sceneRef.current;
     if (s) s.pad = { ...s.pad, x, y };
@@ -242,7 +247,9 @@ export default function StoryDesert({
         </header>
       )}
       {play && <ThumbStick hint={touch} onPush={push} />}
-      {play && <KeyLine game="story" />}
+      {play && <div data-testid="aim" {...aim(false)} style={AIM_ZONE} />}
+      {play && hands.aims && <Cross on={hands.on} />}
+      {play && <KeyLine game="story" only={['fire', 'roll', 'punch']} />}
       {play && (
         <nav
           aria-label="Controls"
@@ -257,21 +264,17 @@ export default function StoryDesert({
             flexDirection: 'column',
             alignItems: 'flex-end',
             gap: 16,
+            pointerEvents: 'none',
           }}
         >
-          <button
-            type="button"
-            aria-label={`Change weapon, now ${weaponName(status.gun as Weapon)}`}
-            {...tap(() => sceneRef.current?.swapGun())}
-            style={{ ...pill, minWidth: 144 }}
-          >
-            {weaponName(status.gun as Weapon)}
-          </button>
+          {hands.close && (
+            <PunchButton onPunch={() => sceneRef.current?.punch()} look={punchLook} />
+          )}
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
             <button type="button" {...tap(() => sceneRef.current?.roll())} style={round(72)}>
               Roll
             </button>
-            <button type="button" data-testid="fire" {...fire} style={fireLook}>
+            <button type="button" data-testid="fire" {...aim(true)} style={fireLook}>
               Fire
             </button>
           </div>

@@ -1,14 +1,16 @@
 /**
  * Your ray guns and what they do (docs/specs/drive-mothership.md, "Space crabs"): the two hand-held
  * guns, the beam and bolts, and the impacts. The look follows the ship ray guns he was shown
- * (2026-12-22): light rings at the gun only, closing into one clean laser, then a hot core, a
- * shock ring and sparks where it lands. Everything is a pool made once.
+ * (2026-12-22): light rings at the gun only, closing into one clean laser. Asked 2026-12-30: no ring
+ * where it lands, only "a few sparks … subtle, not too much", and the machine gun shoots thin lines of
+ * light, not blasts (docs/specs/drive-combat.md). Everything is a pool made once.
  */
 
 import * as THREE from 'three';
 import { glowSprite, glowTexture } from '@/components/drive/vehicles';
 import { AMBER } from '@/components/space/amber';
 import { Blasts } from '@/components/space/effects';
+import { SPARKS as FLIES, LASER } from '@/lib/art/combat';
 import {
   type CrabEvent,
   type CrabKind,
@@ -134,6 +136,8 @@ export const BEAMS = 3;
 export const BEAM_LIFE = 0.26;
 export const MUZZLE_RINGS = 4;
 export const BOLT_POOL = 24;
+/** How long a laser of the machine gun is (m). */
+export const LINE = 5;
 export const IMPACTS = 16;
 export const IMPACT_LIFE = 0.32;
 export const SPARKS = 180;
@@ -182,7 +186,6 @@ interface Beam {
 }
 interface Impact {
   flash: THREE.Sprite;
-  ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   age: number;
   size: number;
 }
@@ -224,7 +227,7 @@ export class RayFx {
   private beams: Beam[] = [];
   private nextBeam = 0;
   private bolts: THREE.InstancedMesh;
-  private boltGlow: THREE.Sprite[] = [];
+  private sheaths: THREE.InstancedMesh;
   private impacts: Impact[] = [];
   private nextImpact = 0;
   private sparks: Bit[] = [];
@@ -260,33 +263,31 @@ export class RayFx {
       this.group.add(mesh, ...rings);
       this.beams.push({ mesh, rings, from: new THREE.Vector3(), to: new THREE.Vector3(), age: 9 });
     }
-    const boltMat = light(HOT, 1.6);
-    this.bolts = new THREE.InstancedMesh(
-      new THREE.CapsuleGeometry(0.08, 1.9, 3, 8),
-      boltMat,
-      BOLT_POOL,
+    // A white-hot thread, and a little warm light close round it.
+    const thread = (wide: number, mat: THREE.Material) => {
+      const m = new THREE.InstancedMesh(
+        new THREE.CapsuleGeometry(wide, LINE, 2, 6),
+        mat,
+        BOLT_POOL,
+      );
+      m.frustumCulled = false;
+      m.count = 0;
+      this.group.add(m);
+      return m;
+    };
+    this.bolts = thread(LASER.wide, light(HOT, 2.4));
+    this.sheaths = thread(
+      LASER.wide * 2.6,
+      new THREE.MeshBasicMaterial({ color: '#ff7a24', opacity: 0.42, ...additive }),
     );
-    this.bolts.frustumCulled = false;
-    this.bolts.count = 0;
-    this.group.add(this.bolts);
-    for (let i = 0; i < BOLT_POOL; i++) {
-      const s = glowSprite('#ff9434', 2.1, 0.9);
-      s.visible = false;
-      this.boltGlow.push(s);
-      this.group.add(s);
-    }
     for (let i = 0; i < IMPACTS; i++) {
       const flash = glowSprite(HOT, 1, 0);
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.86, 1, 40),
-        new THREE.MeshBasicMaterial({ color: GOLD, side: THREE.DoubleSide, ...additive }),
-      );
-      flash.visible = ring.visible = false;
-      this.impacts.push({ flash, ring, age: 9, size: 1 });
-      this.group.add(flash, ring);
+      flash.visible = false;
+      this.impacts.push({ flash, age: 9, size: 1 });
+      this.group.add(flash);
     }
     this.sparkMesh = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.035, 1, 0.035),
+      new THREE.BoxGeometry(0.018, 1, 0.018),
       new THREE.MeshBasicMaterial({ color: '#ffc060', ...additive }),
       SPARKS,
     );
@@ -356,12 +357,17 @@ export class RayFx {
     this.muzzle.material.opacity = 1;
     this.muzzle.scale.setScalar((gun === 'ray' ? 2.2 : 1.2) * this.mouth);
     this.muzzleLight.position.copy(from);
-    this.muzzleLight.intensity = gun === 'ray' ? 60 : 24;
+    this.muzzleLight.intensity = gun === 'ray' ? 26 : 12;
     if (gun !== 'ray') return;
     const b = this.beams[this.nextBeam++ % BEAMS];
     b.to.copy(to);
     b.age = 0;
     this.leave(b, from);
+  }
+
+  /** A fist lands: a few sparks off the plates, and no light of a gun. */
+  blow(at: THREE.Vector3, hard: boolean) {
+    this.fling(at, hard ? FLIES.broke : FLIES.hit, hard ? 7 : 5);
   }
 
   /** Keeps the light of a shot at the tip of a gun that moves on, so it never hangs behind. */
@@ -376,7 +382,7 @@ export class RayFx {
     b.from.copy(from);
     const dir = b.to.clone().sub(from).normalize();
     b.rings.forEach((r, i) => {
-      r.position.copy(from).addScaledVector(dir, (0.35 + i * 0.75) * this.mouth);
+      r.position.copy(from).addScaledVector(dir, (0.2 + i * 0.35) * this.mouth);
       r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     });
   }
@@ -384,12 +390,11 @@ export class RayFx {
   private impact(at: THREE.Vector3, gun: GunId, k: number) {
     const i = this.impacts[this.nextImpact++ % IMPACTS];
     i.age = 0;
-    i.size = (gun === 'ray' ? 2.6 : 1.1) * k;
+    i.size = (gun === 'ray' ? 0.8 : 0.4) * k;
     i.flash.position.copy(at);
-    i.ring.position.copy(at);
     this.hitLight.position.copy(at).add(this.v.set(0, 0.8, 0));
-    this.hitLight.intensity = Math.max(this.hitLight.intensity, (gun === 'ray' ? 90 : 30) * k);
-    this.fling(at, gun === 'ray' ? 16 : 4, gun === 'ray' ? 13 : 9);
+    this.hitLight.intensity = Math.max(this.hitLight.intensity, (gun === 'ray' ? 14 : 5) * k);
+    this.fling(at, gun === 'ray' ? FLIES.hit : FLIES.chip, gun === 'ray' ? 7 : 5);
   }
 
   private scar(at: THREE.Vector3, size: number) {
@@ -416,9 +421,9 @@ export class RayFx {
 
   private pop(at: THREE.Vector3, kind: CrabKind) {
     const big = kind === 'brute';
-    this.blasts.burst([at.x, at.y, at.z], big ? 5 : 2.8, big ? 0.9 : 0.6);
-    this.impact(at, 'ray', big ? 2.2 : 1.4);
-    this.fling(at, big ? 50 : 26, big ? 17 : 13);
+    this.blasts.burst([at.x, at.y, at.z], big ? 3.2 : 1.5, big ? 0.7 : 0.42);
+    this.impact(at, 'ray', big ? 2.6 : 1.8);
+    this.fling(at, big ? FLIES.broke * 2 : FLIES.broke, big ? 12 : 9);
     this.scar(at, big ? 9 : 5);
     for (let i = 0; i < (big ? 34 : 16); i++) {
       if (this.shards.length >= SHARDS) this.shards.shift();
@@ -442,13 +447,13 @@ export class RayFx {
       b.mesh.visible = on;
       if (on) {
         b.mesh.material.uniforms.uFade.value = (1 - u) ** 1.3;
-        faceRibbon(b.mesh, b.from, b.to, 0.75 * (1 - u * 0.5), eye);
+        faceRibbon(b.mesh, b.from, b.to, 0.3 * (1 - u * 0.5), eye);
       }
       // Big by the gun, closing onto the beam further out, each a beat after the last.
       b.rings.forEach((r, i) => {
         const v = Math.min(1, Math.max(0, (b.age - i * 0.018) / BEAM_LIFE));
         r.visible = on && v > 0;
-        r.scale.setScalar((0.62 - i * 0.13) * (0.5 + 0.7 * Math.sqrt(v)) * this.mouth);
+        r.scale.setScalar((0.24 - i * 0.05) * (0.5 + 0.7 * Math.sqrt(v)) * this.mouth);
         r.material.opacity = (1 - v) ** 1.5;
       });
     }
@@ -456,13 +461,10 @@ export class RayFx {
     for (const i of this.impacts) {
       i.age += dt;
       const u = Math.min(1, i.age / IMPACT_LIFE);
-      i.flash.visible = i.ring.visible = u < 1;
+      i.flash.visible = u < 1;
       if (u >= 1) continue;
       i.flash.scale.setScalar(i.size * (0.8 + u));
       i.flash.material.opacity = (1 - u) ** 2;
-      i.ring.scale.setScalar(i.size * (0.15 + 0.8 * Math.sqrt(u)));
-      i.ring.material.opacity = 0.9 * (1 - u) ** 2;
-      i.ring.lookAt(eye);
     }
     this.moveSparks(dt);
     this.moveShards(dt);
@@ -480,18 +482,18 @@ export class RayFx {
 
   private placeBolts(bolts: GunBolt[]) {
     const n = Math.min(BOLT_POOL, bolts.length);
-    this.bolts.count = n;
     const up = new THREE.Vector3(0, 1, 0);
-    for (let i = 0; i < BOLT_POOL; i++) {
-      this.boltGlow[i].visible = i < n;
-      if (i >= n) continue;
+    for (let i = 0; i < n; i++) {
       const b = bolts[i];
-      this.boltGlow[i].position.set(...b.pos);
       this.q.setFromUnitVectors(up, this.v.set(...b.dir));
       this.m4.makeRotationFromQuaternion(this.q).setPosition(...b.pos);
       this.bolts.setMatrixAt(i, this.m4);
+      this.sheaths.setMatrixAt(i, this.m4);
     }
-    this.bolts.instanceMatrix.needsUpdate = true;
+    for (const m of [this.bolts, this.sheaths]) {
+      m.count = n;
+      m.instanceMatrix.needsUpdate = true;
+    }
   }
 
   private fall(list: Bit[], dt: number, pull: number, bounce: number) {
@@ -520,7 +522,7 @@ export class RayFx {
       const left = 1 - s.age / s.life;
       const speed = s.vel.length();
       this.q.setFromUnitVectors(up, this.v.copy(s.vel).divideScalar(speed || 1));
-      this.m4.compose(s.pos, this.q, one.set(left, 0.1 + speed * 0.045 * left, left));
+      this.m4.compose(s.pos, this.q, one.set(left, 0.05 + speed * 0.03 * left, left));
       this.sparkMesh.setMatrixAt(i, this.m4);
     });
     this.sparkMesh.count = this.sparks.length;
@@ -544,6 +546,7 @@ export class RayFx {
   dispose() {
     this.blasts.dispose();
     this.bolts.dispose();
+    this.sheaths.dispose();
     this.sparkMesh.dispose();
     this.shardMesh.dispose();
   }

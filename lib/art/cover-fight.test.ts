@@ -1,30 +1,34 @@
 import { describe, expect, it } from 'vitest';
+import { GUNS, PUNCHES } from './combat';
 import {
   againFrom,
   alive,
   bodyAt,
   broken,
+  CHEST,
   COVER_STAGES,
   type CoverEvent,
   type CoverFight,
   type CoverPad,
   canFreeze,
   chanceOf,
+  chestAt,
+  crouch,
   eyeOf,
   freeze,
-  GUN,
   gone,
   harm,
+  inReach,
   LONG_SECOND,
   lastsOf,
   letGo,
   lookAt,
   missOf,
   newCoverFight,
-  nextSpot,
   PARTS,
   partAt,
   pick,
+  punch,
   type Robot,
   shotsReady,
   spotOf,
@@ -74,18 +78,35 @@ function run(
   }
   return all;
 }
-/** Walks up the path to the first rock and hides behind it. */
-function hidden(stage = 0, rand = seeded()): CoverFight {
-  const d = newCoverFight(stage, rand);
-  run(
+/** Goes up the path until the gang wakes. */
+function up(d: CoverFight, time: number, until: (d: CoverFight) => boolean) {
+  return run(
     d,
-    12,
+    time,
     (o) => {
       o.you.aim.yaw = wayAt(alongAt(o.you.pos) + 2);
-      return { x: 0, y: 1, fire: false };
+      return AHEAD;
     },
-    (o) => o.you.spot !== null && o.on,
+    until,
   );
+}
+/** Behind the first stone of a stretch, because you pressed for it, with the gang awake. */
+function hidden(stage = 0, rand = seeded()): CoverFight {
+  const d = newCoverFight(stage, rand);
+  up(d, 12, (o) => o.on);
+  const stone = GROUND.spots
+    .filter((x) => x.yours && x.kind === 'low')
+    .reduce((a, b) =>
+      Math.hypot(a.at[0] - d.you.pos[0], a.at[1] - d.you.pos[1]) <
+      Math.hypot(b.at[0] - d.you.pos[0], b.at[1] - d.you.pos[1])
+        ? a
+        : b,
+    );
+  d.you.pos = hideAt(stone, -1);
+  d.you.aim.yaw = stone.yaw;
+  d.you.low = false;
+  crouch(d);
+  run(d, 0.3);
   return d;
 }
 /** Puts a robot in the open before you, and you behind your rock looking at it. */
@@ -118,11 +139,15 @@ function aim(d: CoverFight, r: Robot) {
 }
 
 describe('hiding and shooting', () => {
-  it('hides behind the rock you walk up to, and the gang wakes', () => {
+  it('hides behind the stone beside you when you press for it', () => {
     const d = hidden();
     expect(d.you.spot).not.toBeNull();
+    expect(d.you.low).toBe(true);
     expect(d.on).toBe(true);
     expect(d.you.out).toBe(0);
+    crouch(d);
+    expect(d.you.low).toBe(false);
+    expect(d.you.spot).toBeNull();
   });
 
   it('comes out only while Fire is held, and goes back', () => {
@@ -137,10 +162,10 @@ describe('hiding and shooting', () => {
     const d = hidden();
     for (const r of d.robots) r.act = 'wait';
     const seen = run(d, 4, { x: 0, y: 0, fire: true }, (o) => o.you.fill > 0);
-    expect(seen.filter((e) => e.type === 'shot')).toHaveLength(GUN.holds);
+    expect(seen.filter((e) => e.type === 'shot')).toHaveLength(GUNS.pistol.holds);
     expect(seen.some((e) => e.type === 'fill')).toBe(true);
-    run(d, GUN.fill + 0.1);
-    expect(d.you.shots).toBe(GUN.holds);
+    run(d, GUNS.pistol.fill + 0.1);
+    expect(d.you.shots).toBe(GUNS.pistol.holds);
   });
 
   it('hits what you aim at', () => {
@@ -152,14 +177,6 @@ describe('hiding and shooting', () => {
     );
     expect(seen.some((e) => e.type === 'hit')).toBe(true);
     expect(r.life).toBeLessThan(was);
-  });
-
-  it('runs to the next rock when you push ahead', () => {
-    const d = hidden();
-    const to = nextSpot(d);
-    expect(to).not.toBeNull();
-    run(d, 5, { x: 0, y: 1, fire: false }, (o) => o.you.spot === to?.id);
-    expect(d.you.spot).toBe(to?.id);
   });
 
   it('mends you when you are left alone', () => {
@@ -174,7 +191,148 @@ describe('hiding and shooting', () => {
   });
 });
 
+describe('free to move', () => {
+  it('never hides or crouches you by itself, and nothing on the way holds you', () => {
+    const d = newCoverFight(0, seeded());
+    // They look on: this is about your steps.
+    let least = 9;
+    const seen = up(d, 60, (o) => {
+      o.you.life = YOU.life;
+      least = Math.min(least, Math.hypot(...o.you.vel) || 9);
+      return o.stage === 2;
+    });
+    expect(d.stage).toBe(2);
+    expect(seen.some((e) => e.type === 'cover')).toBe(false);
+    expect(d.you.low).toBe(false);
+    // Past everybody of the first two stretches, and all of them still on their feet.
+    expect(seen.filter((e) => e.type === 'reach').length).toBeGreaterThanOrEqual(2);
+    expect(seen.some((e) => e.type === 'clear')).toBe(false);
+  });
+
+  it('walks off from behind a stone with one push of the thumb, whichever way', () => {
+    for (const pad of [
+      { x: 0, y: 1, fire: false },
+      { x: 0, y: -1, fire: false },
+      { x: 1, y: 0, fire: false },
+      { x: -1, y: 0, fire: false },
+    ]) {
+      const d = hidden();
+      for (const r of d.robots) r.act = 'down';
+      const from = [...d.you.pos];
+      run(d, 3, pad);
+      expect(d.you.spot).toBeNull();
+      const went = Math.hypot(d.you.pos[0] - from[0], d.you.pos[1] - from[1]);
+      expect(went, `${pad.x} ${pad.y}`).toBeGreaterThan(1.5);
+    }
+  });
+
+  it('goes slower crouched, and stays down until you press again', () => {
+    const d = newCoverFight(0, seeded());
+    d.robots = [];
+    crouch(d);
+    run(d, 1.5, AHEAD);
+    expect(d.you.low).toBe(true);
+    expect(Math.hypot(...d.you.vel)).toBeLessThan(YOU.creep + 0.1);
+    crouch(d);
+    run(d, 1.5, AHEAD);
+    expect(Math.hypot(...d.you.vel)).toBeGreaterThan(YOU.creep + 1);
+  });
+});
+
+/** You on the open path with one of them before you, so far away. */
+function facing(kind: Robot['kind'], gap: number, stage = 0) {
+  const d = newCoverFight(stage, seeded());
+  const r = d.robots.find((o) => o.kind === kind) as Robot;
+  d.robots = [r];
+  d.on = true;
+  d.you.pos = onPath(22, 0);
+  r.pos = onPath(22 + gap, 0);
+  d.you.aim.yaw = Math.atan2(r.pos[0] - d.you.pos[0], r.pos[1] - d.you.pos[1]);
+  Object.assign(r, { spot: null, up: 0, act: 'hide', t: 0, hold: 99 });
+  return { d, r };
+}
+
+describe('your fists', () => {
+  it('finds whoever is near, and nobody from afar', () => {
+    expect(inReach(facing('mask', 2.2).d)?.kind).toBe('mask');
+    expect(inReach(facing('mask', 6).d)).toBeNull();
+  });
+
+  it('steps in and lands three in a row, and the third sends him off', () => {
+    const { d, r } = facing('mask', 2);
+    r.life = 500;
+    const seen: CoverEvent[] = [];
+    for (let i = 0; i < PUNCHES.length; i++) {
+      punch(d);
+      seen.push(...d.events);
+      d.events = [];
+      const was = [...r.pos];
+      seen.push(...run(d, PUNCHES[i].lasts + 0.05));
+      expect(r.act).toBe('reel');
+      if (i === 2) expect(Math.hypot(r.pos[0] - was[0], r.pos[1] - was[1])).toBeGreaterThan(0.6);
+    }
+    expect(seen.filter((e) => e.type === 'hit' && e.fist)).toHaveLength(3);
+    expect(500 - r.life).toBe(PUNCHES.reduce((n, p) => n + p.damage, 0));
+    // A fist takes nothing off.
+    expect(broken(r, 'head')).toBe(false);
+  });
+
+  it('may swing at nothing, and a boxer hardly notices a jab', () => {
+    const d = newCoverFight(0, seeded());
+    punch(d);
+    expect(d.you.fists.at).toBeNull();
+    const { d: e, r } = facing('boxer', 2.2, 2);
+    punch(e);
+    run(e, 0.3);
+    expect(r.life).toBeLessThan(TRAITS.boxer.life);
+    expect(r.act).not.toBe('reel');
+  });
+});
+
+describe('the iron chest', () => {
+  it('hums as you come up, opens when you are near, and puts the ray gun in your hand', () => {
+    const d = newCoverFight(1, seeded());
+    d.robots = [];
+    d.you.pos = onPath(CHEST.s - 12);
+    expect(d.you.gun).toBe('pistol');
+    const seen = up(d, 20, (o) => o.you.gun === 'laser');
+    expect(d.you.gun).toBe('laser');
+    expect(d.you.shots).toBe(GUNS.laser.holds);
+    const order = seen.map((e) => e.type).filter((t) => ['hums', 'opens', 'armed'].includes(t));
+    expect(order).toEqual(['hums', 'opens', 'armed']);
+    const at = chestAt();
+    expect(Math.hypot(d.you.pos[0] - at[0], d.you.pos[1] - at[1])).toBeGreaterThan(
+      CHEST.wide - 0.1,
+    );
+  });
+
+  it('is empty and the gun yours from the Boxer’s ledge on, and shoots many thin lines', () => {
+    const d = newCoverFight(2, seeded());
+    expect(d.chest.state).toBe('empty');
+    d.robots = [];
+    const seen = run(d, 1.2, { x: 0, y: 0, fire: true });
+    expect(seen.filter((e) => e.type === 'shot').length).toBeGreaterThan(8);
+  });
+});
+
 describe('the Robot Mafia', () => {
+  it('stands up straight again after a hit', () => {
+    const { d, r } = facing('mask', 9);
+    harm(d, r, 'heart', 5, [0, 0, 0]);
+    expect(r.act).toBe('reel');
+    run(d, 0.7);
+    expect(alive(r)).toBe(true);
+    expect(r.act).not.toBe('reel');
+  });
+
+  it('has daring ones, who keep their heads out while they hide', () => {
+    const d = hidden();
+    const bold = d.robots.find((r) => r.bold) as Robot;
+    Object.assign(bold, { act: 'hide', t: 0, hold: 5, hurt: 0 });
+    run(d, 1);
+    expect(bold.out).toBeGreaterThan(0.4);
+  });
+
   it('shoots at you when you stand in the open, and its bolts hurt', () => {
     const d = newCoverFight(0, seeded());
     const s = hidden();
@@ -223,7 +381,7 @@ describe('the Robot Mafia', () => {
   it('takes the head off a gunner with one shot: he aims wild, and nobody can hit it again', () => {
     const d = hidden();
     const r = shown(d);
-    harm(d, r, 'head', GUN.damage, [0, 0, 0]);
+    harm(d, r, 'head', GUNS.pistol.damage, [0, 0, 0]);
     expect(alive(r)).toBe(true);
     expect(gone(r, 'head')).toBe(true);
     expect(chanceOf(d, r, 'head')).toBe(0);
@@ -349,7 +507,7 @@ describe('the Robot Mafia', () => {
     if (!boss) throw new Error('no Boss');
     const before = d.robots.length;
     boss.act = 'aim';
-    harm(d, boss, 'heart', 120, [0, 0, 0]);
+    harm(d, boss, 'heart', TRAITS.boss.life * 0.55, [0, 0, 0]);
     expect(d.robots).toHaveLength(before + 2);
     harm(d, boss, 'legs', 1, [0, 0, 0]);
     expect(d.robots).toHaveLength(before + 2);

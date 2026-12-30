@@ -38,6 +38,9 @@ export const fireLook: CSSProperties = {
   fontSize: 20,
 };
 
+/** Punch sits over Fire, in the same letters. */
+export const punchLook: CSSProperties = { ...pill, fontSize: 18 };
+
 /** The whole screen, over the site's own bars. */
 export function Stage({ children }: { children: ReactNode }) {
   return (

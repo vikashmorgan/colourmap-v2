@@ -59,6 +59,10 @@ export function rideCue(e: RideEvent | EggEvent, ear: Ear): Cue | null {
   switch (e.type) {
     case 'leap':
       return own('sonic', 0.25, 1.6);
+    case 'fist':
+      // Air, or iron on iron.
+      if (e.what === 'swing') return own('sonic', 0.1, 2.4);
+      return own('hitYou', e.hard ? 0.6 : 0.4, e.hard ? 0.85 : 1.3);
     case 'touch':
       return own('bump', 0.4 + 0.3 * e.hard, 0.7);
     case 'dig':

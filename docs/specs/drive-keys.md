@@ -17,7 +17,7 @@ the text, and you can also program your own buttons on the menu to change some b
 |---|---|---|---|
 | Space battle | fire | boost | Q gun, X its attack, F Shockwave, R roll, C squadron, V view, E design, Tab target |
 | Light blade, mounds | jump | guard | E strike, F Force, X special (when its button is up), Q sand pulse, R sand in the eyes (the sand in the arenas only) |
-| Lizard | fire | superboost | C leap, X kickflip, Q fireball, G weapon, R stand up (on foot: roll), E on and off, F door |
+| Lizard | fire | superboost | C leap, X kickflip, Q fireball, G weapon, R stand up (on foot: roll), E on and off (on foot, up close: punch), F door |
 | Megalodon | laser eyes | lunge | |
 | Petit vélo | bell | rockets | E hop |
 | Hover bikes | leap | boost | |
@@ -26,10 +26,10 @@ the text, and you can also program your own buttons on the menu to change some b
 | Mothership | fire | run | E talk and open, G gun, R roll, Q and F the ship |
 | Towns | | run | R roll |
 | Story: the fight | fire | boost | R roll |
-| Story: the desert | fire | | R roll, G weapon, Enter skips a film |
+| Story: the desert | fire | | mouse aims, R roll, E punch, G weapon (once he has more than one), Enter skips a film |
 | Story: the outpost | goes on in a talk or a film | run | R roll, Enter goes on too |
 | Story: the bikers | push at the drum, while held; punch in the pit | | S or down ducks, E wrecks him (when its button is up), Enter goes on. No moving keys: you stand where you stand |
-| Way up to the radio tower | fire | | Q freeze (F fires, V freezes too); 1 to 4 pick a part |
+| Way up to the radio tower | fire | | C crouch and hide, E punch, Q freeze (F fires, V freezes too); 1 to 4 pick a part |
 | Delta Clash | dodge | block | F slash, R heavy, Q and E roll, C hop back |
 | Space Race | boost | double boost | F handbrake, Q and E push, X weapon, C camera, R mirror |
 

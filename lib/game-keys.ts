@@ -201,9 +201,11 @@ export const GAME_KEYS = {
       ...walking,
       { id: 'fire', label: 'Fire', hint: 'fire', key: 'Space' },
       ROLL_KEY,
+      { id: 'punch', label: 'Punch', hint: 'punch', key: 'KeyE' },
       { id: 'gun', label: 'Next weapon', hint: 'weapon', key: 'KeyG' },
       { id: 'skip', label: 'Skip a film', key: 'Enter' },
     ],
+    note: 'Aim with the mouse.',
   },
   rebels: {
     move: '',
@@ -236,6 +238,8 @@ export const GAME_KEYS = {
     actions: [
       ...moves('Walk forward', 'Walk back', 'Left', 'Right'),
       { id: 'fire', label: 'Fire', hint: 'fire', key: 'Space', also: ['KeyF'] },
+      { id: 'crouch', label: 'Crouch and hide, stand up', hint: 'crouch', key: 'KeyC' },
+      { id: 'punch', label: 'Punch', hint: 'punch', key: 'KeyE' },
       { id: 'freeze', label: 'Freeze time', hint: 'freeze', key: 'KeyQ', also: ['KeyV'] },
     ],
     note: 'Aim with the mouse. While time stands still, 1 to 4 pick a part, left and right the robot, Enter shoots and Esc goes back.',
