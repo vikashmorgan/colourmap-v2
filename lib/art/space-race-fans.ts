@@ -8,6 +8,9 @@
  * components/space/race-fans.ts.
  * Then, once he saw it: "no flags on the tifosi. They can have … the red fire stuff, but no flags, or else
  * it makes too much chaos."
+ * Asked 2026-12-31: "puts the crowd closer and the bikers closer at the start so that it's more dense. A
+ * bit like in the Tour de France". So they press in to an arm's length of the riders, and as the riders
+ * come the crowd opens before them like a wave.
  */
 
 import type { RaceTrack } from './race-track';
@@ -26,9 +29,10 @@ export interface FlagOf {
 }
 
 export interface Fan {
-  /** Metres from the start line along the way, and to its left: while they crowd the riders, and once
-   * they have gone back. */
+  /** Metres from the start line along the way, and to its left: while they crowd the riders, once they have
+   * jumped aside, and once they have gone back. */
   close: [along: number, left: number];
+  open: [along: number, left: number];
   back: [along: number, left: number];
   /** Arms up, or one that pumps. */
   mood: 'cheer' | 'wave';
@@ -39,30 +43,69 @@ export interface Fan {
 }
 
 interface Ground {
-  /** Metres from the middle to the first row, by the riders, and to where nobody rides. */
-  close: number;
+  /** Metres from the middle to the first row: by the riders, right at the line, where the soldiers and
+   * the fires of the lights are, and up the way, where they leave only a lane. */
+  press: number;
+  line: number;
+  lane: number;
+  /** And once the riders come, and to where nobody rides. */
+  open: number;
   back: number;
+  /** Where the mouths of fire stand behind them. */
+  fires: number;
   /** What stands among them already: along, left, and how much room it takes. */
   clear: [number, number, number][];
-  /** Ways up to the teams' stations: along, and which side. Nobody stands before them, ever. */
+  /** Ways up to the teams' stations: along, and which side. Nobody stands before them once the riders are
+   * gone. */
   doors: { along: number; side: 1 | -1 }[];
 }
 /** Half of the way they leave free there (m). */
 const DOOR = DECK.broad / 2 + 1;
 export const GROUNDS: Record<RaceTrack['id'], Ground> = {
-  canyon: { close: 36, back: 44, clear: [[13, 33, 6]], doors: [...STATIONS] },
-  rally: { close: 42, back: 62, clear: [], doors: [] },
+  canyon: {
+    press: 9.3,
+    line: 24.5,
+    lane: 9.5,
+    open: 28,
+    back: 44,
+    fires: 47,
+    clear: [[13, 33, 6]],
+    doors: [...STATIONS],
+  },
+  rally: { press: 11, line: 21, lane: 10, open: 30, back: 62, fires: 53, clear: [], doors: [] },
 };
 
 /** From where to where they stand along the way, how far apart, and how many rows. */
-export const CROWD = { from: -84, to: 58, every: 2.7, rows: 3, deep: 2.5 };
+export const CROWD = { from: -88, to: 84, every: 1.9, rows: 4, deep: 1.9 };
+/** The stretch at the line that belongs to the soldiers, the little robots and the fires. */
+const LINE = { from: -14, to: 7 };
+
+const slide = (a: number, b: number, k: number) => a + (b - a) * smooth(k);
+const smooth = (x: number) => {
+  const k = Math.max(0, Math.min(1, x));
+  return k * k * (3 - 2 * k);
+};
+/** How near to the middle the first row stands while everybody waits (m). */
+export function pressAt(id: RaceTrack['id'], along: number): number {
+  const { press, line, lane } = GROUNDS[id];
+  if (along < LINE.to) return slide(press, line, (along - LINE.from + 6) / 6);
+  return slide(line, lane, (along - LINE.to) / 26);
+}
+
+/** How far ahead of the first rider they begin to jump aside, and over how many metres of the way the wave
+ * runs. */
+const WAVE = { ahead: 75, long: 50, wakes: 0.6 };
+/** 0 while they press in, 1 once they have made way: `lead` is how far along the first rider is, `time`
+ * the seconds since the go. */
+export const openAt = (along: number, lead: number, time: number) =>
+  time <= 0 ? 0 : smooth((lead + WAVE.ahead * Math.min(1, time / WAVE.wakes) - along) / WAVE.long);
 
 const hash = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
 
-/** On a phone two of five come. */
+/** On a phone every other one of the first two rows comes. */
 export function fansAt(id: RaceTrack['id'], phone = false): Fan[] {
   const g = GROUNDS[id];
   const out: Fan[] = [];
@@ -75,22 +118,22 @@ export function fansAt(id: RaceTrack['id'], phone = false): Fan[] {
         const [a, b, c, d, e] = [1, 2, 3, 4, 5].map((k) => hash(seed * 5 + k));
         // Thickest by the riders and the line, thinning out ahead.
         const along = CROWD.from + (i + 0.5 + (a - 0.5) * 0.7 + 0.5 * (row % 2)) * CROWD.every;
-        if (e > (along < 14 ? 0.86 : 0.86 - (along - 14) / 75)) continue;
-        if (phone && seed % 5 > 1) continue;
-        // They lean in past the line, as at a mountain race.
-        const lean = 5 * Math.max(0, Math.min(1, along / 40));
-        const left = side * (g.close - lean + row * CROWD.deep + (b - 0.5) * 1.3);
+        if (e > (along < 44 ? 0.92 : 0.92 - (along - 44) / 60)) continue;
+        if (phone && (row > 1 || seed % 2)) continue;
+        const deep = row * CROWD.deep + b * 1.1;
+        const left = side * (pressAt(id, along) + deep);
         if (g.clear.some(([s, o, r]) => Math.hypot(along - s, left - o) < r)) continue;
-        if (g.doors.some((d) => d.side === side && Math.abs(along - d.along) < DOOR)) continue;
         const u = (along - CROWD.from) / (CROWD.to - CROWD.from);
         let home = -108 + 120 * u;
         const door = g.doors.find((d) => d.side === side && Math.abs(home - d.along) < DOOR);
         if (door) home = door.along + (home < door.along ? -1 : 1) * (DOOR + 1.5 * a);
         out.push({
           close: [along, left],
-          back: [home, side * (g.back + row * 2.2 + b * 1.4)],
+          // At the line the soldiers step back before them.
+          open: [along, side * (g.open + deep + (along > LINE.from && along < LINE.to ? 6 : 0))],
+          back: [home, side * (g.back + row * 1.8 + b * 1.4)],
           mood: c < 0.55 ? 'cheer' : 'wave',
-          torch: row < 2 && d > 0.88,
+          torch: row < 2 && d > 0.93,
           look: a,
           beat: e,
         });
@@ -99,7 +142,7 @@ export function fansAt(id: RaceTrack['id'], phone = false): Fan[] {
 }
 
 /** The march with the flags: round and round in front of the riders. */
-export const PARADE = { along: -4, long: 6.5, wide: 23, pace: 3 };
+export const PARADE = { along: -4, long: 6.5, wide: 12, pace: 3 };
 
 /** Where bearer `i` of `n` walks after `t` seconds: along, left, and which way (radians to the left of
  * the way itself). */

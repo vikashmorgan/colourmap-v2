@@ -59,8 +59,10 @@ export interface RaceTrack {
   length: number;
   gates: TrackGate[];
   rivals: RivalId[];
-  /** Where the grid stands beside the loop's middle: three rivals and you behind them, then any more
-   * beside the first and beside you. And how far a rival wanders. */
+  /** Where each waits for the go, metres back from the line and to the right of the middle: three rivals
+   * and you, then any more. A tight pack, as in the Tour de France (drive-race-start.md). */
+  grid: [back: number, right: number][];
+  /** The lane each takes once it races, in the same order. And how far a rival wanders. */
   lanes: number[];
   sway: number;
   at(s: number): { x: number; z: number; yaw: number };
@@ -106,6 +108,12 @@ export const RALLY_TRACK: RaceTrack = {
   length: COURSE_LENGTH,
   gates: GATES,
   rivals: ['rust', 'ox', 'needle'],
+  grid: [
+    [53, -6],
+    [53, 6],
+    [44, 0],
+    [62, 3],
+  ],
   lanes: [-24, 10, -8, 26],
   sway: 16,
   at: courseAt,
@@ -140,6 +148,14 @@ export const CANYON_TRACK: RaceTrack = {
   length: CANYON_LENGTH,
   gates: CANYON_GATE_LIST,
   rivals: ['seven', 'marrow', 'latch', 'skink', 'ram'],
+  grid: [
+    [47, -3],
+    [47, 3],
+    [53.6, 0],
+    [60, 3],
+    [53.6, 6],
+    [53.6, -6],
+  ],
   lanes: [-20, 8, -6, 22, 18, -22],
   sway: 9,
   // "Racing is too fast in canyon race" (2026-12-28): between walls everything goes by closer.

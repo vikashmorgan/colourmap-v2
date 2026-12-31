@@ -53,7 +53,8 @@ Three on each side of the grid behind the fans, 62 m from the middle, 27, 52 and
 
 - The ground is level there, without loose stones or bushes.
 - A racer is held 48 m from the middle beside them, before the first ramp. The lanes are as wide as before.
-- The fans leave a gap before every ramp, before the race and after the go, and go back only as far as the
+- The fans leave a gap before every ramp once the riders are gone (before the go they press in on the grid, far
+  from the ramps: `drive-race-start.md`), and go back only as far as the
   front of the stations.
 
 ## How heavy

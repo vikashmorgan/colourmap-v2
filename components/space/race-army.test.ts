@@ -5,6 +5,7 @@ import { ARMY_FILE } from '@/components/canyon/army-pack';
 import { readFolk } from '@/components/canyon/folk-pack';
 import { TRACKS } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
+import { ASIDE, EDGE } from '@/lib/art/space-race-drill';
 import { GROUNDS } from '@/lib/art/space-race-fans';
 import { lengthOf, shotsFor } from '@/lib/art/space-race-opening';
 import { newRally, type Rally, yourRacer } from '@/lib/art/space-rally';
@@ -59,7 +60,13 @@ describe('the soldiers at the start of the canyon race', () => {
       const rally = newRally(track);
       film(v, rally, 0, seen);
       later(v, rally, 3);
-      expect(Math.min(...offs(v)), `${seen}`).toBeGreaterThan(28);
+      expect(Math.min(...offs(v)), `${seen}`).toBeGreaterThan(EDGE - 1.5);
+      // And out of every lane as the riders come.
+      rally.phase = 'race';
+      rally.time = 1;
+      for (const r of rally.racers) r.way += 60;
+      later(v, rally, 0.1);
+      expect(Math.min(...offs(v)), `${seen}`).toBeGreaterThan(ASIDE - 1.5);
     }
   });
 
@@ -97,7 +104,7 @@ describe('the soldiers at the start of the canyon race', () => {
     const v = armyView(track, true);
     lookFrom(0);
     later(v, null, 0.1);
-    expect(Math.min(...offs(v))).toBeGreaterThan(28);
+    expect(Math.min(...offs(v))).toBeGreaterThan(EDGE - 1.5);
     expect(v.stamp).toBe(0);
     lookFrom(SEEN.far + 100);
     later(v, null, 0.1);

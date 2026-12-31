@@ -776,11 +776,37 @@ describe('the grid of the Canyon Race', () => {
     for (const a of all) {
       expect(back(a)).toBeGreaterThan(20);
       expect(back(a)).toBeLessThan(70);
-      expect(Math.abs(CANYON_TRACK.on(a.pos[0], a.pos[2]).off)).toBeLessThan(30);
+      expect(Math.abs(CANYON_TRACK.on(a.pos[0], a.pos[2]).off)).toBeLessThan(8);
       for (const b of all)
         if (a !== b)
-          expect(Math.hypot(a.pos[0] - b.pos[0], a.pos[2] - b.pos[2])).toBeGreaterThan(12);
+          expect(Math.hypot(a.pos[0] - b.pos[0], a.pos[2] - b.pos[2])).toBeGreaterThan(
+            RACERS[a.id].radius + RACERS[b.id].radius,
+          );
     }
+  });
+
+  it('is a tight pack in both races: everybody has somebody within a few metres', () => {
+    for (const track of [CANYON_TRACK, RALLY_TRACK]) {
+      const all = newRally(track).racers;
+      for (const a of all) {
+        const near = all
+          .filter((b) => b !== a)
+          .map((b) => Math.hypot(a.pos[0] - b.pos[0], a.pos[2] - b.pos[2]));
+        expect(Math.min(...near)).toBeLessThan(13);
+      }
+    }
+  });
+
+  it('fans out after the go without anybody being shoved off the way', () => {
+    const r = newRally(CANYON_TRACK);
+    while (r.phase === 'grid') stepRally(r, IDLE_PAD, DT);
+    let bumps = 0;
+    for (let i = 0; i < 4 / DT; i++) {
+      stepRally(r, { ...IDLE_PAD, boost: true }, DT);
+      bumps += r.events.filter((e) => e.type === 'bump').length;
+    }
+    expect(bumps).toBeLessThan(3);
+    for (const c of r.racers) expect(c.way).toBeGreaterThan(150);
   });
 
   it('does not have you there twice when you race as one of them', () => {

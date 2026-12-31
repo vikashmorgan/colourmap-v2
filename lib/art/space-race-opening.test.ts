@@ -75,10 +75,9 @@ describe('the film before a race on Mars', () => {
       const shots = SHOTS[id].filter((s) => s.id === 'riders');
       for (let t = 0; t < lengthOf(shots); t += 0.05) {
         const eye = droneAt(track, shots, t)?.eye ?? [0, 0, 0];
+        // Between them there is no room: it goes over their heads.
         for (const r of grid)
-          expect(Math.hypot(r.pos[0] - eye[0], r.pos[2] - eye[2]), `${r.id} ${t}`).toBeGreaterThan(
-            7,
-          );
+          expect(Math.hypot(...eye.map((n, i) => n - r.pos[i])), `${r.id} ${t}`).toBeGreaterThan(6);
       }
       const look = droneAt(track, shots, lengthOf(shots) - 0.01)?.look ?? [0, 0, 0];
       const you = yourRacer(newRally(track)).pos;

@@ -86,7 +86,7 @@ export function kidsView(track: RaceTrack, place: Place, phone = false): KidsVie
 
   let race: Rally | null = null;
   let t = 0;
-  const { close } = GROUNDS[track.id];
+  const { open } = GROUNDS[track.id];
   const middle = new THREE.Vector3();
 
   return {
@@ -128,10 +128,10 @@ export function kidsView(track: RaceTrack, place: Place, phone = false): KidsVie
               fright,
               SCARE - Math.hypot(c.pos[0] - spot.at[0], c.pos[2] - spot.at[2]),
             );
-        // Never into the crowd behind them while it stands there.
+        // Never out behind the crowd that has just opened.
         if (fright > 0)
           k.dodge = Math.min(
-            back ? 20 : Math.max(0, close - 2 - Math.abs(k.at[1])),
+            back ? 20 : Math.max(0, open + 6 - Math.abs(k.at[1])),
             k.dodge + fright * Math.min(1, dt * 14),
           );
         else k.dodge *= Math.max(0, 1 - dt * 0.8);
@@ -140,7 +140,7 @@ export function kidsView(track: RaceTrack, place: Place, phone = false): KidsVie
         if (!group.visible || !k.view) return;
 
         // Before the riders they look at them; at the side, at the way and who comes.
-        const looks = Math.abs(k.at[1]) < close - 10 ? Math.PI : (-side * Math.PI) / 2 - side * 0.5;
+        const looks = Math.abs(k.at[1]) < 11 ? Math.PI : (-side * Math.PI) / 2 - side * 0.5;
         const want = spot.yaw + (runs ? Math.atan2(dl, da) : looks);
         const turn = Math.atan2(Math.sin(want - k.yaw), Math.cos(want - k.yaw));
         k.yaw += turn * Math.min(1, dt * 11);
