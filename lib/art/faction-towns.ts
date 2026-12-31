@@ -146,12 +146,12 @@ export interface Post {
   to?: readonly [number, number];
 }
 
-/** Where the Rebels' robots are: their leader between the fires where the
+/** Where the Rebels' robots are: Uncle Jim, the boss of the town, between the fires where the
  * market opens on the desert; a captain
  * before the bar and one at the fire, a pilot by the workshop, and a scout walking the gate. */
-export type RebelName = 'leader' | 'tallCaptain' | 'sandCaptain' | 'pilot' | 'scout';
+export type RebelName = 'uncleJim' | 'tallCaptain' | 'sandCaptain' | 'pilot' | 'scout';
 export const REBEL_SPOTS: Record<RebelName, Post> = {
-  leader: { x: 118.6, z: 13.6, yaw: -Math.PI / 2 - 0.3 },
+  uncleJim: { x: 118.6, z: 13.6, yaw: -Math.PI / 2 - 0.3 },
   tallCaptain: { x: -44, z: 7.4, yaw: Math.PI + 0.5 },
   sandCaptain: { x: 32.6, z: -7.4, yaw: -0.8 },
   pilot: { x: -9, z: -19, yaw: 2.2 },
@@ -174,12 +174,15 @@ export function hallFloor(x: number, z: number): number {
   return out < 10.5 ? 0.14 + 0.36 * step : 0.14;
 }
 
-/** What the part of town at a place in its plan is called. */
 /** What you stand before when you can go into the bikers' bar. */
 export const BIKERS_DOOR = 'The bikers’ bar';
+/** What you read when you stand before the boss of the town, from this near (m). */
+export const BOSS = { name: 'Uncle Jim, boss of the town', near: 8 } as const;
+/** What the part of town at a place in its plan is called. */
 export function partOf(side: TownSide, x: number, z: number): string {
   const near = (a: number, b: number, r: number) => Math.hypot(x - a, z - b) < r;
   if (side === 'rebel') {
+    if (near(REBEL_SPOTS.uncleJim.x, REBEL_SPOTS.uncleJim.z, BOSS.near)) return BOSS.name;
     if (near(SHIP_HALL.x, SHIP_HALL.z, 32)) return 'The ship';
     if (near(MARKET.x, MARKET.z, 32)) return 'The market';
     if (near(...ringAt(BIKER_BAR.rad + 1, BIKER_BAR.deg), 6)) return BIKERS_DOOR;

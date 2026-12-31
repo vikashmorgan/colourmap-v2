@@ -103,8 +103,8 @@ describe('where they are', () => {
 
 describe('where those with a name are', () => {
   it('leaves whoever has a post at it', () => {
-    const { x, z, yaw } = REBEL_SPOTS.leader;
-    expect(postAt(REBEL_SPOTS.leader, 77)).toEqual({ at: [x, z], yaw, pace: 0 });
+    const { x, z, yaw } = REBEL_SPOTS.uncleJim;
+    expect(postAt(REBEL_SPOTS.uncleJim, 77)).toEqual({ at: [x, z], yaw, pace: 0 });
   });
 
   it('walks a round there and back without a jump, facing the way it goes', () => {

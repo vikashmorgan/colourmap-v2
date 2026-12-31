@@ -130,7 +130,8 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     fin** ("needs to look more like fish fins"), bronze spines with a skin of metal between them and a
     notched edge, in three shapes: sail, spines, tail.
   - Where they are: five in the Rebel town (`drive-towns.md`), and a captain who walks the hangar in place
-    of one of the Lanterns. The leader has the shield chest and the only red crest, the captains the chest
+    of one of the Lanterns. Uncle Jim, the boss, comes out of the robot builder and wears a hat, so nobody has the
+    red crest now; the captains have the chest
     of bands under their long coats; the grille and the pistons are kept for others.
     `components/mothership/rebel-cast.ts`.
   - Jackets, always open, "more straight, more loose", in one fall from the shoulder: a **captain's
