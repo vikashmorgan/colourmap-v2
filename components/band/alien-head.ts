@@ -1,6 +1,7 @@
 /**
- * The electric guitarist's head (docs/specs/drive-band.md): a round friendly blue face, no nose, two big
- * bright eyes that he shuts when a solo carries him away, and his afro. The neck is one skin with the
+ * The electric guitarist's head (docs/specs/drive-band.md): a blue face without a nose, warm yellow eyes
+ * under heavy lids and a low brow, a biker's moustache of soft arms, and his afro. He scowls, smirks,
+ * howls, and shuts his eyes when a solo carries him away. The neck is one skin with the
  * head and bends between it and the chest.
  */
 
@@ -19,7 +20,7 @@ import {
   V,
 } from '@/components/dali/solids';
 import { CHEST, HEAD, type TowerRobot } from '@/components/tower/robots';
-import { afro } from './alien-hair';
+import { afroShape, moustacheShape, soft } from './alien-hair';
 import { flesh, SKIN, shade } from './alien-hand';
 import type { BandHead } from './heads';
 
@@ -27,8 +28,8 @@ import type { BandHead } from './heads';
 const SIZE = 1.32;
 const UP = 0.25;
 /** His left eye, in the space of the head. */
-export const EYE = { x: 0.042, y: 0.012, r: 0.0285, up: 0.7, low: 0.62, yaw: 0.27, tilt: -0.05 };
-const MOUTH = { y: -0.048, w: 0.038, curve: 0.013, lip: 0.0067 };
+export const EYE = { x: 0.042, y: 0.012, r: 0.0285, up: 0.62, low: 0.52, yaw: 0.27, tilt: -0.05 };
+const MOUTH = { y: -0.048, w: 0.038, curve: 0.004, lip: 0.0067 };
 /** Under this only the clothes and his chest are left. */
 const NAPE = -0.165;
 
@@ -120,15 +121,15 @@ const face: Solid = (() => {
   const brow = both(
     line(
       [
-        on(lids, EYE.x - R * 1.05, high - 0.007, 0.0022),
-        on(lids, EYE.x - R * 0.1, high + 0.002, 0.0017),
-        on(lids, EYE.x + R * 1.05, high - 0.011, 0.0028),
+        on(lids, EYE.x - R * 1.05, high - 0.015, 0.0012),
+        on(lids, EYE.x - R * 0.1, high - 0.003, 0.001),
+        on(lids, EYE.x + R * 1.05, high - 0.004, 0.002),
       ],
-      [0.0039, 0.0055, 0.0022],
+      [0.0064, 0.0068, 0.003],
     ),
   );
   const browed: Solid = (x, y, z) => melt(lids(x, y, z), brow(x, y, z), 0.014);
-  const cheek = both(ball(on(browed, MOUTH.w * 1.12, MOUTH.y + 0.017, 0.0107), 0.0148));
+  const cheek = both(ball(on(browed, MOUTH.w * 1.12, MOUTH.y + 0.017, 0.0115), 0.0148));
   const smiling: Solid = (x, y, z) => melt(browed(x, y, z), cheek(x, y, z), 0.018);
 
   const { y: my, w, curve, lip } = MOUTH;
@@ -191,8 +192,8 @@ function iris(env: THREE.Texture | null) {
       float an = atan(q.y, q.x);
       float rays = .5 + .5 * sin(an * 23. + 2. * sin(an * 7.)) * sin(an * 41.);
       float inside = 1. - smoothstep(.93, 1.03, a);
-      vec3 tone = vec3(.098, .578, .686) * (.68 + .36 * rays) * (1.12 - .45 * smoothstep(.7, 1., a));
-      tone *= smoothstep(.6, .67, a);
+      vec3 tone = vec3(1., .5, .045) * (.68 + .36 * rays) * (1.12 - .45 * smoothstep(.7, 1., a));
+      tone *= smoothstep(.36, .42, a);
       diffuseColor.rgb = mix(vec3(.05), tone, inside);
       float spark = smoothstep(.985, .992, dot(q, normalize(vec3(-.3, .36, 1.))))
         + .4 * smoothstep(.9965, .9985, dot(q, normalize(vec3(.24, -.2, 1.))));`,
@@ -200,15 +201,55 @@ function iris(env: THREE.Texture | null) {
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-      totalEmissiveRadiance += tone * inside * .4 + vec3(spark);`,
+      totalEmissiveRadiance += tone * inside * .55 + vec3(spark);`,
       );
   };
   m.customProgramCacheKey = () => 'alien-iris';
   return m;
 }
 
+const DARK = new THREE.Color('#0a0614');
+const near = (x: number, y: number, at: [number, number], wide: number, high = wide) =>
+  Math.exp(-(((x - at[0]) / wide) ** 2) - ((y - at[1]) / high) ** 2);
+const BROW = EYE.y + EYE.r * 1.42;
+/** Where every point of his face goes when he scowls, smirks (on his left) and howls. */
+const MOVES: ((x: number, y: number) => P3)[] = [
+  (x, y) => {
+    const s = Math.sign(x);
+    const inner = near(Math.abs(x), y, [0.02, BROW - 0.012], 0.02, 0.013);
+    const mouth = near(Math.abs(x), y, [MOUTH.w, MOUTH.y], 0.014);
+    return [-s * 0.004 * inner, -0.0085 * inner - 0.0045 * mouth, 0.004 * inner];
+  },
+  (x, y) => {
+    const corner = near(x, y, [MOUTH.w, MOUTH.y + 0.003], 0.02);
+    const brow = near(x, y, [EYE.x + 0.006, BROW - 0.003], 0.03, 0.014);
+    return [0.005 * corner, 0.0125 * corner + 0.0085 * brow, 0.002 * corner];
+  },
+  (x, y) => {
+    const across = Math.max(0, 1 - (x / (MOUTH.w * 0.92)) ** 2);
+    const below = MOUTH.y - y;
+    const chin = smooth(0, 0.0022, below) * smooth(0.055, 0.02, below);
+    const lip = smooth(-0.0022, 0, below) - 1;
+    const upper = -lip * smooth(-0.02, -0.004, below);
+    return [0, 0.0035 * upper * across - 0.0165 * chin * across ** 0.7, -0.002 * chin * across];
+  },
+];
+
+/** What is on his face, 0 to 1 each, from the time and how loud he plays. */
+export function mood(t: number, loud: number) {
+  const slow = 0.5 + 0.5 * Math.sin(t * 0.9);
+  const howl = smooth(0.45, 0.8, loud) * smooth(0.35, 0.8, Math.sin(t * 1.15 + 1));
+  const smirk = smooth(0.45, 0.85, Math.sin(t * 0.47 + 0.6)) * (1 - howl);
+  return {
+    howl,
+    smirk,
+    scowl: Math.max(0, 0.3 + 0.7 * loud * (0.55 + 0.45 * slow) - 0.35 * smirk),
+  };
+}
+
 export interface AlienHead extends BandHead {
   hair: THREE.Mesh;
+  moustache: THREE.Mesh;
 }
 
 /** Puts his head on the bones. `chest` is the body under his shirt, in the space of the chest. */
@@ -265,7 +306,15 @@ export function alienHead(
     }
     const { y: my, w: mw, curve, lip } = MOUTH;
     const lips = Math.hypot(x / (mw * 1.02), (y - my - curve * (x / mw) ** 2) / (lip * 1.45));
-    return z > 0.02 ? c.lerp(SKIN.pale, 0.45 * smooth(1.05, 0.8, lips)) : c;
+    if (z < 0.02) return c;
+    c.lerp(SKIN.pale, 0.45 * smooth(1.05, 0.8, lips));
+    // Dark where the lips meet: this is what opens when he howls.
+    return c.lerp(
+      DARK,
+      0.92 *
+        smooth(0.0034, 0.0014, Math.abs(y - my - curve * (x / mw) ** 2)) *
+        smooth(mw, mw * 0.8, Math.abs(x)),
+    );
   });
   // The neck stays with the body while the head moves.
   const P = geo.attributes.position;
@@ -277,6 +326,16 @@ export function alienHead(
   }
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
+  // What his face can do, each as a way every point goes.
+  geo.morphAttributes.position = MOVES.map((move) => {
+    const out = new Float32Array(P.count * 3);
+    for (let i = 0; i < P.count; i++) {
+      const [x, y, z] = [P.getX(i), P.getY(i), P.getZ(i)];
+      if (z > 0) out.set(move(x, y), i * 3);
+    }
+    return new THREE.BufferAttribute(out, 3);
+  });
+  geo.morphTargetsRelative = true;
   const own = new THREE.Matrix4().compose(V(0, UP, 0), new THREE.Quaternion(), V(SIZE, SIZE, SIZE));
   const head = new THREE.SkinnedMesh(geo, skin);
   const to = robot.frame.neck;
@@ -331,7 +390,7 @@ export function alienHead(
     0,
     Math.PI / 2,
   );
-  const soft = new THREE.MeshStandardMaterial({
+  const skinny = new THREE.MeshStandardMaterial({
     color: SKIN.blue.clone().lerp(SKIN.pale, 0.3).multiplyScalar(0.8),
     roughness: 0.5,
     side: THREE.DoubleSide,
@@ -349,7 +408,7 @@ export function alienHead(
     globe.quaternion.setFromUnitVectors(V(0, 0, 1), way.normalize());
     const turned = new THREE.Group();
     turned.rotation.set(0, EYE.yaw * s, EYE.tilt * s, 'YXZ');
-    const lid = new THREE.Mesh(shell, soft);
+    const lid = new THREE.Mesh(shell, skinny);
     lid.name = 'lid';
     // Never laid together with others (`lessPieces`): the lid blinks, and the iris needs its own middle.
     lid.userData.moves = globe.userData.moves = true;
@@ -357,29 +416,47 @@ export function alienHead(
     o.add(globe, turned);
     return lid;
   });
-  const hair = afro(skull, env, fine);
-  g.add(hair);
+  const hair = soft(afroShape(skull, fine), 'afro', env);
+  const moustache = soft(
+    moustacheShape((x, y) => front(face, x, y), MOUTH.y + 0.0135, fine),
+    'moustache',
+    env,
+  );
+  g.add(hair, moustache);
 
   let want = 0;
   let down = 0;
   let last = 0;
+  let loud = 0;
   const made: AlienHead = {
     group: g,
     hair,
+    moustache,
     mouth: V(0, MOUTH.y, 0.1),
     lids: (k) => {
       want = smooth(0.52, 0.75, k);
     },
-    // Now and then a solo shuts his eyes, and he blinks.
-    shine: (_k, t) => {
+    // His face follows what he plays; now and then a solo shuts his eyes, and he blinks.
+    shine: (level, t) => {
       // Slowly, over many notes: a lid does not flicker with each of them.
       const dt = t - last;
-      down = dt < 0 || dt > 1 ? want : down + (want - down) * (1 - Math.exp(-dt * 2.5));
+      const jump = dt < 0 || dt > 1;
+      down = jump ? want : down + (want - down) * (1 - Math.exp(-dt * 2.5));
+      loud = jump ? level : loud + (level - loud) * (1 - Math.exp(-dt * 3));
       last = t;
-      const away = down * smooth(0.1, 0.45, Math.sin(t * 0.55));
+      const away = down * smooth(0.4, 0.7, Math.sin(t * 0.9));
       const blink = smooth(0.985, 0.998, Math.sin(t * 1.3 + Math.sin(t * 0.37)));
       const k = Math.max(away, blink);
-      for (const o of shut) o.rotation.x = -0.88 + 1.66 * k;
+      const m = mood(t, loud);
+      head.morphTargetInfluences = [m.scowl, m.smirk, m.howl];
+      shut.forEach((o, i) => {
+        const s = i ? -1 : 1;
+        // Heavy lids, lower toward the middle; the eye under the raised brow is more open.
+        const rest =
+          -0.5 + 0.2 * m.scowl - (s > 0 ? 0.24 * m.smirk : -0.06 * m.smirk) - 0.12 * m.howl;
+        o.rotation.x = rest + (0.78 - rest) * k;
+        (o.parent as THREE.Object3D).rotation.z = s * (EYE.tilt + (0.16 + 0.2 * m.scowl) * (1 - k));
+      });
     },
   };
   made.lids(0.4);
