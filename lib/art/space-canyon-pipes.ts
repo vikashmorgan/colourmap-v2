@@ -95,7 +95,17 @@ export const CROSSINGS: Crossing[] = [
     paint: '#74402a',
   },
   {
-    s: 5090,
+    s: 3600,
+    right: 60,
+    left: 76,
+    skew: 34,
+    knee: 0.6,
+    r: 4.8,
+    ends: ['sand', 'rock'],
+    paint: '#80502f',
+  },
+  {
+    s: 6210,
     right: 84,
     left: 66,
     skew: -34,
@@ -105,7 +115,7 @@ export const CROSSINGS: Crossing[] = [
     paint: '#7c4a2e',
   },
   {
-    s: 6030,
+    s: 7150,
     right: 46,
     left: 66,
     skew: 36,
@@ -170,10 +180,11 @@ export const LINES: Line[] = [
   { side: -1, from: 452, to: 688, out: 5, r: 2.6 },
   { side: 1, from: 640, to: 800, out: 5, r: 2 },
   { side: 1, from: 1690, to: 1890, out: 6, r: 2.8 },
-  { side: 1, from: 3190, to: 3340, out: 6, r: 2.4 },
-  { side: 1, from: 5130, to: 5396, out: 3.5, r: 3 },
-  { side: -1, from: 5970, to: 6110, out: 5, r: 2.4 },
-  { side: 1, from: 6000, to: 6310, out: 5, r: 2.8 },
+  { side: 1, from: 3440, to: 3580, out: 5, r: 2.6 },
+  { side: 1, from: 3750, to: 3900, out: 6, r: 2.4 },
+  { side: 1, from: 6250, to: 6516, out: 3.5, r: 3 },
+  { side: -1, from: 7090, to: 7230, out: 5, r: 2.4 },
+  { side: 1, from: 7120, to: 7430, out: 5, r: 2.8 },
 ];
 /** Metres from one stand of a pipeline to the next. */
 export const STANDS_EVERY = 14;
@@ -213,9 +224,10 @@ const RUNS: { to: number; pairs: number; every: number; row?: number }[] = [
   { to: 384, pairs: 8, every: 18, row: 0.62 },
   { to: 716, pairs: 5, every: 36 },
   { to: 1922, pairs: 4, every: 34 },
-  { to: 3346, pairs: 9, every: 17, row: 0.62 },
-  { to: 5394, pairs: 6, every: 36 },
-  { to: 6588, pairs: 15, every: 18, row: 0.62 },
+  { to: 3340, pairs: 4, every: 28 },
+  { to: 3906, pairs: 9, every: 17, row: 0.62 },
+  { to: 6514, pairs: 6, every: 36 },
+  { to: 7708, pairs: 15, every: 18, row: 0.62 },
 ];
 /** Metres from where the way's floor ends to a mouth. */
 const MOUTH_OUT = 5;

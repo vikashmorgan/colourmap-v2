@@ -263,7 +263,8 @@ describe('the two races, on any ride', () => {
         const [x, z] = besideCanyon(s, side * (canyonEdge(s) + 30));
         const [hx, hz] = land.hold([x, z], 3, land.floor(x, z) + 200);
         const at = onCanyon(hx, hz);
-        expect(Math.abs(Math.abs(at.off) - canyonEdge(at.s))).toBeGreaterThan(2.9);
+        // Held 3 m off; a little less as measured where the edge draws in along the way.
+        expect(Math.abs(Math.abs(at.off) - canyonEdge(at.s))).toBeGreaterThan(2.5);
       }
   });
 });

@@ -184,9 +184,9 @@ export const GUSTS: { s: number; side: Side; up: number; wide: number; high: num
   const out: { s: number; side: Side; up: number; wide: number; high: number }[] = [];
   for (const [from, to] of [
     [420, 2150],
-    [3200, 3360],
-    [5140, 5380],
-    [5980, 6420],
+    [3260, 3920],
+    [6260, 6500],
+    [7100, 7540],
   ])
     for (let s = from; s < to; s += 62 + 34 * c())
       out.push({

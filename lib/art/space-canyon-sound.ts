@@ -10,9 +10,9 @@ import { MINERS } from './space-canyon-miners';
 import type { Cue, MineKind } from './space-sound';
 
 /** Where the siren starts as you come by, and how long after it the blast comes (s). */
-export const ALARM = { s: 3800, blast: 3.6 };
+export const ALARM = { s: 4360, blast: 3.6 };
 /** Where the chains of the ore buckets hang. */
-const CHAINS = { from: 3880, to: 4250 };
+const CHAINS = { from: 4440, to: 4810 };
 const HEARD = 70;
 
 /** Seconds between one and the next of each: at least, and how much longer it may take. */

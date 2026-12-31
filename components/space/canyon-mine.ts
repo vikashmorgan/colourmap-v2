@@ -29,6 +29,7 @@ import {
   inCave,
   onCanyon,
   ROUND,
+  ROUND_GATE,
   ROUNDS,
   SHACK,
   type Side,
@@ -38,6 +39,7 @@ import {
   type Stand,
   standAt,
   WRECK,
+  WRECK_GATE,
   wallHigh,
 } from '@/lib/art/space-canyon-land';
 import { canyonLight, vaultAt } from './canyon-land';
@@ -561,11 +563,13 @@ export const WORKINGS: { s: number; side: Side; kind: 'shed' | 'tower' | 'chute'
   { s: 1840, side: -1, kind: 'shed' },
   { s: 2130, side: -1, kind: 'tower' },
   { s: 2290, side: 1, kind: 'shed' },
-  { s: 5030, side: 1, kind: 'shed' },
-  { s: 5180, side: -1, kind: 'tower' },
-  { s: 5440, side: -1, kind: 'chute' },
-  { s: 5910, side: -1, kind: 'shed' },
-  { s: 6130, side: 1, kind: 'tower' },
+  { s: 3440, side: -1, kind: 'tower' },
+  { s: 3650, side: 1, kind: 'shed' },
+  { s: 6150, side: 1, kind: 'shed' },
+  { s: 6300, side: -1, kind: 'tower' },
+  { s: 6560, side: -1, kind: 'chute' },
+  { s: 7030, side: -1, kind: 'shed' },
+  { s: 7250, side: 1, kind: 'tower' },
 ];
 
 function working(f: Forge, w: (typeof WORKINGS)[number], i: number) {
@@ -703,7 +707,7 @@ function working(f: Forge, w: (typeof WORKINGS)[number], i: number) {
 /* ── The old mine in the cave ──────────────────────────────── */
 
 /** Where the mine's own works end and the bare cave begins. */
-export const MINE = { from: CAVE.from + 22, to: 3890 };
+export const MINE = { from: CAVE.from + 22, to: 4450 };
 
 /** A place under the vault, `u` from wall to wall, `inn` metres in from the rock's plan. */
 export function under(s: number, u: number, inn: number): [number, number, number] {
@@ -901,7 +905,7 @@ export function canyonLines(): { gate: number; line: [number, number, number][] 
   // Between the two halves of the ship a cable hangs, wound with light.
   const from = canyonProfile(WRECK.s, 0);
   lines.push({
-    gate: 4,
+    gate: WRECK_GATE,
     line: Array.from({ length: 13 }, (_, i): [number, number, number] => {
       const u = i / 12;
       const [x, z] = besideCanyon(WRECK.s, (2 * u - 1) * (WRECK.gap + 7));
@@ -911,7 +915,7 @@ export function canyonLines(): { gate: number; line: [number, number, number][] 
   // Round the inside of the middle one of the round gates.
   const at = ROUNDS[1];
   lines.push({
-    gate: 5,
+    gate: ROUND_GATE,
     line: Array.from({ length: 25 }, (_, i): [number, number, number] => {
       const a = -0.35 + (i / 24) * (Math.PI + 0.7);
       const [x, z] = besideCanyon(at, Math.cos(a) * (ROUND.radius - 1.2));

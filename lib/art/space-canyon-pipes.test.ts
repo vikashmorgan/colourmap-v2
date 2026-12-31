@@ -23,7 +23,7 @@ import { lightFires, newFires } from './space-rally-fire';
 
 describe('the pipelines of the canyon', () => {
   it('cross the way high over it, and never level', () => {
-    expect(CROSSINGS).toHaveLength(7);
+    expect(CROSSINGS).toHaveLength(8);
     for (const c of CROSSINGS) {
       expect(Math.abs(c.right - c.left)).toBeGreaterThan(4);
       const over = crossingLines(c)
