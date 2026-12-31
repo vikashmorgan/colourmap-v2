@@ -39,18 +39,25 @@ describe('the stations beside the grid', () => {
     for (const n of ['one', 'three', 'four', 'eight', 'ten', 'eleven']) expect(names).toContain(n);
   });
 
-  it('have a red star on every Russian’s back, and something cool before every alien’s eyes', () => {
-    const stars = (id: 'communist' | 'aliens') =>
-      TEAMS.find((t) => t.id === id)?.people.map((p) => {
-        let has = false;
-        p.make(null, false).group.traverse((o) => {
-          const { map, depthWrite } = ((o as THREE.Mesh).material ??
-            {}) as THREE.MeshStandardMaterial;
-          if (map && depthWrite === false) has = true;
-        });
-        return has;
+  /** Who of a team has the star. Those who stand there already, and only the few a phone leaves out made
+   * anew: making everybody again takes a slow machine over 15 seconds. */
+  const stars = (id: 'communist' | 'aliens') =>
+    TEAMS.find((t) => t.id === id)?.people.map((p) => {
+      const who = find(p.name) ?? p.make(null, false).group;
+      let has = false;
+      who.traverse((o) => {
+        const { map, depthWrite } = ((o as THREE.Mesh).material ??
+          {}) as THREE.MeshStandardMaterial;
+        if (map && depthWrite === false) has = true;
       });
+      return has;
+    });
+
+  it('have a red star on every Russian’s back', () => {
     expect(stars('communist')?.every(Boolean)).toBe(true);
+  });
+
+  it('have no star on an alien, but something cool before every alien’s eyes', () => {
     expect(stars('aliens')?.some(Boolean)).toBe(false);
     expect(Object.values(ALIENS_HERE).map((c) => c.shades)).not.toContain(undefined);
   });

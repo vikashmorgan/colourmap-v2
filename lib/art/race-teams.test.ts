@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asItCame, moved } from './bike-tune';
-import { ASKS, pitTalk, teamOf, WORDS } from './race-teams';
+import { ASKS, BOX_OF, pitTalk, teamOf, WORDS } from './race-teams';
 import { RACER_IDS, type RacerId } from './racers';
 import { TALKERS, TEAM_IDS } from './space-race-stations';
 import { contrast, inkOn, partsOf, TalkRun } from './talk';
@@ -15,6 +15,11 @@ describe('the teams', () => {
     expect(new Set(main.map(teamOf)).size).toBe(TEAM_IDS.length);
     expect(teamOf('nine' as RacerId)).toBe('mafia');
     expect(teamOf('you')).toBe('miners');
+  });
+
+  it('each speak from a box of their own', () => {
+    expect(new Set(TEAM_IDS.map((t) => BOX_OF[t])).size).toBe(TEAM_IDS.length);
+    expect(BOX_OF).toMatchObject({ communist: 'russians', bikers: 'riders', mafia: 'mafia' });
   });
 
   it('are told how you stand', () => {

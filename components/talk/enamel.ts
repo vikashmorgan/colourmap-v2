@@ -17,12 +17,12 @@ interface Field {
 }
 let field: Field | null = null;
 
-function hash(x: number, y: number) {
+export function hash(x: number, y: number) {
   let k = Math.imul(x, 374761393) + Math.imul(y, 668265263);
   k = Math.imul(k ^ (k >>> 13), 1274126177);
   return ((k ^ (k >>> 16)) >>> 0) / 4294967295;
 }
-function noise(x: number, y: number) {
+export function noise(x: number, y: number) {
   const [i, j] = [Math.floor(x), Math.floor(y)];
   let [u, v] = [x - i, y - j];
   u = u * u * (3 - 2 * u);
@@ -106,7 +106,7 @@ export function enamel(
   return out;
 }
 
-const sheetOf = (w: number, h: number, dots: Uint8ClampedArray) => {
+export const sheetOf = (w: number, h: number, dots: Uint8ClampedArray) => {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -221,20 +221,6 @@ export function paintPlate(
     x.arc(bx, by, 3.5, 0, 7);
     x.fill();
   }
-}
-
-const dipped = new Map<string, string>();
-/** A piece of the same paint, for the arrow. */
-export function paintSwatch(paint: string): string {
-  const had = dipped.get(paint);
-  if (had) return had;
-  const url = sheetOf(
-    420,
-    420,
-    enamel(420, 420, 1, paint, [300, 40], () => 0.42),
-  ).toDataURL('image/jpeg', 0.85);
-  dipped.set(paint, url);
-  return url;
 }
 
 let mask = '';

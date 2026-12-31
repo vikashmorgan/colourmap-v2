@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyMap } from '@/components/keys/GameKeys';
 import { standStill } from '@/lib/art/stand-still';
+import { TEAM_BOXES } from '@/lib/art/talk-teams';
 import Talk, { type TalkProps } from './Talk';
 
 const ASK = [
@@ -39,6 +40,21 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('a team’s box', () => {
+  it('is in the team’s own colours', () => {
+    render(<Talk {...props} team="mafia" />);
+    const talk = document.querySelector<HTMLElement>('[data-team]');
+    expect(talk?.dataset.team).toBe('mafia');
+    expect(talk?.style.getPropertyValue('--ink')).toBe(TEAM_BOXES.mafia.ink);
+    expect(screen.getByTestId('line').textContent).toBe('TreadsI take one. You choose.');
+  });
+
+  it('is an iron plate for whoever has no team', () => {
+    render(<Talk {...props} />);
+    expect(document.querySelector('[data-team]')).toBeNull();
+  });
+});
+
 describe('talking', () => {
   it('says word after word, and shows the rest before it goes on', () => {
     render(<Talk {...props} />);
@@ -56,10 +72,10 @@ describe('talking', () => {
     expect(onNext).toHaveBeenCalledTimes(3);
   });
 
-  it('hangs the plate by his face and points at it', () => {
+  it('hangs the plate by his face, with no arrow on it', () => {
     render(<Talk {...props} />);
     wait(100);
-    expect(document.querySelector('svg path')?.getAttribute('d')).toMatch(/^M/);
+    expect(document.querySelector('svg')).toBeNull();
     expect(screen.getByTestId('line').closest('[style*="translate"]')).toBeTruthy();
   });
 
