@@ -79,6 +79,9 @@ describe('where you can walk', () => {
     expect(partOfStreet(0, at('hand')[2])).toBe('The hand');
     expect(partOfStreet(0, at('crocodile')[2])).toBe('The crocodile');
     expect(partOfStreet(0, at('hotel')[2])).toBe('The hotel');
+    // On the pavement before a counter, after the sign over it.
+    expect(partOfStreet(-6, -20)).toBe('The steaming bowl');
+    expect(partOfStreet(6, -19)).toBe('The jar');
   });
 });
 

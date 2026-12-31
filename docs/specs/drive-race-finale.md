@@ -47,7 +47,9 @@ would drag in the sand. Who wears one (the officer, the professor) claps at the 
 
 If **you** race as one of the Russians, your own team is the soldiers, and in part 3 you dance it too with them, in a long coat you clap.
 
-Then the result is shown, as before, and behind it they go on dancing.
+Then the result is shown, as before, and behind it they go on dancing. In the Canyon Race on a hover bike you
+first go to your team's station and set the bike for the next race (`drive-race-pit.md`); the lower bar then
+says "Tap to go to your team".
 
 - **One tap, Enter or Space goes straight to the result.** The words "Tap to see the result" / "Enter to see
   the result" stay on the lower bar. Escape leaves the race.

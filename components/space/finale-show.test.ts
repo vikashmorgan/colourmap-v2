@@ -95,12 +95,14 @@ describe('the end of a race in the game', () => {
     expect(play(show, rally, ROLL_ON + 0.1 + lengthFor(2))).toEqual(['begin', 'applause', 'knee']);
     expect(show.film).toBe(true);
     expect(show.look()?.shot.id).toBe('knee');
+    // Your team's station and the result wait until they have danced.
+    expect(show.over).toBe(false);
     const seen = ['guard', 'second:1', 'third:1'].map(
       (n) => show.group.getObjectByName(n)?.visible,
     );
     expect(seen).toEqual([undefined, true, true]);
     play(show, rally, PARTS.knee + 0.1);
-    expect([show.film, show.on]).toEqual([false, true]);
+    expect([show.film, show.on, show.over]).toEqual([false, true, true]);
   });
 
   it('gives you only the result when they have not come', async () => {

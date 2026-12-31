@@ -21,7 +21,10 @@ to the center". "Like Abandoned Mines vibes."
   floor, so that in free roam any ride goes in there too (`drive-free-roam.md`). In the fight over Mars, fly low (under 190 m) into the passage of the capsule wall.
 - **Leaving** sets you down over the canyon's rim, with sky all round, back in the fight.
 
-## The lap (6.7 km, two laps, ten gates)
+## The lap (6.7 km, three laps, ten gates)
+
+Three laps since 2026-12-30 ("after the 3 laps"); it was two. After the race, on a hover bike, you go to
+your team's station and set the bike for the next one: `drive-race-pit.md`.
 
 1. **The friendly start.** The mine's shack with ШАХТА in big lit letters above its roof, a cluster of little shops and the old racers' saloon (see "The start"). Whoever watches here carries no rifle.
 2. **The canyon.** Tall banded sandstone, old pipelines, bridges of rope, scrap and stone which are the

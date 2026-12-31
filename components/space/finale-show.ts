@@ -83,6 +83,10 @@ export class FinaleShow {
   get waiting(): boolean {
     return this.state === 'rolling' || this.state === 'on';
   }
+  /** Seen, or there is none. */
+  get over(): boolean {
+    return this.state === 'over';
+  }
   /** You may go on to the result. */
   get film(): boolean {
     return this.state === 'on';
