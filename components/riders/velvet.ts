@@ -47,16 +47,18 @@ export function velvet(env: THREE.Texture | null, fine: boolean, stands = false)
   const bones: THREE.Object3D[] = [];
   bones[HEAD] = neck;
   bones[CHEST] = d.chest;
-  const { group } = alienHead(
+  const head = alienHead(
     { bones, frame: { neck: NECK }, group: d.root } as unknown as TowerRobot,
     // Thinner behind, where the gown covers him.
     (x, y, z) => TRUNK(x, y, z) + 0.05 * smooth(0.02, -0.06, z),
     env,
     fine,
   );
+  // In a race he scowls with half a smile, as in the loudest bars of a solo.
+  head.shine(1, 2);
   const goggles = weldersGoggles(env, fine, { apart: EYE.x + 0.0015 });
   goggles.position.set(0, EYE.y + 0.002, 0.094);
-  group.add(goggles);
+  head.group.add(goggles);
 
   d.arms.forEach((arm, i) => {
     const side = i ? -1 : 1;
