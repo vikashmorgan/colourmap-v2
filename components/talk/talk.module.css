@@ -59,15 +59,6 @@
 .talk[data-team] .who {
   margin-bottom: 8px;
 }
-.sign {
-  display: inline-block;
-  width: 24px;
-  height: 24px;
-  margin: -4px 8px -6px 0;
-  background: currentColor;
-  mask: var(--sign) center / contain no-repeat;
-}
-
 /* Each team's letters. All are read at arm's length on a phone: checked at 390 px wide. */
 .talk[data-team="mafia"] {
   --letters: var(--font-typewriter), var(--font-cowboy), serif;

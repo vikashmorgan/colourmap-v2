@@ -169,28 +169,12 @@ const MAKES: Record<TeamBox['stuff'], Make> = {
       iron(j, j.box.paint);
       shine(j, 0.22);
     },
-    over: ({ x, w, h, box }) => {
-      x.strokeStyle = css(box.trim, 0.92);
-      x.lineWidth = 2;
+    over: ({ x, w, h }) => {
+      // A line pressed into the iron.
+      x.strokeStyle = 'rgba(52,8,4,.6)';
+      x.lineWidth = 1.6;
       round(x, w, h, 7, 3);
       x.stroke();
-      for (const p of [
-        [w / 2, 7],
-        [w / 2, h - 7],
-      ] as Pt[]) {
-        x.fillStyle = box.paint;
-        x.fillRect(p[0] - 11, p[1] - 3, 22, 6);
-        x.fillStyle = box.trim;
-        trace(
-          x,
-          Array.from({ length: 10 }, (_, i): Pt => {
-            const r = i % 2 ? 2.4 : 6;
-            const a = (i * Math.PI) / 5 - Math.PI / 2;
-            return [p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r];
-          }),
-        );
-        x.fill();
-      }
     },
   },
   /** A plate off a mine cart, in a copper band. */
@@ -230,19 +214,16 @@ const MAKES: Record<TeamBox['stuff'], Make> = {
       shine(j, 0.13);
     },
     over: ({ x, w, h, box }) => {
-      // A thick sewn border, thread beside thread, like that of a gang's patch.
-      x.lineWidth = 5;
-      x.strokeStyle = css(box.trim, 0.94);
-      round(x, w, h, 7.5, 10);
+      // One seam in brown thread, sunk into the leather.
+      x.lineWidth = 2.4;
+      x.strokeStyle = 'rgba(10,4,2,.5)';
+      round(x, w, h, 6.5, 11);
       x.stroke();
-      x.setLineDash([0.8, 1.7]);
-      x.strokeStyle = 'rgba(84,54,28,.6)';
+      x.setLineDash([5, 3.4]);
+      x.lineWidth = 1.3;
+      x.strokeStyle = box.trim;
       x.stroke();
       x.setLineDash([]);
-      x.lineWidth = 0.9;
-      x.strokeStyle = 'rgba(12,5,2,.7)';
-      round(x, w, h, 10.6, 8);
-      x.stroke();
     },
   },
   /** Tent cloth out of the desert, sewn by hand. */
@@ -378,56 +359,53 @@ const MAKES: Record<TeamBox['stuff'], Make> = {
       }
     },
   },
-  /** Whatever was lying about, welded. */
+  /** A sheet of iron the rust has been eating for years, with a patch welded on. */
   scrap: {
-    edge: ({ x, w, h, seed }) => trace(x, crooked(w, h, seed)),
+    edge: ({ x, w, h, seed }) =>
+      trace(
+        x,
+        ragged(w, h, 4, (side, i) => {
+          const eaten = Math.max(0, noise(i * 0.42 + seed, side * 9.1) - 0.6) * 15;
+          return Math.min(4.5, hash(seed + side * 71, i) * 1.1 + eaten);
+        }),
+      ),
     fill: (j) => {
-      const { x, w, h, seed, box } = j;
-      iron(j, box.paint);
-      // Two pieces in somebody else's paint.
-      for (const [pts, paint] of [
+      const { x, w, h, seed } = j;
+      rust(j, seed);
+      const wide = 58 + 20 * hash(seed, 4);
+      for (const [pts, from] of [
         [
           [
-            [w - 62, -2],
-            [w + 2, -2],
-            [w + 2, 17],
-            [w - 48, 15],
+            [w - 60, -6],
+            [w + 6, -6],
+            [w + 6, 18],
+            [w - 47, 15],
           ],
-          box.trim,
+          seed + 31,
         ],
         [
           [
-            [-2, h - 15],
-            [58 + 20 * hash(seed, 4), h - 13],
-            [74 + 20 * hash(seed, 4), h + 2],
-            [-2, h + 2],
+            [-6, h - 15],
+            [wide, h - 13],
+            [wide + 15, h + 6],
+            [-6, h + 6],
           ],
-          '#a08a58',
+          seed + 57,
         ],
-      ] as [Pt[], string][]) {
+      ] as [Pt[], number][]) {
         x.save();
         trace(x, pts);
         x.clip();
-        iron(j, paint, () => 0.3);
+        rust(j, from, 1.3);
         x.restore();
-        for (let s = 0; s < pts.length; s++) {
-          const [p, q] = [pts[s], pts[(s + 1) % pts.length]];
-          const long = Math.hypot(q[0] - p[0], q[1] - p[1]);
-          for (let t = 0; t < long; t += 2.6) {
-            const k = t / long;
-            const at: Pt = [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
-            x.fillStyle = hash(seed + s, Math.round(t)) > 0.4 ? '#3a2a22' : '#8d7763';
-            x.beginPath();
-            x.arc(at[0], at[1], 1.9, 0, 7);
-            x.fill();
-          }
-        }
+        weld(x, pts, seed);
       }
-      shine(j);
-      rivet(x, [w - 12, 8], 2.6, '#6b4a33');
-      rivet(x, [12, h - 7], 2.6, '#6b5a3c');
-      rivet(x, [13, 12], 3.2, '#4d6a62');
-      rivet(x, [w - 13, h - 12], 3.2, '#4d6a62');
+      shine(j, 0.12);
+      for (const at of [
+        [13, 13],
+        [w - 13, h - 13],
+      ] as Pt[])
+        rivet(x, at, 3.2, '#6a3a20');
     },
   },
   /** The skin of a lizard. */
@@ -456,6 +434,47 @@ const MAKES: Record<TeamBox['stuff'], Make> = {
   },
 };
 
+const RUST = ['#2f1710', '#5f2d17', '#b5602a'].map(rgbOf);
+/** Rust, layer on layer: dark where it is deep, orange where it is fresh, most of it at the edges. */
+function rust({ x, w, h, d }: Job, seed: number, light = 1) {
+  const [iw, ih] = [Math.ceil(w * d), Math.ceil(h * d)];
+  const dots = new Uint8ClampedArray(iw * ih * 4);
+  const [deep, old, fresh] = RUST;
+  for (let j = 0; j < ih; j++)
+    for (let i = 0; i < iw; i++) {
+      const [px, py] = [i / d, j / d];
+      const rim = Math.max(0, 1 - inside(px, py, w, h) / 20);
+      const patch =
+        noise(px * 0.035 + seed, py * 0.05) * 0.6 + noise(px * 0.16, py * 0.16 + seed) * 0.4;
+      const grit = noise(px * 0.75 + seed, py * 0.75);
+      // Where the words stand it stays dark and even.
+      const orange =
+        Math.max(0, Math.min(1, (patch - 0.62 + 0.36 * rim) * 3.2)) * (0.3 + 0.7 * rim);
+      const pit = Math.max(0, Math.min(1, (0.36 - patch) * 4 + (grit < 0.2 ? 0.35 : 0)));
+      const k = (j * iw + i) * 4;
+      for (let n = 0; n < 3; n++) {
+        const base = old[n] + (fresh[n] - old[n]) * orange;
+        dots[k + n] = (base + (deep[n] - base) * pit * 0.8) * (0.84 + 0.3 * grit) * light;
+      }
+      dots[k + 3] = 255;
+    }
+  x.drawImage(sheetOf(iw, ih, dots), 0, 0, w, h);
+}
+/** Beads of a bad weld round a patch. */
+function weld(x: Ink, pts: readonly Pt[], seed: number) {
+  pts.forEach((p, s) => {
+    const q = pts[(s + 1) % pts.length];
+    const long = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    for (let t = 0; t < long; t += 2.6) {
+      const k = t / long;
+      x.fillStyle = hash(seed + s, Math.round(t)) > 0.35 ? '#24120c' : '#6e4128';
+      x.beginPath();
+      x.arc(p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, 1.8, 0, 7);
+      x.fill();
+    }
+  });
+}
+
 /** A frame with its corners cut off. */
 function cut(w: number, h: number, i: number, c: number): Pt[] {
   return [
@@ -469,22 +488,6 @@ function cut(w: number, h: number, i: number, c: number): Pt[] {
     [i, c],
   ];
 }
-/** Nothing on it is straight. */
-function crooked(w: number, h: number, seed: number): Pt[] {
-  const r = (n: number, m = 5) => hash(seed, n) * m;
-  return [
-    [r(1), 3 + r(2, 3)],
-    [w * 0.4, r(3, 2)],
-    [w - 14, r(4, 3)],
-    [w - r(5, 3), 12 + r(6)],
-    [w - r(7), h * 0.6],
-    [w - r(8, 3), h - 4 - r(9, 3)],
-    [w * 0.55, h - r(10, 2)],
-    [16 + r(11), h - r(12, 3)],
-    [r(13, 3), h - 12],
-  ];
-}
-
 /** One team's box, `w` by `h` px, with its shadow round it. */
 export function paintBox(c: HTMLCanvasElement, w: number, h: number, box: TeamBox, seed: number) {
   const d = Math.min(2, window.devicePixelRatio || 1);
@@ -512,7 +515,7 @@ export function paintBox(c: HTMLCanvasElement, w: number, h: number, box: TeamBo
   if (box.stuff !== 'neon') {
     make.edge(job);
     const rim = x.createLinearGradient(0, 0, 0, h);
-    rim.addColorStop(0, 'rgba(255,224,180,.4)');
+    rim.addColorStop(0, 'rgba(255,200,140,.2)');
     rim.addColorStop(0.5, 'rgba(255,180,110,.06)');
     rim.addColorStop(1, 'rgba(24,10,5,.55)');
     x.strokeStyle = rim;

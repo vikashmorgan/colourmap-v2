@@ -27,7 +27,7 @@ import {
   wordTimes,
   YOURS,
 } from '@/lib/art/talk';
-import { signOf, type TalkTeam, TEAM_BOXES } from '@/lib/art/talk-teams';
+import { type TalkTeam, TEAM_BOXES } from '@/lib/art/talk-teams';
 import { tap } from '@/lib/hooks/tap';
 import styles from './talk.module.css';
 
@@ -267,7 +267,6 @@ export default function Talk({
     '--worn': mask || 'none',
     '--ink': box ? box.ink : inkOn(coat),
     '--name': box?.name,
-    '--sign': team && `url(${signOf(team)})`,
     '--your-ink': inkOn(yours),
   } as CSSProperties;
   return (
@@ -285,7 +284,6 @@ export default function Talk({
             >
               {line.who && (
                 <span data-word className={named ? styles.who : 'sr-only'}>
-                  {team && <span aria-hidden className={styles.sign} />}
                   {line.who}
                 </span>
               )}

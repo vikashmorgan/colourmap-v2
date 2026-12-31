@@ -41,12 +41,11 @@ afterEach(() => {
 });
 
 describe('a team’s box', () => {
-  it('is in the team’s own colours, with its sign by the name', () => {
+  it('is in the team’s own colours', () => {
     render(<Talk {...props} team="mafia" />);
     const talk = document.querySelector<HTMLElement>('[data-team]');
     expect(talk?.dataset.team).toBe('mafia');
     expect(talk?.style.getPropertyValue('--ink')).toBe(TEAM_BOXES.mafia.ink);
-    expect(talk?.style.getPropertyValue('--sign')).toContain('/space-robots/teams/mafia.svg');
     expect(screen.getByTestId('line').textContent).toBe('TreadsI take one. You choose.');
   });
 
