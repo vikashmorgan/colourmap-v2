@@ -78,5 +78,8 @@ function asPosed(skin: THREE.SkinnedMesh) {
     n.normalize();
     normal.setXYZ(i, n.x, n.y, n.z);
   }
+  // The look on his face is in the shape now.
+  g.morphAttributes = {};
+  skin.morphTargetInfluences = undefined;
   skin.geometry = g;
 }
