@@ -39,7 +39,7 @@ const seedOf = (text: string) => [...text].reduce((n, c) => (n * 31 + c.charCode
 const asks = (q: string) => window.matchMedia?.(q).matches ?? false;
 
 /** A canvas that is always the size of what stands before it, painted. */
-function Plate({ paint, seed }: { paint: string; seed: number }) {
+export function Plate({ paint, seed }: { paint: string; seed: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
