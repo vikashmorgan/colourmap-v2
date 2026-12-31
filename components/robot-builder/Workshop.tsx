@@ -423,6 +423,17 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
   const area = w.areas.find((t) => t.id === w.area) ?? w.areas[0];
   const part = w.parts.find((p) => p.name === w.part) ?? w.parts[0];
 
+  // The open area and part come into sight, also when the page opens on one.
+  const stripRef = useRef<HTMLDivElement>(null);
+  const foldersRef = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: when another one is opened.
+  useEffect(() => {
+    for (const row of [stripRef.current, foldersRef.current]) {
+      const on = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (row && on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    }
+  }, [area.id, part.name]);
+
   // What is chosen comes into sight.
   const shown = `${area.id} ${part.name}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: when another part is opened, not when one is chosen.
@@ -487,6 +498,7 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
         onAnimationEnd={() => setHeld('yes')}
       >
         <div
+          ref={stripRef}
           className="rb-strip"
           role="tablist"
           aria-label="Areas"
@@ -502,13 +514,7 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
               aria-selected={area.id === t.id}
               aria-controls="rb-tray"
               className="rb-area"
-              onClick={(e) => {
-                // Its neighbours come into sight, so you see that the row goes on.
-                const row = e.currentTarget.parentElement;
-                const { offsetLeft: x, offsetWidth: wide } = e.currentTarget;
-                if (row) row.scrollLeft = x - (row.clientWidth - wide) / 2;
-                w.onOpen(t.id);
-              }}
+              onClick={() => w.onOpen(t.id)}
             >
               <i aria-hidden />
               {t.name}
@@ -517,6 +523,7 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
         </div>
         <div className="rb-well">
           <div
+            ref={foldersRef}
             className="rb-folders"
             role="tablist"
             aria-label={`Parts of ${area.name}`}

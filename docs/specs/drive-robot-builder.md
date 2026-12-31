@@ -1,4 +1,4 @@
-# Robot builder
+# Robot creator
 
 Build your own robot on Mars: `/robot-builder`.
 
@@ -41,9 +41,16 @@ Build your own robot on Mars: `/robot-builder`.
 - With two pictures: "The orange one with the wheel around, and the beige one that's like a concept art. So we
   need this for when we choose a robot and when we create our robot."
 
+- 2026-12-31: "ability to design your robot to go with you ship"; "a quick match the ship tool. For paints. And
+  randomize with same paints palette"; "ability to save ur favourite ship and robot designs"; "Clear robot creator
+  tab at starting menu".
+
 ## The way in
 
-"Build a robot" in the Rebel town, and the map of all pages. "Rebel town" leads back.
+"Robot creator" on the main menu (`drive-main-menu.md`), "Robot" beside the parts of your ship in the Space menu and at
+the hangar's pod, "Your robot" in free roam, "Build a robot" in the Rebel town, and the map of all pages. The link at the
+top leads back to the main menu, your ship or the hangar if you came from there (`?from=`), else to the Rebel town.
+From the ship and the hangar it opens on Ship.
 "Small robots" leads to the bench of the little ones (`drive-small-robots.md`).
 
 ## What you see
@@ -62,7 +69,7 @@ Build your own robot on Mars: `/robot-builder`.
   come closer. Left alone for a few seconds it turns slowly by itself, but not for
   somebody who asked for less motion.
 - The panel is a card on the right, or a sheet along the bottom of a phone (up to 760 px wide). Its
-  areas: Start, Head, Body, Back, Clothes, Paint, Place. On Head the camera comes close to the head, on
+  areas: Start, Saved, Head, Body, Back, Clothes, Paint, Ship, Place. On Head the camera comes close to the head, on
   Chest and Arms to the chest; on Back the robot turns its back to you.
 - "Walk" lets the robot walk on the spot, on the same feet as everybody in the towns
   (`components/space/walker.ts`); pressed again it stands at ease.
@@ -83,6 +90,36 @@ Build your own robot on Mars: `/robot-builder`.
   kick, one fist up, or two punches, in turn. Not while you hold it, while it walks, close by, or for somebody who
   asked for less motion.
 - "Surprise me" makes another robot by chance, in the same place.
+
+## With your ship
+
+- **With ship** hangs your ship over the robot; pressed again it goes. It is the ship you fly, in its own metal, light
+  and fire, at a size that fits the picture. Both turn together under your finger, each on its own spot, so neither
+  ever hides the other. It stays while you go through the other areas. Match ship and the Ship area bring it too.
+- **Match ship** gives the robot the ship's paints in one tap: its colour, a second paint that stands out from it, the
+  finish (a metal ship makes a metal robot, polished when the ship is clean), the metal parts, the lights in the
+  colour of the neon, and the nearest dye for its clothes. Its shape stays.
+- **Shuffle, same paints** makes another robot by chance in the paints it wears: head, body, gear and clothes change;
+  paints, finish, lights, dyes, cloth and star stay. Clothes that have colours of their own never come. Mostly he
+  wears no jacket, because the few dyes are all warm and it is his paint that goes with the ship.
+- **Ship**, an area of its own: Match, with both ways (robot like ship, ship like robot), then the ship, its metal,
+  finish, reactors, neon, neon lines and windows. It is the same ship as in the Space menu, at the pod and in free roam
+  (`drive-space.md`, "Round 40"), kept in the same place. Reactors shows them from behind.
+- Ship like robot takes the nearest of the ship's colours; reactors, windows and the kind of ship stay.
+- Code: `lib/art/robot-ship.ts` (who takes what), `components/robot-builder/ship.ts` (the ship and its pictures),
+  `lib/my-ship.ts` (where it is kept).
+
+## Your favourites
+
+- **Save** keeps the robot you see, and the ship too when it hangs there. The button then says Saved; pressed again
+  it takes that design out.
+- **Saved**, the second area, has them in three rows: Robots, Together, Ships. A robot or a ship is put on by
+  itself, Together puts on both. They stand there as they look, named by paint and head, or metal and ship.
+- Thirty are kept, the newest first; then the oldest goes. The same design is there once.
+- On this device at once, and in your account when you are signed in (`user_prefs`, key `drive.favourites`). What
+  two devices saved is put together, and what you took out on one does not come back from the other
+  (`lib/art/favourites.ts`, `lib/my-favourites.ts`).
+- Before a fight the saved robots are there to choose from; there is no Save and no ship.
 
 ## Before a fight
 

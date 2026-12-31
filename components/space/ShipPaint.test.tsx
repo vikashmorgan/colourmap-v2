@@ -122,3 +122,10 @@ describe('your ship’s look', () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...RUST, glass: 'none' });
   });
 });
+
+it('leads to the robot that goes with the ship, where there is a way to it', () => {
+  const { rerender } = render(<ShipPaint look={DEFAULT_SHIP_LOOK} onChange={() => {}} />);
+  expect(screen.queryByRole('link', { name: 'Robot' })).toBeNull();
+  rerender(<ShipPaint look={DEFAULT_SHIP_LOOK} onChange={() => {}} robot="/robot-builder" />);
+  expect(screen.getByRole('link', { name: 'Robot' }).getAttribute('href')).toBe('/robot-builder');
+});

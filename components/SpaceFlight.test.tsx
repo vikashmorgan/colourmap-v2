@@ -73,12 +73,12 @@ import { beginRush, rushing } from '@/components/space/LaunchRush';
 import { PLAYER_HP } from '@/lib/art/space';
 import { SHIELD_MAX, WRECK_LINES } from '@/lib/art/space-arms';
 import { SPACE_DESIGN_KEY } from '@/lib/art/space-design';
+import { loadSpaceDesign } from '@/lib/my-ship';
 import SpaceFlight, {
   DRIVE_HREF,
   HULL_CELLS,
   HullBar,
   loadMods,
-  loadSpaceDesign,
   MODS_KEY,
   RADIO_MS,
   ShieldBar,

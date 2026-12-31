@@ -6,6 +6,7 @@
  * hull, one part at a time so it all fits on a phone. A choice changes the ship at once.
  */
 
+import Link from 'next/link';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   SHIP_COLOURS,
@@ -31,6 +32,19 @@ const PARTS: { id: ShipPart; name: string }[] = [
   { id: 'hull', name: 'Hull' },
 ];
 
+const TAB: CSSProperties = {
+  boxSizing: 'border-box',
+  borderBottom: '1px solid transparent',
+  background: 'none',
+  fontFamily: serif,
+  fontSize: 14,
+  lineHeight: '22px',
+  letterSpacing: '0.08em',
+  minHeight: 40,
+  padding: '8px 10px',
+  cursor: 'pointer',
+};
+
 /** The fire's own neon is shown in the fire's orange. */
 const FIRE = '#ff9a3c';
 
@@ -38,11 +52,14 @@ export function ShipPaint({
   look,
   onChange,
   onPart,
+  robot,
 }: {
   look: ShipLook;
   onChange: (look: ShipLook) => void;
   /** Which part is being chosen, so the ship can turn that side to you. */
   onPart?: (part: ShipPart) => void;
+  /** Where your robot is designed to go with it. */
+  robot?: string;
 }) {
   const [part, setPart] = useState<ShipPart>('metal');
   return (
@@ -55,33 +72,43 @@ export function ShipPaint({
         fontFamily: serif,
       }}
     >
-      <div role="tablist" aria-label="Your ship" style={{ display: 'flex', gap: 4 }}>
-        {PARTS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="tab"
-            aria-selected={p.id === part}
-            onClick={() => {
-              setPart(p.id);
-              onPart?.(p.id);
-            }}
+      <div style={{ display: 'flex' }}>
+        <div role="tablist" aria-label="Your ship" style={{ display: 'flex' }}>
+          {PARTS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={p.id === part}
+              onClick={() => {
+                setPart(p.id);
+                onPart?.(p.id);
+              }}
+              style={{
+                border: 0,
+                ...TAB,
+                borderBottom: `1px solid ${p.id === part ? GOLD : 'transparent'}`,
+                color: `${ink}${p.id === part ? 0.95 : 0.65})`,
+              }}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+        {robot && (
+          <Link
+            href={robot}
             style={{
-              border: 0,
-              borderBottom: `1px solid ${p.id === part ? GOLD : 'transparent'}`,
-              background: 'none',
-              color: `${ink}${p.id === part ? 0.95 : 0.65})`,
-              fontFamily: serif,
-              fontSize: 14,
-              letterSpacing: '0.08em',
-              minHeight: 40,
-              padding: '8px 12px',
-              cursor: 'pointer',
+              ...TAB,
+              display: 'inline-flex',
+              alignItems: 'center',
+              color: `${ink}0.65)`,
+              textDecoration: 'none',
             }}
           >
-            {p.name}
-          </button>
-        ))}
+            Robot
+          </Link>
+        )}
       </div>
       {/* One height for every part, so nothing jumps when you change it. */}
       <div

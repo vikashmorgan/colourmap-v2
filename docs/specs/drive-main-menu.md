@@ -23,12 +23,14 @@ of their own, and most of them led back only to the Space game.
   made from the game's own desert, moon and robot. One cut for a wide screen, one for an upright phone.
   The ring breathes slowly (8 s); it stands still when the device asks for less motion.
 - **The name**, Space Robots, in the lit lettering (`drive-design-language.md`), inside the planet.
-- **Three modes, and nothing else.** Asked 2026-12-30: "We need a more simple menu for the video game", then
+- **Three modes and the robot creator, and nothing else.** Asked 2026-12-30: "We need a more simple menu for the video game", then
   "story mode, race mode, and fight mode", then "call it as I told you", so the names stay exactly these.
   - **Story mode**, the main one, opens the story's first page (`drive-story.md`): begin or continue, start
     over, **Free roam**, and sign in. Once begun, the step you are at stands under the name.
   - **Race mode** opens the two races on Mars.
   - **Fight mode** opens the fights (`drive-fights.md`).
+  - **Robot creator**, asked 2026-12-31: "Clear robot creator tab at starting menu". It opens the page where you
+    build your robot, with your ship if you like (`drive-robot-builder.md`), and leads back here.
 
 ## Free roam
 

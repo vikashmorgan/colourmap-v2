@@ -1777,6 +1777,8 @@ worn and damaged is the last one (current worn)", "And diff neon light variation
 - **Neon**: seven colours, Fire being the flame's own, in four ways: the frame's **Edges**, **Stripes**
   across, **Flow** along, or **Chevrons**. The lines are placed by the ship's own shape, so each ship
   wears them differently. The Saucer's rim lamps take the colour too. No neon puts every line out.
+- **Robot**, beside the four parts (asked 2026-12-31: "design your robot to go with you ship"), opens the robot creator
+  on this ship (`drive-robot-builder.md`, "With your ship").
 - The hangar's pod has the same four parts. Everything is kept on this device, like the rest of the design.
 - Code: `lib/art/ship-stand.ts`, `components/space/ShipPaint.tsx`, `components/space/metal-balls.ts`,
   `components/drive/reactors.ts`, `components/space/ship-paint.ts`.

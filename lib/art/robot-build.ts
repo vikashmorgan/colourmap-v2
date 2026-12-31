@@ -698,11 +698,29 @@ export function toBuild(kept: unknown): RobotBuild {
 
 /** Another robot by chance, in the same place. A red crest is for a leader, so it never comes by chance. */
 export function shuffled(now: RobotBuild, chance: () => number = Math.random): RobotBuild {
+  return other(now, chance, COATS);
+}
+
+/** The clothes that take a dye: any other has colours of its own. */
+const DYED = COATS.filter(({ id }) => !isBiker(id) && !isArmy(id) && !isGroovy(id));
+
+/** Another robot by chance in the paints of this one. Asked 2026-12-31: "randomize with same paints
+ * palette". Its two paints, finish, metal, light, dyes, cloth and star stay as they are. */
+export function shuffledInPaint(now: RobotBuild, chance: () => number = Math.random): RobotBuild {
+  const { main, second, finish, trim, light, dye, capeDye, cloth, star } = now;
+  const next = other(now, chance, DYED);
+  // Mostly bare: the dyes are few and warm, so it is his paint that makes him go with a ship.
+  const coat = chance() < 0.6 ? 'none' : next.coat;
+  return { ...next, coat, main, second, finish, trim, light, dye, capeDye, cloth, star };
+}
+
+function other(now: RobotBuild, chance: () => number, coats: readonly Option[]): RobotBuild {
   const one = <T>(list: readonly T[]): T =>
     list[Math.min(list.length - 1, Math.floor(chance() * list.length))];
   const out: Record<string, string> = { ...now };
   for (const [key, list] of Object.entries(LISTS))
-    if (key !== 'place') out[key] = one<Option>(list.filter((o) => o.id !== 'redBrush')).id;
+    if (key !== 'place')
+      out[key] = one<Option>(key === 'coat' ? coats : list.filter((o) => o.id !== 'redBrush')).id;
   // One strong idea to a head: a mouth or something on top, not both, and often neither.
   const extra = chance();
   if (extra > 0.35) out.mouth = 'none';

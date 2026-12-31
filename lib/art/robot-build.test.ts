@@ -20,6 +20,7 @@ import {
   paintsOf,
   STARTS,
   shuffled,
+  shuffledInPaint,
   TRIMS,
   takesMouth,
   toBuild,
@@ -171,5 +172,38 @@ describe('the biker jackets on offer', () => {
     // A robot kept from before there were signs has none, and its sleeves down.
     expect(toBuild({ coat: 'biker-road' })).toMatchObject({ sign: 'none', cuffs: 'long' });
     expect(bikers.filter(hasSleeves)).toEqual(['biker-road', 'biker-racer', 'biker-denim']);
+  });
+});
+
+describe('another robot in the same paints', () => {
+  it('changes its look and nothing of its colours, and wears nothing of a colour of its own', () => {
+    const now = { ...DEFAULT_BUILD, main: '#c23a22', light: 'blue', finish: 'bare' } as const;
+    let seed = 7;
+    const chance = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const heads = new Set<string>();
+    const coats = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      const b = shuffledInPaint(now, chance);
+      const { main, second, finish, trim, light, dye, capeDye, cloth, star, place } = now;
+      expect(b).toMatchObject({
+        main,
+        second,
+        finish,
+        trim,
+        light,
+        dye,
+        capeDye,
+        cloth,
+        star,
+        place,
+      });
+      heads.add(b.head);
+      coats.add(b.coat);
+    }
+    expect(heads.size).toBeGreaterThan(10);
+    expect([...coats].sort()).toEqual(['captain', 'none', 'pilot', 'poncho', 'rider']);
   });
 });

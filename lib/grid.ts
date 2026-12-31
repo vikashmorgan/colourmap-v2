@@ -261,7 +261,7 @@ export const HUBS: Hub[] = [
       },
       {
         href: '/robot-builder',
-        label: 'Robot Builder',
+        label: 'Robot Creator',
         line: 'Build your own robot on Mars: head, body, clothes and paint',
       },
       {
