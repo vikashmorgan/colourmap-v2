@@ -196,7 +196,13 @@ function body(m: Stuff) {
   }
 }
 
-function luggage(m: Stuff, canvas: THREE.Material, wool: THREE.Material, stripe: THREE.Material) {
+function luggage(
+  m: Stuff,
+  canvas: THREE.Material,
+  wool: THREE.Material,
+  stripe: THREE.Material,
+  rolls: boolean,
+) {
   const { s, g } = m;
   // A case on each side, their corners in brass.
   for (const x of [1, -1]) {
@@ -231,6 +237,7 @@ function luggage(m: Stuff, canvas: THREE.Material, wool: THREE.Material, stripe:
     for (const z of [-1.22, -1.56])
       pipe(s, g, [V(x * 0.28, 0.72, z), V(x * 0.12, 0.84, z)], 0.016, m.steel);
   }
+  if (!rolls) return;
   // Two rolls, low in the lee of the seat.
   roll(m, g, V(0, 1.15, -1.36), 0.085, 0.5, canvas);
   roll(m, g, V(0, 1.18, -1.52), 0.07, 0.42, wool, [stripe, stripe, stripe]);
@@ -244,7 +251,13 @@ function luggage(m: Stuff, canvas: THREE.Material, wool: THREE.Material, stripe:
     );
 }
 
-export function wanderer(env: THREE.Texture | null, fine: boolean, coat?: BikeCoat): BikeView {
+export function wanderer(
+  env: THREE.Texture | null,
+  fine: boolean,
+  coat?: BikeCoat,
+  /** With the two rolls behind the seat. */
+  rolls = true,
+): BikeView {
   const m = stuff(
     env,
     fine,
@@ -262,7 +275,7 @@ export function wanderer(env: THREE.Texture | null, fine: boolean, coat?: BikeCo
   nose(m);
   body(m);
   const { p } = m.s;
-  luggage(m, p.pad('#8c7a55'), p.pad('#30504e'), p.pad('#d9b36a'));
+  luggage(m, p.pad('#8c7a55'), p.pad('#30504e'), p.pad('#d9b36a'), rolls);
   const wheel = handlebar(m, V(0, 1.05, 0.55), [
     V(0, 1.05, 0.55),
     V(0.12, 1.07, 0.53),

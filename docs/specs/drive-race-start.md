@@ -42,13 +42,24 @@ Then 3, 2, 1, Go, as before. Nobody moves and the clock stands still while it pl
   on the lower bar. Escape still leaves the race.
 - **After the first time it is 5 seconds** (shots 2 and 5) until you leave the game's page. Each race has
   its own first time.
-- The drone never comes nearer the ground than 2.2 m, nor nearer anybody on the grid than 7 m.
+- The drone never comes nearer the ground than 2.2 m, nor nearer anybody on the grid than 6 m: the pack is so
+  tight that it passes before their noses and then over their heads.
 - On a phone held upright the lens widens as it does for the race.
 
 ## The crowd
 
-- **Fans in three rows on both sides**, thickest by the riders, spilling onto the way as at a mountain race.
-  They jump and wave. No flags and no banners among them. Two of five come on a phone.
+- **Dense, as in the Tour de France.** Asked 2026-12-31: "puts the crowd closer and the bikers closer at the
+  start so that it's more dense. A bit like in the Tour de France, you know." Read as both races.
+  - **The riders wait in a tight pack**, a wedge with you last: about 6 m apart from side to side, a length
+    behind each other. Each takes its own lane only after the go. The dust they blow out is thin, so that you
+    see all of them.
+  - **Fans in four rows on both sides press in to 3 or 4 metres from the outer riders** (about 9 m from the
+    middle in the canyon, 11 m in the Rally). Up the way they leave only a lane. Right at the line they stand
+    wider, for the lights' fires, the little robots and, in the canyon, the soldiers, who hold them back.
+  - **At the go they open like a wave** before the first rider, wide enough for every lane, and the soldiers
+    step back with them.
+  - About three times as many as before; on a phone the first two rows, every other one.
+- They jump and wave. No flags and no banners among them.
 - **Red smoke**: some hold a torch, and pots burn between the rows. Deep red, never pink; it leans with the
   wind of Mars, and glows from its own fire at night.
 - **Little robots with flags** (below) are the only ones with flags. In the canyon the robot soldiers march
@@ -57,7 +68,7 @@ Then 3, 2, 1, Go, as before. Nobody moves and the clock stands still while it pl
   the stations, one phrase for each, and its end on the count. All race sounds and effects together stay
   under 1.65 MB (1.5 before this film).
 - **They never block the race.** Who a racer comes near to jumps aside. Three seconds after the go they walk
-  back to the edges, and on later laps the way is as wide as ever. Nobody can be hit.
+  back to the edges, clear of the ramps of the teams' stations, and on later laps the way is as wide as ever. Nobody can be hit.
 - They are the canyon's own people (`canyon-crowd.ts`). Smoke, flags and shadows are one drawing each.
 
 ## The word over the canyon's start

@@ -148,11 +148,9 @@ describe('the three musicians', () => {
     expect(Math.max(...steps)).toBeLessThan(0.02);
   });
 
-  it('hangs long fringes on the electric man alone, on hem, chest and both arms', () => {
-    expect(men.afro.strings).toHaveLength(6);
-    for (const f of men.afro.strings)
-      expect(f.geometry.attributes.position.count).toBeGreaterThan(0);
-    expect(men.solace.strings).toHaveLength(0);
-    expect(men.delta.strings).toHaveLength(0);
+  it('gives the long gown to the electric man alone', () => {
+    expect(men.afro.skirts?.mesh.parent).toBe(men.afro.robot.group);
+    expect(men.solace.skirts).toBeNull();
+    expect(men.delta.skirts).toBeNull();
   });
 });

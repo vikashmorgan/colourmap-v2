@@ -14,11 +14,10 @@ import type { Rally } from './space-rally';
 export const BANG = 3.4;
 export const ROAR = 3.2;
 
-/** Fire mouths behind the crowd: metres along from the line, the same on both sides, and how far
- * behind the first row; in the canyon the first pair is between two stations. The last ones stand where
- * nobody stands before them, so nearer. */
+/** Fire mouths behind the crowd: metres along from the line, the same on both sides; in the canyon the first
+ * pair is between two stations. The last ones stand where few stand before them, so nearer (m). */
 const ALONG = [-39.5, -6, 22, 50, 84, 118];
-const BEHIND = 11;
+const NEARER = 9;
 /** How fast the fire runs from one to the next (m/s), and how strong each is, of a full blast. */
 const RUNS = 150;
 const STRONG = 0.72;
@@ -28,9 +27,9 @@ export interface Column {
   left: number;
 }
 export function columnsAt(id: RaceTrack['id']): Column[] {
-  const { close } = GROUNDS[id];
+  const { fires } = GROUNDS[id];
   return ALONG.flatMap((along) =>
-    [1, -1].map((side) => ({ along, left: side * (close + (along > 60 ? 2 : BEHIND)) })),
+    [1, -1].map((side) => ({ along, left: side * (fires - (along > 60 ? NEARER : 0)) })),
   );
 }
 

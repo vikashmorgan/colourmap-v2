@@ -99,7 +99,9 @@ describe('the racers and what they throw up', () => {
     it('lies low behind you and behind each of the others', () => {
       const { racers, born } = ride(() => {});
       for (const c of racers) {
-        const own = born.filter((p) => Math.hypot(p.x - c.pos[0], p.z - c.pos[2]) < 8);
+        // In the pack somebody else's may lie before you: only what is nearest to you is yours.
+        const far = (p: THREE.Vector3, o = c) => Math.hypot(p.x - o.pos[0], p.z - o.pos[2]);
+        const own = born.filter((p) => far(p) < 6 && racers.every((o) => far(p, o) >= far(p)));
         expect(own.length, c.id).toBeGreaterThan(0);
         for (const p of own) {
           const ahead = (p.x - c.pos[0]) * Math.sin(c.yaw) + (p.z - c.pos[2]) * Math.cos(c.yaw);

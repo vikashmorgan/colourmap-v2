@@ -160,8 +160,11 @@ export const RANKS = { desk: 4, phone: 2 };
 export const GENERALS = { rank: 1, files: 2 };
 /** The officer, before the middle of the first rank (m). */
 const OFFICER = { before: 3.4, side: 0.05 };
-/** How far from the middle the nearest file stands once the way is free (m): past every rider. */
-export const EDGE = 29.4;
+/** How far from the middle the nearest file stands once the way is free (m): before the crowd, whom they hold
+ * back at the line, and past every rider on the grid. */
+export const EDGE = 16.5;
+/** And how far once the riders come, past every lane: they step back with the crowd (openAt). */
+export const ASIDE = 29.4;
 
 export interface Soldier {
   /** Metres from the start line, and to the left, where he salutes the riders. */

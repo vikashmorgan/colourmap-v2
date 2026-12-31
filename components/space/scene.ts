@@ -28,7 +28,7 @@ import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { teamOf } from '@/lib/art/race-teams';
 import { RALLY_TRACK, type RaceTrack, TRACKS } from '@/lib/art/race-track';
-import type { RacerId } from '@/lib/art/racers';
+import { goesLike, type RacerId } from '@/lib/art/racers';
 import { tumbled } from '@/lib/art/ride-flow';
 import { CAMERA_LEAN } from '@/lib/art/ship-feel';
 import { dragStand, faceStand, newStand, releaseStand, stepStand } from '@/lib/art/ship-stand';
@@ -1592,7 +1592,7 @@ export class SpaceScene {
         : newRally(
             this.track,
             as,
-            raceHandling(bikeOf(this.rallyRide).feel),
+            raceHandling(bikeOf(goesLike(this.rallyAs, this.rallyRide)).feel),
             this.track.id === 'canyon',
           );
     if (this.finale?.track !== this.track || this.finale.as !== as) {

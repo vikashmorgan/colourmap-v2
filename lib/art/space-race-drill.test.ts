@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { TRACKS } from './race-track';
 import {
+  ASIDE,
   attention,
   BLOCK,
   type Drill,
@@ -95,7 +97,10 @@ describe('the drill before the race', () => {
 
   it('is off the way before the go, facing it, and salutes', () => {
     const go = lengthOf(full) + 3;
-    expect(BLOCK.first + at(go).out).toBeGreaterThan(28);
+    expect(BLOCK.first + at(go).out).toBeCloseTo(EDGE, 1);
+    // Past the whole pack; and past every lane when they step back.
+    expect(EDGE).toBeGreaterThan(Math.max(...TRACKS.canyon.grid.map(([, r]) => Math.abs(r))) + 8);
+    expect(ASIDE).toBeGreaterThan(28);
     expect(at(go + 1.5).turn).toBeCloseTo(-1, 5);
     expect(at(go + 1.5).pose.salute).toBe(1);
   });
@@ -134,7 +139,7 @@ describe('the drill before the race', () => {
     const d = drillFor(short);
     expect(drillAt(d, 0.1).pose.salute).toBe(1);
     expect(drillAt(d, 0.1).out).toBeGreaterThan(0);
-    expect(BLOCK.first + drillAt(d, lengthOf(short) + 3).out).toBeGreaterThan(28);
+    expect(BLOCK.first + drillAt(d, lengthOf(short) + 3).out).toBeCloseTo(EDGE, 1);
   });
 
   it('comes down on every beat: one more pair of boots with each step', () => {

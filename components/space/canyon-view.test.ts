@@ -173,15 +173,9 @@ describe('the canyon in the scene', () => {
   it('has five riders on the grid who set off with you', () => {
     const riders: THREE.Object3D[] = [];
     v.group.traverse((o) => {
-      if (o.userData.rider) riders.push(o);
+      if (o.userData.rider && o.visible) riders.push(o);
     });
-    expect(riders.map((r) => r.userData.rider)).toEqual([
-      'seven',
-      'marrow',
-      'latch',
-      'skink',
-      'ram',
-    ]);
+    expect(riders.map((r) => r.userData.rider)).toEqual(CANYON_TRACK.rivals.slice(0, 5));
     const r = newRally(CANYON_TRACK);
     const was = riders.map((o) => o.position.clone());
     for (let t = 0; t < 5; t += 0.03) {

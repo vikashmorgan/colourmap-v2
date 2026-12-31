@@ -13,8 +13,6 @@ export interface Strand {
   long: number;
   /** How far it stands out from the cloth, of its length; the rest of it falls. */
   stand?: number;
-  /** Half its width at the root (m). */
-  wide?: number;
 }
 
 const STAND = 0.34;
@@ -30,7 +28,7 @@ export function strands(list: Strand[], tone: string, bends: number): THREE.Buff
   const index: number[] = [];
   const base = new THREE.Color(tone);
   const c = new THREE.Color();
-  list.forEach(({ root: r, out, long, stand = STAND, wide = WIDE }, s) => {
+  list.forEach(({ root: r, out, long, stand = STAND }, s) => {
     const o = out.clone().normalize();
     // Turned half away, so that it is seen from the front as well as from the side.
     const side = new THREE.Vector3(o.z + o.x, 0, o.z - o.x).normalize();
@@ -38,7 +36,7 @@ export function strands(list: Strand[], tone: string, bends: number): THREE.Buff
     const first = pos.length / 3;
     for (let j = 0; j <= bends; j++) {
       const t = j / bends;
-      const w = wide * (1 - 0.45 * t);
+      const w = WIDE * (1 - 0.45 * t);
       c.copy(base).multiplyScalar(0.78 + 0.36 * own + 0.12 * t);
       for (const e of [-1, 1]) {
         const p = r
@@ -107,17 +105,10 @@ export function fringe(
       vec3 fall = normalize(turnBack * normalize(vec3(0., -1., 0.) + uDrag * smoothstep(0., .16, t)));
       vec3 transformed = aRoot + fall * t + aWay.xyz * t;`,
       );
-    // A strand has no back: both sides of it take the light like the cloth it hangs on.
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      '#include <normal_fragment_begin>\nnormal = normalize(vNormal);',
-    );
   };
   m.customProgramCacheKey = () => 'fringe';
   const mesh = new THREE.Mesh(strands(few, tone, fine ? 5 : 3), m);
   mesh.userData.part = 'fringe';
-  // For a still picture: how far they trail, given by hand.
-  mesh.userData.drag = drag;
   mesh.castShadow = true;
   let last = 0;
   const [was, now] = [new THREE.Vector3(), new THREE.Vector3()];

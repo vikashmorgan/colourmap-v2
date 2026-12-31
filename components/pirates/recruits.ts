@@ -83,13 +83,8 @@ const inside = (o: THREE.Object3D, of: THREE.Object3D) => {
   return up === of;
 };
 
-export function buildRecruit(
-  id: RecruitId,
-  env: THREE.Texture | null,
-  fine = true,
-  /** With the long ray rifle in his right hand. */
-  armed = false,
-): Omit<CaptainView, 'thin'> {
+/** One of them unarmed, on bones anybody can move: the walk below, or the saddle of a bike. */
+export function recruitBody(id: RecruitId, env: THREE.Texture | null, fine = true) {
   const look = LOOKS[id];
   const t = RIG_TONES[look.rig];
   const mats = stuffs(env);
@@ -113,6 +108,19 @@ export function buildRecruit(
     if (!fine) o.geometry = coarsen(o.geometry, CELL);
     o.geometry.deleteAttribute('part');
   });
+  b.root.scale.setScalar(look.size);
+  return { b, fist, p, mats };
+}
+
+export function buildRecruit(
+  id: RecruitId,
+  env: THREE.Texture | null,
+  fine = true,
+  /** With the long ray rifle in his right hand. */
+  armed = false,
+): Omit<CaptainView, 'thin'> {
+  const look = LOOKS[id];
+  const { b, fist, p } = recruitBody(id, env, fine);
   if (armed) {
     const gun = join(rayRifle(p));
     // Low in front of him, whatever the size of his hand.
@@ -125,7 +133,6 @@ export function buildRecruit(
   }
   const group = new THREE.Group();
   group.userData.pirate = id;
-  b.root.scale.setScalar(look.size);
   group.add(b.root);
   // He has no coat, so nothing of it moves.
   const none = new THREE.Group();

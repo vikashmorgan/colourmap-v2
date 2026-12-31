@@ -6,6 +6,7 @@
  */
 
 import type * as THREE from 'three';
+import { solidStars } from '@/components/robots/painted-star';
 import { statue } from '@/components/town/statue';
 import { attention } from '@/lib/art/space-race-drill';
 import {
@@ -71,6 +72,7 @@ function alone(b: Bones, pins: THREE.Object3D[]) {
 /** One of them: a head, and a body unless he wears the same as the first. */
 export function bakeSoldier(name: ArmyName, levels: readonly Level[] = LEVELS): FolkShape[] {
   const b = buildSoldier(name, null, false);
+  solidStars(b.root, 0.02);
   pose(b, attention());
   const body = [
     ...b.hips.children.filter((o) => o !== b.chest),

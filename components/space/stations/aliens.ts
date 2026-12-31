@@ -43,12 +43,21 @@ const strums = (t: number) => {
   };
 };
 
+/** Who is here, and what each has over his eyes. */
+export const ALIENS_HERE = {
+  frond: alien('twin', 'waves', { shades: 'surf' }),
+  pine: alien('pine', 'daisy', { cloth: 'tobacco', shades: 'weld' }),
+  quiff: alien('quiff', 'swirl', { shades: 'speed' }),
+  finring: alien('finring', 'suede', { cloth: 'jeans', shades: 'surf' }),
+  trio: alien('trio', 'vine', { cloth: 'tobacco', shades: 'weld' }),
+} satisfies Record<string, RobotChoice>;
+
 const people: Person[] = [
   {
     name: 'frond',
     at: TALKER.at,
     yaw: TALKER.yaw,
-    make: robot(alien('twin', 'waves'), {
+    make: robot(ALIENS_HERE.frond, {
       pose: idle({
         ...STAND,
         hands: [
@@ -62,20 +71,24 @@ const people: Person[] = [
     name: 'pine',
     at: [-3, UP, -1.9],
     yaw: -0.7,
-    make: robot(alien('pine', 'daisy', { cloth: 'tobacco' }), { pose: kneeling(1) }),
+    make: robot(ALIENS_HERE.pine, {
+      pose: kneeling(1),
+    }),
   },
   {
     name: 'quiff',
     at: [-0.6, UP, 3.4],
     yaw: -2,
-    make: robot(alien('quiff', 'swirl'), { pose: strums }),
+    make: robot(ALIENS_HERE.quiff, { pose: strums }),
     curious: true,
   },
   {
     name: 'finring',
     at: [-7.6, UP, -6.2],
     yaw: -0.9,
-    make: robot(alien('finring', 'suede', { cloth: 'jeans' }), { pose: idle(AKIMBO, 5) }),
+    make: robot(ALIENS_HERE.finring, {
+      pose: idle(AKIMBO, 5),
+    }),
     curious: true,
     spare: true,
   },
@@ -83,10 +96,112 @@ const people: Person[] = [
     name: 'trio',
     at: [0.8, UP, -6.4],
     yaw: -1,
-    make: robot(alien('trio', 'vine', { cloth: 'tobacco' }), { pose: cheer(2) }),
+    make: robot(ALIENS_HERE.trio, { pose: cheer(2) }),
     spare: true,
   },
 ];
+
+/** Asked 2026-12-30: "you can make purple mushroom lamps all around the alien room". Where each stands,
+ * how tall it is, how wide its cap, and the floor under it where that is the sand beside the ramp. */
+const MUSHROOMS: [x: number, z: number, high: number, wide: number, floor?: number][] = [
+  [8.7, 1.5, 3.7, 1.15],
+  [8.5, 4.6, 2.3, 0.8],
+  [8.8, 7.5, 3.2, 1.05],
+  [6.2, 10, 2.5, 0.9],
+  [2.6, 10.2, 1.7, 0.7],
+  [-1.4, 10, 3, 1],
+  [-4.9, 9.8, 1.5, 0.6],
+  [-9, 5.6, 1.7, 0.65],
+  [4.4, -10.1, 2, 0.75],
+  [1.4, -10, 3.4, 1.1],
+  [-2, -10.1, 1.9, 0.75],
+  [-5.2, -9.8, 2.8, 0.95],
+  [-9, -9.2, 1.8, 0.7],
+  [-9.3, -4.7, 0.9, 0.42],
+  [-12.2, 5.1, 1.7, 0.62, -0.2],
+  [-15.2, 5.2, 1.1, 0.45, -0.2],
+  [-12.6, -5.1, 1.2, 0.5, -0.2],
+];
+/** Each cap from its rim, where the light comes through, up to its dark crown. */
+const CAPS = [
+  ['#d070ff', '#ae3ce6', '#8426c2', '#5c1896'],
+  ['#e27cf6', '#c044da', '#922cb6', '#661a8c'],
+  ['#ba74ff', '#9440ea', '#6e2cc4', '#4a1c94'],
+];
+/** A lamp like a mushroom: a bent stalk, a violet cap with pale spots, light falling out of its gills, and
+ * two or three small ones that have come up round its foot. */
+function mushroom(
+  f: CampForge,
+  [x, z, high, wide, floor = UP]: (typeof MUSHROOMS)[number],
+  nr: number,
+) {
+  const one = (px: number, pz: number, h: number, r: number, tint: number) => {
+    const lean = 0.09 * h * Math.sin(px * 3 + pz);
+    const top = V(px + lean, floor + h, pz + 0.05 * h * Math.cos(px + pz * 2));
+    const mid = V(px + lean * 0.2, floor + h * 0.5, pz);
+    f.turned(
+      [
+        [r * 0.34, 0],
+        [r * 0.24, 0.1 * h],
+        [r * 0.17, 0.2 * h],
+      ],
+      [px, floor, pz],
+      'sand',
+      { seg: 14 },
+    );
+    f.bar(V(px, floor, pz), mid, r * 0.17, 'sand', 10);
+    f.bar(mid, top, r * 0.15, 'sand', 10);
+    const seat: [number, number, number] = [top.x, top.y, top.z];
+    f.glowing('#e79aff', () =>
+      f.turned(
+        [
+          [r * 0.12, r * 0.14],
+          [r * 0.6, r * 0.02],
+          [r * 0.97, -r * 0.06],
+        ],
+        seat,
+        'neon',
+        { seg: 26 },
+      ),
+    );
+    const cap = (a: number) => [Math.cos(a) ** 0.8 * r, Math.sin(a) * r * 0.74 - r * 0.02] as const;
+    CAPS[tint % 3].forEach((colour, band) => {
+      const line = [0, 0.5, 1].map((k): [number, number] => {
+        const [w, y] = cap(((band + k) / 4.03) * (Math.PI / 2));
+        return [Math.max(0.01, w), y];
+      });
+      if (!band) line.unshift([r * 0.96, -r * 0.09]);
+      f.glowing(colour, () => f.turned(line, seat, 'neon', { seg: 26 }));
+    });
+    if (r < 0.35) return;
+    f.glowing('#f0ccff', () => {
+      for (let i = 0; i < 9; i++) {
+        const [w, y] = cap(i ? 0.35 + 0.62 * ((i * 0.618) % 1) : 1.45);
+        const a = i * 2.4 + px;
+        const size = r * (0.09 + 0.05 * ((i * 0.37) % 1));
+        f.add(
+          new THREE.SphereGeometry(size, 10, 7)
+            .scale(1, 0.55, 1)
+            .translate(top.x + Math.cos(a) * w, top.y + y, top.z + Math.sin(a) * w),
+          'neon',
+        );
+      }
+    });
+  };
+  one(x, z, high, wide, nr);
+  for (let i = 0; i < 2 + (nr % 2); i++) {
+    const a = nr * 1.7 + i * 2.2;
+    const far = wide * (0.75 + 0.2 * i);
+    one(
+      x + Math.cos(a) * far,
+      z + Math.sin(a) * far,
+      high * (0.24 + 0.09 * i),
+      wide * 0.3,
+      nr + i + 1,
+    );
+  }
+  if (wide > 0.6) f.lamp(x, floor + high - 0.2, z, 6 + wide * 3, 1.2, 0);
+}
 
 function build(f: CampForge) {
   deck(f, 'burnt', 'sand', 3);
@@ -194,32 +309,7 @@ function build(f: CampForge) {
           f.shaft([0.09, 0.07, 0.36], [7.2, y + 1.65, z - 0.6 + k * 0.4], 'neon', { seg: 8 });
     }
   f.lamp(6, UP + 5, -5.6, 10, 1.6, 4);
-  // Lamps standing on the floor like mushrooms.
-  for (const [x, z, h, c] of [
-    [-8.6, -4.8, 2.1, '#ff9a3c'],
-    [-8.4, 4.9, 1.5, '#ff6a8c'],
-    [5.4, 8.8, 2.8, '#ffb45a'],
-    [8.2, 1.4, 2.2, '#c07aff'],
-  ] as const) {
-    f.shaft([0.3, 0.12, 0.14], [x, UP, z], 'sand', { seg: 16 });
-    f.bar(V(x, UP, z), V(x, UP + h, z), 0.07, 'sand', 6);
-    f.glowing(c, () =>
-      f.turned(
-        [
-          [0.01, 0],
-          [0.36, 0.02],
-          [0.4, 0.1],
-          [0.36, 0.26],
-          [0.22, 0.4],
-          [0.01, 0.46],
-        ],
-        [x, UP + h, z],
-        'neon',
-        { seg: 22 },
-      ),
-    );
-    f.lamp(x, UP + h, z, 9, 1.3, 4);
-  }
+  for (const [i, m] of MUSHROOMS.entries()) mushroom(f, m, i);
 }
 
 const wool = (colour: string) => ({ colour, metal: 0, rough: 0.95, wood: -1 });

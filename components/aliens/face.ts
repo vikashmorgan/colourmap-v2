@@ -67,7 +67,7 @@ interface Eye {
   low: number;
   pupil: number;
 }
-const EYE: Eye = { x: 0.043, y: 0.012, r: 0.0286, up: 0.68, low: 0.62, pupil: 0.58 };
+export const EYE: Eye = { x: 0.043, y: 0.012, r: 0.0286, up: 0.68, low: 0.62, pupil: 0.58 };
 /** The middle of the skull. */
 export const MID = V(0, 0.034, -0.014);
 

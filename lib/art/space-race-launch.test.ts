@@ -23,7 +23,7 @@ describe('the go of a race on Mars', () => {
       const widest = Math.max(...TRACKS[id].lanes.map(Math.abs));
       for (const c of all) {
         expect(Math.abs(c.left)).toBeGreaterThan(widest + 12);
-        expect(Math.abs(c.left)).toBeGreaterThan(GROUNDS[id].close);
+        expect(Math.abs(c.left)).toBeGreaterThan(GROUNDS[id].open + 9);
       }
     }
   });

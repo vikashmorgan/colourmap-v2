@@ -11,6 +11,7 @@ import { hung } from '@/components/canyon/army-pack';
 import { type FolkShape, loadFolk, packFolk } from '@/components/canyon/folk-pack';
 import type { Dressed } from '@/components/mothership/cowboy';
 import { LEG } from '@/components/mothership/lantern-suit';
+import { solidStars } from '@/components/robots/painted-star';
 import { statue } from '@/components/town/statue';
 
 /** Winners and whoever hugs you, and everybody else. */
@@ -38,14 +39,15 @@ export const partyFile = (name: string, detail: Detail) =>
 const isTail = (o: THREE.Object3D): o is THREE.Group =>
   o.children.some((c) => String(c.userData.part ?? '').startsWith('army tail'));
 
-/** `d` as one shape. The body it was made from is not needed any more. */
-export function shapeOf(d: Dressed, detail: Detail): PartyShape {
+/** `d` as one shape, its cells so much wider than usual. The body it was made from is not needed any more. */
+export function shapeOf(d: Dressed, detail: Detail, wider = 1): PartyShape {
+  solidStars(d.root, 0.013);
   const size = d.root.scale.x;
   d.root.position.set(0, 0, 0);
   d.root.rotation.set(0, 0, 0);
   d.root.scale.setScalar(1);
   const joints = jointsOf({ ...d, tails: d.chest.children.filter(isTail) });
-  const { body, head } = CELL[detail];
+  const [body, head] = [CELL[detail].body * wider, CELL[detail].head * wider];
   // The head by itself, in finer cells.
   const heads = [...d.head.children];
   for (const o of heads) o.removeFromParent();

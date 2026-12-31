@@ -8,8 +8,16 @@
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Workshop } from '@/components/robot-builder/Workshop';
-import { bikeOf, loadCoat } from '@/lib/art/bikes';
-import { bikeFor, keepRacer, RACER_IDS, type RacerId, racerOf } from '@/lib/art/racers';
+import { loadCoat } from '@/lib/art/bikes';
+import {
+  bikeFor,
+  keepRacer,
+  RACER_IDS,
+  type RacerId,
+  racerOf,
+  rideName,
+  rideOf,
+} from '@/lib/art/racers';
 import { loadRobot, meetRobot } from '@/lib/my-robot';
 import { GARAGE_CSS, Step } from './BikeGarage';
 import type { GarageScene, Parked } from './garage-scene';
@@ -27,8 +35,7 @@ const AREAS = [{ id: 'racer', name: 'Racer', lamp: 'var(--paint)' }] as const;
 const PARTS = [{ name: 'Racer', choices: null }];
 
 const parked = (rider: RacerId): Parked => {
-  const bike = bikeFor(rider);
-  return { bike, coat: loadCoat(bike), place: 'mars', rider };
+  return { bike: rideOf(rider), coat: loadCoat(bikeFor(rider)), place: 'mars', rider };
 };
 
 export default function RacerChoice({
@@ -78,7 +85,6 @@ export default function RacerChoice({
   }, [step]);
 
   const { name, line, own } = racerOf(racer);
-  const bike = bikeOf(bikeFor(racer));
   const take = (go: (racer: RacerId) => void) => () => {
     keepRacer(racer);
     go(racer);
@@ -87,7 +93,7 @@ export default function RacerChoice({
     <Workshop
       title="Choose your racer"
       away
-      label={`${name} on ${bike.name}. Drag to turn them.`}
+      label={`${name} on ${rideName(racer)}. Drag to turn them.`}
       loading="Calling your racer"
       paint={own?.coat.main ?? loadRobot().main}
       areas={AREAS}

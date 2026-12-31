@@ -10,7 +10,7 @@ import { finaleView } from './race-finale';
 
 const track = TRACKS.canyon;
 /** One light body plays everybody: who it is does not matter here. */
-const one: PartyShape = shapeOf(PARTY_CAST.latch(), 'far');
+const one: PartyShape = shapeOf(PARTY_CAST.hound(), 'far');
 
 const played = (order: RacerId[]) => {
   const view = finaleView(track, true);
@@ -34,7 +34,7 @@ const played = (order: RacerId[]) => {
 
 describe('the end of a race, drawn', () => {
   it('is put away until it is time', () => {
-    const { view, at } = played(['you', 'ram', 'seven']);
+    const { view, at } = played(['you', 'comrade', 'nine']);
     expect(view.group.visible).toBe(false);
     at(0);
     expect(view.group.visible).toBe(true);
@@ -45,7 +45,7 @@ describe('the end of a race, drawn', () => {
   });
 
   it('shows your team and you, then the podium with the cup, then gold', () => {
-    const { view, at, here } = played(['you', 'ram', 'seven']);
+    const { view, at, here } = played(['you', 'comrade', 'nine']);
     const cup = () => view.group.getObjectByName('cup') as THREE.Object3D;
     const gold = () => view.group.getObjectByName('gold rain') as THREE.Object3D;
     at(3);
@@ -62,7 +62,7 @@ describe('the end of a race, drawn', () => {
   });
 
   it('has no shadow hanging in the air beyond the steps', () => {
-    const { view, at } = played(['ram', 'you', 'seven']);
+    const { view, at } = played(['comrade', 'you', 'nine']);
     at(1);
     const shadow = (name: string) =>
       view.group.getObjectByName(name)?.getObjectByName('party shadow')?.visible;
@@ -71,7 +71,7 @@ describe('the end of a race, drawn', () => {
   });
 
   it('stands before the line, facing those who ride in', () => {
-    const { view, at } = played(['ram', 'you', 'seven']);
+    const { view, at } = played(['comrade', 'you', 'nine']);
     at(1);
     const p = new THREE.Vector3();
     view.group.getObjectByName('own')?.getWorldPosition(p);

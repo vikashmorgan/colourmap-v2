@@ -58,6 +58,8 @@ export interface ArmyCut {
   closed: boolean;
   /** His medals are on it, and no strap across them. */
   medals?: boolean;
+  /** Nothing over its shoulder. */
+  light?: boolean;
   /** How much further apart its two fronts hang than usual (m). */
   apart?: number;
   /** Drawn in at the waist by a belt. */
@@ -1359,6 +1361,7 @@ const TRIM: Record<ArmyKind, { cuff: Cuff; sew: (t: Table) => void }> = {
       const buckle = box(0.076, 0.058, 0.009);
       t.belt.add('metal', buckle.translate(c.x, c.y, c.z), BRASS);
       star(t.belt, V(c.x, c.y, c.z + 0.007), V(0, 0, 1), 0.02);
+      if (t.cut.light) return;
       // His blanket, rolled up and tied, from the left shoulder to the right hip.
       const way = sash(t, 1, 0.045, 0.0);
       const wool: Wear = { base: '#6d6453', worn: '#a69a80', deep: '#2f2a21' };
@@ -2615,6 +2618,8 @@ export interface ArmyWear {
   dye?: Dye;
   /** Its sleeves rolled up over the elbows, if they can be. */
   rolled?: boolean;
+  /** A field shirt without the blanket rolled over it, so that its back is free. */
+  light?: boolean;
 }
 /** Whether the robot's own arms show under it from the elbow. */
 export const armyRolled = ({ kind, rolled }: ArmyWear) => !!rolled && ARMY[kind].rolls;
@@ -2631,7 +2636,12 @@ export function armyCoat(
   wear: ArmyWear,
   fine = true,
 ): THREE.Group[] {
-  const cut = { ...armyCut(wear.kind), ...(wear.dye && { dye: wear.dye }), medals: wear.medals };
+  const cut = {
+    ...armyCut(wear.kind),
+    ...(wear.dye && { dye: wear.dye }),
+    medals: wear.medals,
+    light: wear.light,
+  };
   const { cuff, sew } = TRIM[wear.kind];
   const mine = armyMats(mats, cut.stuff);
   const armour = { ...mats, metal: paint };

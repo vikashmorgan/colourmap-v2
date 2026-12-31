@@ -32,8 +32,10 @@ export const TRAIL = {
   life: [1.1, 1],
   drag: 0.68,
   /** Blown out from under those who wait on the grid: how many a second, and how fast (m/s). */
-  wait: 26,
+  wait: 20,
   blow: [2, 3.5],
+  /** Those puffs are smaller, for the pack stands close and you see it through them. */
+  thin: 0.6,
   /** Torn up as they pull away: how many a second more. */
   pull: 45,
 };
@@ -209,9 +211,10 @@ export class RacePack {
       p.tracks.clear();
       p.tracks.mesh.visible = false;
       p.heat = 0;
-      p.shadow.mesh.visible = p.id !== 'you';
-      if (p.on) p.on.group.visible = true;
       const c = parked.racers.find((r) => r.id === p.id);
+      // One waits elsewhere, to stand in for whom you race as.
+      p.shadow.mesh.visible = !!c && p.id !== 'you';
+      if (p.on) p.on.group.visible = !!c;
       if (c && p.on) this.place(p, c, 0, 0);
     }
   }
@@ -342,7 +345,7 @@ export class RacePack {
         // Its jets keep it off the ground, and the sand flies out behind it and to both sides.
         const blow = some(TRAIL.blow);
         go.set(-fx * blow + fz * s * blow, 0.5 + 0.6 * Math.random(), -fz * blow - fx * s * blow);
-        this.trail.puff(from, go, some(TRAIL.size) * heavy, 1.4 * some(TRAIL.life));
+        this.trail.puff(from, go, TRAIL.thin * some(TRAIL.size) * heavy, some(TRAIL.life));
         continue;
       }
       const along = TRAIL.drag * c.speed * (0.8 + 0.4 * Math.random());

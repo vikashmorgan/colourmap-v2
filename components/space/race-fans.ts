@@ -11,7 +11,7 @@ import { loadFolk } from '@/components/canyon/folk-pack';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import type { RaceTrack } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
-import { type Fan, fansAt, GROUNDS } from '@/lib/art/space-race-fans';
+import { type Fan, fansAt, GROUNDS, openAt, pressAt } from '@/lib/art/space-race-fans';
 import { type Rally, yourRacer } from '@/lib/art/space-rally';
 import { type CrowdView, crowdView, DYES, type Person } from './canyon-crowd';
 import { AIR, AIR_GLSL } from './mars-air';
@@ -62,6 +62,9 @@ interface One {
   at: [number, number];
   /** How far it was pushed aside, to its own side. */
   dodge: number;
+  /** Where that is on Mars, and for which place it was worked out. */
+  spot: { at: [number, number, number]; yaw: number };
+  told: [number, number];
   /** Seconds after the go before they walk back. */
   waits: number;
   torch: Torch | null;
@@ -145,6 +148,8 @@ export function fansView(track: RaceTrack, phone = false): FansView {
         dye: DYES[Math.floor(((look * 17.7) % 1) * DYES.length)],
       },
       at: [...fan.close],
+      spot,
+      told: [...fan.close],
       dodge: 0,
       waits: 3 + 5 * beat,
       torch: fan.torch ? { at: new THREE.Vector3(), size: 1 } : null,
@@ -180,6 +185,18 @@ export function fansView(track: RaceTrack, phone = false): FansView {
   let gone = 0;
   let loud = 0;
   let burn = 1;
+
+  /** Where it is; worked out again only when it has moved, for there are hundreds. */
+  const spotOf = (a: One) => {
+    const left = a.at[1] + Math.sign(a.fan.close[1]) * a.dodge;
+    if (a.told[0] !== a.at[0] || a.told[1] !== left) {
+      a.told = [a.at[0], left];
+      a.spot = place(a.at[0], left);
+    }
+    return a.spot;
+  };
+  /** How far along the first rider is, counted from the line. */
+  const leadOf = (r: Rally) => Math.max(...r.racers.map((c) => c.way));
 
   /** Goes toward a place at `pace`; true while on the way. */
   const go = (a: One, to: readonly [number, number], pace: number, dt: number): boolean => {
@@ -236,13 +253,21 @@ export function fansView(track: RaceTrack, phone = false): FansView {
       const back = racing && time > 3 && yourRacer(rally).way > 40;
       gone += ((back ? 1 : 0) - gone) * Math.min(1, dt * 0.35);
 
+      const lead = racing ? leadOf(rally) : 0;
       for (const a of all) {
         const { person, fan } = a;
         const was = a.at;
+        // They jump aside like a wave before the first rider; the winners have more room.
+        const way = racing ? openAt(fan.close[0], lead, time) : party ? 0.4 : 0;
+        if (!(back && time > a.waits)) {
+          const [c, o] = [fan.close[1], fan.open[1]];
+          a.at = way || a.at[1] !== c ? [a.at[0], c + (o - c) * way] : a.at;
+        }
+        const runs = racing && way > 0 && way < 1;
         const moving = back && time > a.waits && go(a, fan.back, PACE, dt);
         const turn = moving ? Math.atan2(a.at[1] - was[1], a.at[0] - was[0]) : null;
         const side = a.at[1] >= 0 ? 1 : -1;
-        let spot = place(a.at[0], a.at[1] + side * a.dodge);
+        let spot = spotOf(a);
         // Out of the way of whoever comes too near.
         let fright = 0;
         if (racing)
@@ -252,7 +277,8 @@ export function fansView(track: RaceTrack, phone = false): FansView {
           }
         if (fright > 0) a.dodge += fright * Math.min(1, dt * 14);
         else a.dodge *= Math.max(0, 1 - dt * 0.8);
-        if (a.dodge > 0.02) spot = place(a.at[0], a.at[1] + side * a.dodge);
+        if (a.dodge < 0.02) a.dodge = 0;
+        spot = spotOf(a);
         person.at = spot.at;
         // Toward the riders and a little up the way they come, or the way they walk.
         const face =
@@ -260,11 +286,12 @@ export function fansView(track: RaceTrack, phone = false): FansView {
             ? spot.yaw - (side * Math.PI) / 2 - side * (0.35 + 0.5 * (person.beat - 0.5))
             : spot.yaw + turn;
         person.yaw = near(person.yaw, face, Math.min(1, dt * 7));
-        person.lively = (1.4 + 3.4 * person.beat) * wild + 3 * Math.min(1, a.dodge);
+        person.lively = (1.4 + 3.4 * person.beat) * wild + 3 * Math.min(1, runs ? 1 : a.dodge);
         if (a.torch) hold(person, a.torch.at, 0.35);
       }
       pots.forEach((p, i) => {
-        const left = p.side * (ground.close + 3 + (ground.back - ground.close) * gone);
+        const near = pressAt(track.id, p.along) + 9;
+        const left = p.side * (near + (ground.back + 4 - near) * gone);
         potsAt[i].at.set(...place(p.along, left).at);
         potsAt[i].at.y += 0.4;
       });
