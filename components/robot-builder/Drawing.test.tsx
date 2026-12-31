@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_BUILD, STARTS } from '@/lib/art/robot-build';
+import { ALIEN_STARTS, DEFAULT_BUILD, STARTS } from '@/lib/art/robot-build';
 import { partsOn, picture, Sheet, Wheel } from './Drawing';
 
 afterEach(cleanup);
@@ -26,6 +26,17 @@ describe('the drawings behind the robot', () => {
     ]);
     for (const s of STARTS)
       for (const p of partsOn({ ...s.build, place: 'drawing' })) expect(p.name).not.toBe('');
+  });
+
+  it('shows who an alien is, and its glasses in place of a robot’s arms', () => {
+    const b = { ...DEFAULT_BUILD, ...ALIEN_STARTS[0].build };
+    expect(partsOn(b).map((p) => `${p.what}: ${p.name}`)).toEqual([
+      'Alien: Quiff',
+      'Jacket: Pilot jacket',
+      'Glasses: Black sunglasses',
+      'Legs: In boots, knee pads',
+    ]);
+    expect(partsOn({ ...b, back: 'jets' })[2].what).toBe('Back');
   });
 
   it('makes way when you look close by', () => {

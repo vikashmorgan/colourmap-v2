@@ -13,7 +13,7 @@ import {
   toFavourites,
   together,
 } from './favourites';
-import { DEFAULT_BUILD } from './robot-build';
+import { DEFAULT_BUILD, turnedInto } from './robot-build';
 import { DEFAULT_SPACE_DESIGN } from './space-design';
 
 const robot = robotOnly(DEFAULT_BUILD);
@@ -62,6 +62,7 @@ describe('what you saved', () => {
   });
 
   it('has short names', () => {
+    expect(robotName(turnedInto(DEFAULT_BUILD, 'finring'))).toBe('Sea blue fin ears');
     expect(robotName({ ...bell, main: '#ab7426' })).toBe('Ochre bell');
     expect(robotName({ ...bell, main: '#123456' })).toBe('Bell');
     expect(robotName({ ...robot, head: 'valve', main: '#c23a22' })).toBe('Amplifier tube');

@@ -41,7 +41,7 @@ vi.mock('@/lib/my-robot', async (original) => {
   return { ...real, meetRobot: () => account.meet?.() ?? real.meetRobot() };
 });
 
-import { BUILD_KEY, DEFAULT_BUILD, STARTS } from '@/lib/art/robot-build';
+import { ALIEN_STARTS, BUILD_KEY, DEFAULT_BUILD, STARTS } from '@/lib/art/robot-build';
 import { SPACE_DESIGN_KEY } from '@/lib/art/space-design';
 import RobotBuilder from './RobotBuilder';
 
@@ -326,6 +326,57 @@ describe('the robot builder', () => {
     expect(saved().place).toBe('orbit');
   });
 
+  describe('as an alien', () => {
+    it('starts from one of them, then goes on to its clothes', async () => {
+      await open();
+      expect(parts()).toEqual(['Robots', 'Aliens', 'Then clothes']);
+      tab('Start', 'Aliens');
+      tap('Pineapple');
+      const pine = ALIEN_STARTS.find((s) => s.name === 'Pineapple')?.build;
+      expect(saved()).toEqual({ ...pine, place: 'drawing' });
+      tab('Start', 'Then clothes');
+      expect(parts()).toEqual(['Jacket', 'Legs', 'Cloth']);
+      tap('Daisy shirt');
+      expect(saved()).toMatchObject({ kind: 'pine', coat: 'groovy-daisy' });
+      tab('Clothes', 'Legs');
+      expect(screen.queryByRole('button', { name: 'Thin metal legs' })).toBeNull();
+      // Start is as you left it, not on the way to the clothes.
+      tab('Start');
+      expect(screen.getByRole('button', { name: 'Pineapple' })).toBeTruthy();
+    });
+
+    it('changes its face, glasses and skin, and keeps what it wears', async () => {
+      await open();
+      tab('Start', 'Aliens');
+      tap('Pineapple');
+      tab('Head', 'Face');
+      expect(parts()).toEqual(['Face', 'Glasses']);
+      tap('One eye');
+      expect(parts()).toContain('Glass bubble');
+      tap('Veils');
+      expect(saved()).toMatchObject({ kind: 'veil', skin: 'red', coat: 'groovy-sheepskin' });
+      tab('Head', 'Glasses');
+      tap('Welding goggles');
+      tab('Paint');
+      tap('Violet');
+      expect(saved()).toMatchObject({ kind: 'veil', skin: 'violet', shades: 'weld' });
+      tab('Body');
+      expect(parts()).toEqual(['Build']);
+    });
+
+    it('has paint only for the gear on its back', async () => {
+      await open();
+      tab('Start', 'Aliens');
+      tap('Quiff');
+      tab('Paint');
+      expect(parts()).toEqual(['Skin']);
+      tab('Back');
+      tap('Twin jetpack');
+      tab('Paint');
+      expect(parts()).toEqual(['Skin', 'Gear', 'Second']);
+    });
+  });
+
   describe('before a fight', () => {
     const chrome = { ...DEFAULT_BUILD, ...STARTS.find((s) => s.id === 'chrome')?.build };
     const mine = { ...DEFAULT_BUILD, head: 'bell' } as const;
@@ -367,8 +418,11 @@ describe('the robot builder', () => {
       expect(onDone).toHaveBeenLastCalledWith(chrome);
       tap('Surprise me');
       // Whoever it is, it can be painted.
-      tab('Paint', 'Finish');
-      tap('Bare metal');
+      tab('Paint');
+      const paints = within(screen.getByRole('tabpanel')).getAllByRole('button');
+      const fresh = paints.find((b) => b.getAttribute('aria-pressed') === 'false') as HTMLElement;
+      fireEvent.click(fresh);
+      expect(fresh.getAttribute('aria-pressed')).toBe('true');
       expect(saved()).toEqual(mine);
       tab('Start');
       tap('Your robot');
@@ -484,6 +538,8 @@ describe('the robot builder', () => {
     tab('Paint', 'Main');
     tap('Petrol');
     const before = saved();
+    // A robot again, not one of the aliens.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     tap('Shuffle, same paints');
     const { main, second, finish, trim, light } = before;
     expect(saved()).toMatchObject({ main, second, finish, trim, light });
