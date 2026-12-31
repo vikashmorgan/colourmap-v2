@@ -37,8 +37,8 @@ Three on each side of the grid behind the fans, 62 m from the middle, 27, 52 and
   caps with pale spots; black surf glasses, a mirror in sunset colours, or a welder's goggles, one-eyed for
   him with one eye.
 - Russians and mafia are robots only. The aliens are those of `drive-blue-aliens.md`, never the guitarist.
-- Each team's bike floats in the front of its station, its nose toward the way. Until the main racers' own
-  bikes are in the game these are the game's bikes in the team's colours.
+- Each team's racer has his own machine there (`racer`, `drive-bike-racers.md`): the Comrade, Fathom, Number
+  Nine, Velvet, Hound, Captain Hask. It floats in the front of the station, its nose toward the way.
 
 ## How they live
 

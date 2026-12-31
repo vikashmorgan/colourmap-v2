@@ -6,7 +6,6 @@ import { inAt } from '@/components/jazz/furniture';
 import { hoop, type Kit, place, tube } from '@/components/lake/kit';
 import { buildCaptain } from '@/components/pirates/captain';
 import { buildRecruit, type RecruitId } from '@/components/pirates/recruits';
-import { OWN_COAT } from '@/lib/art/bikes';
 import { type Spot, TALKER } from '@/lib/art/space-race-stations';
 import type { CampForge } from '../canyon-camp';
 import { carpet } from '../carpets';
@@ -369,10 +368,7 @@ export const pirates: StationLook = {
   id: 'pirates',
   tones: { sand: '#a8906a', copper: '#5e3a26', burnt: '#3f2b20', iron: '#1e1613' },
   lights: { neon: ['#ffa040', 1.25], window: ['#ff9434', 0.9], deep: ['#ff4a14', 0.9] },
-  bike: {
-    id: 'bagger',
-    coat: { ...OWN_COAT, main: '#231a16', second: '#b98a3c', pipes: 'dragon', finish: 'clean' },
-  },
+  racer: 'hask',
   build,
   things,
   people,

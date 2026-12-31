@@ -33,6 +33,11 @@ describe('the stations beside the grid', () => {
     }
   });
 
+  it('have the machine of a racer of their own, each another', () => {
+    const racers = TEAMS.map((t) => t.racer);
+    expect(racers).toEqual(['comrade', 'fathom', 'nine', 'velvet', 'hound', 'hask']);
+  });
+
   it('have his six favourite Russians in the communist one', () => {
     expect(Object.keys(FAVOURITES)).toEqual(['1', '3', '4', '8', '10', '11']);
     const names = placesOf('communist').map((p) => p.name);

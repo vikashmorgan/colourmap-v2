@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { Kit, skin } from '@/components/lake/kit';
 import { type BikeView, PARKED } from '@/components/ride/bike-kit';
-import { buildHoverBike } from '@/components/ride/hover-bike';
+import { buildMount } from '@/components/riders/machines';
+import { racerOf, rideOf } from '@/lib/art/racers';
 import { MARS_GROUND } from '@/lib/art/space';
 import { SHOTS } from '@/lib/art/space-race-opening';
 import {
@@ -132,7 +133,13 @@ export class StationsView {
     const { look, inside } = home;
     const { env, phone } = this;
     later(() => {
-      const v = buildHoverBike(env, !phone, look.bike.id, look.bike.coat);
+      const v = buildMount(
+        look.racer,
+        rideOf(look.racer),
+        env,
+        !phone,
+        racerOf(look.racer).own?.coat,
+      );
       v.group.scale.multiplyScalar(BIKE_BIG);
       v.group.rotation.y = BIKE.yaw;
       aired(v.group);

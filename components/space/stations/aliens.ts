@@ -10,7 +10,6 @@ import type { GroovyKind } from '@/components/mothership/groovy';
 import type { RobotChoice } from '@/components/mothership/rebel-robot';
 import { join } from '@/components/pirates/paint';
 import { shop } from '@/components/robots/kit';
-import { OWN_COAT } from '@/lib/art/bikes';
 import { TALKER } from '@/lib/art/space-race-stations';
 import type { CampForge } from '../canyon-camp';
 import { carpet } from '../carpets';
@@ -483,10 +482,7 @@ export const aliens: StationLook = {
   id: 'aliens',
   tones: { sand: '#c9a070', copper: '#8a4a5c', burnt: '#5a3442', iron: '#2a1c26' },
   lights: { neon: ['#ffb060', 1.25], window: ['#ff9a5a', 0.9], deep: ['#e05aa0', 0.9] },
-  bike: {
-    id: 'wanderer',
-    coat: { ...OWN_COAT, main: '#6a2c8e', second: '#c0407a', finish: 'worn' },
-  },
+  racer: 'velvet',
   build,
   things,
   extras,
