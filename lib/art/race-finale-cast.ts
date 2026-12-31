@@ -22,6 +22,7 @@ export type Crew = keyof typeof CREWS;
 
 /** Whom a racer belongs to. Whoever is not here takes a crew that is free. */
 const HOME: Partial<Record<string, Crew>> = {
+  comrade: 'comrades',
   ram: 'comrades',
   hound: 'riders',
   buzzard: 'riders',

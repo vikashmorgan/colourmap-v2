@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { rebelRobot } from '@/components/mothership/rebel-robot';
 import { keepCoat, OWN_COAT } from '@/lib/art/bikes';
 import { newRally, yourRacer } from '@/lib/art/space-rally';
 import { RallyBike } from './rally-bike';
@@ -59,14 +58,22 @@ it('lights the way for you alone: a rival brings no more lights', () => {
     return n;
   };
   const you = new RallyBike('nomad', null, false);
-  const other = new RallyBike('nomad', null, false, {
-    rider: rebelRobot('fin', null, {}, false),
-    coat: OWN_COAT,
-  });
+  const other = new RallyBike('own', null, false, 'fathom', false);
   expect(lamps(you)).toBeGreaterThan(0);
   expect(lamps(other)).toBe(0);
   you.dispose();
   other.dispose();
+});
+
+it('keeps the paint of a machine that is somebody’s own, whatever you did to that bike', () => {
+  keepCoat('chopper', { ...OWN_COAT, main: '#112233' });
+  const b = new RallyBike('own', null, false, 'hound');
+  expect(b.coat.main).not.toBe('#112233');
+  expect(b.is('own', 'hound')).toBe(true);
+  expect(b.is('chopper', 'hound')).toBe(false);
+  expect(new RallyBike('chopper', null, false, 'hound').coat.main).toBe('#112233');
+  b.dispose();
+  window.localStorage.clear();
 });
 
 it('sits low while you crouch, and a tumble turns it over round its own middle', () => {

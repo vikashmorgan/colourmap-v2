@@ -8,7 +8,7 @@ describe('a robot as one shape', () => {
 
   it('knows its joints, the two halves of a coat among them', () => {
     expect(officer.rest).toHaveLength(LIMBS + 2);
-    expect(shapeOf(PARTY_CAST.latch(), 'far').rest).toHaveLength(LIMBS);
+    expect(shapeOf(PARTY_CAST.hound(), 'far').rest).toHaveLength(LIMBS);
     const { skinIndex, skinWeight, position } = officer.geometry.attributes;
     let top = 0;
     for (let i = 0; i < position.count; i++) {

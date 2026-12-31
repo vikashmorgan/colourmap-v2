@@ -43,10 +43,10 @@ it('shows one racer at a time on their own bike, round and round', async () => {
   const s = await open();
   expect(s.first).toMatchObject({ rider: 'you', bike: 'racer' });
   press('Next racer');
-  expect(screen.getByRole('heading', { name: 'Skink' })).toBeDefined();
+  expect(screen.getByRole('heading', { name: 'The Comrade' })).toBeDefined();
   expect(screen.queryByRole('heading', { name: 'Your robot' })).toBeNull();
   expect(s.setRobot).toHaveBeenLastCalledWith(
-    expect.objectContaining({ rider: 'skink', bike: 'bobber' }),
+    expect.objectContaining({ rider: 'comrade', bike: 'own' }),
   );
   press('Previous racer');
   press('Previous racer');
@@ -55,14 +55,14 @@ it('shows one racer at a time on their own bike, round and round', async () => {
 });
 
 it('goes to the race or to the garage with the one you see, and remembers them', async () => {
-  await open('ram');
+  await open('buzzard');
   press('Change bike');
-  expect(onBike).toHaveBeenCalledWith('ram');
+  expect(onBike).toHaveBeenCalledWith('buzzard');
   press('Next racer');
-  expect(loadRacer()).toBe('ram');
+  expect(loadRacer()).toBe('buzzard');
   press('Race');
-  expect(onRace).toHaveBeenCalledWith('hound');
-  expect(loadRacer()).toBe('hound');
+  expect(onRace).toHaveBeenCalledWith('ram');
+  expect(loadRacer()).toBe('ram');
 });
 
 it('is walked with the arrow keys, which do not reach the game behind it', async () => {
@@ -70,7 +70,7 @@ it('is walked with the arrow keys, which do not reach the game behind it', async
   window.addEventListener('keydown', behind);
   await open();
   fireEvent.keyDown(document.body, { key: 'ArrowRight' });
-  expect(screen.getByRole('heading', { name: 'Skink' })).toBeDefined();
+  expect(screen.getByRole('heading', { name: 'The Comrade' })).toBeDefined();
   fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
   expect(screen.getByRole('heading', { name: 'Your robot' })).toBeDefined();
   expect(behind).not.toHaveBeenCalled();
