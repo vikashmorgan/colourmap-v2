@@ -40,6 +40,13 @@ The numbers are those of the drawings he was shown. Number 47 is kept for the gu
 
 The names are ours and appear nowhere in the game.
 
+## Glasses
+
+`shades` on an alien, `components/aliens/shades.ts`: `surf` (black, square, thick), `speed` (one mirror from
+temple to temple, orange to violet), `weld` (deep round goggles, brass rims, dark green glass, a strap). Asked
+2026-12-30 for those in their racing station: "They all have sunglasses." The mouth stays free. The guitarist
+never wears any: his yellow eyes must be seen.
+
 ## Hands
 
 Three or four fingers, and a thumb. Five kinds: three fingers with round pads, four with webs and a fin on the forearm, four long ones, three like tentacles, three broad ones. The thumb is ahead when an arm hangs. A hand hangs open or closes round a glass.

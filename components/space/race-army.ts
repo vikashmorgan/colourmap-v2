@@ -13,6 +13,7 @@ import { MARS_LIGHT } from '@/lib/art/mars-light';
 import type { RaceTrack } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
 import {
+  ASIDE,
   attention,
   type Drill,
   drillAt,
@@ -25,7 +26,7 @@ import {
   type Soldier,
   soldiers,
 } from '@/lib/art/space-race-drill';
-import { GROUNDS } from '@/lib/art/space-race-fans';
+import { GROUNDS, openAt } from '@/lib/art/space-race-fans';
 import { type DroneShot, lengthOf } from '@/lib/art/space-race-opening';
 import { type Rally, yourRacer } from '@/lib/art/space-rally';
 import { crowdSkin, lightAt } from './canyon-crowd';
@@ -179,7 +180,7 @@ export function armyView(track: RaceTrack, phone = false): ArmyView {
       const p = attention();
       return { ahead: 0, out: EDGE, turn: -1, pose: p, officer: p, boots: 0 };
     }
-    if (back !== null) return retreat(GROUNDS[track.id].back - EDGE - 7, clock - back);
+    if (back !== null) return retreat(GROUNDS[track.id].back - ASIDE - 7, clock - back);
     return drillAt(drill, clock, cut);
   };
 
@@ -258,8 +259,10 @@ export function armyView(track: RaceTrack, phone = false): ArmyView {
       const now = momentNow(rally);
       takePose(now.pose, 0, uJoint.value);
       takePose(now.officer, 1, uJoint.value);
+      const lead = racing ? Math.max(...rally.racers.map((c) => c.way)) : 0;
       men.forEach((m, i) => {
-        const left = m.at[1] + m.side * now.out;
+        const made = racing ? (ASIDE - EDGE) * openAt(m.at[0], lead, rally.time) : 0;
+        const left = m.at[1] + m.side * (now.out + made);
         let spot = place(m.at[0] + now.ahead, left + m.side * dodge[i]);
         let fright = 0;
         if (racing)

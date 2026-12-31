@@ -70,7 +70,9 @@ export function statue(
     if (mat.blending === THREE.AdditiveBlending) return;
     const lit = mat instanceof THREE.MeshBasicMaterial;
     const print = prints ? printed(mat.map) : null;
-    const size = lit ? cell / LIT.finer : cell;
+    // What has to stay sharp says how fine; from afar it is never much finer than the rest.
+    const sharp = Math.min(cell, Math.max(o.userData.cell ?? cell, cell * 0.75));
+    const size = lit ? cell / LIT.finer : sharp;
     const leg = LEG.test(o.userData.part ?? '');
     const { position, color, normal: face, aOn } = g.attributes;
     // Where the cloth is cut open there is nothing to draw.

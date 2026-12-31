@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { rebelRobot } from '@/components/mothership/rebel-robot';
-import { paintStar } from './painted-star';
+import { paintStar, solidStars } from './painted-star';
 
 const box = (w: number, h: number, d: number, z = 0) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d));
@@ -91,5 +91,43 @@ describe('the painted star', () => {
     expect(front('padded')).toBeGreaterThan(0.1);
     expect(front('parade')).toBeGreaterThan(0.1);
     expect(front('parade')).not.toBeCloseTo(front('padded'), 3);
+  });
+
+  it('keeps all five points on a back, so that it never looks crooked', () => {
+    const star = paintStar(chestOf(box(1, 1, 0.4)), [], 'back', null, false);
+    const { map } = star?.material as THREE.MeshStandardMaterial;
+    const { data, width } = map?.image as { data: Uint8Array; width: number };
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      const seen = [0.5, 0.6, 0.7, 0.8].filter((r) => {
+        const [x, y] = [Math.sin(a), Math.cos(a)].map((n) =>
+          Math.round(((n * r + 1) / 2) * (width - 1)),
+        );
+        return data[(y * width + x) * 4 + 3] > 120;
+      });
+      expect(seen.length, `point ${k}`).toBeGreaterThan(2);
+    }
+  });
+
+  it('lies on the hair of a fur, not under it', () => {
+    const fur = box(1, 1, 0.5);
+    fur.userData.part = 'army fur';
+    const star = paintStar(chestOf(box(1, 1, 0.4), fur), [], 'back', null, false);
+    if (!star) throw new Error('no star');
+    for (const z of depths(star)) expect(-z).toBeGreaterThan(0.23);
+  });
+
+  it('is a thing of its own on a body drawn as one shape', () => {
+    const chest = chestOf(box(1, 1, 0.4));
+    const star = paintStar(chest, [], 'back', null, false);
+    if (!star) throw new Error('no star');
+    const before = star.geometry.index?.count ?? 0;
+    solidStars(chest, 0.02);
+    expect(star.geometry.index?.count).toBeLessThan(before);
+    expect(star.geometry.index?.count).toBeGreaterThan(before / 3);
+    expect(star.userData.cell).toBe(0.02);
+    const c = star.geometry.getAttribute('color');
+    const first = (star.geometry.index as THREE.BufferAttribute).getX(0);
+    expect(c.getX(first)).toBeGreaterThan(3 * c.getZ(first));
   });
 });

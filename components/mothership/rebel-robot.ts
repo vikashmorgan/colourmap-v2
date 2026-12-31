@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import type { AlienName } from '@/components/aliens/looks';
+import type { Shades } from '@/components/aliens/shades';
 import { alienFlesh, alienTone } from '@/components/aliens/worn';
 import {
   type ArmyWear,
@@ -629,6 +630,8 @@ export function pirateLeg(
 export interface RobotChoice extends HeadChoice {
   /** No robot at all: one of the blue aliens in these clothes, with a head, chest and arms of flesh. */
   alien?: AlienName;
+  /** What the alien has over its eyes. */
+  shades?: Shades;
   /** One of rebel-body.ts, whose arms show: the jacket's sleeves are rolled up, or it is off. */
   body?: BodyKind;
   bare?: boolean;
@@ -762,7 +765,7 @@ export function rebelRobot(
   const paints = tone ?? { ...TONES.rebel, plate: look.metal, second: look.second, painted: false };
   let fist: THREE.Object3D = b.root;
   if (suit) riderSuit(b, mats, suit);
-  else if (alien) fist = alienFlesh(b, alien, env, fine);
+  else if (alien) fist = alienFlesh(b, alien, env, fine, choice.shades);
   else if (!shut && choice.torso) b.chest.add(robotTorso(choice.torso, { p, t: paints }));
   else if (!shut && crate) b.chest.add(crateChest(mats, paint, look, !choice.noPack));
   else if (!shut && !cloak)
@@ -790,7 +793,7 @@ export function rebelRobot(
   else if (!bare && lining)
     tails = captainCoat(b.chest, b.arms, mats, jacket, lining, long, rolled, choice.coat?.kind);
   else if (!bare) pilotJacket(b.chest, b.arms, mats, jacket, env, fine, rolled);
-  if (choice.star === 'back' || (choice.star && (shut || suit))) paintOn(choice.star);
+  if (choice.star === 'chest' && (shut || suit)) paintOn('chest');
   const slim = !thin && !!choice.slim;
   const boots = !thin && look.cut === 'boots';
   const site = { p, g: b.chest, t: paints };
@@ -862,6 +865,8 @@ export function rebelRobot(
     PACKS[choice.pack]({ ...site, g: pack }, false, worn);
     b.chest.add(join(pack));
   }
+  // Last, on whatever he carries behind him.
+  if (choice.star === 'back') paintOn('back');
   const relay = choice.cables && shoulderCables(site, b, choice.cables, !bare && !cloak);
   const whole = { ...b, long: thin ? THIN_LEG : LEG, fist, close };
   const fitted: Fitted = { ...whole, site, mats: painted, look };

@@ -5,6 +5,7 @@ import { MARS_GROUND } from '@/lib/art/space';
 import { droneAt, SHOTS } from '@/lib/art/space-race-opening';
 import { inStation, PLOT, TALKER, TEAM_IDS } from '@/lib/art/space-race-stations';
 import { placesOf, StationsView, TEAMS } from '.';
+import { ALIENS_HERE } from './aliens';
 import { FAVOURITES } from './communist';
 
 /** A camera in the front of a team's station. */
@@ -36,6 +37,22 @@ describe('the stations beside the grid', () => {
     expect(Object.keys(FAVOURITES)).toEqual(['1', '3', '4', '8', '10', '11']);
     const names = placesOf('communist').map((p) => p.name);
     for (const n of ['one', 'three', 'four', 'eight', 'ten', 'eleven']) expect(names).toContain(n);
+  });
+
+  it('have a red star on every Russian’s back, and something cool before every alien’s eyes', () => {
+    const stars = (id: 'communist' | 'aliens') =>
+      TEAMS.find((t) => t.id === id)?.people.map((p) => {
+        let has = false;
+        p.make(null, false).group.traverse((o) => {
+          const { map, depthWrite } = ((o as THREE.Mesh).material ??
+            {}) as THREE.MeshStandardMaterial;
+          if (map && depthWrite === false) has = true;
+        });
+        return has;
+      });
+    expect(stars('communist')?.every(Boolean)).toBe(true);
+    expect(stars('aliens')?.some(Boolean)).toBe(false);
+    expect(Object.values(ALIENS_HERE).map((c) => c.shades)).not.toContain(undefined);
   });
 
   it('are lived in only where you are: one at a time on a phone, none from far', () => {

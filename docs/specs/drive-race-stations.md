@@ -24,12 +24,18 @@ Three on each side of the grid behind the fans, 62 m from the middle, 27, 52 and
 | left | The Communists | Half laboratory, half parade ground: a gold mosaic of happy workers, red banners, a board of sums, a star in the floor. The Professor, the chemist, and six of his favourite Russians |
 | left | The Miners | A pithead of old timber: a mine mouth, a wheel, rails, lamps. Lamp, Stoker, ragged miners, six little miner robots |
 | left | The Robot Mafia | An Italian garage of long ago: striped awning, chessboard tiles, a coffee machine, a laid table, a 9 in a circle. The Boss, a waiter, guards, two at cards |
-| right | The Blue Aliens | No walls, only cloth: violet, rose and orange sails, carpets, cushions, a wall of amplifiers |
+| right | The Blue Aliens | No walls, only cloth: violet, rose and orange sails, carpets, cushions, a wall of amplifiers, purple mushroom lamps all round. Everybody in sunglasses |
 | right | The Dust Riders | Two containers and a sail, their sign, a red sofa, an engine on a chain |
 | right | The Pirates | The ribs and skull of something huge, a throne, chests of gold, Captain Hask |
 
 - **His favourite Russians** (2026-12-30: "1 3 4 8 10 11 for my favourite Russian dudes") are those round the
   communist bike: `FAVOURITES` in `communist.ts`.
+- Every Russian has the big red star on his back (`drive-army-coats.md`).
+- **The aliens' lamps and glasses** (2026-12-30: "you can make purple mushroom lamps all around the alien
+  room, and they can also have [welding] glasses and speed sunglasses, or like black surf sunglasses. They all
+  have sunglasses. They're all like really cool"): seventeen mushrooms with small ones at their feet, violet
+  caps with pale spots; black surf glasses, a mirror in sunset colours, or a welder's goggles, one-eyed for
+  him with one eye.
 - Russians and mafia are robots only. The aliens are those of `drive-blue-aliens.md`, never the guitarist.
 - Each team's bike floats in the front of its station, its nose toward the way. Until the main racers' own
   bikes are in the game these are the game's bikes in the team's colours.
@@ -47,7 +53,8 @@ Three on each side of the grid behind the fans, 62 m from the middle, 27, 52 and
 
 - The ground is level there, without loose stones or bushes.
 - A racer is held 48 m from the middle beside them, before the first ramp. The lanes are as wide as before.
-- The fans leave a gap before every ramp, before the race and after the go, and go back only as far as the
+- The fans leave a gap before every ramp once the riders are gone (before the go they press in on the grid, far
+  from the ramps: `drive-race-start.md`), and go back only as far as the
   front of the stations.
 
 ## How heavy

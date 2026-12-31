@@ -38,6 +38,8 @@ export const paint = (plate: string, second: string, light = '#ff5a12') => ({
   light,
   painted: true,
 });
+/** Asked 2026-12-30: "all the Russian guys should have a big red star on the back of their jackets, or their
+ * lab coats, or their army jackets". So nobody here carries anything over his. */
 const man = (
   kind: ArmyKind,
   [skull, face, ears]: [string, string, string],
@@ -48,11 +50,12 @@ const man = (
 ) =>
   ({
     head: { skull, face, ears, tone, neck: 'bellows', ...(hat && { hat }) },
-    army: { kind },
+    army: { kind, light: true },
     cut: 'army',
     hands: 'two paints',
     discs: false,
     cloth,
+    star: 'back',
     ...more,
   }) as unknown as RobotChoice;
 
@@ -77,12 +80,8 @@ export const SOLDIERS: RobotChoice[] = [
 ];
 /** Guards: long coats, fur hats. */
 export const GUARDS: RobotChoice[] = [
-  man('icebear' as ArmyKind, ['anvil', 'neonBar', 'speaker'], T.red, 'budenovka', 'fieldgrey', {
-    pack: 'radio',
-  }),
-  man('icebear' as ArmyKind, ['bell', 'glass', 'pebble'], T.cream, 'budenovka', 'fieldgrey', {
-    pack: 'rucksack',
-  }),
+  man('icebear' as ArmyKind, ['anvil', 'neonBar', 'speaker'], T.red, 'budenovka', 'fieldgrey', {}),
+  man('icebear' as ArmyKind, ['bell', 'glass', 'pebble'], T.cream, 'budenovka', 'fieldgrey', {}),
 ];
 export const OFFICERS: RobotChoice[] = [
   man('parade', ['crate', 'lone', 'dome'], T.jade, 'peaked', 'officer'),
@@ -104,16 +103,16 @@ export const GENERAL = man(
   'officer',
 );
 export const WORKERS: RobotChoice[] = [
-  MINERS.hardhat as RobotChoice,
+  { ...MINERS.hardhat, star: 'back' } as RobotChoice,
   man('field', ['bell', 'glass', 'pebble'], T.cream, 'side', 'khaki', {
-    army: { kind: 'field', rolled: true },
+    army: { kind: 'field', rolled: true, light: true },
   }),
-  MINERS.lamp as RobotChoice,
+  { ...MINERS.lamp, star: 'back' } as RobotChoice,
   man('padded', ['crate', 'straight', 'cups'], T.olive, null, 'khaki', { body: 'grille' }),
   man('field', ['boiler', 'lozenge', 'dome'], T.sky, 'ushanka', 'canvas', {
-    army: { kind: 'field', rolled: true },
+    army: { kind: 'field', rolled: true, light: true },
   }),
-  MINERS.canary as RobotChoice,
+  { ...MINERS.canary, star: 'back' } as RobotChoice,
   man('padded', ['block', 'lone', 'cushion'], T.white, 'side', 'canvas', { body: 'grille' }),
 ];
 export const COLONELS: RobotChoice[] = [

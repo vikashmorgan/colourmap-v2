@@ -25,9 +25,9 @@ describe('the three lights, drawn', () => {
     for (const track of Object.values(TRACKS)) {
       const you = newRally(track).racers.find((r) => r.id === 'you');
       const { left, apart } = ROWS[track.id].phone;
-      const lane = -(you?.lane ?? 0);
+      const lane = you ? track.on(you.pos[0], you.pos[2]).off : 0;
       expect(Math.abs(left + apart - lane) + ROWS[track.id].round).toBeLessThan(27);
-      expect(lane).toBeLessThan(left);
+      expect(Math.abs(lane - left)).toBeLessThan(2);
     }
   });
 

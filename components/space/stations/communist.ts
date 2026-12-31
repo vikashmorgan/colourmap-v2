@@ -35,6 +35,7 @@ const soldier = (
     hands: 'two paints',
     discs: false,
     cloth,
+    star: 'back',
     ...more,
   }) as unknown as RobotChoice;
 
@@ -112,7 +113,8 @@ const people: Person[] = [
   {
     name: 'one',
     at: [-7.4, UP, -6.2],
-    yaw: -0.75,
+    // He looks at the bike: the film comes in past the star on his back.
+    yaw: 0.45,
     make: robot(FAVOURITES[1], { pose: idle(BEHIND) }),
     curious: true,
   },

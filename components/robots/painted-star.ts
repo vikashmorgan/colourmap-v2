@@ -10,7 +10,7 @@ import { clamp, ease, mix, noise } from '@/components/mothership/tailor';
 
 export type StarPlace = 'chest' | 'back';
 /** Its middle over the waist, and how far its points reach (m). */
-const AT = { chest: { y: 0.365, r: 0.17 }, back: { y: 0.33, r: 0.215 } } as const;
+const AT = { chest: { y: 0.365, r: 0.17 }, back: { y: 0.322, r: 0.262 } } as const;
 /** Clear of the cloth by so much (m), and a step deeper than this is a gap no brush paints over. */
 const OFF = 0.0022;
 const STEP = 0.035;
@@ -34,7 +34,7 @@ function inside(x: number, y: number) {
 function starTexture() {
   if (paint) return paint;
   const data = new Uint8Array(SIDE * SIDE * 4);
-  const [fresh, bleached, dirt] = ['#7f2a20', '#a3604f', '#43211a'].map((c) => new THREE.Color(c));
+  const [fresh, bleached, dirt] = ['#8f2018', '#a84634', '#43211a'].map((c) => new THREE.Color(c));
   const c = new THREE.Color();
   for (let j = 0; j < SIDE; j++)
     for (let i = 0; i < SIDE; i++) {
@@ -46,7 +46,11 @@ function starTexture() {
       const small = noise(x * 34, y * 34, 9);
       const streak = noise(x * 26, y * 2.2, 11);
       // Bare where all of these meet, sooner near the edge.
-      const rub = 0.5 * big + 0.55 * mid + 0.42 * small + 0.3 * (1 - ease(deep, 0, 0.16));
+      // The five points keep theirs, or it would look crooked from afar.
+      const tip = ease(Math.hypot(x, y), 0.36, 0.62);
+      const rub =
+        (0.5 * big + 0.55 * mid + 0.42 * small) * mix(1, 0.6, tip) +
+        0.3 * (1 - ease(deep, 0, 0.16)) * (1 - tip);
       const left = 1 - ease(rub, 0.3, 0.5);
       const thin = mix(0.66, 0.95, ease(streak + 0.6 * mid, -0.5, 0.6));
       c.copy(fresh).lerp(bleached, clamp(0.55 + 0.55 * big + 0.4 * streak));
@@ -82,6 +86,7 @@ function pressed(
   way: 1 | -1,
   { y: mid, r }: { y: number; r: number },
   n: number,
+  fur = false,
 ) {
   chest.updateWorldMatrix(true, true);
   const into = chest.matrixWorld.clone().invert();
@@ -118,12 +123,19 @@ function pressed(
     }
   };
   const seek = (o: THREE.Object3D) => {
-    if (but.includes(o) || o.userData.part === 'army fur') return;
-    if (o instanceof THREE.Mesh) lay(o);
+    if (but.includes(o)) return;
+    if (o instanceof THREE.Mesh && (o.userData.part === 'army fur') === fur) lay(o);
     o.children.forEach(seek);
   };
   seek(chest);
   return far;
+}
+
+/** How high the fur stands over the cloth where the star goes, or 0: on fur it lies on the hair. */
+function pile(cloth: Float32Array, hair: Float32Array): number {
+  const high = [...hair].map((z, i) => z - cloth[i]).filter((d) => Number.isFinite(d) && d > 0);
+  if (high.length < hair.length / 3) return 0;
+  return 0.8 * high.sort((a, b) => a - b)[Math.floor(high.length / 2)];
 }
 
 /** Paints it on whatever is on the chest now, but for `but`: its arms and its head. */
@@ -138,6 +150,7 @@ export function paintStar(
   const n = fine ? 110 : 56;
   const { r, y: mid } = AT[place];
   const far = pressed(chest, but, way, AT[place], n);
+  const lift = OFF + pile(far, pressed(chest, but, way, AT[place], n, true));
   const [at, uv, index]: number[][] = [[], [], []];
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
@@ -146,11 +159,15 @@ export function paintStar(
       at.push(
         (u * 2 - 1) * r * way,
         mid + (w * 2 - 1) * r,
-        Number.isFinite(z) ? (z + OFF) * way : 0,
+        Number.isFinite(z) ? (z + lift) * way : 0,
       );
       uv.push(u, w);
     }
   const flat = (...k: number[]) => {
+    // Nothing is painted outside its lines.
+    const on = (i: number) =>
+      inside(((i % n) / (n - 1)) * 2 - 1, (Math.floor(i / n) / (n - 1)) * 2 - 1) > -0.05;
+    if (!k.some(on)) return;
     const z = k.map((i) => far[i]);
     if (Math.max(...z) - Math.min(...z) < STEP) index.push(...k);
   };
@@ -185,4 +202,37 @@ export function paintStar(
   star.userData.part = 'painted star';
   chest.add(star);
   return star;
+}
+
+/** Clear of a coat that is drawn in big cells (m). */
+const CLEAR = 0.012;
+
+/** For a body that is drawn as one shape (components/town/statue.ts): every painted star on it as a thing
+ * of its own, cut out where its paint has gone, in cells this wide (m). */
+export function solidStars(body: THREE.Object3D, cell: number) {
+  body.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o.userData.part !== 'painted star') return;
+    const { position: at, uv } = o.geometry.attributes;
+    const { data } = starTexture().image as { data: Uint8Array };
+    const colour = new Float32Array(at.count * 3);
+    const there: boolean[] = [];
+    const c = new THREE.Color();
+    for (let i = 0; i < at.count; i++) {
+      const [x, y] = [uv.getX(i), uv.getY(i)].map((k) => Math.round(k * (SIDE - 1)));
+      const [r, g, b, a] = data.subarray((y * SIDE + x) * 4, (y * SIDE + x) * 4 + 4);
+      c.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace).toArray(colour, i * 3);
+      there.push(a > 90);
+      at.setZ(i, at.getZ(i) + CLEAR * Math.sign(at.getZ(i)));
+    }
+    const from = (o.geometry.index as THREE.BufferAttribute).array;
+    const index: number[] = [];
+    for (let i = 0; i < from.length; i += 3) {
+      const three = [from[i], from[i + 1], from[i + 2]];
+      if (three.every((k) => there[k])) index.push(...three);
+    }
+    o.geometry.setIndex(index);
+    o.geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+    o.material = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0 });
+    o.userData.cell = cell;
+  });
 }
