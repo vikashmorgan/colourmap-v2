@@ -27,6 +27,7 @@ import { chance } from './mars-land';
 import { inNeon, NEON, NEON_GLSL, placeNeon, stepNeon } from './neon-light';
 import { restaurantFront } from './restaurant-front';
 import { later } from './slices';
+import { dinerRoom, type FoodKit, foodFront, Panes, streetFood } from './street-food';
 import { HALF, sheetSkin, smokes, TAU, TownForge, V } from './town-kit';
 
 type R = () => number;
@@ -41,10 +42,10 @@ const SHOP = 5.8;
 const FLOOR = 4.4;
 
 /** What the street is made of: worn metal, old brick, and the smooth enamel of the sixties. */
-interface Kit {
-  metal: TownForge;
+interface Kit extends FoodKit {
   brick: TownForge;
-  enamel: TownForge;
+  /** The enamel of the rooms where they cook, under whiter lamps. */
+  food: TownForge;
   tubes: Glass;
   r: R;
 }
@@ -75,23 +76,29 @@ function brickSkin(): THREE.MeshStandardMaterial {
 }
 
 /** Enamel over steel and old terrazzo: smooth, a little chipped, always wet. */
-function enamelSkin(): THREE.MeshStandardMaterial {
+function enamelSkin(
+  key = 'street-enamel',
+  glow = '1.0, 0.55, 0.24',
+  rich = 1,
+): THREE.MeshStandardMaterial {
   const m = withBake(
     new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.1, roughness: 0.3 }),
-    'street-enamel',
+    key,
     `
     float wide = cFbm(vOwn * 0.3 + 2.0); float fine = cFbm(vOwn * 2.4);
     float run = cNoise(vec3(vOwn.x * 2.2, vOwn.y * 0.16, vOwn.z * 2.2));
     vec2 pe = min(fract(vPlate), 1.0 - fract(vPlate)); vec2 w = fwidth(vPlate); float wp = max(w.x, w.y);
     float seam = (1.0 - smoothstep(0.004, 0.004 + max(wp, 0.004) * 1.4, min(pe.x, pe.y))) * (1.0 - smoothstep(0.08, 0.4, wp));
-    vec3 base = diffuseColor.rgb * (0.8 + 0.3 * wide);
+    vec3 own = diffuseColor.rgb; own = max(vec3(0.0), mix(vec3(dot(own, vec3(0.3, 0.5, 0.2))), own, ${rich.toFixed(2)}));
+    vec3 base = own * (0.8 + 0.3 * wide);
     base *= 1.0 - 0.4 * smoothstep(0.48, 0.85, run);
     float chip = smoothstep(0.70, 0.74, fine * 0.7 + wide * 0.3);
     diffuseColor.rgb = mix(base, vec3(0.13, 0.055, 0.03), chip) * (1.0 - 0.6 * seam);
-    cRough = mix(0.2 + 0.2 * run, 0.8, chip); cMetal = 0.1; cHigh = -chip * 0.01;`,
-    '1.0, 0.55, 0.24',
+    cRough = mix(0.2 + 0.2 * run, 0.8, chip); cMetal = 0.1; cHigh = -chip * 0.01;
+    cGlow = diffuseColor.rgb * ${(0.3 * (rich - 1)).toFixed(2)};`,
+    glow,
   );
-  return inAir(m, { key: 'street-enamel', ownSand: true, flat: true });
+  return inAir(m, { key, ownSand: true, flat: true });
 }
 
 /* ── The glass ────────────────────────────────────────────── */
@@ -437,7 +444,8 @@ function brickHouse(k: Kit, f: Front, w: number, r: R) {
     // The ground floor's piers, so its windows lie deep between them.
     for (const s of [-1, 1])
       b.box([1.8, SHOP, 0.9], [-0.9, 0, s * (w / 2 - 0.55)], 'copper', { plate: 1 });
-    b.box([12, SHOP, w - 0.3], [-8, 0, 0], 'copper', { plate: 1 });
+    if (f.food) b.box([8, SHOP, w - 0.3], [-10, 0, 0], 'copper', { plate: 1 });
+    else b.box([12, SHOP, w - 0.3], [-8, 0, 0], 'copper', { plate: 1 });
     // Pilasters up the front.
     const p = Math.round(w / 8.5);
     for (let i = 0; i <= p; i++)
@@ -446,7 +454,10 @@ function brickHouse(k: Kit, f: Front, w: number, r: R) {
       });
   });
   if (f.restaurant) restaurantFront(m, k.enamel, w, SHOP);
-  else shops(k, f, w, r);
+  else if (f.food) {
+    foodFront({ ...k, enamel: k.food }, f, w, SHOP);
+    canopy(k, f, w, SHOP, 1.8);
+  } else shops(k, f, w, r);
   const floors = Math.floor((f.h - SHOP - 2) / FLOOR);
   const n = Math.max(2, Math.round((w - 3) / 4.2));
   const stairs = r() < 0.5 ? -w / 4 : w / 4;
@@ -577,15 +588,8 @@ function drumHouse(k: Kit, f: Front, w: number, r: R) {
   }
 }
 
-/** The sixties: a glass front leaning out under a roof like a wing, a wall of pierced blocks, and a
- * tall fin through it that carries its sign. */
-function sixtiesHouse(k: Kit, f: Front, w: number, r: R) {
-  const { metal: m, enamel: e } = k;
-  const h = f.h - 3;
-  e.dyed(f.tone, () => e.box([12, h - 0.4, w - 0.4], [-8.6, 0, 0], 'copper', { plate: 3 }));
-  const glass = w * 0.66;
-  const zg = w / 2 - glass / 2 - 0.6;
-  // Glass from knee to roof, leaning out: a warm room behind it with a bar and lamps like satellites.
+/** A warm room behind the glass, with a bar and lamps like satellites. */
+function barRoom({ metal: m }: Kit, h: number, glass: number, zg: number) {
   m.box([0.1, h - 1.4, glass], [-2.5, 0.8, zg], 'window');
   m.dyed('#2a1810', () => {
     m.box([1, 1.9, glass * 0.8], [-1.7, 0.6, zg], 'copper');
@@ -596,7 +600,29 @@ function sixtiesHouse(k: Kit, f: Front, w: number, r: R) {
   });
   for (let i = 0; i < 3; i++)
     sputnik(m, V(-0.7, h - 2.1, zg + (i - 1) * glass * 0.3), 1.15, h - 0.4);
-  e.dyed(f.trim, () => e.box([2.4, 0.8, glass + 0.4], [-1.2, 0, zg], 'sand', { plate: 1.4 }));
+}
+
+/** The sixties: a glass front leaning out under a roof like a wing, a wall of pierced blocks, and a
+ * tall fin through it that carries its sign. */
+function sixtiesHouse(k: Kit, f: Front, w: number, r: R) {
+  const { metal: m, enamel: e } = k;
+  const h = f.h - 3;
+  const glass = w * 0.66;
+  const zg = w / 2 - glass / 2 - 0.6;
+  if (f.food) {
+    // Its room goes far back, and only the part behind the pierced blocks is solid.
+    e.dyed(f.tone, () => {
+      e.box([7.4, h - 0.4, w - 0.4], [-10.9, 0, 0], 'copper', { plate: 3 });
+      e.box([4.6, h - 0.4, w - glass - 1], [-4.9, 0, (-glass - 0.6) / 2], 'copper', { plate: 3 });
+    });
+    dinerRoom({ ...k, enamel: k.food }, h, glass, zg);
+  } else {
+    e.dyed(f.tone, () => e.box([12, h - 0.4, w - 0.4], [-8.6, 0, 0], 'copper', { plate: 3 }));
+    barRoom(k, h, glass, zg);
+  }
+  // Glass from knee to roof, leaning out.
+  const knee = f.food ? 0.3 : 2.4;
+  e.dyed(f.trim, () => e.box([knee, 0.8, glass + 0.4], [-knee / 2, 0, zg], 'sand', { plate: 1.4 }));
   const bays = 6;
   for (let i = 0; i <= bays; i++) {
     const z = zg + (i / bays - 0.5) * glass;
@@ -927,12 +953,17 @@ function between(k: Kit) {
     const side = r() < 0.5 ? -1 : 1;
     const z = ENDS[0] + 12 + r() * 240;
     if (side > 0 && z > COURT.z0 - 2 && z < COURT.z1 + 2) continue;
+    // Nothing stands before a counter.
+    const eats = FRONTS.some((f) => f.food && f.side === side && z > f.z0 && z < f.z1);
     const x = side * (7.7 - r() * 0.6);
-    if (r() < 0.5)
-      m.dyed(r() < 0.4 ? '#4f7f76' : '#6b3a26', () =>
-        m.shaft([0.5, 0.5, 1.5], [x, 0, z], 'copper', { seg: 14, plate: 1.2 }),
-      );
-    else m.dyed('#5a3b28', () => m.box([1.1, 1, 1.1], [x, 0, z], 'copper', { plate: 1.1 }));
+    if (r() < 0.5) {
+      const colour = r() < 0.4 ? '#4f7f76' : '#6b3a26';
+      if (!eats)
+        m.dyed(colour, () =>
+          m.shaft([0.5, 0.5, 1.5], [x, 0, z], 'copper', { seg: 14, plate: 1.2 }),
+        );
+    } else if (!eats)
+      m.dyed('#5a3b28', () => m.box([1.1, 1, 1.1], [x, 0, z], 'copper', { plate: 1.1 }));
   }
 }
 
@@ -1086,10 +1117,12 @@ export function neonStreet({ sharp = 1024, drops = 2600 } = {}): NeonStreet {
     metal: make(),
     brick: make(),
     enamel: make(),
+    food: make(),
     tubes: new Glass(),
+    panes: new Panes(),
     r: chance(41),
   };
-  const all = [k.metal, k.brick, k.enamel];
+  const all = [k.metal, k.brick, k.enamel, k.food];
   FRONTS.forEach((f, i) => {
     const w = f.z1 - f.z0;
     const at = [f.side * HALF_WAY, 0, (f.z0 + f.z1) / 2] as const;
@@ -1110,14 +1143,19 @@ export function neonStreet({ sharp = 1024, drops = 2600 } = {}): NeonStreet {
   later(() => {
     const spills = k.metal.spills;
     const sun = V(0.3, 0.8, 0.2);
-    const skins = [sheetSkin('neon-street', '1.0, 0.5, 0.2'), brickSkin(), enamelSkin()];
+    const skins = [
+      sheetSkin('neon-street', '1.0, 0.5, 0.2'),
+      brickSkin(),
+      enamelSkin(),
+      enamelSkin('street-food', '0.8, 0.62, 0.44', 1.8),
+    ];
     all.forEach((f, i) => {
       const g = f.finish(sun, [], spills, skins[i]);
       g.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         const m = o.material as THREE.Material;
         if (!m.userData.air) inAir(m, { key: 'street-light', colour: BEHIND_GLASS });
-        inNeon(m, i === 2 ? 0.9 : i ? 0.18 : 0.5);
+        inNeon(m, [0.5, 0.18, 0.9, 0.25][i]);
       });
       group.add(g);
     });
@@ -1126,6 +1164,8 @@ export function neonStreet({ sharp = 1024, drops = 2600 } = {}): NeonStreet {
     inNeon(cloth.material as THREE.Material, 0.1);
     group.add(cloth);
     const glass = k.tubes.finish();
+    const food = streetFood();
+    group.add(k.panes.finish(), ...food.meshes);
     const glows = HUNG.map((h) => {
       const g = halo(h);
       g.mesh.position.set(...h.at);
@@ -1155,6 +1195,7 @@ export function neonStreet({ sharp = 1024, drops = 2600 } = {}): NeonStreet {
         );
       stepNeon(t);
       glass.tick(t);
+      food.tick(t);
       for (const g of glows) g.tick(t);
     };
   });
