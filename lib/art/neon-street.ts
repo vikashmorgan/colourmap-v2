@@ -34,7 +34,11 @@ export interface Front {
   line?: Gas;
   /** The mafia restaurant is on its ground floor (docs/specs/drive-mafia-restaurant.md). */
   restaurant?: boolean;
+  /** Aliens cook on its ground floor, open to the street (docs/specs/drive-street-food.md). */
+  food?: FoodKind;
 }
+/** Two restaurants and two delicatessens. */
+export type FoodKind = 'kitchen' | 'diner' | 'jars' | 'smokehouse';
 const BRICK = ['#5a2a1e', '#4a2620', '#6a3424', '#432a24'];
 const COPPER = ['#8a5636', '#6e4630', '#9a6a48'];
 const CREAM = '#cdb893';
@@ -44,11 +48,13 @@ const WALNUT = '#5c3520';
 const row = (
   side: -1 | 1,
   from: number,
-  list: readonly [number, number, FrontKind, string, string, Gas?, boolean?][],
+  list: readonly [number, number, FrontKind, string, string, Gas?, ('restaurant' | FoodKind)?][],
 ): Front[] => {
   let z = from;
-  return list.map(([w, h, kind, tone, trim, line, restaurant]) => {
-    const f: Front = { side, z0: z, z1: z + w, h, kind, tone, trim, line, restaurant };
+  return list.map(([w, h, kind, tone, trim, line, on]) => {
+    const f: Front = { side, z0: z, z1: z + w, h, kind, tone, trim, line };
+    if (on === 'restaurant') f.restaurant = true;
+    else f.food = on;
     z += w;
     return f;
   });
@@ -59,22 +65,22 @@ export const FRONTS: readonly Front[] = [
     [30, 38, 'copper', COPPER[1], '#c08a58', 'ember'],
     [28, 25, 'brick', BRICK[1], WALNUT],
     [26, 10.5, 'sixties', CREAM, TEAL, 'ember'],
-    [21, 30, 'brick', BRICK[0], '#3a2a22'],
+    [21, 30, 'brick', BRICK[0], TEAL, 'jade', 'jars'],
   ]),
   ...row(1, COURT.z1, [
     [20, 33, 'drum', WALNUT, CREAM, 'jade'],
     [27, 42, 'copper', COPPER[0], '#c99a66', 'rose'],
     [24, 11.5, 'sixties', TEAL, CREAM, 'jade'],
-    [32, 27, 'brick', BRICK[2], WALNUT, undefined, true],
+    [32, 27, 'brick', BRICK[2], WALNUT, undefined, 'restaurant'],
     [42, 44, 'copper', COPPER[2], '#c08a58', 'ember'],
   ]),
   ...row(-1, ENDS[0], [
     [28, 29, 'brick', BRICK[3], WALNUT],
     [24, 36, 'drum', '#6a4a34', CREAM, 'rose'],
     [26, 40, 'copper', COPPER[2], '#c99a66', 'amber'],
-    [24, 27, 'brick', BRICK[2], '#3a2a22'],
-    [26, 12.5, 'sixties', '#b5472e', CREAM, 'amber'],
-    [26, 34, 'brick', BRICK[0], WALNUT],
+    [24, 27, 'brick', BRICK[2], '#b5472e', 'ember', 'kitchen'],
+    [26, 12.5, 'sixties', '#b5472e', CREAM, 'amber', 'diner'],
+    [26, 34, 'brick', BRICK[0], WALNUT, 'amber', 'smokehouse'],
     [24, 46, 'copper', COPPER[1], '#c08a58', 'ember'],
     [26, 24, 'brick', BRICK[1], WALNUT],
     [26, 37, 'drum', WALNUT, CREAM, 'rose'],
@@ -103,6 +109,11 @@ export const HUNG: readonly Hung[] = [
   { sign: 'star', at: [-4.4, 18, -8.6], size: 1.05, faces: 'along', power: 1 },
   { sign: 'star', at: [5.4, 16, 55.5], size: 0.6, faces: 'along', power: 0.6 },
   { sign: 'hotel', at: [-4.2, 22, 84], size: 1.4, faces: 'along', power: 1.4 },
+  // What there is to eat: smaller, and lower than the great ones.
+  { sign: 'bowl', at: [-6.4, 9.8, -20], size: 0.48, faces: 'along', power: 0.8 },
+  { sign: 'planet', at: [-5.4, 15.4, 3], size: 0.7, faces: 'along', power: 0.9 },
+  { sign: 'jar', at: [6.6, 9.2, -19], size: 0.5, faces: 'along', power: 0.7 },
+  { sign: 'moonfish', at: [-6.4, 9.6, 30], size: 0.5, faces: 'along', power: 0.8 },
 ];
 
 /** A line of light that shines on the street: from, to, its colour and how strong it is. */
@@ -124,6 +135,10 @@ const MAIN: Record<SignName, Gas> = {
   hatter: 'ember',
   star: 'amber',
   hotel: 'amber',
+  bowl: 'ember',
+  planet: 'amber',
+  jar: 'jade',
+  moonfish: 'amber',
 };
 export const SHINES: readonly Shine[] = [
   ...HUNG.map((h, of): Shine => {
@@ -140,7 +155,9 @@ export const SHINES: readonly Shine[] = [
       of,
     };
   }),
-  ...FRONTS.filter((f) => f.line && f.z0 > -90 && f.z0 < 70).map(
+  // Not those over a brick kitchen: its own lamps and its sign light the pavement there, and every line
+  // here costs time at every point of the picture.
+  ...FRONTS.filter((f) => f.line && f.z0 > -90 && f.z0 < 70 && !(f.food && f.kind === 'brick')).map(
     (f): Shine => ({
       a: [f.side * (HALF_WAY - 1.6), 5.9, f.z0 + 2],
       b: [f.side * (HALF_WAY - 1.6), 5.9, f.z1 - 2],

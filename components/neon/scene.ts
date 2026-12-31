@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { loadFolk } from '@/components/canyon/folk-pack';
 import { groundBlob } from '@/components/drive/vehicles';
 import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { onFoot } from '@/components/mothership/tumble';
@@ -49,6 +50,7 @@ import {
 import { standing } from '@/lib/art/stand-still';
 import type { Soul } from '@/lib/art/town-people';
 import { type Pad, type Spot, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
+import { DINERS_FILE, Diners } from './diners';
 
 export interface StreetStatus {
   /** Whether the street is built and you can walk. */
@@ -109,6 +111,9 @@ export class NeonScene {
   private helper: Helper | null = null;
   private feet: Feet;
   private folk: FolkOut | null = null;
+  /** Whoever cooks and eats: they come in a file, and nobody waits for them. */
+  private diners: Diners | null = null;
+  private gone = false;
   private blobs: THREE.InstancedMesh | null = null;
   private ticks: ((t: number) => void)[] = [];
   /** How far you look aside and up from straight ahead. */
@@ -222,7 +227,19 @@ export class NeonScene {
       this.walker.pos = map.nearest(...this.walker.pos) ?? this.walker.pos;
       for (const o of this.plan.children) if (o !== this.blobs) onlyOnCard(o);
       this.snapCamera();
+      loadFolk(DINERS_FILE).then(
+        (file) => this.bringDiners(file),
+        (e) => console.warn('nobody cooks tonight:', e),
+      );
     });
+  }
+
+  private bringDiners(file: Awaited<ReturnType<typeof loadFolk>>) {
+    if (this.gone) return;
+    this.diners = new Diners(file, this.phone);
+    this.diners.group.traverse((o) => o.layers.set(DRY));
+    this.diners.update(this.t, this.walker.pos);
+    this.plan.add(this.diners.group);
   }
 
   private bringFolk(souls: Soul[]) {
@@ -418,6 +435,7 @@ export class NeonScene {
     this.you.flow(dt);
     const { x, z } = this.you.group.position;
     this.helper?.step({ pos: [x, z], yaw, speed: this.walker.speed }, dt);
+    this.diners?.update(t, pos);
     if (!folk || !blobs) return;
     const flat = new THREE.Matrix4();
     folk
@@ -517,6 +535,7 @@ export class NeonScene {
 
   dispose() {
     dropPictures(this.renderer, this.scene);
+    this.gone = true;
     cancelAnimationFrame(this.raf);
     setMood(null);
     this.building = null;
