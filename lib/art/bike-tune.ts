@@ -1,8 +1,9 @@
 /**
- * What your team can change on your bike after lap one (docs/specs/drive-race-pit.md, "The levers").
+ * What your team can change on your bike after a race, for the next one (docs/specs/drive-race-pit.md, "The
+ * levers").
  * Asked 2026-12-30: "more turn or more speed or stuff like that, and each thing you add reduces from
  * the other". So each lever lies between two things, and is only ever moved from one toward the other.
- * Pure.
+ * What you chose is kept on the device, as the bike's paint is (bikes.ts).
  */
 
 export const LEVER_IDS = ['line', 'flame', 'weight'] as const;
@@ -103,4 +104,35 @@ export function feelOf(t: Tune): Feel {
   for (const id of LEVER_IDS)
     for (const [k, by] of Object.entries(BY[id])) f[k as keyof Feel] += by * t[id];
   return f;
+}
+
+const KEY = 'ride.tune';
+
+function kept(): Partial<Record<string, Partial<Tune>>> {
+  try {
+    const all = JSON.parse(window.localStorage.getItem(KEY) ?? '{}');
+    return all && typeof all === 'object' ? all : {};
+  } catch {
+    // Shut off, or not ours: every bike as it came.
+    return {};
+  }
+}
+
+/** How the bike of whoever you race as was left after their last race. */
+export function loadTune(who: string): Tune {
+  const was = kept()[who];
+  const t = asItCame();
+  for (const id of LEVER_IDS) {
+    const at = was?.[id];
+    if (typeof at === 'number' && Number.isFinite(at)) t[id] = held(at);
+  }
+  return t;
+}
+
+export function keepTune(who: string, tune: Tune) {
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify({ ...kept(), [who]: tune }));
+  } catch {
+    // Storage may be shut off; the next race then begins with the bike as it came.
+  }
 }

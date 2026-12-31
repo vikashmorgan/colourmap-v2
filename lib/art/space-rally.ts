@@ -246,9 +246,7 @@ export interface Racer {
   flow: Flow;
 }
 
-/** `pit`: all of it holds still while you stand at your team's station after lap one
- * (docs/specs/drive-race-pit.md), and until the count after it is over. */
-export type RallyPhase = 'grid' | 'race' | 'pit' | 'done';
+export type RallyPhase = 'grid' | 'race' | 'done';
 
 export interface Rally {
   track: RaceTrack;
@@ -262,11 +260,8 @@ export interface Rally {
   racers: Racer[];
   /** What happened this step, for the notes and the sounds. */
   events: BattleEvent[];
-  /** Your team waits for you after lap one; and what they changed on your bike. */
-  stops: boolean;
+  /** What your team changed on your bike after the last race (docs/specs/drive-race-pit.md). */
   tune: Tune;
-  /** You are done at the station, and the count runs. */
-  leaving: boolean;
   /** Far off the way (said once, until you are back). */
   lost: boolean;
   /** You have been told what the magma does. */
@@ -299,12 +294,12 @@ const say = (what: RallyNews, text: string | null = null): BattleEvent => ({
 });
 
 /** Everybody lined up behind the start. `as` is who you are: that one does not race against itself;
- * `handling` is how what you ride turns; `stops`: a team of yours waits after lap one. */
+ * `handling` is how what you ride turns, `tune` what your team changed on it. */
 export function newRally(
   track: RaceTrack = RALLY_TRACK,
   as = '',
   handling: Handling = SHIP_HANDLING,
-  stops = false,
+  tune = asItCame(),
 ): Rally {
   const start = track.gates[0];
   // One more than fits waits, for when you race as one of the others.
@@ -352,9 +347,7 @@ export function newRally(
     time: 0,
     racers,
     events: [say('count', '3')],
-    stops,
-    tune: asItCame(),
-    leaving: false,
+    tune,
     lost: false,
     skimmed: false,
     held: { at: [0, 0, 0], for: 0 },
@@ -787,12 +780,8 @@ function pass(r: Rally, c: Racer, clean: boolean) {
       r.phase = 'done';
       r.events.push(say('finish'));
     }
-  } else if (you && lapped) {
-    if (r.stops && c.passed === RALLY_GATES + 1) {
-      r.phase = 'pit';
-      r.events.push(say('pit'));
-    } else r.events.push(lapSaid(r));
-  } else if (you && c.passed > 1 && clean) {
+  } else if (you && lapped) r.events.push(lapSaid(r));
+  else if (you && c.passed > 1 && clean) {
     holdUp(c.flow);
     r.events.push(say('gate'));
   }
@@ -874,32 +863,16 @@ function backOnTrack(r: Rally, c: Racer, why = 'Back on the track') {
   r.events.push(say('lost', why));
 }
 
-/** What your team changes on your bike while you stand there. */
-export function tuneUp(r: Rally, tune: Tune) {
-  if (r.phase === 'pit' && !r.leaving) r.tune = tune;
-}
-/** Done at the station: a count, and everybody rides on from where they were. */
-export function leavePit(r: Rally) {
-  if (r.phase !== 'pit' || r.leaving) return;
-  r.leaving = true;
-  r.count = GRID_TIME;
-  // As with the grid's: the first number is there at once.
-  r.events = [say('count', `${GRID_TIME}`)];
-}
-
 /** One step of the race. The pad flies the ship as always: turn, Boost is the flame, Fire brakes. */
 export function stepRally(r: Rally, pad: Pad, dt: number, pace = 1) {
   r.events = [];
   const t = r.track;
-  if (r.phase === 'pit' && !r.leaving) return;
-  if (r.phase === 'grid' || r.phase === 'pit') {
+  if (r.phase === 'grid') {
     const was = Math.ceil(r.count);
     r.count -= dt;
     if (r.count <= 0) {
-      const lap = r.phase === 'pit' ? lapSaid(r) : null;
       r.phase = 'race';
-      r.leaving = false;
-      r.events.push(lap ?? say('go', 'Go'));
+      r.events.push(say('go', 'Go'));
     } else if (Math.ceil(r.count) !== was) r.events.push(say('count', `${Math.ceil(r.count)}`));
     return;
   }
@@ -973,9 +946,6 @@ export interface RallyStatus {
   /** Which race it is. */
   name: string;
   phase: RallyPhase;
-  /** You are at your team's station, and what is changed on your bike. */
-  pit: boolean;
-  tune: Tune;
   /** Your place (1 is first), of how many. */
   place: number;
   of: number;
@@ -997,8 +967,6 @@ export function rallyStatus(r: Rally): RallyStatus {
   return {
     name: r.track.name,
     phase: r.phase,
-    pit: r.phase === 'pit' && !r.leaving,
-    tune: r.tune,
     place: order.indexOf('you') + 1,
     of: order.length,
     lap: Math.min(r.track.laps, Math.max(1, Math.ceil(you.passed / RALLY_GATES))),
@@ -1006,8 +974,7 @@ export function rallyStatus(r: Rally): RallyStatus {
     time: you.done ?? r.time,
     tank: you.tank,
     flow: you.flow.chain,
-    // At the station you stand.
-    speed: r.phase === 'pit' && !r.leaving ? 0 : Math.round(you.speed * 3.6),
+    speed: Math.round(you.speed * 3.6),
     order: order.map((id) => RACERS[id].name),
   };
 }

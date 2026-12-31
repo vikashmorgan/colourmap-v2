@@ -23,8 +23,8 @@ to the center". "Like Abandoned Mines vibes."
 
 ## The lap (6.7 km, three laps, ten gates)
 
-Three laps since 2026-12-30 ("after the 3 laps"); it was two. After the first, on a hover bike, you stop
-at your team's station: `drive-race-pit.md`.
+Three laps since 2026-12-30 ("after the 3 laps"); it was two. After the race, on a hover bike, you go to
+your team's station and set the bike for the next one: `drive-race-pit.md`.
 
 1. **The friendly start.** The mine's shack with ШАХТА in big lit letters above its roof, a cluster of little shops and the old racers' saloon (see "The start"). Whoever watches here carries no rifle.
 2. **The canyon.** Tall banded sandstone, old pipelines, bridges of rope, scrap and stone which are the

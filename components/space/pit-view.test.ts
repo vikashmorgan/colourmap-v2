@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CANYON_TRACK } from '@/lib/art/race-track';
-import { SHIP_HANDLING } from '@/lib/art/ship-feel';
+import { galeAt } from '@/lib/art/space-canyon-sights';
 import { pitSpot } from '@/lib/art/space-race-pit';
 import { TEAM_IDS } from '@/lib/art/space-race-stations';
 import { newRally, yourRacer } from '@/lib/art/space-rally';
@@ -14,7 +14,7 @@ const SCREENS = [
 ] as const;
 
 describe('you at the station', () => {
-  const rally = newRally(CANYON_TRACK, '', SHIP_HANDLING, true);
+  const rally = newRally(CANYON_TRACK);
   const make = (team: (typeof TEAM_IDS)[number], calm = false) => {
     const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 5000);
     return { camera, pit: new PitView(camera, pitSpot(team), rally, calm) };
@@ -30,6 +30,9 @@ describe('you at the station', () => {
     const you = yourRacer(pit.race);
     expect(you.pos[0]).toBe(pit.spot.bike.at[0]);
     expect(you).toMatchObject({ speed: 0, roll: 0, yaw: pit.spot.bike.yaw, flame: false });
+    // Far enough in for the crowd to stand back, and no storm of the last lap.
+    expect(galeAt(you.way, CANYON_TRACK.length, CANYON_TRACK.laps)).toBe(0);
+    expect(you.way).toBeGreaterThan(40);
     expect(yourRacer(rally).pos).toEqual(was);
     expect(rally.racers.length).toBeGreaterThan(1);
   });

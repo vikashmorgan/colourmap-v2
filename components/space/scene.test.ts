@@ -1509,46 +1509,55 @@ describe('the Mars Rally in the scene', () => {
     expect(you()[1] + 320).toBeGreaterThan(wallHigh(s, off < 0 ? -1 : 1));
   });
 
-  it('stands at your team after lap one on a bike, and goes on when you are done', () => {
+  it('stands at your team after the race on a bike, before the result', () => {
     const scene = overMars();
-    const said: string[] = [];
-    scene.onEvent = (e) => e.type === 'rally' && said.push(e.what);
     const { camera } = scene as unknown as { camera: THREE.PerspectiveCamera };
-    // A ship has no team at the side of the way.
-    const start = (ride: 'ship' | 'nomad') => {
+    window.localStorage.setItem('ride.tune', JSON.stringify({ ram: { line: 2 } }));
+    const start = (ride: 'ship' | 'nomad', which: 'canyon' | 'rally') => {
       scene.endRally();
-      scene.startRally(ride, 'canyon', 'ram');
+      scene.startRally(ride, which, 'ram');
       for (let i = 0; scene.status().landing && i < 9000; i++) scene.frame(1 / 30);
+      scene.endFilm();
+      return scene.rally as Rally;
     };
-    start('ship');
-    expect(scene.rally?.stops).toBe(false);
-    start('nomad');
-    const rally = scene.rally as NonNullable<typeof scene.rally>;
-    expect(rally.stops).toBe(true);
+    // Nobody comes to the party: there is no net here.
+    const finish = (rally: Rally) => {
+      rally.phase = 'race';
+      run(scene, 0.1);
+      expect(scene.status().pit).toBeNull();
+      rally.phase = 'done';
+      run(scene, 0.2);
+      const soon = scene.status().pit;
+      run(scene, ROLL_ON + 1);
+      return soon;
+    };
+    // A ship has no team at the side of the way, and wears nothing of the bike's.
+    const flown = start('ship', 'canyon');
+    expect(flown.tune.line).toBe(0);
+    expect(finish(flown)).toBeNull();
+    expect(scene.status().pit).toBeNull();
+    // The bike rides as they left it.
+    const rally = start('nomad', 'canyon');
+    expect(rally.tune).toEqual({ line: 2, flame: 0, weight: 0 });
     expect(scene.pitMouth()).toBeNull();
-    scene.endFilm();
-    rally.phase = 'pit';
-    run(scene, 1);
-    expect(scene.status().race).toMatchObject({ pit: true, speed: 0 });
-    // The camera is at the place of your team, not at the line where you crossed it.
+    scene.goOn();
+    expect(finish(rally)).toBe('soon');
+    expect(scene.status().pit).toBe('now');
+    // The camera is at the place of your team, not at the line where you came in.
     const { at } = pitSpot('communist').bike;
     expect(Math.hypot(camera.position.x - at[0], camera.position.z - at[2])).toBeLessThan(25);
     expect(scene.pitMouth()).not.toBeNull();
     scene.lookPit('levers');
-    scene.tunePit({ line: 2, flame: -1, weight: 0 });
     run(scene, 0.5);
-    expect(scene.status().race?.tune).toEqual({ line: 2, flame: -1, weight: 0 });
-    said.length = 0;
     scene.goOn();
-    expect(said).toEqual(['count']);
-    run(scene, GRID_TIME + 0.5);
-    expect(rally.phase).toBe('race');
+    expect(scene.status()).toMatchObject({ pit: null, race: { phase: 'done' } });
+    run(scene, 0.2);
     expect(scene.pitMouth()).toBeNull();
-    // Nothing left to leave.
-    said.length = 0;
-    scene.goOn();
-    expect(said).toEqual([]);
-    scene.onEvent = () => {};
+    expect(scene.status().pit).toBeNull();
+    // The next race begins at the line again.
+    scene.startRally();
+    expect(scene.status().pit).toBeNull();
+    window.localStorage.removeItem('ride.tune');
     scene.endRally();
   });
 

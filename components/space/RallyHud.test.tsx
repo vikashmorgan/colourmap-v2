@@ -1,6 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asItCame } from '@/lib/art/bike-tune';
 import type { Says } from '@/lib/art/space-race-opening';
 import type { RallyStatus } from '@/lib/art/space-rally';
 import { FlameTank, placeName, RallyBar, RallyCard, RallyFilm } from './RallyHud';
@@ -8,8 +7,6 @@ import { FlameTank, placeName, RallyBar, RallyCard, RallyFilm } from './RallyHud
 const race = (over: Partial<RallyStatus> = {}): RallyStatus => ({
   name: 'Mars Rally',
   phase: 'race',
-  pit: false,
-  tune: asItCame(),
   place: 2,
   of: 4,
   lap: 1,

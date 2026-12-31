@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { asItCame, doesNow, feelOf, LEVERS, MOST, moved, setTo } from './bike-tune';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  asItCame,
+  doesNow,
+  feelOf,
+  keepTune,
+  LEVERS,
+  loadTune,
+  MOST,
+  moved,
+  setTo,
+} from './bike-tune';
 
 describe('the levers', () => {
   it('change nothing in the middle', () => {
@@ -41,5 +51,38 @@ describe('the levers', () => {
     expect(doesNow(line, 0)).toBe('as it came');
     expect(doesNow(line, -1)).toBe(line.ends[0].does);
     expect(doesNow(line, 2)).toBe(line.ends[1].does);
+  });
+});
+
+describe('what your team did for the next race', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  it('is kept for each racer', () => {
+    expect(loadTune('you')).toEqual(asItCame());
+    keepTune('you', { line: 1, flame: 0, weight: -2 });
+    keepTune('nine', { line: -1, flame: 0, weight: 0 });
+    expect(loadTune('you')).toEqual({ line: 1, flame: 0, weight: -2 });
+    expect(loadTune('nine').line).toBe(-1);
+  });
+
+  it('takes nothing that is no place of a lever', () => {
+    const put = (v: unknown) => window.localStorage.setItem('ride.tune', JSON.stringify(v));
+    put({ you: { line: 9, flame: 'x', weight: null } });
+    expect(loadTune('you')).toEqual({ line: MOST, flame: 0, weight: 0 });
+    put(null);
+    expect(loadTune('you')).toEqual(asItCame());
+    window.localStorage.setItem('ride.tune', '{');
+    expect(loadTune('you')).toEqual(asItCame());
+  });
+
+  it('is as it came where nothing can be kept', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('shut');
+    });
+    expect(() => keepTune('you', { line: 1, flame: 0, weight: 0 })).not.toThrow();
+    expect(loadTune('you')).toEqual(asItCame());
   });
 });

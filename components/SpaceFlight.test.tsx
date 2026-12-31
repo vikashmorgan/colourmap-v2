@@ -42,7 +42,6 @@ const { made, FakeScene } = vi.hoisted(() => {
     endRally = vi.fn();
     endFilm = vi.fn();
     pitMouth = vi.fn(() => null);
-    tunePit = vi.fn();
     lookPit = vi.fn();
     goOn = vi.fn();
     endFinale = vi.fn();
@@ -987,17 +986,20 @@ describe('the Mars Rally screen', () => {
     expect(made[0].endFilm).toHaveBeenCalledTimes(2);
   });
 
-  it('shows your team while the race holds still, and neither flame nor brake', async () => {
+  it('takes you to your team after the party, and shows the result once you are done there', async () => {
     fly();
-    const tune = { line: 0, flame: 0, weight: 0 };
-    act(() => made[0].onStatus(status({ race: race({ pit: true, tune, phase: 'pit' }) })));
+    const done = race({ phase: 'done', place: 1 });
+    act(() => made[0].onStatus(status({ race: done, finale: 'film', pit: 'soon' })));
+    expect(screen.queryByTestId('line')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip to go to your team' }));
+    act(() => made[0].onStatus(status({ race: done, finale: null, pit: 'now' })));
     expect(await screen.findByTestId('line', {}, { timeout: 5000 })).toBeDefined();
     expect(made[0].lookPit).toHaveBeenCalledWith('talk');
-    expect(button('Flame')).toBeNull();
-    expect(button('Brake')).toBeNull();
-    act(() => made[0].onStatus(status({ race: race({ pit: false, tune }) })));
+    expect(screen.queryByTestId('rally-card')).toBeNull();
+    expect(screen.getByTestId('hud').style.display).toBe('none');
+    act(() => made[0].onStatus(status({ race: done, finale: null, pit: null })));
     expect(screen.queryByTestId('line')).toBeNull();
-    expect(button('Flame')).not.toBeNull();
+    expect(screen.getByTestId('rally-card')).toBeTruthy();
   });
 
   it('shows the party after the line, and the result once you have seen enough', () => {

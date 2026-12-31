@@ -1,5 +1,5 @@
 /**
- * Where you stop after lap one (docs/specs/drive-race-pit.md): your bike's place at your team's station
+ * Where you stand at your team after the race (docs/specs/drive-race-pit.md): your bike's place at your team's station
  * (space-race-stations.ts), and who stands there to talk to you, as places on Mars. Pure.
  */
 

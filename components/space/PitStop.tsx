@@ -1,17 +1,28 @@
 'use client';
 
 /**
- * Your team after lap one (docs/specs/drive-race-pit.md): they tell you how you stand, you say what you
- * want, and the levers are yours. Asked 2026-12-30: "you talk to your team, and you can adapt the
- * metrics … each thing you add reduces from the other". Its rules are lib/art/bike-tune.ts and
+ * Your team after the race (docs/specs/drive-race-pit.md): they tell you how it went, you say what you
+ * want for the next one, and the levers are yours. Asked 2026-12-30: "you talk to your team, and you can
+ * adapt the metrics … each thing you add reduces from the other"; 2026-12-31: "make race sliders at the
+ * end of the race for next one". Its rules are lib/art/bike-tune.ts and
  * race-teams.ts.
  */
 
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Talk, { Plate } from '@/components/talk/Talk';
-import { doesNow, LEVERS, type Lever, MOST, moved, setTo, type Tune } from '@/lib/art/bike-tune';
-import { ASKS, type AskId, pitTalk, WORDS } from '@/lib/art/race-teams';
-import type { TeamId } from '@/lib/art/space-race-stations';
+import {
+  doesNow,
+  keepTune,
+  LEVERS,
+  type Lever,
+  loadTune,
+  MOST,
+  moved,
+  setTo,
+  type Tune,
+} from '@/lib/art/bike-tune';
+import { ASKS, type AskId, pitTalk, teamOf, WORDS } from '@/lib/art/race-teams';
+import type { RacerId } from '@/lib/art/racers';
 import { standing } from '@/lib/art/stand-still';
 import { inkOn, type Mouth, TalkRun, YOURS } from '@/lib/art/talk';
 import { tap } from '@/lib/hooks/tap';
@@ -19,33 +30,25 @@ import styles from './pit-stop.module.css';
 import type { PitLook } from './pit-view';
 
 export interface PitStopProps {
-  team: TeamId;
-  /** You lead the race. */
+  /** Who you race as: whose team it is, and whose bike. */
+  racer: RacerId;
+  /** You won. */
   first: boolean;
-  tune: Tune;
   mouth: () => Mouth | null;
-  onTune: (tune: Tune) => void;
   /** What the picture should be about now. */
   onLook: (look: PitLook) => void;
-  /** Back to the race. */
+  /** Done here. */
   onGo: () => void;
 }
 
-export default function PitStop({
-  team,
-  first,
-  tune: was,
-  mouth,
-  onTune,
-  onLook,
-  onGo,
-}: PitStopProps) {
+export default function PitStop({ racer, first, mouth, onLook, onGo }: PitStopProps) {
+  const team = teamOf(racer);
   const [run] = useState(() => new TalkRun(pitTalk(team, first), 'ask'));
-  const [tune, setTune] = useState(was);
+  const [tune, setTune] = useState(() => loadTune(racer));
   const [, again] = useState(0);
   const change = (next: Tune) => {
     setTune(next);
-    onTune(next);
+    keepTune(racer, next);
   };
 
   useEffect(() => {
@@ -133,7 +136,7 @@ function Levers({
       onKeyDown={key}
     >
       <Plate paint={coat} seed={11} />
-      <legend className="sr-only">Your bike for the rest of the race</legend>
+      <legend className="sr-only">Your bike for the next race</legend>
       {LEVERS.map((l) => (
         <div key={l.id} className={styles.lever}>
           {([0, 1] as const).map((end) => (
@@ -165,7 +168,7 @@ function Levers({
       ))}
       <button type="button" className={styles.go} style={{ color: inkOn(YOURS) }} {...tap(onGo)}>
         <Plate paint={YOURS} seed={5} />
-        <span>Back to the race</span>
+        <span>Done</span>
       </button>
     </fieldset>
   );

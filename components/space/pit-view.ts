@@ -1,7 +1,7 @@
 /**
- * You at your team's station after lap one (docs/specs/drive-race-pit.md): your bike on its place there,
+ * You at your team's station after the race (docs/specs/drive-race-pit.md): your bike on its place there,
  * and the camera, which shows the station first, then whoever speaks, and your bike
- * while you move the levers. The race itself stands still where it was.
+ * while you move the levers. The race itself is over.
  */
 
 import * as THREE from 'three';
@@ -21,6 +21,8 @@ export const SEE = 1.6;
 const SEAT = { up: 2, ahead: 0.35 };
 /** As broad as this, the levers lie to the right and not below (pit-stop.module.css). */
 export const BESIDE = 4 / 3;
+/** Metres into the race (canyon-view.ts, race-fans.ts). */
+const CALM = 200;
 /** A head this high over the floor is of the usual size (framing.ts). */
 const HEAD = 2.1;
 
@@ -83,6 +85,8 @@ export class PitView {
       flame: false,
       deck: null,
       flow: newFlow(),
+      // On the way of the first lap: no storm blows here, and the crowd stands back.
+      way: CALM,
     };
     this.race = { ...rally, racers: [parked] };
   }

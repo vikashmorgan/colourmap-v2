@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { ARMY_FILE } from '@/components/canyon/army-pack';
 import { FOLK_FILE, loadFolk } from '@/components/canyon/folk-pack';
 import { glowSprite } from '@/components/drive/vehicles';
-import type { Tune } from '@/lib/art/bike-tune';
+import { asItCame, loadTune } from '@/lib/art/bike-tune';
 import { bikeOf, raceHandling } from '@/lib/art/bikes';
 import { type Boarding, newBoarding, onHull, stepBoarding } from '@/lib/art/boarders';
 import {
@@ -131,7 +131,6 @@ import { pitSpot } from '@/lib/art/space-race-pit';
 import {
   entersCanyon,
   entersRally,
-  leavePit,
   newRally,
   RACERS,
   type Rally,
@@ -141,7 +140,6 @@ import {
   shipFollows,
   standings,
   stepRally,
-  tuneUp,
   yourRacer,
 } from '@/lib/art/space-rally';
 import { cueFor, engineTone } from '@/lib/art/space-sound';
@@ -284,6 +282,9 @@ export interface SpaceStatus {
   /** After it: you roll on over the line, then the party and the cup (finale-show.ts); null before,
    * and once the result is due. */
   finale: 'line' | 'film' | null;
+  /** After that: whether your team waits for you at its station (docs/specs/drive-race-pit.md), or you
+   * are there. */
+  pit: 'soon' | 'now' | null;
   /** Whether you are in the tunnel behind a gate. */
   falling: boolean;
   /** Whether you are on your way out of your mothership. */
@@ -602,8 +603,9 @@ export class SpaceScene {
   /** You on the still water of the canyon's yellow hall. */
   private twin = new WaterTwin();
   private rallyRest = 0;
-  /** You at your team's station after lap one, or null. */
+  /** You at your team's station after the race, or null; and whether you have been there. */
   private pit: PitView | null = null;
+  private tuned = false;
   /** Leaving your mothership: seconds since the launch tunnel showed (-1 when not), pictures still to
    * draw before it starts, who waits for that, and the gate on your carrier's prow. */
   leavingAt = -1;
@@ -1585,7 +1587,6 @@ export class SpaceScene {
       this.scene.add(this.rallyBike.group);
     }
     const as = this.rallyRide === 'ship' ? '' : this.rallyAs;
-    // Only a bike has a team, and their stations stand in the canyon.
     this.rally =
       this.rallyRide === 'ship'
         ? newRally(this.track)
@@ -1593,7 +1594,7 @@ export class SpaceScene {
             this.track,
             as,
             raceHandling(bikeOf(goesLike(this.rallyAs, this.rallyRide)).feel),
-            this.track.id === 'canyon',
+            this.track.id === 'canyon' ? loadTune(as) : asItCame(),
           );
     if (this.finale?.track !== this.track || this.finale.as !== as) {
       this.finale?.dispose();
@@ -1604,6 +1605,7 @@ export class SpaceScene {
       this.scene.add(this.finale.group);
     }
     this.finale.reset();
+    this.tuned = false;
     shipFollows(playerOf(b), yourRacer(this.rally));
     this.trails.clear();
     this.smoke.clear();
@@ -1633,11 +1635,19 @@ export class SpaceScene {
     this.sendStatus(true);
   }
 
-  /** At your team's station while the race holds still, or back from it. */
+  /** After the race you go to your team, once the party is over. Only a bike has a team, and their
+   * stations stand in the canyon. */
+  private get pitTime(): SpaceStatus['pit'] {
+    const theirs = this.onBike() && this.track.id === 'canyon' && this.rally?.phase === 'done';
+    if (!theirs || this.tuned) return null;
+    return this.finale?.over ? 'now' : 'soon';
+  }
+  /** At your team's station, or back from it. */
   private atPit() {
     const { rally } = this;
-    const here = rally && rallyStatus(rally).pit;
-    if (!here) {
+    const here = this.pitTime === 'now';
+    if (this.finale) this.finale.group.visible = !here;
+    if (!here || !rally) {
       if (!this.pit) return;
       this.pit.leave();
       this.pit = null;
@@ -1647,12 +1657,13 @@ export class SpaceScene {
       this.pit = new PitView(this.camera, pitSpot(teamOf(this.rallyAs)), rally, calm);
     }
   }
+  /** The party after the race, while the picture is on it. */
+  private get party(): FinaleShow | null {
+    return this.finale?.on && !this.pit ? this.finale : null;
+  }
   /** What is drawn of the race: at the station only you. */
   private get seen(): Rally | null {
     return this.pit?.race ?? this.rally;
-  }
-  tunePit(tune: Tune) {
-    if (this.rally) tuneUp(this.rally, tune);
   }
   lookPit(look: PitLook) {
     if (this.pit) this.pit.look = look;
@@ -1661,11 +1672,10 @@ export class SpaceScene {
   pitMouth(): Mouth | null {
     return this.pit?.mouth(this.width, this.height) ?? null;
   }
-  /** Done at the station: the count begins. */
+  /** Done at the station: the result. */
   goOn() {
-    if (!this.pit || !this.rally) return;
-    leavePit(this.rally);
-    for (const e of this.rally.events) this.onEvent(e);
+    if (this.pitTime !== 'now') return;
+    this.tuned = true;
     this.sendStatus(true);
   }
 
@@ -2344,7 +2354,7 @@ export class SpaceScene {
   /** The two race grounds of Mars, each with the race when it is run there. */
   private drawRaces(dt: number) {
     const tall = this.height * RATIO_STEPS[this.budget.step];
-    const party = this.finale?.on ? this.finale : null;
+    const party = this.party;
     const drawn = party ? null : this.seen;
     const on = (id: RaceTrack['id']) => (drawn?.track.id === id ? drawn : null);
     // At the end the crowd is as close as it was at the start.
@@ -2410,9 +2420,9 @@ export class SpaceScene {
     // While you race, the fight waits out of sight, and your ship too when you ride the bike.
     const biking = this.onBike();
     if (this.rallyBike) this.rallyBike.rev = this.rally ? revAt(this.rally, !!this.film) : 0;
-    const flying = biking || this.finale?.on ? [] : this.rally ? [playerOf(b)] : b.crafts;
+    const flying = biking || this.party ? [] : this.rally ? [playerOf(b)] : b.crafts;
     this.rallyBike?.update(
-      biking && this.seen && !this.finale?.on ? yourRacer(this.seen) : null,
+      biking && this.seen && !this.party ? yourRacer(this.seen) : null,
       this.t,
       dt,
       this.pad.turn,
@@ -2601,7 +2611,7 @@ export class SpaceScene {
       this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1, stun: null });
       this.onGoal({ visible: false, x: 0, y: 0, name: '', range: 0, edge: false });
     } else {
-      const party = this.rally ? this.finale?.look() : null;
+      const party = this.rally ? this.party?.look() : null;
       if (party) this.filmFinale(party);
       else if (this.film) this.drone(dt);
       else if (this.pit) this.pit.update(dt, this.width, this.height);
@@ -2850,6 +2860,7 @@ export class SpaceScene {
         says: droneAt(this.track, this.film.shots, this.film.t)?.shot.says ?? null,
       },
       finale: !this.rally || !this.finale?.waiting ? null : this.finale.film ? 'film' : 'line',
+      pit: this.pitTime,
       falling: this.tunnelAt >= 0,
       leaving: this.leavingAt >= 0,
       landing: this.landing !== null || this.unseen > 0,

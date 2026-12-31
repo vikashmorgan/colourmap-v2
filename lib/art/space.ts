@@ -289,8 +289,6 @@ export type RallyNews =
   | 'go'
   | 'gate'
   | 'lap'
-  /** Your team calls you in after lap one (space-rally.ts, `pit`). */
-  | 'pit'
   | 'finish'
   | 'lost'
   | 'land'

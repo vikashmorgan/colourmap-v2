@@ -258,7 +258,7 @@ export class RacePack {
       p.heat += (Math.max(c.flame ? 1 : 0, rev) - p.heat) * Math.min(1, dt * 9);
       this.place(p, c, t, dt);
       p.tracks.update(c.pos[0], c.pos[2], c.yaw, !c.air && !c.wet && c.speed > 4, dt);
-      this.kick(p, c, dt, rally.phase === 'pit');
+      this.kick(p, c, dt);
     }
     this.launch.update(
       rally,
@@ -276,9 +276,7 @@ export class RacePack {
   }
 
   /** What a racer throws up this step: dust off its back, more in a slide or a landing; water. */
-  private kick(p: Pack, c: Racer, dt: number, holds: boolean) {
-    // Held still for the stop after lap one: nobody throws anything up.
-    if (holds) return;
+  private kick(p: Pack, c: Racer, dt: number) {
     const landed = p.wasAir && !c.air;
     p.wasAir = c.air;
     // How hard it pulls away: a start tears more sand up than riding does.
