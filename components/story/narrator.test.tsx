@@ -1,6 +1,5 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { saveMuted } from '@/components/space/sound';
 import { NARRATED, takeOf } from '@/lib/art/narrator';
 import { Said } from './hud';
 import { BREATH, LATE, loadNarrator, Narrator, NarratorHere, saveNarrator } from './narrator';
@@ -160,18 +159,15 @@ describe('the narrator’s voice', () => {
     warn.mockRestore();
   });
 
-  it('is silent when you turned him or the sound off, or the browser has none', async () => {
+  it('is silent when you turned him off, or the browser has none', async () => {
     expect(loadNarrator()).toBe(true);
     const off = stage();
     saveNarrator(false);
     off.n.start();
     off.n.say(ONE);
-    saveNarrator(true);
-    saveMuted(true);
-    off.n.start();
     await settle();
     expect(off.get).not.toHaveBeenCalled();
-    saveMuted(false);
+    saveNarrator(true);
     const none = new Narrator(() => {
       throw new Error('no audio');
     });

@@ -5,7 +5,6 @@ import type { CueKind } from '@/lib/art/space-sound';
 import {
   LOOPS,
   loadMusic,
-  loadMuted,
   MAX_VOICES,
   MIX,
   MUSIC_MIX,
@@ -16,7 +15,6 @@ import {
   SpaceSound,
   sampleFiles,
   saveMusic,
-  saveMuted,
   shareAudio,
   TAKES,
   UNDER_VOICE,
@@ -108,7 +106,7 @@ const played = (ctx: Fake) =>
 
 /** A player that has started and has every recording in. */
 async function ready(ctx = fakeContext()) {
-  const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
+  const s = new SpaceSound(() => ctx as unknown as AudioContext);
   s.start();
   await vi.waitFor(() => expect(played(ctx)).toHaveLength(LOOPS.length));
   return { s, ctx };
@@ -162,7 +160,7 @@ describe('playing alongside your own music', () => {
 
 describe('the space sound player', () => {
   it('does nothing before it starts, or where the browser has no Web Audio', () => {
-    const s = new SpaceSound(() => null, false);
+    const s = new SpaceSound(() => null);
     expect(s.play(cue())).toBe(false);
     s.start();
     expect(s.playing).toBe(false);
@@ -218,7 +216,7 @@ describe('the space sound player', () => {
   it('hums a deep chord of its own, except where another score plays', async () => {
     const hums = (hum: boolean) => {
       const ctx = fakeContext();
-      new SpaceSound(() => ctx as unknown as AudioContext, false, 'off', hum).start();
+      new SpaceSound(() => ctx as unknown as AudioContext, 'off', hum).start();
       return ctx.nodes.filter((n) => n.kind === 'osc').length;
     };
     expect(hums(true)).toBeGreaterThan(hums(false));
@@ -241,29 +239,13 @@ describe('the space sound player', () => {
     expect(s.play(cue())).toBe(true);
   });
 
-  it('makes room for the story’s narrator, but never wakes a sound that is off', async () => {
+  it('makes room for the story’s narrator', async () => {
     const { s, ctx } = await ready();
     const master = ctx.nodes.find((n) => n.kind === 'gain');
     s.duck(true);
     expect(master?.gain.setTargetAtTime.mock.lastCall?.[0]).toBeCloseTo(MIX * UNDER_VOICE);
     s.duck(false);
     expect(master?.gain.setTargetAtTime.mock.lastCall?.[0]).toBe(MIX);
-    s.setMuted(true);
-    s.duck(false);
-    expect(master?.gain.setTargetAtTime.mock.lastCall?.[0]).toBe(0);
-  });
-
-  it('can be turned off and remembers it on this device', () => {
-    const ctx = fakeContext();
-    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
-    s.start();
-    s.setMuted(true);
-    expect(s.playing).toBe(false);
-    expect(s.play(cue())).toBe(false);
-    expect(loadMuted()).toBe(true);
-    expect(new SpaceSound(() => null).muted).toBe(true);
-    saveMuted(false);
-    expect(loadMuted()).toBe(false);
   });
 });
 
@@ -367,7 +349,7 @@ describe('the recordings', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.mocked(fetch).mockImplementation(async () => new Response('', { status: 404 }));
     const ctx = fakeContext();
-    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
+    const s = new SpaceSound(() => ctx as unknown as AudioContext);
     s.start();
     await vi.waitFor(() =>
       expect(warn).toHaveBeenCalledTimes(sampleFiles().length - RACE_SOUNDS.length),
@@ -416,15 +398,15 @@ describe('the soundtrack', () => {
   });
 
   it('does nothing before sound starts', () => {
-    const s = new SpaceSound(() => null, false, 'pulse');
+    const s = new SpaceSound(() => null, 'pulse');
     s.music(0.5);
     s.setMusic('drift');
     expect(s.musicChoice).toBe('drift');
   });
 
-  it('books its notes every frame, even with the effects turned off', () => {
+  it('books its notes every frame', () => {
     const ctx = fakeContext();
-    const s = new SpaceSound(() => ctx as unknown as AudioContext, true, 'pulse');
+    const s = new SpaceSound(() => ctx as unknown as AudioContext, 'pulse');
     s.start();
     const before = ctx.made.length;
     s.music(0);
@@ -439,13 +421,12 @@ describe('the soundtrack', () => {
     const before = ctx.made.length;
     s.music(1);
     expect(ctx.made.length).toBe(before);
-    expect(s.muted).toBe(false);
     expect(s.play(cue())).toBe(true);
   });
 
   it('starts a fresh track when you switch to another', () => {
     const ctx = fakeContext();
-    const s = new SpaceSound(() => ctx as unknown as AudioContext, false, 'pulse');
+    const s = new SpaceSound(() => ctx as unknown as AudioContext, 'pulse');
     s.start();
     s.music(0);
     const delays = ctx.made.filter((k) => k === 'delay').length;

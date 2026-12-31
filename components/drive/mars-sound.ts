@@ -6,6 +6,8 @@
  * key or a touch (browsers ask for that), and everything fails silently where audio is missing.
  */
 
+import { speaker } from '@/lib/audio/sound-switch';
+
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 
@@ -58,7 +60,7 @@ export function radioCrackle(seconds: number, volume = 0.02): void {
     g.gain.setValueAtTime(volume * 0.5, end - 0.2);
     g.gain.linearRampToValueAtTime(volume * 1.4, end - 0.12);
     g.gain.linearRampToValueAtTime(0, end);
-    src.connect(band).connect(g).connect(c.destination);
+    src.connect(band).connect(g).connect(speaker(c));
     src.start(now);
     src.stop(end + 0.05);
   } catch {
@@ -77,7 +79,7 @@ function click(c: AudioContext, at: number, volume: number) {
   g.gain.setValueAtTime(0, at);
   g.gain.linearRampToValueAtTime(volume, at + 0.001);
   g.gain.exponentialRampToValueAtTime(0.0001, at + 0.012);
-  src.connect(hp).connect(g).connect(c.destination);
+  src.connect(hp).connect(g).connect(speaker(c));
   src.start(at, Math.random() * 1.5);
   src.stop(at + 0.02);
 }
@@ -128,7 +130,7 @@ export function softBang(volume = 0.09): void {
     g.gain.setValueAtTime(0, now);
     g.gain.linearRampToValueAtTime(volume, now + 0.015);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
-    src.connect(lp).connect(g).connect(c.destination);
+    src.connect(lp).connect(g).connect(speaker(c));
     src.start(now);
     src.stop(now + 1);
     const o = c.createOscillator();
@@ -137,7 +139,7 @@ export function softBang(volume = 0.09): void {
     const og = c.createGain();
     og.gain.setValueAtTime(volume * 0.8, now);
     og.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
-    o.connect(og).connect(c.destination);
+    o.connect(og).connect(speaker(c));
     o.start(now);
     o.stop(now + 0.6);
   } catch {
@@ -165,7 +167,7 @@ export function superWhoosh(volume = 0.08): void {
     g.gain.setValueAtTime(0, now);
     g.gain.linearRampToValueAtTime(volume, now + 0.12);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 2.3);
-    src.connect(band).connect(g).connect(c.destination);
+    src.connect(band).connect(g).connect(speaker(c));
     src.start(now);
     src.stop(now + 2.4);
     const o = c.createOscillator();
@@ -179,7 +181,7 @@ export function superWhoosh(volume = 0.08): void {
     og.gain.setValueAtTime(0, now);
     og.gain.linearRampToValueAtTime(volume * 0.5, now + 0.2);
     og.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
-    o.connect(lp).connect(og).connect(c.destination);
+    o.connect(lp).connect(og).connect(speaker(c));
     o.start(now);
     o.stop(now + 1.9);
   } catch {
@@ -206,7 +208,7 @@ export function boom(size = 1, volume = 0.11): void {
     g.gain.setValueAtTime(0, now);
     g.gain.linearRampToValueAtTime(volume, now + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, now + len);
-    src.connect(lp).connect(g).connect(c.destination);
+    src.connect(lp).connect(g).connect(speaker(c));
     src.start(now);
     src.stop(now + len + 0.05);
     const o = c.createOscillator();
@@ -215,7 +217,7 @@ export function boom(size = 1, volume = 0.11): void {
     const og = c.createGain();
     og.gain.setValueAtTime(volume, now);
     og.gain.exponentialRampToValueAtTime(0.0001, now + len * 0.85);
-    o.connect(og).connect(c.destination);
+    o.connect(og).connect(speaker(c));
     o.start(now);
     o.stop(now + len);
   } catch {
@@ -241,7 +243,7 @@ export function coldBreath(volume = 0.05): void {
     g.gain.setValueAtTime(0, now);
     g.gain.linearRampToValueAtTime(volume, now + 0.08);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 1.3);
-    src.connect(hp).connect(g).connect(c.destination);
+    src.connect(hp).connect(g).connect(speaker(c));
     src.start(now);
     src.stop(now + 1.4);
     const o = c.createOscillator();
@@ -252,7 +254,7 @@ export function coldBreath(volume = 0.05): void {
     og.gain.setValueAtTime(0, now);
     og.gain.linearRampToValueAtTime(volume * 0.3, now + 0.1);
     og.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
-    o.connect(og).connect(c.destination);
+    o.connect(og).connect(speaker(c));
     o.start(now);
     o.stop(now + 1.25);
   } catch {

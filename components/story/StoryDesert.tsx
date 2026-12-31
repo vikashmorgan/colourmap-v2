@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { AIM_ZONE, Cross, IDLE, PunchButton, useAim } from '@/components/combat/Aim';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton, SoundCorner } from '@/components/keys/SoundButton';
 import { padOf } from '@/components/Mothership';
 import { loadSpaceDesign } from '@/components/SpaceFlight';
 import { painted } from '@/components/space/first-picture';
@@ -100,7 +101,7 @@ export default function StoryDesert({
     let gone = false;
     const keys = new Set<string>();
     // Its effects only: the desert has its own score.
-    const sound = new SpaceSound(undefined, undefined, undefined, false);
+    const sound = new SpaceSound(undefined, undefined, false);
     const quieter = narrator?.whileSpeaking((on) => sound.duck(on));
     const wake = () => {
       sound.start();
@@ -223,6 +224,7 @@ export default function StoryDesert({
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
       <KeyMap game="story" />
+      {!play && <SoundCorner style={{ ...pill, padding: '8px 16px' }} />}
       {failed && !status && (
         <p
           role="alert"
@@ -255,6 +257,7 @@ export default function StoryDesert({
                 Leave
               </button>
               <KeysButton style={{ ...pill, padding: '8px 16px' }} />
+              <SoundButton style={{ ...pill, padding: '8px 16px' }} />
             </div>
           </div>
           {status.goal && <Goal {...status.goal} />}

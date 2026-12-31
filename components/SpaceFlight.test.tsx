@@ -46,11 +46,7 @@ const { made, FakeScene } = vi.hoisted(() => {
       this.battle.lockOn = on;
     });
     sound = {
-      muted: false,
       start: vi.fn(),
-      setMuted: vi.fn((m: boolean) => {
-        this.sound.muted = m;
-      }),
       musicChoice: 'pulse' as string,
       setMusic: vi.fn((m: string) => {
         this.sound.musicChoice = m;
@@ -73,6 +69,7 @@ import { beginRush, rushing } from '@/components/space/LaunchRush';
 import { PLAYER_HP } from '@/lib/art/space';
 import { SHIELD_MAX, WRECK_LINES } from '@/lib/art/space-arms';
 import { SPACE_DESIGN_KEY } from '@/lib/art/space-design';
+import { loadMuted } from '@/lib/audio/sound-switch';
 import SpaceFlight, {
   DRIVE_HREF,
   HULL_CELLS,
@@ -759,13 +756,12 @@ describe('round 13 sound in the panel', () => {
 
   it('turns the sound off and on with the Sound pill and the M key', () => {
     fly();
-    const s = made[0];
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    // On the screen while you fly, not behind the Menu.
     fireEvent.click(screen.getByRole('button', { name: 'Sound on' }));
-    expect(s.sound.setMuted).toHaveBeenCalledWith(true);
+    expect(loadMuted()).toBe(true);
     expect(screen.getByRole('button', { name: 'Sound off' })).toBeDefined();
     fireEvent.keyDown(window, { code: 'KeyM' });
-    expect(s.sound.setMuted).toHaveBeenLastCalledWith(false);
+    expect(loadMuted()).toBe(false);
     expect(screen.getByRole('button', { name: 'Sound on' })).toBeDefined();
   });
 
@@ -781,7 +777,7 @@ describe('round 13 sound in the panel', () => {
     expect(off.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(off);
     expect(s.sound.setMusic).toHaveBeenLastCalledWith('pulse');
-    expect(s.sound.setMuted).not.toHaveBeenCalled();
+    expect(loadMuted()).toBe(false);
   });
 
   it('remembers the soundtrack choice on this device', () => {

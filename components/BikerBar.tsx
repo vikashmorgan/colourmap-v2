@@ -10,6 +10,7 @@ import AtomWait from '@/components/AtomWait';
 import { JukeMusic } from '@/components/biker-bar/music';
 import type { BikerBarScene, BikerBarStatus } from '@/components/biker-bar/scene';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton, SoundCorner } from '@/components/keys/SoundButton';
 import { padOf } from '@/components/Mothership';
 import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
@@ -137,6 +138,7 @@ export default function BikerBar() {
         style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
       />
       <KeyMap game="storyTown" />
+      {status?.sitting && <SoundCorner style={small} />}
       {failed && !status && (
         <p
           role="alert"
@@ -168,6 +170,7 @@ export default function BikerBar() {
             All places
           </WaitLink>
           {status && <KeysButton style={small} />}
+          {status && <SoundButton style={small} />}
         </header>
       )}
       {status && !status.sitting && (

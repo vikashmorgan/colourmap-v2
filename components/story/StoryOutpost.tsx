@@ -5,6 +5,7 @@
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton, SoundCorner } from '@/components/keys/SoundButton';
 import { padOf } from '@/components/Mothership';
 import { loadMainCape } from '@/components/space/CapePick';
 import { painted } from '@/components/space/first-picture';
@@ -137,6 +138,7 @@ export default function StoryOutpost({
         style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
       />
       <KeyMap game="storyTown" />
+      {!walks && <SoundCorner style={{ ...pill, padding: '8px 16px' }} />}
       {failed && !status && (
         <p
           role="alert"
@@ -192,6 +194,7 @@ export default function StoryOutpost({
                 Leave
               </button>
               <KeysButton style={{ ...pill, padding: '8px 16px' }} />
+              <SoundButton style={{ ...pill, padding: '8px 16px' }} />
             </div>
             {status.goal && <Goal {...status.goal} />}
           </header>

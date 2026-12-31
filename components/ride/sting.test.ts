@@ -44,17 +44,11 @@ describe('the guitar', () => {
     expect(source.start).toHaveBeenCalledTimes(1);
   });
 
-  it('stays silent before a tap, with the sound off, too late, and without its file', async () => {
+  it('stays silent before a tap, too late, and without its file', async () => {
     served();
     const early = fake();
     await early.sting.play();
     expect(fetch).not.toHaveBeenCalled();
-
-    const off = fake();
-    localStorage.setItem('space.sound', 'off');
-    off.sting.start();
-    await off.sting.play();
-    localStorage.clear();
 
     const late = fake();
     late.ctx.decodeAudioData = vi.fn(async () => {
@@ -70,7 +64,7 @@ describe('the guitar', () => {
     gone.sting.start();
     await gone.sting.play();
     expect(said).toHaveBeenCalled();
-    for (const f of [early, off, late, gone]) expect(f.source.start).not.toHaveBeenCalled();
+    for (const f of [early, late, gone]) expect(f.source.start).not.toHaveBeenCalled();
   });
 
   it('lets the sound go with the ride', () => {

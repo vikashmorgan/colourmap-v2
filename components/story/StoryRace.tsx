@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { JukeMusic } from '@/components/biker-bar/music';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton, SoundCorner } from '@/components/keys/SoundButton';
 import { padOf } from '@/components/Mothership';
 import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
@@ -52,7 +53,7 @@ export default function StoryRace({
     let gone = false;
     let late: ReturnType<typeof setTimeout> | undefined;
     const keys = new Set<string>();
-    const sound = new SpaceSound(undefined, undefined, undefined, false);
+    const sound = new SpaceSound(undefined, undefined, false);
     const juke = new JukeMusic();
     juke.hear(0.6);
     const wake = () => {
@@ -156,6 +157,7 @@ export default function StoryRace({
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
       <KeyMap game="bike" />
+      {!(status && rides) && <SoundCorner style={{ ...pill, padding: '8px 16px' }} />}
       {failed && !status && (
         <p
           role="alert"
@@ -206,6 +208,7 @@ export default function StoryRace({
               Leave
             </button>
             <KeysButton style={{ ...pill, padding: '8px 16px' }} />
+            <SoundButton style={{ ...pill, padding: '8px 16px' }} />
           </div>
           <div style={{ display: 'grid', justifyItems: 'end', gap: 8 }}>
             <span data-testid="place" style={{ fontSize: 16 }}>

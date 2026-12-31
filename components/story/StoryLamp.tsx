@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { AIM_ZONE, Cross, IDLE, PunchButton, useAim } from '@/components/combat/Aim';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton, SoundCorner } from '@/components/keys/SoundButton';
 import { padOf } from '@/components/Mothership';
 import { painted } from '@/components/space/first-picture';
 import { inTurns } from '@/components/space/slices';
@@ -101,7 +102,7 @@ export default function StoryLamp({
     let gone = false;
     const keys = new Set<string>();
     // Its effects only: the story has its own score.
-    const sound = new SpaceSound(undefined, undefined, undefined, false);
+    const sound = new SpaceSound(undefined, undefined, false);
     const wake = () => {
       sound.start();
       score.start();
@@ -230,6 +231,7 @@ export default function StoryLamp({
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
       <KeyMap game="story" />
+      {!play && <SoundCorner style={{ ...pill, padding: '8px 16px' }} />}
       {failed && !status && (
         <p
           role="alert"
@@ -316,6 +318,7 @@ export default function StoryLamp({
                 Leave
               </button>
               <KeysButton style={{ ...pill, padding: '8px 16px' }} />
+              <SoundButton style={{ ...pill, padding: '8px 16px' }} />
             </div>
           </div>
           {status.goal && <Goal {...status.goal} />}

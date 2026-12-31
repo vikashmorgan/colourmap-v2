@@ -5,8 +5,9 @@
  * then one quiet loop for as long as you stay. In the story the dish catches one thing more (`listen`).
  */
 
-import { loadMuted, shareAudio } from '@/components/space/sound';
+import { shareAudio } from '@/components/space/sound';
 import type { TowerMood } from '@/lib/art/tower-fight';
+import { speaker } from '@/lib/audio/sound-switch';
 
 export const TOWER_MUSIC_AT = '/sounds/tower/';
 export const PARTS = ['climb', 'robots', 'signal', 'top', 'stay'] as const;
@@ -56,7 +57,6 @@ export class TowerMusic {
   /** The dish is to be heard now; and what it plays, from when it does. */
   private listens = false;
   private caught: AudioBufferSourceNode | null = null;
-  readonly muted = loadMuted();
 
   constructor(
     private make: () => AudioContext | null = makeContext,
@@ -66,13 +66,12 @@ export class TowerMusic {
 
   /** Browsers only let sound start on a tap or a key; safe to call on each. */
   start() {
-    if (this.muted) return;
     if (!this.ctx) {
       this.ctx = this.make();
       if (!this.ctx) return;
       this.out = this.ctx.createGain();
       this.out.gain.value = LEVEL;
-      this.out.connect(this.ctx.destination);
+      this.out.connect(speaker(this.ctx));
       for (const p of PARTS) this.load(this.ctx, p);
       if (this.dish) this.load(this.ctx, DISH);
     }

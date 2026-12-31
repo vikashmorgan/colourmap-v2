@@ -8,8 +8,8 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-
 import { ARM, ARMS, type Arm, ROLL, rollAt, rollSymbol } from '@/lib/art/arsenal';
+import { speaker } from '@/lib/audio/sound-switch';
 
 export interface ArsenalHudProps {
   ammo: Record<Arm, number>;
@@ -112,7 +112,7 @@ function click(ctx: AudioContext, loud = 0.06, pitch = 1800) {
   o.frequency.value = pitch;
   g.gain.setValueAtTime(loud, ctx.currentTime);
   g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.03);
-  o.connect(g).connect(ctx.destination);
+  o.connect(g).connect(speaker(ctx));
   o.start();
   o.stop(ctx.currentTime + 0.035);
 }

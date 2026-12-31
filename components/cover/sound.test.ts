@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { saveMuted } from '@/components/space/sound';
 import { COVER_TAKES, CoverAudio, TICK } from './sound';
 
 const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
@@ -78,14 +77,6 @@ describe('the sounds of the way up', () => {
     expect(f.sources[0].stop).toHaveBeenCalled();
     a.dispose();
     expect(f.ctx.close).toHaveBeenCalled();
-  });
-
-  it('stays silent when Sound is off', () => {
-    saveMuted(true);
-    const f = fake();
-    const make = vi.fn(f.make);
-    new CoverAudio(make).start();
-    expect(make).not.toHaveBeenCalled();
   });
 
   it('says so when a recording is missing, and goes on', async () => {

@@ -14,6 +14,7 @@
  */
 
 import type { Cue, CueKind, EngineTone } from '@/lib/art/space-sound';
+import { speaker } from '@/lib/audio/sound-switch';
 import { SpaceMusic, type Track } from './music';
 
 /** At most this many sounds at once; more are dropped (a hundred lasers sound like ten). */
@@ -24,7 +25,6 @@ const SAME_GAP = 0.03;
 /** How far ahead the soundtrack's notes are booked (s): enough to ride out a slow frame. */
 export const MUSIC_AHEAD = 0.6;
 
-const STORE = 'space.sound';
 const MUSIC_STORE = 'space.music';
 
 /** The soundtrack's level, under the effects. */
@@ -44,19 +44,6 @@ function storage() {
     return window.localStorage;
   } catch {
     return null;
-  }
-}
-
-/** Whether you turned the sound off on this device. */
-export function loadMuted(): boolean {
-  return storage()?.getItem(STORE) === 'off';
-}
-
-export function saveMuted(muted: boolean) {
-  try {
-    storage()?.setItem(STORE, muted ? 'off' : 'on');
-  } catch {
-    // A full or blocked store only loses the choice.
   }
 }
 
@@ -293,28 +280,25 @@ export class SpaceSound {
     null;
   private wanted: Score | null = null;
   private fetched = new Map<string, Promise<AudioBuffer | null>>();
-  muted: boolean;
   musicChoice: MusicChoice;
 
   constructor(
     private make: () => Ctx | null = makeContext,
-    muted = loadMuted(),
     music = loadMusic(),
     /** The deep chord space hums with; left out where a score of its own plays. */
     private hum = true,
   ) {
-    this.muted = muted;
     this.musicChoice = music;
   }
 
-  /** Whether sound is running (Web Audio there, started, not off). */
+  /** Whether sound is running (Web Audio there, started). */
   get playing() {
-    return this.ctx !== null && !this.muted;
+    return this.ctx !== null;
   }
 
   /** The story's narrator speaks over it, or has said it. */
   duck(on: boolean) {
-    if (!this.ctx || !this.master || this.muted) return;
+    if (!this.ctx || !this.master) return;
     const level = on ? MIX * UNDER_VOICE : MIX;
     this.master.gain.setTargetAtTime(level, this.ctx.currentTime, on ? 0.12 : 0.5);
   }
@@ -326,7 +310,7 @@ export class SpaceSound {
       if (!ctx) return;
       this.ctx = ctx;
       this.master = ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : MIX;
+      this.master.gain.value = MIX;
       // A gentle limiter last, so big moments hit hard without clipping.
       const limit = ctx.createDynamicsCompressor();
       limit.threshold.value = -14;
@@ -335,7 +319,7 @@ export class SpaceSound {
       limit.attack.value = 0.003;
       limit.release.value = 0.25;
       this.master.connect(limit);
-      limit.connect(ctx.destination);
+      limit.connect(speaker(ctx));
       this.musicBus = ctx.createGain();
       this.musicBus.gain.value = this.musicChoice === 'off' ? 0 : MUSIC_MIX;
       this.musicBus.connect(limit);
@@ -359,13 +343,6 @@ export class SpaceSound {
     }
     // A refused resume only means no tap yet: the next tap tries again.
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-  }
-
-  setMuted(muted: boolean) {
-    this.muted = muted;
-    saveMuted(muted);
-    if (this.ctx && this.master)
-      this.master.gain.setTargetAtTime(muted ? 0 : MIX, this.ctx.currentTime, 0.05);
   }
 
   /** Picks the soundtrack, or turns it off; the effects carry on as they were. */
@@ -513,7 +490,7 @@ export class SpaceSound {
   /** Plays one cue. Returns whether it played (not before its recording has loaded). */
   play(cue: Cue): boolean {
     const ctx = this.ctx;
-    if (!ctx || !this.master || this.muted) return false;
+    if (!ctx || !this.master) return false;
     const takes = TAKES[cue.kind];
     const turn = this.turn.get(cue.kind) ?? 0;
     const sample = this.samples.get(takes[turn % takes.length]);

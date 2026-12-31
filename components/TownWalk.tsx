@@ -17,6 +17,7 @@ import {
 } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton } from '@/components/keys/SoundButton';
 import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
 import type { NeonScene, StreetStatus } from '@/components/neon/scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
@@ -335,6 +336,7 @@ export default function TownWalk({
             />
           )}
           <KeysButton style={pill} />
+          <SoundButton style={pill} />
         </div>
       </header>
       {teller?.reads && (

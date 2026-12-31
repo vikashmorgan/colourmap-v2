@@ -10,6 +10,7 @@ import AtomWait from '@/components/AtomWait';
 import { CellarMusic } from '@/components/jazz/music';
 import type { CellarScene, CellarStatus } from '@/components/jazz/scene';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton, SoundCorner } from '@/components/keys/SoundButton';
 import { padOf } from '@/components/Mothership';
 import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
@@ -120,6 +121,7 @@ export default function JazzCellar() {
         style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
       />
       <KeyMap game="storyTown" />
+      {status?.listening && <SoundCorner style={small} />}
       {failed && !status && (
         <p
           role="alert"
@@ -155,6 +157,7 @@ export default function JazzCellar() {
             All places
           </WaitLink>
           {status && <KeysButton style={small} />}
+          {status && <SoundButton style={small} />}
         </header>
       )}
       {status && !status.listening && (

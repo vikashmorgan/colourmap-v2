@@ -10,7 +10,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-
 import DesignHud from '@/components/drive/DesignHud';
 import DriveMenu, {
   isMenuTab,
@@ -39,9 +38,11 @@ import {
   Tally,
 } from '@/components/drive/MarsWorldHud';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton, useMuted } from '@/components/keys/SoundButton';
 import { useHintLine, useKeyName } from '@/components/keys/use-keys';
 import type { AttackId } from '@/lib/art/mars-attacks';
 import { MIRROR } from '@/lib/art/mirror';
+import { saveMuted } from '@/lib/audio/sound-switch';
 
 /** Mars's attack keys. */
 const ATTACK_KEYS: Record<string, AttackId> = { '1': 'shark', '2': 'shot', '3': 'laser' };
@@ -164,7 +165,8 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
     setMirror(engineRef.current?.toggleMirror() ?? false);
   }, []);
   const markerRef = useRef<HTMLDivElement | null>(null);
-  /** The sound's mute and volume, remembered on the device (lib/audio/drive-sound-map.ts). */
+  const muted = useMuted();
+  /** The sound's volume, remembered on the device (lib/audio/drive-sound-map.ts). */
   const [sound, setSound] = useState<SoundPrefs>(() => loadSoundPrefs(null));
   const [hint, setHint] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -1126,10 +1128,28 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
       {!touch && !ring && !intro && !title && !paused && !results && !designing && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
-          style={{ position: 'absolute', left: 'calc(50% + 148px)', bottom: 64 }}
+          style={{
+            position: 'absolute',
+            left: 'calc(50% + 148px)',
+            bottom: 64,
+            display: 'flex',
+            gap: 8,
+          }}
         >
           <KeysButton
             onClick={() => setPaused(true)}
+            style={{
+              padding: '10px 14px',
+              borderRadius: 999,
+              border: `1px solid ${quiet}0.22)`,
+              background: 'rgba(14,10,14,0.25)',
+              cursor: 'pointer',
+              fontFamily: font,
+              fontSize: 12,
+              color: `${quiet}0.6)`,
+            }}
+          />
+          <SoundButton
             style={{
               padding: '10px 14px',
               borderRadius: 999,
@@ -1185,8 +1205,8 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
                   { id: 'on', name: 'Sound on' },
                   { id: 'off', name: 'Muted' },
                 ]}
-                current={sound.muted ? 'off' : 'on'}
-                pick={(id) => changeSound({ ...sound, muted: id === 'off' })}
+                current={muted ? 'off' : 'on'}
+                pick={(id) => saveMuted(id === 'off')}
               />
               <label
                 style={{
@@ -1196,7 +1216,7 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
                   letterSpacing: '0.18em',
                   textTransform: 'uppercase',
                   color: `${quiet}0.4)`,
-                  opacity: sound.muted ? 0.5 : 1,
+                  opacity: muted ? 0.5 : 1,
                 }}
               >
                 Volume
@@ -1207,7 +1227,7 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
                   step={5}
                   value={Math.round(sound.volume * 100)}
                   aria-label="Volume"
-                  onChange={(e) => changeSound({ ...sound, volume: Number(e.target.value) / 100 })}
+                  onChange={(e) => changeSound({ volume: Number(e.target.value) / 100 })}
                   onPointerUp={() => driveSound.tick()}
                   style={{ width: 180, maxWidth: '100%', accentColor: '#e2b04a' }}
                 />
@@ -1294,6 +1314,7 @@ function MoreMenu({
           >
             Mirror {mirror ? '· on' : ''}
           </button>
+          <SoundButton style={item} />
         </div>
       )}
       <button

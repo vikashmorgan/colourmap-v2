@@ -36,6 +36,9 @@ the text, and you can also program your own buttons on the menu to change some b
 On foot, R rolls the way you hold: W, A, S or D with it; with none of them, forward. In the desert, on the run
 ahead, it slides you, and so does C on the way up (drive-combat.md).
 
+**M** turns the sound off and on in every game with sound; in Space Race, where M is the map, it is N
+(`drive-sound-switch.md`).
+
 Twice quickly: left or right rolls the ship in the space battle, Q or E the car in Space Race.
 
 ## The Keys page
@@ -65,7 +68,7 @@ Twice quickly: left or right rolls the ship in the space battle, Q or E the car 
 
 1. Add its entry to `GAME_KEYS`: `move`, and the actions with `id`, `label`, `hint` and `key` (the
    `KeyboardEvent.code` its handler listens to; `emit` where the handler knows another key).
-2. Put `<KeyMap game="…" />` beside its canvas, `<KeysButton style={pill} />` in its header and
+2. Put `<KeyMap game="…" />` beside its canvas, `<KeysButton style={pill} />` and `<SoundButton style={pill} />` in its header and
    `<KeyLine game="…" />` at the foot.
 3. In the scene's loop: `if (!standing()) this.frame(dt)`.
 

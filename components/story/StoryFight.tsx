@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton, SoundCorner } from '@/components/keys/SoundButton';
 import { useKeyName } from '@/components/keys/use-keys';
 import { CALLED, loadMods, loadSpaceDesign, MARK_EDGE } from '@/components/SpaceFlight';
 import { NO_LAND, openPlace } from '@/components/space/first-picture';
@@ -268,6 +269,7 @@ export default function StoryFight({
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
       <KeyMap game="storyFight" />
+      {!flying && <SoundCorner style={{ ...pill, padding: '8px 16px' }} />}
       {!failed && <AtomWait line="Into the fight" done={ready} />}
       {failed && (
         <p
@@ -297,6 +299,7 @@ export default function StoryFight({
                 Leave
               </button>
               <KeysButton style={{ ...pill, padding: '8px 16px' }} />
+              <SoundButton style={{ ...pill, padding: '8px 16px' }} />
             </div>
           </div>
           <p

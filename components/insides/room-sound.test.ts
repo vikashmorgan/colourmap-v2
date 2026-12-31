@@ -2,9 +2,6 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const muted = vi.hoisted(() => ({ on: false }));
-vi.mock('@/components/space/sound', () => ({ loadMuted: () => muted.on }));
-
 import type { RoomId } from '@/lib/art/communist-insides';
 import { LONG, RATE } from '@/lib/art/station-signals';
 import { HYMN, RoomSound } from './room-sound';
@@ -26,7 +23,10 @@ const setup = (room: RoomId) => {
       filters.push(f);
       return f;
     },
-    createGain: () => ({ gain, connect: vi.fn() }),
+    // The first is its own loudness; the next is the games' sound switch.
+    createGain: vi
+      .fn(() => ({ gain: { value: 1 }, connect: vi.fn() }))
+      .mockImplementationOnce(() => ({ gain, connect: vi.fn() }) as never),
   };
   const hymn = Object.assign(new EventTarget(), {
     currentTime: 0,
@@ -52,7 +52,6 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {
-  muted.on = false;
   vi.useRealTimers();
 });
 
@@ -103,18 +102,6 @@ describe('the sound of a room', () => {
     expect(far).toBeGreaterThan(0);
     s.sound.hear(1);
     expect(s.loud()).toBeGreaterThan(3 * far);
-  });
-
-  it('keeps quiet when you turned the sound off', () => {
-    muted.on = true;
-    const off = setup('hall');
-    off.sound.start();
-    expect(off.make).not.toHaveBeenCalled();
-    muted.on = false;
-    off.sound.start();
-    muted.on = true;
-    off.sound.hear(1);
-    expect(off.loud()).toBe(0);
   });
 
   it('lets you walk on where a browser has no sound', () => {

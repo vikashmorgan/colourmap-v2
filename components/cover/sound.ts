@@ -3,8 +3,9 @@
  * only, so it never stops your own music, and it follows the same Sound switch as the other games.
  */
 
-import { loadMuted, MIX, shareAudio } from '@/components/space/sound';
+import { MIX, shareAudio } from '@/components/space/sound';
 import type { CoverCue, CoverSound } from '@/lib/art/cover-sound';
+import { speaker } from '@/lib/audio/sound-switch';
 
 /** Each sound's recordings, played in turn. They are the ones the other fights use. */
 export const COVER_TAKES: Record<CoverSound, string[]> = {
@@ -50,13 +51,11 @@ export class CoverAudio {
   private samples = new Map<string, AudioBuffer>();
   private turns = new Map<CoverSound, number>();
   private tick: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
-  readonly muted = loadMuted();
 
   constructor(private make: () => AudioContext | null = makeContext) {}
 
   /** Browsers only let sound start on a tap or a key; safe to call on each. */
   start() {
-    if (this.muted) return;
     if (!this.ctx) {
       const ctx = this.make();
       if (!ctx) return;
@@ -64,7 +63,7 @@ export class CoverAudio {
       const limit = ctx.createDynamicsCompressor();
       limit.threshold.value = -14;
       limit.ratio.value = 6;
-      limit.connect(ctx.destination);
+      limit.connect(speaker(ctx));
       this.out = ctx.createGain();
       this.out.gain.value = MIX;
       this.out.connect(limit);

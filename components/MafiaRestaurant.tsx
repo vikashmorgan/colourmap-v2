@@ -9,6 +9,7 @@ import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } fr
 import AtomWait from '@/components/AtomWait';
 import { CellarMusic } from '@/components/jazz/music';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton, SoundCorner } from '@/components/keys/SoundButton';
 import { padOf } from '@/components/Mothership';
 import type { RestaurantScene, RestaurantStatus } from '@/components/restaurant/scene';
 import { loadMainCape } from '@/components/space/CapePick';
@@ -127,6 +128,7 @@ export default function MafiaRestaurant() {
         style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
       />
       <KeyMap game="storyTown" />
+      {status?.sitting && <SoundCorner style={small} />}
       {failed && !status && (
         <p
           role="alert"
@@ -163,6 +165,7 @@ export default function MafiaRestaurant() {
             All places
           </WaitLink>
           {status && <KeysButton style={small} />}
+          {status && <SoundButton style={small} />}
         </header>
       )}
       {status && !status.sitting && (

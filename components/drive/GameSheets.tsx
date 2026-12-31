@@ -8,9 +8,9 @@
 
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
-
 import { GAME_NAME, GameName, labelFace, lit } from '@/components/drive/lettering';
 import { KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton } from '@/components/keys/SoundButton';
 
 import type { WorldId } from '@/lib/art/drive-design';
 import { ordinal, type RaceResult } from '@/lib/art/race-result';
@@ -249,6 +249,7 @@ export function PauseMenu({
         Tracks
       </button>
       <KeysButton style={link} />
+      <SoundButton style={link} />
       <a href="/geometry-field/garage" style={link}>
         Garage
       </a>

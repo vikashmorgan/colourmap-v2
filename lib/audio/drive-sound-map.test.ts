@@ -154,7 +154,7 @@ describe('sound prefs', () => {
     expect(loadSoundPrefs(s)).toEqual(DEFAULT_PREFS);
     s.setItem(SOUND_KEY, '{nope');
     expect(loadSoundPrefs(s)).toEqual(DEFAULT_PREFS);
-    s.setItem(SOUND_KEY, JSON.stringify({ muted: 'yes', volume: 'loud' }));
+    s.setItem(SOUND_KEY, JSON.stringify({ volume: 'loud' }));
     expect(loadSoundPrefs(s)).toEqual(DEFAULT_PREFS);
     const throwing = {
       getItem: () => {
@@ -168,23 +168,20 @@ describe('sound prefs', () => {
     expect(() => saveSoundPrefs(throwing, DEFAULT_PREFS)).not.toThrow();
   });
 
-  it('remembers the mute and the volume, clamped', () => {
+  it('remembers the volume, clamped', () => {
     const s = memory();
-    saveSoundPrefs(s, { muted: true, volume: 0.4 });
-    expect(loadSoundPrefs(s)).toEqual({ muted: true, volume: 0.4 });
-    saveSoundPrefs(s, { muted: false, volume: 3 });
-    expect(loadSoundPrefs(s)).toEqual({ muted: false, volume: 1 });
-    s.setItem(SOUND_KEY, JSON.stringify({ muted: false, volume: -2 }));
+    saveSoundPrefs(s, { volume: 0.4 });
+    expect(loadSoundPrefs(s)).toEqual({ volume: 0.4 });
+    saveSoundPrefs(s, { volume: 3 });
+    expect(loadSoundPrefs(s)).toEqual({ volume: 1 });
+    s.setItem(SOUND_KEY, JSON.stringify({ volume: -2 }));
     expect(loadSoundPrefs(s).volume).toBe(0);
   });
 
-  it('silences the master when muted and eases the volume curve', () => {
-    expect(masterGain({ muted: true, volume: 1 })).toBe(0);
-    expect(masterGain({ muted: false, volume: 0 })).toBe(0);
-    expect(masterGain({ muted: false, volume: 0.5 })).toBeLessThan(
-      masterGain({ muted: false, volume: 1 }) / 2,
-    );
-    expect(masterGain({ muted: false, volume: 1 })).toBeLessThanOrEqual(0.8);
+  it('eases the volume curve', () => {
+    expect(masterGain({ volume: 0 })).toBe(0);
+    expect(masterGain({ volume: 0.5 })).toBeLessThan(masterGain({ volume: 1 }) / 2);
+    expect(masterGain({ volume: 1 })).toBeLessThanOrEqual(0.8);
   });
 });
 

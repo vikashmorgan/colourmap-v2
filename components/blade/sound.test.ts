@@ -1,7 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { saveMuted } from '@/components/space/sound';
 import { BLADE_TAKES, BladeAudio } from './sound';
 
 const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
@@ -73,13 +72,6 @@ describe('the blade fight’s sounds', () => {
     a.dispose();
     expect(sources[0].stop).toHaveBeenCalled();
     expect(ctx.close).toHaveBeenCalled();
-  });
-
-  it('follows the space game’s Sound switch', () => {
-    saveMuted(true);
-    const make = vi.fn(() => null);
-    new BladeAudio(make).start();
-    expect(make).not.toHaveBeenCalled();
   });
 
   it('says so when a recording does not load, and plays on', async () => {

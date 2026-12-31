@@ -4,7 +4,8 @@
  * only, so your own music keeps playing, and it is silent where you have turned the sound off.
  */
 
-import { loadMuted, MIX, shareAudio } from '@/components/space/sound';
+import { MIX, shareAudio } from '@/components/space/sound';
+import { speaker } from '@/lib/audio/sound-switch';
 
 export const STING_AT = '/sounds/trail/town-rebels.mp3';
 
@@ -47,7 +48,7 @@ export class Sting {
   async play() {
     this.fetch();
     const { ctx, sound } = this;
-    if (!ctx || !sound || loadMuted()) return;
+    if (!ctx || !sound) return;
     const asked = ctx.currentTime;
     const buffer = await sound;
     // Too late, it would play over something else.
@@ -57,7 +58,7 @@ export class Sting {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(speaker(ctx));
     source.start();
   }
 

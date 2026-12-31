@@ -4,7 +4,7 @@
  * and only its loudness moves. And the roar of the ship on its way down.
  */
 
-import { loadMuted } from '@/components/space/sound';
+import { speaker } from '@/lib/audio/sound-switch';
 
 export type Part = 'waking' | 'walk' | 'wide' | 'lights';
 type Track = Part | 'danger' | 'radio';
@@ -78,8 +78,8 @@ export class Score {
     this.ctx = ctx;
     void ctx.resume();
     this.out = ctx.createGain();
-    this.out.gain.value = loadMuted() ? 0 : LOUD;
-    this.out.connect(ctx.destination);
+    this.out.gain.value = LOUD;
+    this.out.connect(speaker(ctx));
     for (const [track, url] of Object.entries(PARTS) as [Track, string][])
       this.get(url)
         .then((raw) => ctx.decodeAudioData(raw))
@@ -95,7 +95,7 @@ export class Score {
   /** The narrator speaks, or has said it: the music makes room for him and comes back slowly. */
   duck(on: boolean) {
     const { ctx, out } = this;
-    if (!ctx || !out || loadMuted()) return;
+    if (!ctx || !out) return;
     out.gain.setTargetAtTime(on ? LOUD * UNDER_VOICE : LOUD, ctx.currentTime, on ? 0.12 : 0.5);
   }
 

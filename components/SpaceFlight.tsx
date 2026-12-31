@@ -21,6 +21,7 @@ import {
 } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton } from '@/components/keys/SoundButton';
 import { useHintLine, useKeyName } from '@/components/keys/use-keys';
 import BikeGarage from '@/components/ride/BikeGarage';
 import RacerChoice from '@/components/ride/RacerChoice';
@@ -31,7 +32,7 @@ import LaunchRush, { endRush, rushing } from '@/components/space/LaunchRush';
 import { FlameTank, RallyBar, RallyCard, RallyFilm, SHADE } from '@/components/space/RallyHud';
 import { ShipPaint, type ShipPart } from '@/components/space/ShipPaint';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
-import { loadMusic, loadMuted, type MusicChoice, nextMusic } from '@/components/space/sound';
+import { loadMusic, type MusicChoice, nextMusic } from '@/components/space/sound';
 import { WeaponRings } from '@/components/space/WeaponRings';
 import { useHere } from '@/components/WaitFor';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
@@ -285,16 +286,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   launchingRef.current = launching;
   /** The design space: open or not, the category shown, and the design. */
   const [designing, setDesigning] = useState(false);
-  const [soundOn, setSoundOn] = useState(true);
   const [menu, setMenu] = useState(false);
-  /** Turns the game's sound on or off, kept on this device (key M). */
-  const toggleSound = () => {
-    const s = sceneRef.current;
-    if (!s) return;
-    s.sound.start();
-    s.sound.setMuted(!s.sound.muted);
-    setSoundOn(!s.sound.muted);
-  };
   const [music, setMusic] = useState<MusicChoice>('pulse');
   /** Steps the soundtrack: Pulse, Drift, off (its own switch: the effects stay as they are). */
   const stepMusic = () => {
@@ -305,11 +297,8 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     s.sound.setMusic(next);
     setMusic(next);
   };
-  const toggleSoundRef = useRef(toggleSound);
-  toggleSoundRef.current = toggleSound;
   // Browsers only let sound start after a tap or a key: the first one starts it.
   useEffect(() => {
-    setSoundOn(!loadMuted());
     setMusic(loadMusic());
     const wake = () => sceneRef.current?.sound.start();
     window.addEventListener('pointerdown', wake);
@@ -478,7 +467,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         return;
       }
       if (racingRef.current) {
-        // In the race only the wheel, the flame, the brake, the view and the sound answer.
+        // In the race only the wheel, the flame, the brake and the view answer.
         if (e.code === 'Escape') {
           s.endRally();
           return;
@@ -487,7 +476,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           s.startRally();
           return;
         }
-        if (!KEYS[e.code] && e.code !== 'KeyV' && e.code !== 'KeyM') return;
+        if (!KEYS[e.code] && e.code !== 'KeyV') return;
       }
       if (designRef.current.designing) {
         const moves: Record<string, [number, number]> = {
@@ -539,10 +528,6 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       }
       if (e.code === 'KeyC') {
         s.callWing();
-        return;
-      }
-      if (e.code === 'KeyM') {
-        toggleSoundRef.current();
         return;
       }
       if ((e.code === 'Enter' || e.code === 'Backspace') && s.battle.phase !== 'fight') {
@@ -946,14 +931,17 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
               Fly
             </button>
           ) : (
-            <button
-              type="button"
-              aria-expanded={menu}
-              onClick={() => setMenu((m) => !m)}
-              style={{ ...pill, padding: '10px 16px', fontSize: 14 }}
-            >
-              Menu
-            </button>
+            <div style={{ display: 'grid', gap: 8 }}>
+              <button
+                type="button"
+                aria-expanded={menu}
+                onClick={() => setMenu((m) => !m)}
+                style={{ ...pill, padding: '10px 16px', fontSize: 14 }}
+              >
+                Menu
+              </button>
+              <SoundButton style={{ ...pill, padding: '10px 8px', fontSize: 13 }} />
+            </div>
           )}
           {rally ? (
             <RallyBar race={rally} />
@@ -979,7 +967,10 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
                   )}
                 </div>
               </div>
-              <span data-testid="kills" style={{ marginLeft: 'auto', fontSize: 13 }}>
+              <span
+                data-testid="kills"
+                style={{ marginLeft: 'auto', fontSize: 13, whiteSpace: 'nowrap' }}
+              >
                 <strong style={{ fontSize: 16 }}>{status.kills}</strong> down
               </span>
             </>
@@ -991,7 +982,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
             className="space-menu"
             style={{
               position: 'absolute',
-              top: 'calc(96px + env(safe-area-inset-top))',
+              top: 'calc(112px + env(safe-area-inset-top))',
               left: 12,
               display: 'grid',
               gap: 8,
@@ -1058,14 +1049,6 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
                 Design
               </button>
             )}
-            <button
-              type="button"
-              aria-pressed={soundOn}
-              onClick={toggleSound}
-              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
-            >
-              {soundOn ? 'Sound on' : 'Sound off'}
-            </button>
             <button
               type="button"
               data-testid="music"
