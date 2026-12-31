@@ -39,7 +39,6 @@ const suit = (
     discs: false,
     dome: true,
     pack: 'air',
-    star: 'back',
   }) as unknown as RobotChoice;
 const BONE = { base: '#a39d80', worn: '#d8d0ae', deep: '#4a4433', folds: 1 };
 export const COSMONAUTS: RobotChoice[] = [
