@@ -85,9 +85,9 @@ export function pineapple(c: Clay, f: Solid, cols: Three) {
 }
 
 /** Long roots like dreadlocks, thrown back over the shoulders. */
-export function roots(c: Clay, f: Solid, cols: [string, string]) {
+export function roots(c: Clay, f: Solid, cols: [string, string], most = 46) {
   const r = dice(77);
-  const n = c.fine > 0.35 ? 46 : 32;
+  const n = c.fine > 0.35 ? most : 32;
   const thick = Math.sqrt(58 / n);
   for (let i = 0; i < n; i++) {
     const az = (r() * 2 - 1) * Math.PI;

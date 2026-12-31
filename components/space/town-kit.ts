@@ -323,7 +323,13 @@ export interface Smoke {
 }
 
 /** Slow smoke leaning on the wind. `lit` is the colour that lights it from below. */
-export function smokes(spots: Smoke[], colour: string, lit: string, thick = 0.5): THREE.Mesh {
+export function smokes(
+  spots: Smoke[],
+  colour: string,
+  lit: string,
+  thick = 0.5,
+  pace = 0.05,
+): THREE.Mesh {
   const each = 9;
   const at: number[] = [];
   const look: number[] = [];
@@ -353,7 +359,7 @@ export function smokes(spots: Smoke[], colour: string, lit: string, thick = 0.5)
         varying vec2 vU; varying float vA; varying float vSeed; varying vec3 vW; varying float vLow;
         void main(){
           vU = uv - 0.5; vSeed = aAt.w * 31.0;
-          float u = fract(uAirT * 0.05 + aAt.w);
+          float u = fract(uAirT * ${pace.toFixed(3)} + aAt.w);
           float rise = aLook.y;
           vec3 p = aAt.xyz + vec3(0.0, (1.0 - pow(1.0 - u, 1.5)) * rise, 0.0);
           vec4 w = modelMatrix * vec4(p, 1.0);
