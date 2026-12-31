@@ -27,6 +27,8 @@ has a machine of their own that nobody else has; the garage does not show it. Th
 - **Velvet**, the alien guitarist (`drive-band.md`): "Give him robe de chambre alien violette to red. Délavée.
   Avec lunettes de soudeur quand il ride la course." His hands have four fingers. "Bike same purple colour with a
   few fins and warm yellow dot lights": the Wanderer without its rolls.
+  He has the guitarist's face of 2026-12-31: yellow eyes behind the goggles, the drooping moustache, and in
+  a race a scowl with half a smile.
 
 ## The others
 
