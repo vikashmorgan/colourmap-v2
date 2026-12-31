@@ -38,6 +38,8 @@ export type Role =
   | `mate${0 | 1 | 2 | 3}`
   | `winner${1 | 2 | 3}`
   | `fan${1 | 2 | 3}${0 | 1 | 2 | 3}`
+  /** Soldiers who join the winner's team for the knee dance. */
+  | `guard${0 | 1 | 2 | 3}`
   | 'giver';
 
 /** From this moment: what he does, where he goes to and which way he looks. What is left out stays. */
@@ -49,6 +51,8 @@ export interface Cue {
   /** Radians to the left of who looks down at those who ride in; PI looks at the line. */
   face?: number;
   with?: Role;
+  /** All who count from the same second move as one; without it each counts from when he is there. */
+  clock?: number;
 }
 export interface Actor {
   role: Role;
@@ -63,11 +67,24 @@ const from = (at: Spot, along: number, left: number): Spot => [at[0] + along, at
 const toward = (a: Spot, b: Spot) => atan2(b[1] - a[1], b[0] - a[0]);
 
 /** How long each part takes (s). */
-export const PARTS = { run: 2.5, hug: 3.1, dance: 3.5, ring: 2.7, podium: 5, cup: 4.6 } as const;
+export const PARTS = {
+  run: 2.5,
+  hug: 3.1,
+  dance: 3.5,
+  ring: 2.7,
+  podium: 5,
+  cup: 4.6,
+  knee: 8,
+} as const;
 export type Part = keyof typeof PARTS;
-/** Your team comes only when you win; the podium is for everybody. */
-export const partsFor = (place: number): Part[] =>
-  place === 1 ? ['run', 'hug', 'dance', 'ring', 'podium', 'cup'] : ['podium', 'cup'];
+/** Your team comes only when you win; the podium is for everybody. `knee`: the Russians have won, and
+ * after the cup their soldiers dance. */
+export const partsFor = (place: number, knee = false): Part[] => [
+  ...(place === 1 ? (['run', 'hug', 'dance', 'ring'] as const) : []),
+  'podium',
+  'cup',
+  ...(knee ? (['knee'] as const) : []),
+];
 export function startOf(place: number, part: Part): number {
   let t = 0;
   for (const p of partsFor(place)) {
@@ -76,13 +93,14 @@ export function startOf(place: number, part: Part): number {
   }
   return t;
 }
-export const lengthFor = (place: number) => partsFor(place).reduce((sum, p) => sum + PARTS[p], 0);
+export const lengthFor = (place: number, knee = false) =>
+  partsFor(place, knee).reduce((sum, p) => sum + PARTS[p], 0);
 /** Into the podium's part: the cup changes hands, and into the cup's: it is up, and the gold flies. */
 export const CUP_GIVEN = 2.9;
 export const CUP_UP = 0.75;
 
-/** Your team and you. */
-function party(): Actor[] {
+/** Your team and you. Soldiers dance on their knees, all as one. */
+function party(knee: boolean): Actor[] {
   const hug = PARTS.run;
   const dance = hug + PARTS.hug;
   const ring = dance + PARTS.dance;
@@ -102,6 +120,9 @@ function party(): Actor[] {
     const at = from(middle, r * cos(a), r * sin(a));
     return { at, face: toward(at, middle) };
   };
+  const kneel = dance + 1.35;
+  const dancing = (act: Act): Pick<Cue, 'act' | 'clock'> =>
+    knee ? { act: 'knee', clock: kneel } : { act };
   const run = (left: number, off: number): Cue => ({
     from: 0,
     act: 'run',
@@ -116,7 +137,7 @@ function party(): Actor[] {
         { from: 0, act: 'jump', at: here, face: 0 },
         { from: hug - 0.25, act: 'hugged', with: 'mate0', face: 0 },
         { from: dance, act: 'five', with: 'mate0' },
-        { from: dance + 1.35, act: 'groove', face: 0.2 },
+        { from: kneel, ...dancing('groove'), face: 0.2 },
         { from: ring - 0.3, act: 'huddle', ...inRing(0) },
       ],
     },
@@ -129,7 +150,7 @@ function party(): Actor[] {
         { from: hug - 0.25, act: 'hug', with: 'you', face: PI },
         { from: dance - 0.45, act: 'stand', at: spots.five, face: PI },
         { from: dance, act: 'five', with: 'you' },
-        { from: dance + 1.35, act: 'twist', face: PI - 0.5 },
+        { from: kneel, ...dancing('twist'), face: PI - 0.5 },
         { from: ring - 0.3, act: 'huddle', ...inRing(2) },
       ],
     },
@@ -140,7 +161,7 @@ function party(): Actor[] {
         run(3.2, 1),
         { from: 0.35, act: 'jump', at: spots.pair, face: toward(spots.pair, here) },
         { from: hug + 0.2, act: 'hug', with: 'mate2', face: toward(spots.pair, spots.pairs) },
-        { from: dance + 0.3, act: 'stomp', face: toward(spots.pair, here) - 0.6 },
+        { from: dance + 0.3, ...dancing('stomp'), face: toward(spots.pair, here) - 0.6 },
         { from: ring - 0.3, act: 'huddle', ...inRing(4) },
       ],
     },
@@ -151,7 +172,12 @@ function party(): Actor[] {
         run(4.6, 2),
         { from: 0.4, act: 'jump', at: spots.pairs, face: toward(spots.pairs, here) },
         { from: hug + 0.2, act: 'hugged', with: 'mate1', face: toward(spots.pairs, spots.pair) },
-        { from: dance + 0.2, act: 'groove', at: from(spots.pairs, 0.6, 0.9), face: PI + 0.7 },
+        {
+          from: dance + 0.2,
+          ...dancing('groove'),
+          at: from(spots.pairs, 0.6, 0.9),
+          face: PI + 0.7,
+        },
         { from: ring - 0.3, act: 'huddle', ...inRing(3) },
       ],
     },
@@ -162,7 +188,7 @@ function party(): Actor[] {
         run(-2.4, 0.5),
         { from: 0.25, act: 'jump', at: spots.hop, face: toward(spots.hop, here) },
         { from: hug + 1.2, act: 'pump' },
-        { from: dance, act: 'stomp', face: 0.5 },
+        { from: dance, ...dancing('stomp'), face: 0.5 },
         { from: ring - 0.3, act: 'huddle', ...inRing(1) },
       ],
     },
@@ -203,9 +229,48 @@ function rowOf(place: 1 | 2 | 3, i: number): Pick<Cue, 'at' | 'face'> {
 /** How many of each team come to the podium. */
 export const TEAMS = { desk: [4, 3, 3], phone: [3, 2, 2] } as const;
 
-function prize(t0: number, phone: boolean): Actor[] {
+/** The line of the knee dance, before the podium: the winner's four in the middle, the others outside.
+ * A little bent, so that everybody is seen from both ends. */
+const LINE = { ahead: 11.2, apart: 2.5, bend: 0.045 };
+const MIDDLE = { desk: [-0.5, 0.5, -1.5, 1.5], phone: [0, 1, -1] };
+const OUTSIDE = { desk: [-2.5, 2.5, -3.5, 3.5], phone: [-2, 2] };
+function inLine(slot: number): Spot {
+  const left = slot * LINE.apart;
+  return from(PODIUM.at, LINE.ahead - LINE.bend * left * left, left);
+}
+/** Seconds before the dance begins that they run to their places. */
+const FALL_IN = 1.5;
+export const GUARDS = { desk: 4, phone: 2 } as const;
+
+/** The soldiers who wait on both sides until the dance. */
+function guards(t0: number, phone: boolean): Actor[] {
+  const knee = t0 + PARTS.podium + PARTS.cup;
+  return Array.from({ length: GUARDS[phone ? 'phone' : 'desk'] }, (_, i): Actor => {
+    const side = i % 2 ? 1 : -1;
+    const at = from(PODIUM.at, 8.6 + (i > 1 ? 1.9 : 0), side * (13.4 + (i > 1 ? 0.6 : 0)));
+    return {
+      role: `guard${i as 0 | 1 | 2 | 3}`,
+      late: 0.2 * i,
+      cues: [
+        { from: t0, act: 'clap', at, up: 0, face: toward(at, PODIUM.at) },
+        {
+          from: knee - FALL_IN,
+          act: 'knee',
+          at: inLine(OUTSIDE[phone ? 'phone' : 'desk'][i]),
+          face: 0,
+          clock: knee,
+        },
+      ],
+    };
+  });
+}
+
+function prize(t0: number, phone: boolean, knee: boolean): Actor[] {
   const cup = t0 + PARTS.podium;
   const given = t0 + CUP_GIVEN;
+  const dance = cup + PARTS.cup;
+  /** Whoever does not dance gives the beat. */
+  const beat = (act: Act): Cue[] => (knee ? [{ from: dance - 0.5, act, clock: dance }] : []);
   const at: Spot = [FRONT, 0];
   const step = (i: number): Pick<Cue, 'at' | 'up' | 'face'> => ({
     at: [FRONT - 0.2, STEPS[i].left],
@@ -231,6 +296,17 @@ function prize(t0: number, phone: boolean): Actor[] {
             from: cup + CUP_UP + 0.12 * i,
             act: place === 1 ? later[i] : acts[place][(i + 1) % 4],
           },
+          ...(knee && place === 1
+            ? [
+                {
+                  from: dance - FALL_IN,
+                  act: 'knee' as const,
+                  at: inLine(MIDDLE[phone ? 'phone' : 'desk'][i]),
+                  face: 0,
+                  clock: dance,
+                },
+              ]
+            : beat(i % 2 ? 'clapHigh' : 'clap')),
         ],
       }),
     ),
@@ -254,6 +330,7 @@ function prize(t0: number, phone: boolean): Actor[] {
         { from: t0, act: 'wave', ...step(1) },
         { from: given + 0.3, act: 'clap', face: 0.5 },
         { from: cup + CUP_UP, act: 'pump', face: 0.15 },
+        ...beat('clap'),
       ],
     },
     {
@@ -263,6 +340,7 @@ function prize(t0: number, phone: boolean): Actor[] {
         { from: t0, act: 'pump', ...step(2) },
         { from: given, act: 'clap', face: -0.5 },
         { from: cup + CUP_UP + 0.2, act: 'jump', face: -0.15 },
+        ...beat('clapHigh'),
       ],
     },
     {
@@ -272,16 +350,17 @@ function prize(t0: number, phone: boolean): Actor[] {
         { from: t0, act: 'cupKiss', at: giver, up: STEPS[0].high, face: -PI / 2 },
         { from: given - 0.7, act: 'offer', with: 'winner1' },
         { from: given + 0.6, act: 'clap', face: -PI / 2 + 0.5 },
+        ...beat('clap'),
       ],
     },
   ];
-  return [...above, ...rows];
+  return [...above, ...rows, ...(knee ? guards(t0, phone) : [])];
 }
 
 /** Everybody, for the place you came in. */
-export function castFor(place: number, phone = false): Actor[] {
-  const podium = prize(startOf(place, 'podium'), phone);
-  return place === 1 ? [...party(), ...podium] : podium;
+export function castFor(place: number, phone = false, knee = false): Actor[] {
+  const podium = prize(startOf(place, 'podium'), phone, knee);
+  return place === 1 ? [...party(knee), ...podium] : podium;
 }
 
 /** Whether this one is on at that moment: the party ends where the podium begins. */
@@ -347,15 +426,16 @@ export function nowOf(actor: Actor, t: number): Now {
     const g = gesture('run', t, late);
     return { at, up, face, gesture: g, with: null, was: null, k: 1 };
   }
-  const g = gesture(cue.act, t - still, SHARED.has(cue.act) ? 0 : late);
+  /** What he did at `t` under that cue, begun at `since`. */
+  const doing = ({ act, clock }: Cue, since: number) =>
+    gesture(act, t - (clock ?? since), clock !== undefined || SHARED.has(act) ? 0 : late);
+  const g = doing(cue, still);
   const mix = smooth((t - still) / TURN);
   if (last === 0 || mix >= 1)
     return { at, up, face, gesture: g, with: cue.with ?? null, was: null, k: 1 };
   const before = cues[last - 1];
   const ran = still > cue.from;
-  const old = ran
-    ? gesture('run', t, late)
-    : gesture(before.act, t - before.from, SHARED.has(before.act) ? 0 : late);
+  const old = ran ? gesture('run', t, late) : doing(before, before.from);
   const pose: BodyPose = between(old.pose, g.pose, mix);
   return {
     at,
@@ -430,9 +510,16 @@ export const VIEWS: Record<Part, DroneKey[]> = {
     key([P + 18, 1.8, 4.4], [P + 1, 0, 6.6], 43),
     key([P + 24, 5, 5], [P + 1, 0, 6.8], 46),
   ],
+  // Low along the line of dancers, then back until the winner and the word over the start are there too.
+  knee: [
+    key([P + 17.5, -9.5, 1.5], [P + 10.6, -1.6, 2], 38),
+    key([P + 18.5, -5, 1.4], [P + 10.4, -0.4, 2.2], 42),
+    key([P + 21.5, 0.6, 1.7], [P + 8, 0, 3.4], 46),
+    key([P + 27, 3.4, 2.6], [P + 4, 0, 4.9], 48),
+  ],
 };
-export const finaleShots = (place: number): DroneShot[] =>
-  partsFor(place).map((id) => ({
+export const finaleShots = (place: number, knee = false): DroneShot[] =>
+  partsFor(place, knee).map((id) => ({
     id,
     secs: PARTS[id],
     keys: VIEWS[id].map((v) => ({ ...v, from: onWay(v.from), to: onWay(v.to) })),

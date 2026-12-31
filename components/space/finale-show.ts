@@ -16,7 +16,15 @@ import {
   type Role,
   startOf,
 } from '@/lib/art/race-finale';
-import { type Casting, castingFor, comersFor, nameFor, OWN } from '@/lib/art/race-finale-cast';
+import {
+  bodyOf,
+  type Casting,
+  castingFor,
+  comersFor,
+  GUARDS,
+  nameFor,
+  OWN,
+} from '@/lib/art/race-finale-cast';
 import type { RaceTrack } from '@/lib/art/race-track';
 import { type DroneView, droneAt } from '@/lib/art/space-race-opening';
 import { newRally, type Rally, standings } from '@/lib/art/space-rally';
@@ -27,7 +35,7 @@ import { type FinaleView, finaleView } from './race-finale';
 const FETCH_AT = 5;
 
 /** Something to hear, at the moment it happens. */
-export type FinaleCue = 'begin' | 'five' | 'applause';
+export type FinaleCue = 'begin' | 'five' | 'applause' | 'knee';
 
 export class FinaleShow {
   readonly group = new THREE.Group();
@@ -91,7 +99,10 @@ export class FinaleShow {
     // One after the other: you are racing.
     for (const [name, detail] of all)
       try {
-        this.view.add(name, await loadParty(name, detail));
+        const shape = await loadParty(name, detail);
+        this.view.add(name, shape);
+        // Several soldiers have the same body.
+        for (const g of GUARDS) if (bodyOf(g) === name) this.view.add(g, shape);
         this.missing--;
       } catch (e) {
         console.warn(`${name} does not come to the end of the race`, e);
@@ -123,33 +134,39 @@ export class FinaleShow {
       return come ? 'begin' : null;
     }
     if (this.off) return null;
-    if (this.state === 'on' && this.t >= lengthFor(this.place)) this.state = 'over';
+    if (this.state === 'on' && this.t >= this.secs) this.state = 'over';
     this.show();
     const past = (at: number | null) => at !== null && was < at && this.t >= at;
     if (past(fiveAt(this.place))) return 'five';
     if (past(startOf(this.place, 'cup') + CUP_UP)) return 'applause';
+    if (this.casting.knee && past(startOf(this.place, 'cup') + PARTS.cup)) return 'knee';
     return null;
+  }
+
+  /** How long all of it takes. */
+  private get secs() {
+    return lengthFor(this.place, this.casting.knee);
   }
 
   private show() {
     const { place, t } = this;
     const who = (role: Role) => nameFor(this.casting, role, place);
-    this.view.update(this.off ? null : { place, t, who });
+    this.view.update(this.off ? null : { place, t, who, knee: this.casting.knee });
   }
 
   /** You have seen enough: the cup is up, and the result comes. */
   end() {
     if (this.state !== 'on') return;
     this.state = 'over';
-    this.t = Math.max(this.t, lengthFor(this.place) - PARTS.cup * 0.25);
+    this.t = Math.max(this.t, this.secs - PARTS.cup * 0.25);
     this.show();
   }
 
   /** What the drone sees, or null while the race has the picture. It stays where it ends. */
   look(): DroneView | null {
     if (!this.on) return null;
-    const end = lengthFor(this.place) - 1e-3;
-    return droneAt(this.track, finaleShots(this.place), Math.min(this.t, end));
+    const end = this.secs - 1e-3;
+    return droneAt(this.track, finaleShots(this.place, this.casting.knee), Math.min(this.t, end));
   }
 
   dispose() {

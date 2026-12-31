@@ -6,6 +6,7 @@
  * drawn by components/space/race-army.ts.
  */
 
+import { KICK } from './knee-dance';
 import type { DroneShot } from './space-race-opening';
 
 /** How each limb is bent (radians), as three.js turns them: below 0 is forward. */
@@ -23,6 +24,8 @@ export interface Pose {
   low: number;
   /** 0 to 1: the right hand at the cap. */
   salute: number;
+  /** The knee dance (knee-dance.ts), this many seconds in, and how much of it shows over the rest. */
+  knee?: { t: number; k: number };
 }
 type Bend = [number, number, number];
 
@@ -128,7 +131,9 @@ export function marching(kind: GaitKind, steps: number): Pose {
 export function between(a: Pose, b: Pose, k: number): Pose {
   if (k <= 0) return a;
   if (k >= 1) return b;
+  const dance = b.knee ?? a.knee;
   return {
+    ...(dance && { knee: { t: dance.t, k: mix(a.knee?.k ?? 0, b.knee?.k ?? 0, k) } }),
     legs: [blend(a.legs[0], b.legs[0], k), blend(a.legs[1], b.legs[1], k)],
     arms: [blend(a.arms[0], b.arms[0], k), blend(a.arms[1], b.arms[1], k)],
     twist: mix(a.twist, b.twist, k),
@@ -148,6 +153,10 @@ function stamp(p: Pose, side: 0 | 1, k: number): Pose {
   legs[side] = [hip - 62 * RAD * up, knee + 88 * RAD * up, ankle - 16 * RAD * up];
   return { ...p, legs };
 }
+
+/** Where in the dance the film joins them: four kicks, then the leap that shows their backs, and the
+ * one that brings them round again. */
+export const DANCE_FROM = 4 * KICK;
 
 /** How long each gesture takes (s). */
 export const TAKES = { halt: 0.42, salute: 0.26, turn: 0.46, about: 0.62 };
@@ -208,6 +217,8 @@ export interface Drill {
   halt: number;
   /** They are up at the cap from here to here. */
   salute: [number, number];
+  /** They dance on their knees from here to here, when the film shows it. */
+  dance: [number, number] | null;
   /** They turn to the sides, already this far from the middle (m), and are there at `there`. */
   leave: number;
   apart: number;
@@ -226,13 +237,23 @@ export function drillFor(shots: DroneShot[]): Drill {
   }
   const show = cut.get('army');
   if (show === undefined)
-    return { halt: -9, salute: [-9, 0.5], leave: 0.75, apart: 9, there: at + COUNT - 0.5 };
+    return {
+      halt: -9,
+      salute: [-9, 0.5],
+      dance: null,
+      leave: 0.75,
+      apart: 9,
+      there: at + COUNT - 0.5,
+    };
   const { halt } = TAKES;
   const stop = show + 2.5;
-  const leave = show + (shots.find((s) => s.id === 'army')?.secs ?? 0) + 0.3;
+  const past = show + (shots.find((s) => s.id === 'army')?.secs ?? 0);
+  const knee = shots.find((s) => s.id === 'knee')?.secs ?? 0;
+  const leave = past + knee + 0.3;
   return {
     halt: stop,
-    salute: [stop + halt + 0.3, leave - 0.05],
+    salute: [stop + halt + 0.3, knee ? past : leave - 0.05],
+    dance: knee ? [past, past + knee] : null,
     leave,
     apart: 0,
     there: at + COUNT - 0.3,
@@ -300,7 +321,7 @@ export function drillAt(d: Drill, t: number, cut: number | null = null): Moment 
     });
   }
   const since = t - d.halt;
-  const boots = 40;
+  let boots = 40;
   if (t < d.leave) {
     const k = since / TAKES.halt;
     const last = marching('parade', 0);
@@ -310,6 +331,18 @@ export function drillAt(d: Drill, t: number, cut: number | null = null): Moment 
     const hand = (late: number) =>
       ease((t - d.salute[0] - late) / TAKES.salute) * (1 - ease((t - d.salute[1]) / TAKES.salute));
     const up = hand(0);
+    if (d.dance && t > d.dance[0] - 0.05) {
+      // Already low as the picture cuts to it, and up again once it has cut away.
+      const into = t - d.dance[0];
+      const k = ease((into + 0.05) / 0.05) * (1 - ease((t - d.dance[1]) / 0.25));
+      return all({
+        ahead: 0,
+        out: d.apart,
+        turn: 0,
+        pose: { ...attention(), knee: { t: DANCE_FROM + into, k } },
+        boots: boots + 1 + Math.floor(Math.max(0, Math.min(into, d.dance[1] - d.dance[0])) / KICK),
+      });
+    }
     return {
       ahead: 0.5 * parade.step * (1 - ease(k / 0.55)),
       out: d.apart,
@@ -319,6 +352,7 @@ export function drillAt(d: Drill, t: number, cut: number | null = null): Moment 
       boots: boots + (k >= 1 ? 1 : 0),
     };
   }
+  if (d.dance) boots += Math.floor((d.dance[1] - d.dance[0]) / KICK);
   const { turn } = TAKES;
   const gone = t - d.leave;
   if (gone < turn) {

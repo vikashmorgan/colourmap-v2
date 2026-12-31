@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lengthFor, ROLL_ON } from '@/lib/art/race-finale';
+import { lengthFor, PARTS, ROLL_ON } from '@/lib/art/race-finale';
 import { TRACKS } from '@/lib/art/race-track';
 import { newRally, type Rally, yourRacer } from '@/lib/art/space-rally';
 import { type FinaleCue, FinaleShow } from './finale-show';
@@ -83,6 +83,24 @@ describe('the end of a race in the game', () => {
     show.end();
     expect(show.waiting).toBe(false);
     expect(show.look()?.shot.id).toBe('cup');
+  });
+
+  it('goes on with the knee dance when a Russian has won', async () => {
+    const show = new FinaleShow(track, '', true);
+    const { rally } = await racing(show);
+    over(rally);
+    const ram = rally.racers.find((r) => r.id === 'ram');
+    if (!ram) throw new Error('Ram does not race');
+    ram.done = 90;
+    expect(play(show, rally, ROLL_ON + 0.1 + lengthFor(2))).toEqual(['begin', 'applause', 'knee']);
+    expect(show.film).toBe(true);
+    expect(show.look()?.shot.id).toBe('knee');
+    const seen = ['guard', 'second:1', 'third:1'].map(
+      (n) => show.group.getObjectByName(n)?.visible,
+    );
+    expect(seen).toEqual([undefined, true, true]);
+    play(show, rally, PARTS.knee + 0.1);
+    expect([show.film, show.on]).toEqual([false, true]);
   });
 
   it('gives you only the result when they have not come', async () => {

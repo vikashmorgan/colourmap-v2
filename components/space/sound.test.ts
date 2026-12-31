@@ -313,6 +313,17 @@ describe('the start of a race', () => {
     s.dispose();
   });
 
+  it('can begin a piece in its middle', async () => {
+    const { s, ctx } = await ready();
+    s.score('start-canyon', 0.5);
+    await vi.waitFor(() => expect(played(ctx)).toContain('start-canyon'));
+    const piece = ctx.nodes.find((n) => (n as unknown as Played).buffer?.name === 'start-canyon');
+    expect(vi.mocked((piece as unknown as AudioBufferSourceNode).start).mock.lastCall?.[1]).toBe(
+      0.5,
+    );
+    s.dispose();
+  });
+
   it('never starts drums for a film already skipped', async () => {
     const { s, ctx } = await ready();
     s.score('start');

@@ -19,10 +19,19 @@ export const CREWS = {
   riders: ['dust 0', 'dust 3', 'dust 4', 'dust 5'],
 } as const;
 export type Crew = keyof typeof CREWS;
+/** Soldiers who come for the knee dance when the Russians win: a body and, after the colon, which of
+ * several in that body. */
+export const GUARDS = ['second:1', 'third:1', 'third:2', 'second:2'] as const;
+/** Whose file a name is. */
+export const bodyOf = (name: string) => name.split(':')[0];
 
 /** Whom a racer belongs to. Whoever is not here takes a crew that is free. */
 const HOME: Partial<Record<string, Crew>> = {
+  comrade: 'comrades',
   ram: 'comrades',
+  // Both drive the Mars Rally in the coats of the Soviet workers.
+  ox: 'comrades',
+  needle: 'comrades',
   hound: 'riders',
   buzzard: 'riders',
 };
@@ -32,23 +41,36 @@ export interface Casting {
   /** Second and third may be missing in a race of two. */
   winners: string[];
   crews: Crew[];
+  /** Your own team: soldiers if you race as one of the Russians. */
+  mine: Crew;
+  /** The Russians have won: their soldiers dance on their knees. */
+  knee: boolean;
 }
+
+const teamFor = (as: string): Crew => (HOME[as] === 'comrades' ? 'comrades' : 'folk');
 
 /** `order` first to last; `as` is the racer you chose to be, or '' in your ship. */
 export function castingFor(order: readonly RacerId[], as: string): Casting {
   const you = as && as !== 'you' ? as : OWN;
   const podium = order.slice(0, 3);
+  const mine = teamFor(as);
   // Yours waits for you, if you are up there.
-  const taken = new Set<Crew>(podium.includes('you') ? ['folk'] : []);
+  const taken = new Set<Crew>(podium.includes('you') ? [mine] : []);
   const crews = podium.map((id): Crew => {
-    if (id === 'you') return 'folk';
+    if (id === 'you') return mine;
     const home = HOME[id];
     const free = (['riders', 'comrades', 'folk'] as const).filter((c) => !taken.has(c));
     const crew = home && free.includes(home) ? home : free[0];
     taken.add(crew);
     return crew;
   });
-  return { you, winners: podium.map((id) => (id === 'you' ? you : id)), crews };
+  return {
+    you,
+    winners: podium.map((id) => (id === 'you' ? you : id)),
+    crews,
+    mine,
+    knee: podium.length > 0 && HOME[podium[0] === 'you' ? as : podium[0]] === 'comrades',
+  };
 }
 
 /** Not on the podium, you stand before it and applaud, in the place of this one. */
@@ -58,7 +80,8 @@ const BELOW: Role = 'fan11';
 export function nameFor(c: Casting, role: Role, place: number): string | null {
   if (role === 'you' || (place > 3 && role === BELOW)) return c.you;
   if (role === 'giver') return GIVER;
-  if (role.startsWith('mate')) return CREWS.folk[Number(role[4])];
+  if (role.startsWith('mate')) return CREWS[c.mine][Number(role[4])];
+  if (role.startsWith('guard')) return GUARDS[Number(role[5])];
   if (role.startsWith('winner')) return c.winners[Number(role[6]) - 1] ?? null;
   const crew = c.crews[Number(role[3]) - 1];
   return crew ? CREWS[crew][Number(role[4])] : null;
@@ -66,8 +89,10 @@ export function nameFor(c: Casting, role: Role, place: number): string | null {
 
 /** Everybody who may be needed at the end of a race against `rivals`; whom you see close by first. */
 export function comersFor(rivals: readonly string[], as: string) {
-  const near = [castingFor(['you'], as).you, ...CREWS.folk, GIVER, ...rivals].filter(
+  const { you, mine } = castingFor(['you'], as);
+  const near = [you, ...CREWS[mine], GIVER, ...rivals].filter(
     (n, i, all) => n !== OWN && all.indexOf(n) === i,
   );
-  return { near, far: [...CREWS.comrades, ...CREWS.riders] };
+  const far = [...Object.values(CREWS).flat(), ...GUARDS.map(bodyOf)];
+  return { near, far: [...new Set<string>(far)].filter((n) => !near.includes(n)) };
 }

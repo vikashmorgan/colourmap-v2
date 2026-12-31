@@ -7,6 +7,7 @@
  */
 
 import { type BodyPose, type Limb3, pose } from './body-pose';
+import { kneeDance } from './knee-dance';
 
 type Vec3 = [number, number, number];
 
@@ -35,6 +36,7 @@ export type Act =
   | 'groove'
   | 'twist'
   | 'stomp'
+  | 'knee'
   | 'hug'
   | 'hugged'
   | 'huddle'
@@ -246,6 +248,8 @@ export function gesture(act: Act, t: number, late = 0): Gesture {
         ],
       });
     }
+    case 'knee':
+      return kneeDance(t);
     case 'hug':
       return hugging(t, false);
     case 'hugged':

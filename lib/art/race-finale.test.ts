@@ -109,6 +109,43 @@ describe('the end of a race', () => {
     expect(goldAt(2, lengthFor(2))).toBeGreaterThan(3);
   });
 
+  it('ends with the knee dance when the Russians have won, all in one line and one time', () => {
+    expect(partsFor(1, true).at(-1)).toBe('knee');
+    expect(partsFor(3, true)).toEqual(['podium', 'cup', 'knee']);
+    expect(lengthFor(2, true) - lengthFor(2)).toBeCloseTo(PARTS.knee);
+    for (const phone of [false, true]) {
+      const cast = castFor(2, phone, true);
+      const line = cast.filter((a) => /^(fan1|guard)/.test(a.role));
+      expect(line).toHaveLength(phone ? 5 : 8);
+      const t = lengthFor(2) + 3.3;
+      const all = line.map((a) => nowOf(a, t));
+      for (const [i, one] of all.entries()) {
+        expect(one.gesture).toEqual(all[0].gesture);
+        expect(one.face).toBeCloseTo(0);
+        for (const o of all.slice(i + 1)) expect(gap(one, o)).toBeGreaterThan(2.3);
+      }
+      // Side by side, with no place left empty.
+      const left = all.map((a) => a.at[1]).sort((a, b) => a - b);
+      for (let i = 1; i < left.length; i++) expect(left[i] - left[i - 1]).toBeCloseTo(2.5);
+      // The others give the beat, and the cup stays up.
+      const act = (role: string) => cast.find((a) => a.role === role)?.cues.at(-1)?.act;
+      expect([act('fan20'), act('winner1'), act('giver')]).toEqual(['clap', 'cup', 'clap']);
+    }
+    expect(castFor(2).some((a) => a.role.startsWith('guard'))).toBe(false);
+    expect(finaleShots(2, true).at(-1)?.id).toBe('knee');
+  });
+
+  it('has you and your soldiers dance it too when you are the Russian who won', () => {
+    const t = startOf(1, 'ring') - 0.6;
+    const [you, mate] = ['you', 'mate3'].map((role) => {
+      const a = castFor(1, false, true).find((x) => x.role === role);
+      if (!a) throw new Error(role);
+      return nowOf(a, t).gesture;
+    });
+    expect(you).toEqual(mate);
+    expect(you.pose.legs.some((l) => l[2] > 1.2)).toBe(true);
+  });
+
   it('is seen by a drone that stays before the line, over the ground and out of everybody', () => {
     expect(onWay([10, 3, 2])).toEqual([-10, -3, 2]);
     for (const place of [1, 2]) {

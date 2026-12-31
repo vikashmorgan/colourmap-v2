@@ -24,11 +24,11 @@ describe('the film before a race on Mars', () => {
     for (const id of IDS) {
       const shots = shotsFor(id, false);
       const between =
-        id === 'canyon' ? [...STATIONS.map((s) => s.id).sort(inTurn), 'army'] : ['crowd'];
+        id === 'canyon' ? [...STATIONS.map((s) => s.id).sort(inTurn), 'army', 'knee'] : ['crowd'];
       expect(shots.map((s) => s.id)).toEqual(['flight', 'above', ...between, 'riders', 'down']);
       expect(shots[0].says).toBe('race');
       expect(shots.find((s) => s.id === 'riders')?.says).toBe('riders');
-      expect(lengthOf(shots)).toBeLessThan(id === 'canyon' ? 44 : 20);
+      expect(lengthOf(shots)).toBeLessThan(id === 'canyon' ? 48 : 20);
     }
   });
 

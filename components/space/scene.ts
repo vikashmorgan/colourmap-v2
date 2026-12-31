@@ -485,6 +485,10 @@ function turnMirror(ship: THREE.Object3D, by: THREE.Quaternion) {
   });
 }
 
+/** Where the soldiers' march begins in the music of the canyon's film (s): the knee dance after a race is
+ * danced to it. */
+const MARCH_AT = 32.8;
+
 export class SpaceScene {
   battle!: Battle;
   pad: Pad = { ...IDLE_PAD };
@@ -1633,6 +1637,7 @@ export class SpaceScene {
     const film = show.film;
     const cue = show.step(rally, dt);
     if (cue === 'begin') this.sound.score(standings(rally)[0] === 'you' ? 'start' : 'start-short');
+    if (cue === 'knee') this.sound.score('start-canyon', MARCH_AT);
     if (cue === 'five' || cue === 'applause') this.sound.hands(cue);
     if (film && !show.film) this.sound.endScore(false);
     if (cue === 'begin' || film !== show.film) this.sendStatus(true);

@@ -1307,7 +1307,8 @@ describe('the Mars Rally in the scene', () => {
     run(scene, 0.2);
     expect(scene.status().finale).toBeNull();
     const party = () => files.mock.calls.filter(([url]) => `${url}`.includes('/party/'));
-    await vi.waitFor(() => expect(party()).toHaveLength(18), 5000);
+    // With the two soldiers more who come for the knee dance.
+    await vi.waitFor(() => expect(party()).toHaveLength(20), 5000);
     await new Promise((r) => setTimeout(r, 50));
     yourRacer(rally).done = rally.time;
     rally.phase = 'done';

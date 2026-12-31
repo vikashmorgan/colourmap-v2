@@ -306,6 +306,8 @@ export interface FinaleNow {
   place: number;
   t: number;
   who: (role: Role) => string | null;
+  /** The Russians have won, and dance. */
+  knee?: boolean;
 }
 
 export interface FinaleView {
@@ -367,7 +369,9 @@ export function finaleView(track: RaceTrack, phone = false): FinaleView {
       group.visible = !!now;
       if (!now) return;
       const { t } = now;
-      const actors = castFor(now.place, phone).filter((x) => onStage(x.role, now.place, t));
+      const actors = castFor(now.place, phone, now.knee).filter((x) =>
+        onStage(x.role, now.place, t),
+      );
       const on = new Map(
         actors.map((x) => [
           x.role,

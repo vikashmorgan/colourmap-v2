@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { castFor } from './race-finale';
-import { CREWS, castingFor, comersFor, GIVER, nameFor, OWN } from './race-finale-cast';
+import { bodyOf, CREWS, castingFor, comersFor, GIVER, nameFor, OWN } from './race-finale-cast';
 import type { RacerId } from './space-rally';
 
 const RIVALS: RacerId[] = ['seven', 'marrow', 'latch', 'skink', 'ram'];
@@ -24,6 +24,21 @@ describe('who stands where at the end of a race', () => {
           if (mine >= 0) expect(crews[mine]).toBe('folk');
         }
     expect(castingFor(['seven', 'ram', 'you'], '').crews).toEqual(['riders', 'comrades', 'folk']);
+  });
+
+  it('dances on its knees when a Russian has won, you among them', () => {
+    expect(castingFor(['ram', 'you', 'seven'], 'hound').knee).toBe(true);
+    expect(castingFor(['ox', 'needle', 'you'], '')).toMatchObject({ knee: true });
+    expect(castingFor(['you', 'ram', 'seven'], 'hound').knee).toBe(false);
+    const c = castingFor(['you', 'seven', 'latch'], 'ram');
+    expect(c).toMatchObject({ knee: true, mine: 'comrades' });
+    expect(c.crews[0]).toBe('comrades');
+    expect(nameFor(c, 'mate0', 1)).toBe('officer');
+    expect(comersFor(RIVALS, 'ram').near).toContain('marshal');
+    // Several soldiers may have one body, but each is one of his own.
+    const guards = [0, 1, 2, 3].map((i) => nameFor(c, `guard${i as 0 | 1 | 2 | 3}`, 1) as string);
+    expect(new Set(guards).size).toBe(4);
+    for (const g of guards) expect(comersFor(RIVALS, '').far).toContain(bodyOf(g));
   });
 
   it('has you applaud below when you are not up there', () => {
