@@ -9,7 +9,6 @@
 import * as THREE from 'three';
 import { body, carve, egg, type P3, rod, type Solid, smooth } from '@/components/dali/solids';
 import { laid, mirror, plain, round, trousers, wool } from '@/components/mafia/made-men';
-import { fringe, type Strand } from '@/components/mothership/fringe';
 import { mesh } from '@/components/pirates/paint';
 import { ring, type Shop, shop, turned } from '@/components/robots/kit';
 import {
@@ -30,6 +29,7 @@ import { electricGuitar, fret, type Guitar, STRINGS, steelGuitar } from './guita
 import { Hand, type HandShape } from './hands';
 import { type BandHead, bandHead, type HeadKind } from './heads';
 import { type Horn, PEARLS, saxophone, TIP } from './horn';
+import { type Skirts, skirts } from './robe';
 import { B, bandSkin } from './skin';
 
 export type Musician = 'solace' | 'delta' | 'afro';
@@ -86,7 +86,7 @@ const at3 = (y0: number): [P3, P3] => [
 /** Cloth on the chest whose lower part hangs with the hips, so that he can bend. */
 function drape(m: Smith, build: () => void) {
   const hips = m.along(HIPS, V(0, FRAME.waist, 0));
-  m.soft(CHEST, [hips], (_x, y) => [0.92 * smooth(0.2, -0.12, y)], build);
+  m.soft(CHEST, [hips], (_x, y) => [withHips(y)], build);
 }
 
 /** A jacket hanging open: `edge` is how far from the middle its front is at each height, down from the neck. */
@@ -460,15 +460,16 @@ function deltaBody(m: Smith) {
   );
 }
 
-/** The suede jacket of the electric man: where it ends, and how far it hangs open. */
-const HEM = -0.24;
+/** The electric man's dressing gown: where its skirts are sewn on, and how far it hangs open above. */
+const SEAM = -0.05;
 const EDGE: P2[] = [
-  [0.1, 0.6],
-  [0.135, 0.36],
-  [0.145, 0.06],
-  [0.165, -0.1],
-  [0.19, HEM],
+  [0.115, 0.6],
+  [0.15, 0.36],
+  [0.158, 0.06],
+  [0.165, SEAM],
 ];
+/** How much of the cloth goes with the hips, at a height in the space of the chest. */
+const withHips = (y: number) => 0.92 * smooth(0.2, -0.12, y);
 
 function afroBody(m: Smith) {
   // A little coarser on a phone than the other two: his head and hands cost more.
@@ -507,31 +508,35 @@ function afroBody(m: Smith) {
       m.bar(V(-0.02, 0, 0), V(0.02, 0, 0), 0.002, 0.002, B.gold, 6);
     });
   });
-  const { worn } = jacket(m, h, B.velvet, HEM, EDGE);
+  const { worn } = jacket(m, h, B.velvet, SEAM, EDGE);
   drape(m, () => {
-    // Two big pointed collars, the shirt's over the jacket's. Nothing else is sewn on it.
     for (const s of sides) {
-      wool(
+      // A satin shawl collar, in one from his neck down to the seam.
+      plain(
         m,
         laid(
           worn,
           mirror(
             [
-              [0.1, 0.56],
-              [0.125, 0.42],
-              [0.215, 0.315],
-              [0.25, 0.4],
-              [0.17, 0.57],
+              [0.09, 0.57],
+              [0.142, 0.36],
+              [0.15, 0.06],
+              [0.158, SEAM],
+              [0.198, SEAM],
+              [0.212, 0.1],
+              [0.226, 0.3],
+              [0.205, 0.44],
+              [0.155, 0.57],
             ],
             s,
           ),
-          0.013,
+          0.014,
         ),
-        at3(0.25),
-        h * 0.85,
-        B.velvet,
-        round(0.2),
+        at3(SEAM - 0.02),
+        h * 0.8,
+        B.satin,
       );
+      // The big pointed collar of the shirt lies over it.
       wool(
         m,
         laid(
@@ -540,8 +545,8 @@ function afroBody(m: Smith) {
             [
               [0.06, 0.57],
               [0.085, 0.43],
-              [0.15, 0.325],
-              [0.19, 0.44],
+              [0.15, 0.335],
+              [0.18, 0.44],
               [0.13, 0.58],
             ],
             s,
@@ -554,101 +559,38 @@ function afroBody(m: Smith) {
         (x, y) => x * 0.8 - y * 0.6,
       );
     }
+    const roll = Array.from({ length: 15 }, (_, i) => {
+      const a = PI * 0.34 + (i / 14) * PI * 1.32;
+      return V(Math.sin(a) * 0.125, 0.545 - 0.02 * Math.cos(a), 0.004 + Math.cos(a) * 0.118);
+    });
+    m.tube(roll, 0.026, B.satin, { seg: 40, sides: 10 });
   });
-  sides.forEach((_, i) => {
+  // The cord of the gown is not tied: it lies over the seam and its ends hang down.
+  drape(m, () => {
+    const round = Array.from({ length: 21 }, (_, i) => {
+      const a = 0.72 + (i / 20) * (2 * PI - 1.44);
+      let r = 0.5;
+      while (r > 0.05 && worn(Math.sin(a) * r, SEAM + 0.012, Math.cos(a) * r) > 0.008) r -= 0.002;
+      return V(Math.sin(a) * r, SEAM + 0.012, Math.cos(a) * r);
+    });
+    m.tube(round, 0.015, B.satin, { seg: 60, sides: 10 });
+  });
+  sides.forEach((s, i) => {
     sleeve(m, i, h, B.velvet, false, undefined, 1);
+    // Turned back at the wrist, so the satin shows.
+    m.on(LIMBS + i * 3 + 1, () => {
+      const low = -FRAME.arms[i].fore * 0.85;
+      m.bar(V(0, low + 0.062, 0), V(0, low - 0.004, 0), 0.083, 0.0945, B.satin, 32);
+      m.ball(0.001, B.satin, V(s * 0.04, low + 0.05, 0));
+    });
   });
   belt(m, B.strap, 0.03);
   trousers(
     m,
     FRAME,
-    { wide: [0.1, 0.08, 0.15], ...LEGS, coat: B.tan, shoe: 1.15, spats: false },
+    { wide: [0.1, 0.08, 0.15], ...LEGS, coat: B.wine, shoe: 1.15, spats: false },
     h,
   );
-}
-
-/** Long strings of the same suede: round the hem, down both arms and over the back. */
-function fringes(robot: TowerRobot, env: THREE.Texture | null, fine: boolean): THREE.Mesh[] {
-  // Lighter than the jacket: each string has its own edge in the light.
-  const tone = '#5e1040';
-  const hem: Strand[] = [];
-  const n = 150;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * PI * 2;
-    const [x, z] = [Math.sin(a) * 0.256, 0.012 + Math.cos(a) * 0.214];
-    if (z > 0 && Math.abs(x) < EDGE[EDGE.length - 1][0] + 0.004) continue;
-    hem.push({
-      root: V(x, HEM + 0.012 + FRAME.waist, z),
-      out: V(x, 0, z),
-      long: 0.29 + 0.02 * Math.sin(i * 7.3),
-      // Close to him in front, where the guitar hangs.
-      stand: z > 0 ? 0.02 : 0.14,
-      wide: 0.0062,
-    });
-  }
-  const yoke: Strand[] = [];
-  for (let i = 0; i <= 110; i++) {
-    const x = (i / 55 - 1) * 0.225;
-    const y = 0.3 - 0.07 * (1 - Math.abs(x) / 0.225);
-    for (const face of sides) {
-      // On the back all the way across, in front only where the jacket is.
-      if (face > 0 && Math.abs(x) < 0.15) continue;
-      let z = 0.34 * face;
-      while (z * face > 0 && LEAN(x, y, z) > 0.034) z -= 0.002 * face;
-      yoke.push({ root: V(x, y, z), out: V(0, 0, face), long: 0.18, stand: 0.3, wide: 0.0062 });
-    }
-  }
-  const made = [
-    fringe(robot.bones[HIPS], hem, tone, env, fine),
-    fringe(robot.bones[CHEST], yoke, tone, env, fine),
-  ];
-  sides.forEach((s, i) => {
-    const { upper, fore } = FRAME.arms[i];
-    const bone = LIMBS + i * 3;
-    /** A seam down the arm, on the side that is underneath while he plays. */
-    const line = (
-      b: number,
-      to: number,
-      r: (u: number) => number,
-      count: number,
-      from: number,
-    ): Strand[] => {
-      const under = V(0, -1, 0).applyQuaternion(robot.bones[b].quaternion.clone().invert());
-      const out = under
-        .setY(0)
-        .normalize()
-        .add(V(s * 0.35, 0, -0.2))
-        .normalize();
-      return Array.from({ length: count }, (_, k) => {
-        const u = k / (count - 1);
-        const root = out.clone().multiplyScalar(r(u));
-        root.y = from + (to - from) * u;
-        return { root, out, long: 0.2 + 0.012 * Math.sin(k * 5.1), stand: 0.04, wide: 0.0062 };
-      });
-    };
-    made.push(
-      fringe(
-        robot.bones[bone],
-        line(bone, -upper, (u) => 0.08 - 0.02 * u, 52, -0.04),
-        tone,
-        env,
-        fine,
-      ),
-      fringe(
-        robot.bones[bone + 1],
-        line(bone + 1, -fore * 0.84, (u) => 0.063 + 0.018 * u * u, 46, 0),
-        tone,
-        env,
-        fine,
-      ),
-    );
-  });
-  // The body keeps the light off the strings behind it; they are too thin for a shadow of their own.
-  for (const f of made) {
-    f.receiveShadow = f !== made[1];
-    f.castShadow = false;
-  }
-  return made;
 }
 
 /* ── What moves by itself ─────────────────────────────────── */
@@ -749,8 +691,8 @@ export class Player {
   readonly horn: Horn | null = null;
   readonly guitar: Guitar | null = null;
   private lungs: ReturnType<typeof bellows> | null = null;
-  /** The fringes of his jacket. */
-  strings: THREE.Mesh[] = [];
+  /** The long skirts of his dressing gown. */
+  skirts: Skirts | null = null;
   private loud = 0;
   private last = 0;
   private tool: THREE.Group;
@@ -815,8 +757,15 @@ export class Player {
       if (o instanceof THREE.Mesh && !(o.material as THREE.Material).transparent)
         o.castShadow = o.receiveShadow = true;
     });
+    if (who === 'afro')
+      this.skirts = skirts(
+        this.robot,
+        (x, y, z) => LEAN(x, y, z) - 0.03,
+        { seam: SEAM, held: withHips(SEAM), cloth: B.velvet, satin: B.satin },
+        env,
+        fine > 0.5,
+      );
     this.play({ t: 0 });
-    if (who === 'afro') this.strings = fringes(this.robot, env, fine > 0.6);
   }
 
   /** The place of a point in a bone's space, in the space the bones are in. */
@@ -865,6 +814,7 @@ export class Player {
     else if (this.who === 'delta') this.pluck(moment);
     else this.wail(moment);
     this.head.shine(s.level ?? 0, s.t);
+    this.skirts?.hang(s.t);
   }
 
   /** The saxophonist: the horn is a part of him, so it goes where his whole body goes. */

@@ -395,8 +395,7 @@ six in the Mars Rally.
 
 ## The five you race
 
-Number Seven, the racer with the long fin and one black eye, on a speeder (fast), Marrow on a bagger (heavy), Latch on a nomad made of scrap (turns best).
-Since 2026-12-29 two of the new riders race too (`drive-bike-racers.md`): Skink the lizard on the Bobber, quick in the bends, and Ram on the Cruiser, who shoves. Race as one of them yourself and that one is not there twice.
+Since 2026-12-30 the main racers of the game (`drive-bike-racers.md`, "The six"), on machines of their own: Number Nine in his red speeder (fast), Captain Hask (heavy), The Comrade (quick in the bends), Velvet (turns best), Hound (shoves), and Fathom, who shoves too and stands in for whichever of them you race as.
 They lean into their turns as you do and go round what stands in the way.
 
 ## Everybody who watches

@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BIKE_IDS, keepBike, OWN_COAT } from './bikes';
-import { bikeFor, coatFor, keepRacer, loadRacer, RACER_IDS, racerOf } from './racers';
+import {
+  bikeFor,
+  coatFor,
+  goesLike,
+  keepRacer,
+  loadRacer,
+  RACER_IDS,
+  racerOf,
+  rideName,
+  rideOf,
+} from './racers';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -29,6 +39,18 @@ describe('who you can race as', () => {
     expect(coatFor('skink', 'racer')).toEqual(OWN_COAT);
     const mine = { ...OWN_COAT, main: '#112233' };
     expect(coatFor('skink', 'bobber', mine)).toEqual(mine);
+  });
+
+  it('puts a main racer on a machine of their own, the others on a bike of the garage', () => {
+    keepBike('nomad');
+    expect(rideOf('nine')).toBe('own');
+    expect(rideName('nine')).toBe('the red speeder');
+    expect(rideOf('skink')).toBe('bobber');
+    // A machine of their own turns like the bike it is nearest to.
+    expect(goesLike('nine', 'own')).toBe('speeder');
+    expect(goesLike('nine', 'racer')).toBe('racer');
+    expect(rideName('skink')).toBe('The Bobber');
+    expect(rideOf('you')).toBe('nomad');
   });
 
   it('remembers who you were, and knows nobody it has not got', () => {
