@@ -189,6 +189,7 @@ export default function JackLake({ who, told, onLeave, onDone }: LakeMount) {
         <Talk
           line={status.line}
           coat={COATS.jack}
+          team="mafia"
           choices={status.choices}
           mouth={mouth}
           onNext={goOn}
