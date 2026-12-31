@@ -87,8 +87,8 @@ describe('the drill before the race', () => {
     expect(from).toBeCloseTo(armyAt + 4.6);
     expect(to - from).toBe(4);
     expect(at(from + 0.02).pose.knee?.k).toBe(1);
-    // All of them, the officer too.
-    expect(at(from + 1).officer).toEqual(at(from + 1).pose);
+    // The officer in his long coat stays on his feet.
+    expect(at(from + 1).officer.knee?.t).toBeLessThan(0);
     const round = (t: number) => Math.cos(kneeDance(at(t).pose.knee?.t ?? 0).pose.hips[1]);
     expect(round(from + 1)).toBeGreaterThan(0.9);
     expect(round(from + 2.8)).toBeCloseTo(-1);

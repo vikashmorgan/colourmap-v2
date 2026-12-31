@@ -335,13 +335,16 @@ export function drillAt(d: Drill, t: number, cut: number | null = null): Moment 
       // Already low as the picture cuts to it, and up again once it has cut away.
       const into = t - d.dance[0];
       const k = ease((into + 0.05) / 0.05) * (1 - ease((t - d.dance[1]) / 0.25));
-      return all({
+      const dancing = (t: number): Pose => ({ ...attention(), knee: { t, k } });
+      return {
         ahead: 0,
         out: d.apart,
         turn: 0,
-        pose: { ...attention(), knee: { t: DANCE_FROM + into, k } },
+        pose: dancing(DANCE_FROM + into),
+        // He stands with his arms folded, and gives the beat.
+        officer: dancing(into - 100 * KICK),
         boots: boots + 1 + Math.floor(Math.max(0, Math.min(into, d.dance[1] - d.dance[0])) / KICK),
-      });
+      };
     }
     return {
       ahead: 0.5 * parade.step * (1 - ease(k / 0.55)),

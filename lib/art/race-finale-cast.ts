@@ -18,6 +18,9 @@ export const CREWS = {
   comrades: ['officer', 'professor', 'first', 'marshal'],
   riders: ['dust 0', 'dust 3', 'dust 4', 'dust 5'],
 } as const;
+/** Long coats: they hide the legs and would drag in the sand, so these clap while the others dance on
+ * their knees. */
+export const LONG_COATS: readonly string[] = ['comrade', 'officer', 'professor'];
 export type Crew = keyof typeof CREWS;
 /** Soldiers who come for the knee dance when the Russians win: a body and, after the colon, which of
  * several in that body. */

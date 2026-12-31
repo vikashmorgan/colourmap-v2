@@ -4,8 +4,8 @@
  * much of it shows over what he did before.
  */
 
-import type * as THREE from 'three';
-import { type BodyPose, hipsOver } from '@/lib/art/body-pose';
+import * as THREE from 'three';
+import { type BodyPose, footPitch, hipsOver } from '@/lib/art/body-pose';
 import { HIP_JOINT, type HungLimb, LEG, SOLE } from './lantern-suit';
 
 export interface Posable {
@@ -18,6 +18,13 @@ export interface Posable {
 }
 /** Half of a knee, plate and all (m). */
 const KNEE = 0.075;
+/** How much of a leg's way out to the side its toes follow. */
+const TOES_OUT = 0.7;
+
+const X = new THREE.Vector3(1, 0, 0);
+const above = new THREE.Quaternion();
+const foot = new THREE.Quaternion();
+const euler = new THREE.Euler();
 
 export function layPose(b: Posable, p: BodyPose, k = 1) {
   const limbs = [...b.legs, ...b.arms].flatMap((l) => [l.group, l.low, l.tip]);
@@ -25,7 +32,7 @@ export function layPose(b: Posable, p: BodyPose, k = 1) {
   const before = k < 1 ? parts.map((o) => o.quaternion.clone()) : [];
   const low = b.hips.position.clone();
   const long = b.long ?? LEG;
-  b.hips.position.set(0, hipsOver(p, long, { joint: HIP_JOINT[1], sole: SOLE, knee: KNEE }), 0);
+  b.hips.position.set(0, hipsOver(p, long, { joint: -HIP_JOINT[1], sole: SOLE, knee: KNEE }), 0);
   b.hips.rotation.set(...p.hips, 'YXZ');
   b.chest.rotation.set(...p.chest, 'YXZ');
   b.head.rotation.set(...p.head, 'YXZ');
@@ -35,7 +42,11 @@ export function layPose(b: Posable, p: BodyPose, k = 1) {
     leg.low.rotation.set(bend, 0, 0);
     // The foot is flat on the ground, or its toes go back with the shin.
     const shin = p.hips[0] + fore + bend;
-    leg.tip.rotation.set(Math.max(-0.5, Math.min(0.75, shin > 1 ? 0.75 : -shin)), 0, 0);
+    // However the leg above it leans to the side, the sole does not.
+    above.setFromAxisAngle(X, p.hips[0]).multiply(leg.group.quaternion);
+    above.multiply(leg.low.quaternion).invert();
+    foot.setFromEuler(euler.set(footPitch(shin), out * TOES_OUT, 0, 'YXZ'));
+    leg.tip.quaternion.copy(above.multiply(foot));
   });
   b.arms.forEach((arm, i) => {
     const [fore, out, bend] = p.arms[i];

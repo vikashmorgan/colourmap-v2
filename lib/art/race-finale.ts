@@ -99,8 +99,11 @@ export const lengthFor = (place: number, knee = false) =>
 export const CUP_GIVEN = 2.9;
 export const CUP_UP = 0.75;
 
-/** Your team and you. Soldiers dance on their knees, all as one. */
-function party(knee: boolean): Actor[] {
+/** Of the soldiers' four the first two wear long coats (LONG_COATS in race-finale-cast.ts): they clap. */
+export const COATS = 2;
+
+/** Your team and you. Soldiers dance on their knees, all as one. `coated`: you wear a long coat. */
+function party(knee: boolean, coated: boolean): Actor[] {
   const hug = PARTS.run;
   const dance = hug + PARTS.hug;
   const ring = dance + PARTS.dance;
@@ -121,8 +124,8 @@ function party(knee: boolean): Actor[] {
     return { at, face: toward(at, middle) };
   };
   const kneel = dance + 1.35;
-  const dancing = (act: Act): Pick<Cue, 'act' | 'clock'> =>
-    knee ? { act: 'knee', clock: kneel } : { act };
+  const dancing = (act: Act, coat = false): Pick<Cue, 'act' | 'clock'> =>
+    knee ? { act: coat ? 'clap' : 'knee', clock: kneel } : { act };
   const run = (left: number, off: number): Cue => ({
     from: 0,
     act: 'run',
@@ -137,7 +140,7 @@ function party(knee: boolean): Actor[] {
         { from: 0, act: 'jump', at: here, face: 0 },
         { from: hug - 0.25, act: 'hugged', with: 'mate0', face: 0 },
         { from: dance, act: 'five', with: 'mate0' },
-        { from: kneel, ...dancing('groove'), face: 0.2 },
+        { from: kneel, ...dancing('groove', coated), face: 0.2 },
         { from: ring - 0.3, act: 'huddle', ...inRing(0) },
       ],
     },
@@ -150,7 +153,7 @@ function party(knee: boolean): Actor[] {
         { from: hug - 0.25, act: 'hug', with: 'you', face: PI },
         { from: dance - 0.45, act: 'stand', at: spots.five, face: PI },
         { from: dance, act: 'five', with: 'you' },
-        { from: kneel, ...dancing('twist'), face: PI - 0.5 },
+        { from: kneel, ...dancing('twist', true), face: PI - 0.5 },
         { from: ring - 0.3, act: 'huddle', ...inRing(2) },
       ],
     },
@@ -161,7 +164,7 @@ function party(knee: boolean): Actor[] {
         run(3.2, 1),
         { from: 0.35, act: 'jump', at: spots.pair, face: toward(spots.pair, here) },
         { from: hug + 0.2, act: 'hug', with: 'mate2', face: toward(spots.pair, spots.pairs) },
-        { from: dance + 0.3, ...dancing('stomp'), face: toward(spots.pair, here) - 0.6 },
+        { from: dance + 0.3, ...dancing('stomp', true), face: toward(spots.pair, here) - 0.6 },
         { from: ring - 0.3, act: 'huddle', ...inRing(4) },
       ],
     },
@@ -229,23 +232,24 @@ function rowOf(place: 1 | 2 | 3, i: number): Pick<Cue, 'at' | 'face'> {
 /** How many of each team come to the podium. */
 export const TEAMS = { desk: [4, 3, 3], phone: [3, 2, 2] } as const;
 
-/** The line of the knee dance, before the podium: the winner's four in the middle, the others outside.
+/** The line of the knee dance, before the podium: all in short jackets, so that the legs are seen. Who
+ * wears a long coat claps at its ends.
  * A little bent, so that everybody is seen from both ends. */
-const LINE = { ahead: 11.2, apart: 2.5, bend: 0.045 };
-const MIDDLE = { desk: [-0.5, 0.5, -1.5, 1.5], phone: [0, 1, -1] };
-const OUTSIDE = { desk: [-2.5, 2.5, -3.5, 3.5], phone: [-2, 2] };
+const LINE = { ahead: 11.2, apart: 2.9, bend: 0.045 };
+/** Those in coats at the ends. */
+const MIDDLE = { desk: [-3.7, 3.7, -0.5, 0.5], phone: [-3.2, 3.2, 0] };
+const OUTSIDE = { desk: [-1.5, 1.5, -2.5, 2.5], phone: [-1, 1, -2, 2] };
 function inLine(slot: number): Spot {
   const left = slot * LINE.apart;
   return from(PODIUM.at, LINE.ahead - LINE.bend * left * left, left);
 }
 /** Seconds before the dance begins that they run to their places. */
 const FALL_IN = 1.5;
-export const GUARDS = { desk: 4, phone: 2 } as const;
 
 /** The soldiers who wait on both sides until the dance. */
 function guards(t0: number, phone: boolean): Actor[] {
   const knee = t0 + PARTS.podium + PARTS.cup;
-  return Array.from({ length: GUARDS[phone ? 'phone' : 'desk'] }, (_, i): Actor => {
+  return Array.from({ length: 4 }, (_, i): Actor => {
     const side = i % 2 ? 1 : -1;
     const at = from(PODIUM.at, 8.6 + (i > 1 ? 1.9 : 0), side * (13.4 + (i > 1 ? 0.6 : 0)));
     return {
@@ -300,7 +304,7 @@ function prize(t0: number, phone: boolean, knee: boolean): Actor[] {
             ? [
                 {
                   from: dance - FALL_IN,
-                  act: 'knee' as const,
+                  act: (i < COATS ? 'clap' : 'knee') as Act,
                   at: inLine(MIDDLE[phone ? 'phone' : 'desk'][i]),
                   face: 0,
                   clock: dance,
@@ -358,9 +362,9 @@ function prize(t0: number, phone: boolean, knee: boolean): Actor[] {
 }
 
 /** Everybody, for the place you came in. */
-export function castFor(place: number, phone = false, knee = false): Actor[] {
+export function castFor(place: number, phone = false, knee = false, coated = false): Actor[] {
   const podium = prize(startOf(place, 'podium'), phone, knee);
-  return place === 1 ? [...party(knee), ...podium] : podium;
+  return place === 1 ? [...party(knee, coated), ...podium] : podium;
 }
 
 /** Whether this one is on at that moment: the party ends where the podium begins. */
@@ -510,12 +514,13 @@ export const VIEWS: Record<Part, DroneKey[]> = {
     key([P + 18, 1.8, 4.4], [P + 1, 0, 6.6], 43),
     key([P + 24, 5, 5], [P + 1, 0, 6.8], 46),
   ],
-  // Low along the line of dancers, then back until the winner and the word over the start are there too.
+  // The line of dancers from in front, down to their boots, then back until the winner and the word over
+  // the start are there too.
   knee: [
-    key([P + 17.5, -9.5, 1.5], [P + 10.6, -1.6, 2], 38),
-    key([P + 18.5, -5, 1.4], [P + 10.4, -0.4, 2.2], 42),
-    key([P + 21.5, 0.6, 1.7], [P + 8, 0, 3.4], 46),
-    key([P + 27, 3.4, 2.6], [P + 4, 0, 4.9], 48),
+    key([P + 19.5, -5.5, 2.4], [P + 10.8, -1.2, 1.5], 40),
+    key([P + 20, -2, 2.2], [P + 10.8, -0.2, 1.6], 42),
+    key([P + 22, 1, 2.4], [P + 9, 0, 2.7], 46),
+    key([P + 27, 3.4, 2.8], [P + 4, 0, 4.6], 48),
   ],
 };
 export const finaleShots = (place: number, knee = false): DroneShot[] =>

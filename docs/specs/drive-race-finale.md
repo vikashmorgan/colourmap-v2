@@ -35,12 +35,17 @@ you stand in front of the podium and applaud the winner.
 Russians win. Can also be used in the intro") there is a seventh part, 8 seconds more, whoever of them it was
 and wherever you came in:
 
-7. Four soldiers run in beside the winner's four. In one line before the podium they fold their arms and dance
-   low on their knees, a leg kicked out on every beat; then they leap with arms and legs wide, turn their backs
+7. Four soldiers run in beside the winner's team. In one line before the podium they fold their arms and dance
+   low on their knees: down on one flat foot with the knees open, the other leg kicked out to the side, a hop
+   and the other leg, one on every beat; then they leap with arms and legs wide, turn their backs
    so that the red stars are seen, and leap round again. The winner holds the cup over them, everybody else
-   claps the beat. Behind the result they dance on. On a phone there are five in the line.
+   claps the beat. Behind the result they dance on. Six in the line, on a phone five.
 
-If **you** race as one of the Russians, your own team is the soldiers, and in part 3 all of you dance it too.
+Asked the same day: "Improve Russian dance. Feet go below earth. Unclear." So no boot ever goes into the
+ground, the drone sees the line from in front, and only short jackets dance: a long coat hides the legs and
+would drag in the sand. Who wears one (the officer, the professor) claps at the ends of the line.
+
+If **you** race as one of the Russians, your own team is the soldiers, and in part 3 you dance it too with them, in a long coat you clap.
 
 Then the result is shown, as before, and behind it they go on dancing.
 

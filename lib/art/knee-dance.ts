@@ -24,8 +24,10 @@ const mix = (a: Three, b: Three, k: number) => a.map((v, i) => v + (b[i] - v) * 
 
 /** A leg, + to its own side. */
 const STANDING: Limb3 = [-0.1, 0.13, 0.2];
-const UNDER: Limb3 = [-1.48, 0.3, 2.08];
-const KICKED: Limb3 = [-1.3, 0.12, 0.06];
+/** Thigh level, knee out to the side, the whole foot on the ground. */
+const UNDER: Limb3 = [-1.5, 0.42, 1.95];
+/** Out to the side as much as ahead, so that it is seen from in front too, the heel just over the ground. */
+const KICKED: Limb3 = [-1.12, 0.62, 0.04];
 const ASTRIDE: Limb3 = [-0.22, 0.62, 0.05];
 
 /** How he is at one moment, before it becomes a gesture. */
@@ -60,9 +62,9 @@ function kicking(n: number, u: number, wide: number): Shape {
   const s = (left ? 1 : -1) * (2 * k - 1);
   return {
     legs: left ? [out, back] : [back, out],
-    up: 0.07 * sin(PI * clamp(u / 0.42)),
+    up: 0.12 * sin(PI * clamp(u / 0.42)),
     wide,
-    lean: 0.16,
+    lean: 0.05,
     turn: -0.13 * s,
   };
 }
@@ -77,7 +79,7 @@ function leaping(u: number, n: number): Shape {
     legs: [legs, legs],
     up: 4 * 0.42 * air * (1 - air),
     wide: 1 - low,
-    lean: 0.16 * low - 0.05,
+    lean: 0.08 * low - 0.03,
     turn: 0,
     round: PI * (n + ease((u - 0.12) / 0.42)),
   };

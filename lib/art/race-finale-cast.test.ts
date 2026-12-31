@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { castFor } from './race-finale';
-import { bodyOf, CREWS, castingFor, comersFor, GIVER, nameFor, OWN } from './race-finale-cast';
+import { COATS, castFor } from './race-finale';
+import {
+  bodyOf,
+  CREWS,
+  castingFor,
+  comersFor,
+  GIVER,
+  LONG_COATS,
+  nameFor,
+  OWN,
+} from './race-finale-cast';
 import type { RacerId } from './space-rally';
 
 const RIVALS: RacerId[] = ['nine', 'hask', 'velvet', 'fathom', 'comrade'];
@@ -37,6 +46,10 @@ describe('who stands where at the end of a race', () => {
     const c = castingFor(['you', 'velvet', 'nine'], 'comrade');
     expect(c).toMatchObject({ knee: true, mine: 'comrades' });
     expect(c.crews[0]).toBe('comrades');
+    // Those who clap are those in long coats.
+    expect(CREWS.comrades.filter((n) => LONG_COATS.includes(n))).toEqual(
+      CREWS.comrades.slice(0, COATS),
+    );
     expect(nameFor(c, 'mate0', 1)).toBe('officer');
     expect(comersFor(RIVALS, 'ram').near).toContain('marshal');
     // Several soldiers may have one body, but each is one of his own.

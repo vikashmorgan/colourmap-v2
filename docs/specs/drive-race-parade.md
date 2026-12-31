@@ -30,7 +30,7 @@ that they are seen over the first rank. On a phone too.
    thumb at the back, the fingertips at the edge of the cap. 
 4. **Dance on their knees** (asked 2026-12-31, `lib/art/knee-dance.ts`): the film cuts to all of them low, arms
    folded, a leg kicked out on every beat of the march; one leap turns their backs with the red stars to you, the
-   next brings them round. Four seconds, the officer and the generals too. Only in the whole film.
+   next brings them round. Four seconds; the officer in his long coat stands with folded arms and gives the beat. Only in the whole film.
 5. **Turn** sharply, half to the left and half to the right, with a stamp.
 6. **Quick march** off to both sides. By the go they stand 16.5 m from the middle and more, before the crowd they
    hold back at the line, past everybody on the grid. As the riders come they step back with it, more than 28 m

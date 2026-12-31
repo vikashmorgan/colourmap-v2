@@ -23,8 +23,10 @@ describe('the knee dance', () => {
       const { legs } = kneeDance(at(n + 0.6)).pose;
       const [out, under] = n % 2 ? [legs[1], legs[0]] : [legs[0], legs[1]];
       expect(out[2]).toBeLessThan(0.2);
-      expect(out[0]).toBeLessThan(-1.2);
-      expect(under[2]).toBeGreaterThan(2);
+      expect(out[0]).toBeLessThan(-1);
+      // To the side as well, so that it is seen from in front.
+      expect(Math.abs(out[1])).toBeGreaterThan(0.5);
+      expect(under[2]).toBeGreaterThan(1.9);
     }
   });
 
