@@ -103,7 +103,8 @@ From the ship and the hangar it opens on Ship.
   paints, finish, lights, dyes, cloth and star stay. Clothes that have colours of their own never come. Mostly he
   wears no jacket, because the few dyes are all warm and it is his paint that goes with the ship.
 - **Ship**, an area of its own: Match, with both ways (robot like ship, ship like robot), then the ship, its metal,
-  finish, reactors, neon, neon lines and windows. It is the same ship as in the Space menu, at the pod and in free roam
+  finish, reactors, neon, neon lines, windows and, on an open ship, the front window. It is
+  the same ship as in the Space menu, at the pod and in free roam
   (`drive-space.md`, "Round 40"), kept in the same place. Reactors shows them from behind.
 - Ship like robot takes the nearest of the ship's colours; reactors, windows and the kind of ship stay.
 - Code: `lib/art/robot-ship.ts` (who takes what), `components/robot-builder/ship.ts` (the ship and its pictures),

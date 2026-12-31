@@ -17,6 +17,7 @@ import {
   SHIP_GLASSES,
   SHIP_LINES,
   SHIP_NEONS,
+  SHIP_SCREENS,
   SHIP_WEARS,
   type ShipLook,
 } from './space-paint';
@@ -68,6 +69,7 @@ export const SPACE_CATEGORIES: SpaceCategory[] = [
   { id: 'colour', name: 'Ship colour', options: SHIP_COLOURS },
   { id: 'wear', name: 'Ship finish', options: SHIP_WEARS },
   { id: 'glass', name: 'Ship hull', options: SHIP_GLASSES },
+  { id: 'screen', name: 'Front window (open ships)', options: SHIP_SCREENS },
   { id: 'engine', name: 'Ship reactors', options: SHIP_ENGINES },
   { id: 'neon', name: 'Neon colour', options: SHIP_NEONS },
   { id: 'lines', name: 'Neon lines', options: SHIP_LINES },

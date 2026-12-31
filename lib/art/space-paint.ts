@@ -38,8 +38,13 @@ export type ShipWear = 'clean' | 'worn' | 'damaged';
 
 /** The ship's windows (asked 2026-12-24: "either black, like for the UFO, or the same metal as the
  * spaceship"), or no hull at all, so no windows either (asked 2026-12-25: "No hull should be an
- * option in ship design at start"). */
-export type ShipGlass = 'black' | 'metal' | 'none';
+ * option in ship design at start"). Open is the hull with its top off (asked 2026-12-31: "ships without
+ * hull so u see the robot in it. Driving. Décapotable"): there, and without a hull, your robot shows. */
+export type ShipGlass = 'black' | 'metal' | 'open' | 'none';
+
+/** What stands before the robot in an open ship (asked 2026-12-31: "small window round in front as
+ * option"). */
+export type ShipScreen = 'none' | 'round';
 
 /** The reactors: how many there are, or the shape of their mouths. */
 export type ShipEngine = 'turbine' | 'ring' | 'slit' | 'cluster' | 'four' | 'lone';
@@ -52,6 +57,7 @@ export interface ShipLook {
   colour: ShipColour;
   wear: ShipWear;
   glass: ShipGlass;
+  screen: ShipScreen;
   engine: ShipEngine;
   neon: ShipNeon;
   lines: ShipLines;
@@ -91,8 +97,18 @@ export const SHIP_WEARS: { id: ShipWear; name: string }[] = [
 export const SHIP_GLASSES: { id: ShipGlass; name: string }[] = [
   { id: 'black', name: 'Black' },
   { id: 'metal', name: 'Same metal' },
+  { id: 'open', name: 'Open top' },
   { id: 'none', name: 'No hull' },
 ];
+
+export const SHIP_SCREENS: { id: ShipScreen; name: string }[] = [
+  { id: 'none', name: 'No window' },
+  { id: 'round', name: 'Round window' },
+];
+
+/** Whether you see who flies it. */
+export const isOpenShip = ({ glass }: Pick<ShipLook, 'glass'>) =>
+  glass === 'open' || glass === 'none';
 
 export const SHIP_ENGINES: { id: ShipEngine; name: string }[] = [
   { id: 'turbine', name: 'Turbines' },
@@ -126,6 +142,7 @@ export const DEFAULT_SHIP_LOOK: ShipLook = {
   colour: 'chrome',
   wear: 'clean',
   glass: 'black',
+  screen: 'none',
   engine: 'turbine',
   neon: 'fire',
   lines: 'edges',
@@ -136,10 +153,19 @@ export const DEFAULT_SHIP_LOOK: ShipLook = {
 export const STORY_SHIP_COLOUR: ShipColour = 'trio';
 
 /** Only the look out of anything that carries one (the space design does). */
-export const shipLook = ({ colour, wear, glass, engine, neon, lines }: ShipLook): ShipLook => ({
+export const shipLook = ({
   colour,
   wear,
   glass,
+  screen,
+  engine,
+  neon,
+  lines,
+}: ShipLook): ShipLook => ({
+  colour,
+  wear,
+  glass,
+  screen,
   engine,
   neon,
   lines,

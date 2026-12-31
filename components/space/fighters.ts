@@ -25,9 +25,15 @@ import {
 } from '@/components/drive/vehicles';
 import { type FrameId, fireById, type ShipParts } from '@/lib/art/drive-design';
 import type { CraftKind, EmberKind } from '@/lib/art/space';
-import { DEFAULT_SHIP_LOOK, type ShipEngine, type ShipLook } from '@/lib/art/space-paint';
+import {
+  DEFAULT_SHIP_LOOK,
+  isOpenShip,
+  type ShipEngine,
+  type ShipLook,
+} from '@/lib/art/space-paint';
 import type { Vehicle } from '@/lib/art/vehicle';
 import { type Plume, plume, SIDE_FIRE } from './capital-ships';
+import { type Cockpit, type Driver, openCockpit } from './open-cockpit';
 import { glazeShip, neonColour, shipHull, weather } from './ship-paint';
 
 /** How a ship is flying, for the parts that move with it (the Cross's wings). */
@@ -52,6 +58,8 @@ export interface FighterView {
   /** A downed ship loses a wing as it spins; mend() puts it back for its next launch. */
   breakWing(): void;
   mend(): void;
+  /** Puts your robot in an open ship's seat, or leaves it empty. */
+  board(on: boolean): void;
   dispose(): void;
 }
 
@@ -831,7 +839,8 @@ function emberShip(
   env: THREE.Texture | null,
   parts?: Partial<ShipParts>,
   look: ShipLook = DEFAULT_SHIP_LOOK,
-): { group: THREE.Group; ship: VehicleView; glows: THREE.Sprite[] } {
+): { group: THREE.Group; ship: VehicleView; glows: THREE.Sprite[]; cockpit?: Cockpit } {
+  const open = isOpenShip(look);
   const hull = shipHull(look.colour);
   if (kind === 'saucer') {
     // The Garage's UFO Classic (asked 2026-12-19: "the saucer, the flying UFO, as a classic one").
@@ -840,9 +849,12 @@ function emberShip(
     const box = new THREE.Box3().setFromObject(ship.group);
     const c = box.getCenter(new THREE.Vector3());
     ship.group.position.set(-c.x, -c.y, -c.z);
-    saucerTail(ship.group, look.glass === 'none');
+    saucerTail(ship.group, open);
     const burn = saucerReactors(ship.group, look);
     saucerLamps(ship.group, look);
+    const cockpit = open
+      ? openCockpit(ship.group.children[0], look, env, { z: 1.35, size: 1 / SAUCER_SCALE })
+      : undefined;
     // Grown to a fighter's size: the Garage's saucer is a car.
     const inner = new THREE.Group();
     inner.add(ship.group);
@@ -853,7 +865,7 @@ function emberShip(
       ship.update(v, t, dt, power, speedN, flame);
       burn(t, speedN, flame ?? 0);
     };
-    return { group, ship: { ...ship, update }, glows: glowsOf(group) };
+    return { group, ship: { ...ship, update }, glows: glowsOf(group), cockpit };
   }
   const ship = buildShip(
     hull,
@@ -866,6 +878,7 @@ function emberShip(
       bubble: kind === 'bracket' ? 'visor' : 'racer',
       core: 'none',
       ...parts,
+      ...(open && { bubble: 'clean' as const }),
       ...(look.engine === 'four' && { reactors: 'quad' as const }),
       ...(look.engine === 'lone' && { reactors: 'top' as const }),
       // The space look sets the windows, over the Garage's glass.
@@ -873,6 +886,9 @@ function emberShip(
     },
     { bare: look.glass === 'none', mouth: shapeOf(look.engine), neon: neonColour(look) },
   );
+  const cockpit = open
+    ? openCockpit(ship.group.children[0], look, env, { z: 1.75, size: 1 })
+    : undefined;
   const group = new THREE.Group();
   const inner = new THREE.Group();
   inner.add(ship.group);
@@ -886,7 +902,7 @@ function emberShip(
   group.add(inner);
   glazeShip(group, look.glass, env);
   for (const l of wingLights(inner)) group.add(l);
-  return { group, ship, glows: glowsOf(inner) };
+  return { group, ship, glows: glowsOf(inner), cockpit };
 }
 
 /** The engine glows that breathe with the speed. */
@@ -1063,6 +1079,8 @@ export function buildFighter(
   livery = 0,
   /** An Ember ship's colour and wear (yours, from the ship menu). */
   look: ShipLook = DEFAULT_SHIP_LOOK,
+  /** Who sits in an open ship; asked for only when it is one. */
+  driver?: Driver,
 ): FighterView {
   if (kind === 'gunship' || kind === 'sputnik' || kind === 'reaver' || kind === 'bigsputnik') {
     const { group, glows, plumes } =
@@ -1092,10 +1110,11 @@ export function buildFighter(
         }
       },
       ...wingBreaker(group),
+      board() {},
       dispose: () => disposeAll(group),
     };
   }
-  const { group, ship, glows } = emberShip(kind, env, parts, look);
+  const { group, ship, glows, cockpit } = emberShip(kind, env, parts, look);
   const lights = group.children.filter(
     (o): o is THREE.Sprite => o instanceof THREE.Sprite && o.userData.runLight,
   );
@@ -1103,17 +1122,22 @@ export function buildFighter(
   group.traverse((o) => {
     if (o.userData.xArm) arms.push(o);
   });
+  const half = halfSpan(group);
+  const damage = weather(group, {
+    finish: look.wear,
+    neon: litColour(look),
+    lines: look.lines,
+    colour: look.colour,
+  });
+  // Last: the ship's weather and its size are not his.
+  if (driver) cockpit?.seat(driver());
   return {
     group,
-    half: halfSpan(group),
-    damage: weather(group, {
-      finish: look.wear,
-      neon: litColour(look),
-      lines: look.lines,
-      colour: look.colour,
-    }),
+    half,
+    damage,
     update(t, dt, speedN, pose = CRUISE_POSE) {
       ship.update(FLYING, t, dt, 0.8 + speedN, speedN, speedN > 0.8 ? speedN - 0.6 : 0);
+      cockpit?.update(t, speedN, pose.turn);
       for (const l of lights) l.visible = (t * 1.2 + l.position.x * 0.01) % 1 < 0.18;
       for (const g of glows) {
         const k = g.userData.glow * (0.85 + 0.35 * speedN + 0.05 * Math.sin(t * 19 + g.id));
@@ -1141,6 +1165,7 @@ export function buildFighter(
       }
     },
     ...wingBreaker(group),
+    board: (on) => cockpit?.board(on),
     dispose() {
       ship.dispose();
       disposeAll(group);

@@ -120,6 +120,25 @@ describe('your ship’s look', () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...RUST, glass: 'metal' });
     tap('No hull');
     expect(onChange).toHaveBeenLastCalledWith({ ...RUST, glass: 'none' });
+    tap('Open top');
+    expect(onChange).toHaveBeenLastCalledWith({ ...RUST, glass: 'open' });
+  });
+
+  it('offers the round front window only on an open ship', () => {
+    show();
+    open('Hull');
+    expect(screen.queryByText('Round front window')).toBeNull();
+    cleanup();
+    const OPEN = { ...RUST, glass: 'open' as const };
+    const { onChange } = show(OPEN);
+    open('Hull');
+    tap('Round front window');
+    expect(onChange).toHaveBeenLastCalledWith({ ...OPEN, screen: 'round' });
+    cleanup();
+    const on = show({ ...OPEN, screen: 'round' });
+    open('Hull');
+    tap('Round front window');
+    expect(on.onChange).toHaveBeenLastCalledWith({ ...OPEN, screen: 'none' });
   });
 });
 

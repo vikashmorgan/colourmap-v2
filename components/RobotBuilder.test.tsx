@@ -477,6 +477,17 @@ describe('the robot builder', () => {
       tap('Red');
       expect(ship()).toMatchObject({ neon: 'red', lines: 'edges' });
     });
+
+    it('opens the ship, and only then offers its front window', async () => {
+      await open();
+      tab('Ship', 'Windows');
+      expect(screen.queryByRole('tab', { name: 'Front window' })).toBeNull();
+      tap('Open top');
+      expect(ship()).toMatchObject({ glass: 'open', screen: 'none' });
+      tab('Ship', 'Front window');
+      tap('Round window');
+      expect(ship()).toMatchObject({ glass: 'open', screen: 'round' });
+    });
   });
 
   it('shuffles the robot in the same paints', async () => {

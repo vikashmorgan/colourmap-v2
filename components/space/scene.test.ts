@@ -591,6 +591,24 @@ describe('the space scene', () => {
     scene.dispose();
   });
 
+  it('puts your robot in your own open ship, hung lower while you choose its hull', () => {
+    const { scene } = make();
+    const root = (scene as unknown as { scene: THREE.Scene }).scene;
+    const drivers = () => {
+      let n = 0;
+      root.traverse((o) => {
+        if (o.name === 'driver') n++;
+      });
+      return n;
+    };
+    expect(drivers()).toBe(0);
+    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, glass: 'open' });
+    expect(drivers()).toBe(1);
+    scene.showHull(true);
+    run(scene, 0.1);
+    scene.dispose();
+  });
+
   it('repaints only your ship, the battle left running', () => {
     const { scene } = make();
     run(scene, 0.3);

@@ -1,3 +1,4 @@
+import type * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // No WebGL in tests: a renderer that draws nothing, the real scene graph and rules underneath.
@@ -35,6 +36,7 @@ import {
   YOUR_SHIP,
 } from '@/lib/art/mothership';
 import { PIRATES } from '@/lib/art/pirates';
+import { DEFAULT_SHIP_LOOK } from '@/lib/art/space-paint';
 import { corridor, footShadow, MothershipScene, type MothershipStatus } from './scene';
 
 // Under coverage on a slow CI machine a build here takes most of the usual 15 seconds.
@@ -121,6 +123,20 @@ describe('the mothership scene', () => {
     expect(scene.act()).toBe(true);
     run(scene, LAUNCH_TIME + 0.2);
     expect(statuses.some((s) => s.events.some((e) => e.type === 'launched'))).toBe(true);
+    scene.dispose();
+  });
+
+  it('leaves the seat of your open ship empty until you launch', () => {
+    const { scene } = make();
+    scene.setLook({ ...DEFAULT_SHIP_LOOK, glass: 'open' });
+    run(scene, 0.1);
+    const root = (scene as unknown as { scene: THREE.Scene }).scene;
+    const driver = root.getObjectByName('driver');
+    expect(driver?.visible).toBe(false);
+    scene.ship.you.pos = [YOUR_SHIP[0] - 10, YOUR_SHIP[1]];
+    expect(scene.act()).toBe(true);
+    run(scene, 0.2);
+    expect(driver?.visible).toBe(true);
     scene.dispose();
   });
 

@@ -9,6 +9,7 @@
 import Link from 'next/link';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
+  isOpenShip,
   SHIP_COLOURS,
   SHIP_ENGINES,
   SHIP_GLASSES,
@@ -116,7 +117,8 @@ export function ShipPaint({
         aria-label={PARTS.find((p) => p.id === part)?.name}
         style={{
           display: 'grid',
-          alignContent: 'center',
+          // The hull's choices keep low: over them you see the ship, and who sits in it.
+          alignContent: part === 'hull' ? 'end' : 'center',
           justifyItems: 'center',
           gap: 8,
           width: '100%',
@@ -188,8 +190,7 @@ export function ShipPaint({
         )}
         {part === 'hull' && (
           <>
-            <span style={{ fontSize: 14, color: `${ink}0.7)` }}>Windows</span>
-            <Row>
+            <Row gap={4}>
               {SHIP_GLASSES.map((g) => (
                 <Pick
                   key={g.id}
@@ -199,6 +200,15 @@ export function ShipPaint({
                 />
               ))}
             </Row>
+            {isOpenShip(look) && (
+              <Pick
+                name="Round front window"
+                on={look.screen === 'round'}
+                onPick={() =>
+                  onChange({ ...look, screen: look.screen === 'round' ? 'none' : 'round' })
+                }
+              />
+            )}
           </>
         )}
       </div>
@@ -404,7 +414,7 @@ function Pick({ name, on, onPick }: { name: string; on: boolean; onPick: () => v
         fontFamily: serif,
         borderRadius: 999,
         minHeight: 40,
-        padding: '8px 16px',
+        padding: '8px 12px',
         fontSize: 14,
         cursor: 'pointer',
       }}

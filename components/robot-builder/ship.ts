@@ -6,11 +6,14 @@
 import * as THREE from 'three';
 import { hullMaterial } from '@/components/drive/vehicles';
 import { buildFighter } from '@/components/space/fighters';
+import type { Driver } from '@/components/space/open-cockpit';
 import { shipHull, weather } from '@/components/space/ship-paint';
 import type { ShipParts } from '@/lib/art/drive-design';
 import type { SavedRobot, SavedShip } from '@/lib/art/favourites';
+import { DEFAULT_BUILD } from '@/lib/art/robot-build';
 import type { SpaceDesign } from '@/lib/art/space-design';
 import { DEFAULT_SHIP_LOOK, type ShipLook } from '@/lib/art/space-paint';
+import { bodyOf } from './body';
 import { headOf, type Subject } from './portrait';
 
 /** How wide it hangs there, from tip to tip (m): the real one is as wide as eight robots. */
@@ -29,6 +32,7 @@ const fighter = (
   d: Pick<SpaceDesign, 'ship'> & ShipLook,
   env: THREE.Texture | null,
   parts?: ShipParts,
+  driver?: Driver,
 ) =>
   buildFighter(
     d.ship === 'garage' ? 'manta' : d.ship,
@@ -36,6 +40,7 @@ const fighter = (
     d.ship === 'garage' ? parts : undefined,
     0,
     d,
+    driver,
   );
 
 /** Your ship, hanging still with its fire low. `toYou` is the camera's left-to-right. */
@@ -66,8 +71,14 @@ export function moorShip(
 }
 
 /** A ship one metre from its middle to a wing tip, tipped so that you see its wings. */
-function seen(ship: SavedShip, env: THREE.Texture | null, parts?: ShipParts, back = false) {
-  const view = fighter(ship, env, parts);
+function seen(
+  ship: SavedShip,
+  env: THREE.Texture | null,
+  parts?: ShipParts,
+  back = false,
+  driver?: Driver,
+) {
+  const view = fighter(ship, env, parts, driver);
   view.update(1, 0, 0.1);
   view.group.scale.setScalar(1 / view.half);
   view.group.rotation.y = back ? Math.PI - 0.35 : -0.5;
@@ -98,7 +109,15 @@ export function savedSubject(
 }
 
 /** The choices of a ship that have a picture; its neon is a can of light. */
-export const SHIP_PICTURES = ['ship', 'colour', 'wear', 'engine', 'lines', 'glass'] as const;
+export const SHIP_PICTURES = [
+  'ship',
+  'colour',
+  'wear',
+  'engine',
+  'lines',
+  'glass',
+  'screen',
+] as const;
 export type ShipPicture = (typeof SHIP_PICTURES)[number];
 
 /** What stands on the shelf for one of them: a ball of the metal, or the ship that has it. */
@@ -116,8 +135,16 @@ export function shipSubject(key: ShipPicture, id: string, env: THREE.Texture | n
     weather(what, { finish: look.wear, scale: 2.6, colour: look.colour });
     return { what, high: 1.1, turn: 0 };
   }
-  const look = { ...DEFAULT_SHIP_LOOK, neon: 'amber', [key]: id } as ShipLook;
+  const look = {
+    ...DEFAULT_SHIP_LOOK,
+    neon: 'amber',
+    // The front window is only on an open ship.
+    ...(key === 'screen' && { glass: 'open' }),
+    [key]: id,
+  } as ShipLook;
   const ship = key === 'ship' ? (id as SpaceDesign['ship']) : 'manta';
-  what.add(seen({ ...look, ship }, env, undefined, key === 'engine'));
+  what.add(
+    seen({ ...look, ship }, env, undefined, key === 'engine', () => bodyOf(DEFAULT_BUILD, env)),
+  );
   return { what, high: 0.6, turn: 0 };
 }

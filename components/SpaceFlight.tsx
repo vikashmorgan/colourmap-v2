@@ -1392,7 +1392,10 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           look={shipLook(design)}
           onStep={pickShip}
           onPaint={paintShip}
-          onPart={(part) => sceneRef.current?.showBack(part === 'reactors')}
+          onPart={(part) => {
+            sceneRef.current?.showBack(part === 'reactors');
+            sceneRef.current?.showHull(part === 'hull');
+          }}
           onSpin={(dx, dy, dt) => sceneRef.current?.spinShip(dx, dy, dt)}
           onLetGo={() => sceneRef.current?.letGoShip()}
           onLaunch={launch}

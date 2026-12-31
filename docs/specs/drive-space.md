@@ -2081,3 +2081,22 @@ perspective and greatness".
 - Code: `lib/art/mars-arrival.ts` (the camera), `lib/art/mars-bridges.ts` and `components/space/sky-bridges.ts`,
   `components/space/triumph-gate.ts`, `components/space/prism.ts` (walls with a round cut),
   `lib/art/dust-walkers.ts` (`meetingAt`, `lonerAt`) and `components/space/dust-walkers.ts`.
+
+## Round 54: open ships, with your robot driving (built 2026-12-31)
+
+Asked 2026-12-31: "Add ability to make ships without hull so u see the robot in it. Driving. Décapotable.
+With small window round in front as option".
+
+- **Open top**: a fourth choice under Hull, on every kind of ship. The hull stays and its top is off: a hole
+  with a padded leather rim, a dark well and a seat, where the windows were.
+- **No hull** (Round 39) has a seat on the bare wing now, with a bar for the feet, so the robot shows whole.
+- **Your robot drives.** The one you built in the robot creator sits there with both fists on the yoke. It
+  turns the yoke, leans and looks into a turn, and bends lower the faster you go. It wears no cape in
+  the seat. You see it in the space game, the Mars Rally, free roam and the start menu.
+- **The seat is empty when the robot is somewhere else**: beside the ship in the mothership's hangar until the
+  launch, under it in the robot creator, and in the wreck of the story.
+- **Round front window**: on or off, offered only on an open ship. One small round pane of amber glass in a ring of the
+  ship's metal, before the robot. Off until you choose it.
+- Only your own ship opens; the wingmen keep their black windows. The shield's skin leaves the robot out.
+- Code: `components/space/open-cockpit.ts`, `lib/art/space-paint.ts` (`ShipGlass` open, `ShipScreen`),
+  `components/space/fighters.ts` (`board`).

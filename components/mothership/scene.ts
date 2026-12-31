@@ -37,6 +37,7 @@ import {
 } from '@/components/mothership/rooms';
 import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
 import { onFoot } from '@/components/mothership/tumble';
+import { yourBody } from '@/components/mothership/your-robot';
 import { buildPirate, type PirateView } from '@/components/pirates/crew';
 import { buildFighter, type FighterView } from '@/components/space/fighters';
 import { dropPictures, letGo } from '@/components/space/let-go';
@@ -378,7 +379,9 @@ export class MothershipScene {
       this.pod.remove(this.yours.group);
       this.yours.dispose();
     }
-    this.yours = buildFighter(kind, this.env, undefined, 0, this.paint);
+    this.yours = buildFighter(kind, this.env, undefined, 0, this.paint, () =>
+      yourBody(this.env, !this.phone),
+    );
     this.yours.group.position.set(0, POD_Y, 0);
     this.yours.group.scale.setScalar(POD_SCALE);
     this.pod.add(this.yours.group);
@@ -581,6 +584,8 @@ export class MothershipScene {
     if (this.yours) {
       // On the pod the ship idles side-on; in the launch it lifts, lines up and boosts out.
       const g = this.yours.group;
+      // Its seat is yours: empty while you walk about.
+      this.yours.board(s.launch >= 0);
       if (s.launch >= 0) {
         const p = launchPose(s.launch);
         // From the pod in the side row it slides out over the free middle as it lines up.

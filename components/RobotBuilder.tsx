@@ -87,7 +87,7 @@ import {
   wearsPaintOf,
 } from '@/lib/art/robot-ship';
 import { parseSpaceDesign, SPACE_CATEGORIES, type SpaceDesign } from '@/lib/art/space-design';
-import { SHIP_NEONS, shipColour, shipLook } from '@/lib/art/space-paint';
+import { isOpenShip, SHIP_NEONS, shipColour, shipLook } from '@/lib/art/space-paint';
 import { keepFavourites, loadFavourites, meetFavourites } from '@/lib/my-favourites';
 import { keepRobot, loadRobot, meetRobot } from '@/lib/my-robot';
 import { loadShipParts, loadSpaceDesign, saveSpaceDesign } from '@/lib/my-ship';
@@ -114,6 +114,7 @@ const SHIP_PARTS = [
   { key: 'neon', name: 'Neon' },
   { key: 'lines', name: 'Neon lines' },
   { key: 'glass', name: 'Windows' },
+  { key: 'screen', name: 'Front window' },
 ] as const satisfies readonly { key: keyof SpaceDesign; name: string }[];
 /** How far it is turned to show its reactors (radians). */
 const [FRONT, REACTORS] = [0.42, Math.PI - 0.45];
@@ -438,7 +439,7 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
         </Choices>
       ),
     },
-    ...SHIP_PARTS.map(({ key, name }) => ({
+    ...SHIP_PARTS.filter((p) => p.key !== 'screen' || isOpenShip(ship)).map(({ key, name }) => ({
       name,
       choices: (
         <Choices>
