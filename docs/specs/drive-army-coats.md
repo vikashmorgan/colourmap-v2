@@ -82,7 +82,15 @@ medals on the left and that extra row at the bottom on the right when I look"). 
 "A painted star on the torso or on the back of the jackets of some of the communist workers. That looks a
 bit faded, like old paint", "big and centered" (2026-12-29). `star: 'chest' | 'back'` on any robot,
 `components/robots/painted-star.ts`. On the chest it is on the bare metal, also under an open jacket, and on the
-cloth of a shut one. It follows every fold, is bleached and chipped, and is never on fur.
+cloth of a shut one. It follows every fold, and is bleached and chipped, but all five points stay whole.
+
+"All the Russian guys should have a big red star on the back of their jackets, or their lab coats, or their
+army jackets in the army room, the Russian racing room" (2026-12-30). So everybody in the headquarters, in
+the communists' racing station, in the parade before the Canyon Race and at the party after it has
+`star: 'back'`: half a metre across, over whatever he carries there, on a fur on top of the hair. To keep it
+free the guards have no bags and the soldiers indoors no blanket (`light`). In the parade and at the party,
+whose people are drawn once into a file, the star is a shape of its own (`solidStars`). Yuri has none: a rich
+man's coat.
 
 ## In the robot builder
 

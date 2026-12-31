@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { TRACKS } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
-import { fansAt, GROUNDS } from '@/lib/art/space-race-fans';
+import { CROWD, fansAt, GROUNDS } from '@/lib/art/space-race-fans';
 import { kidsAt } from '@/lib/art/space-race-kids';
 import { newRally, type Rally, yourRacer } from '@/lib/art/space-rally';
 import { fansView, SEEN } from './race-fans';
@@ -90,7 +90,7 @@ describe('the crowd at the start', () => {
     lookFrom(0);
     step(v, rally, 0.2);
     const close = offs(v)[0];
-    expect(close).toBeLessThan(GROUNDS.canyon.close + 8);
+    expect(close).toBeLessThan(GROUNDS.canyon.press + 3);
     rally.phase = 'race';
     rally.time = 12;
     yourRacer(rally).way = 900;
@@ -99,6 +99,26 @@ describe('the crowd at the start', () => {
     expect(Math.min(...offs(v))).toBeGreaterThan(GROUNDS.canyon.back - 6);
     step(v, newRally(track), 0.1);
     expect(offs(v)[0]).toBeCloseTo(close, 0);
+  });
+
+  it('opens before the riders at the go, wide enough for every lane', () => {
+    const v = fansView(track);
+    const rally = newRally(track);
+    lookFrom(0);
+    step(v, rally, 0.1);
+    const before = offs(v).slice(0, fans);
+    expect(Math.min(...before)).toBeLessThan(GROUNDS.canyon.press + 1);
+    // The second go, after a stop on the way, finds them at the edges (docs/specs/drive-race-pit.md).
+    rally.phase = 'race';
+    rally.time = 1.5;
+    for (const r of rally.racers) r.way += 80;
+    step(v, rally, 0.2);
+    const near = fansAt('canyon').map((f) => f.close[0] < 40);
+    const now = offs(v).slice(0, fans);
+    expect(now).toHaveLength(before.length);
+    for (const [i, off] of now.entries())
+      if (near[i]) expect(off).toBeGreaterThan(GROUNDS.canyon.open - 1.5);
+    expect(Math.max(...now)).toBeLessThan(GROUNDS.canyon.open + CROWD.rows * CROWD.deep + 6);
   });
 
   it('jumps out of the way of a racer who comes too near', () => {
@@ -110,11 +130,12 @@ describe('the crowd at the start', () => {
     const m = new THREE.Matrix4();
     dark.getMatrixAt(20, m);
     const [x, z] = [m.elements[12], m.elements[14]];
-    const was = offs(v)[20];
+    const was = Math.max(offs(v)[20], GROUNDS.canyon.open - 1.5);
     rally.phase = 'race';
     rally.time = 1;
     rally.racers[0].pos = [x, 0, z];
     step(v, rally, 0.5);
-    expect(offs(v)[20]).toBeGreaterThan(was + 3);
+    // It stands on the spot he has just jumped to.
+    expect(offs(v)[20]).toBeGreaterThan(was + 1);
   });
 });

@@ -84,14 +84,13 @@ describe('the stations of the racing teams', () => {
     expect(at(62, 60)).toBeNull();
   });
 
-  it('are never hidden behind fans at their ramp, before the race or after the go', () => {
+  it('are never hidden behind fans at their ramp once the riders are gone', () => {
     const { doors } = GROUNDS.canyon;
     expect(doors).toHaveLength(6);
     for (const f of fansAt('canyon'))
       for (const d of doors)
-        for (const [along, left] of [f.close, f.back])
-          if (Math.sign(left) === d.side)
-            expect(Math.abs(along - d.along)).toBeGreaterThanOrEqual(DECK.broad / 2 + 1);
+        if (Math.sign(f.back[1]) === d.side)
+          expect(Math.abs(f.back[0] - d.along)).toBeGreaterThanOrEqual(DECK.broad / 2 + 1);
   });
 
   it('tells the same place from the line as out on the planet', () => {

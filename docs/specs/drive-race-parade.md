@@ -29,7 +29,9 @@ that they are seen over the first rank. On a phone too.
 3. **Salute** the riders, the officer a moment before the others: a flat right hand, the palm down, the
    thumb at the back, the fingertips at the edge of the cap. The film cuts to whom they salute.
 4. **Turn** sharply, half to the left and half to the right, with a stamp.
-5. **Quick march** off to both sides. By the go everybody is more than 28 m from the middle.
+5. **Quick march** off to both sides. By the go they stand 16.5 m from the middle and more, before the crowd they
+   hold back at the line, past everybody on the grid. As the riders come they step back with it, more than 28 m
+   from the middle and out of every lane.
 6. **About turn**, and salute whoever rides by.
 7. Six seconds after the go they go back to the edges, and stand there for the later laps.
 

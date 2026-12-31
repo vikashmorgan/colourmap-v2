@@ -35,12 +35,12 @@ const WHO: Pick<Kid, 'id' | 'walk'>[] = [
 ];
 /** From the outside in, left and right in turn; never where a fire of the lights comes up. */
 const FRONT: [number, number][] = [
-  [-14, 4.6],
-  [-14, -4.6],
-  [-16, 10.5],
-  [-16, -10.5],
-  [-15, 21],
-  [-15, -21],
+  [-28, 3.4],
+  [-28, -3.4],
+  [-31, 7],
+  [-31, -7],
+  [-18.5, 10.5],
+  [-18.5, -10.5],
 ];
 
 /** Four come on a phone. */
@@ -79,11 +79,12 @@ export function kidTo(
   t: number,
 ): [number, number] {
   const side = Math.sign(kid.front[1]);
-  const { close, back } = GROUNDS[id];
+  const { line, open, back } = GROUNDS[id];
   const row = Math.floor(i / 2);
   if (doing === 'march') return paradeAt(i, n, t).at;
   if (doing === 'front') return kid.front;
   if (doing === 'back') return [PARADE.along + 4 * row, side * (back - 3)];
-  if (doing === 'wait') return [4 + 4 * row, side * (close - 8)];
-  return [kid.front[0] + 9 + 2 * row, side * (close - 3 - row)];
+  if (doing === 'wait') return [4 + 4 * row, side * (line - 2)];
+  // Right through the crowd, which opens after them.
+  return [kid.front[0] + 6 + 2 * row, side * (open + 3 - row)];
 }

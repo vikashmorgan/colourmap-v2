@@ -291,9 +291,6 @@ const say = (what: RallyNews, text: string | null = null): BattleEvent => ({
   text,
 });
 
-/** How far each stands behind the start: a row for each of the first four, you in the last. */
-const ROWS = [26, 39, 52, 65, 26, 65];
-
 /** Everybody lined up behind the start. `as` is who you are: that one does not race against itself;
  * `handling` is how what you ride turns. */
 export function newRally(
@@ -310,11 +307,11 @@ export function newRally(
   // You come last of all, whoever stands beside you.
   const order = [...grid.filter((g) => g.id && g.id !== 'you'), grid[3]];
   const racers = order.map(({ id, i }): Racer => {
-    const s = start.s - ROWS[i];
+    const [back, right] = track.grid[i];
+    const s = start.s - back;
     const c = track.at(s);
-    const lane = track.lanes[i];
-    const x = c.x - Math.cos(c.yaw) * lane;
-    const z = c.z + Math.sin(c.yaw) * lane;
+    const x = c.x - Math.cos(c.yaw) * right;
+    const z = c.z + Math.sin(c.yaw) * right;
     return {
       id,
       pos: [x, restAt(track, id, x, z), z],
@@ -333,7 +330,7 @@ export function newRally(
       next: 0,
       passed: 0,
       way: s - start.s,
-      lane,
+      lane: track.lanes[i],
       done: null,
       deck: null,
       flow: newFlow(),

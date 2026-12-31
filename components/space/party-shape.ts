@@ -11,6 +11,7 @@ import { hung } from '@/components/canyon/army-pack';
 import { type FolkShape, loadFolk, packFolk } from '@/components/canyon/folk-pack';
 import type { Dressed } from '@/components/mothership/cowboy';
 import { LEG } from '@/components/mothership/lantern-suit';
+import { solidStars } from '@/components/robots/painted-star';
 import { statue } from '@/components/town/statue';
 
 /** Winners and whoever hugs you, and everybody else. */
@@ -40,6 +41,7 @@ const isTail = (o: THREE.Object3D): o is THREE.Group =>
 
 /** `d` as one shape, its cells so much wider than usual. The body it was made from is not needed any more. */
 export function shapeOf(d: Dressed, detail: Detail, wider = 1): PartyShape {
+  solidStars(d.root, 0.013);
   const size = d.root.scale.x;
   d.root.position.set(0, 0, 0);
   d.root.rotation.set(0, 0, 0);

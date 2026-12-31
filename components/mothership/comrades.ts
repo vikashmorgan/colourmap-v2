@@ -276,7 +276,7 @@ const dressed = (choice: RobotChoice, ...more: ((b: Fitted) => void)[]): RobotCh
     return (t, w) => moves?.(t, w);
   },
 });
-const base = { cut: 'army', hands: 'two paints', discs: false } as const;
+const base = { cut: 'army', hands: 'two paints', discs: false, star: 'back' } as const;
 const colonel = (
   head: Omit<Recipe, 'neck'>,
   dye?: { base: string; worn: string; deep: string },

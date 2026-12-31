@@ -9,6 +9,7 @@ import { ARM, type HungLimb } from '@/components/mothership/lantern-suit';
 import type { Tone } from '@/components/robots/kit';
 import { alienSkin, Clay, F, ink } from './flesh';
 import { ALIENS, type AlienName, alienArm, alienHead } from './looks';
+import type { Shades } from './shades';
 
 /** What a robot of this colour would be painted with. */
 export const alienTone = (who: AlienName): Tone => {
@@ -42,6 +43,7 @@ export function alienFlesh(
   who: AlienName,
   env: THREE.Texture | null,
   fine: boolean,
+  shades?: Shades,
 ): THREE.Object3D {
   const k = fine ? 0.4 : 0.3;
   const skin = alienSkin(env);
@@ -64,7 +66,7 @@ export function alienFlesh(
       .lerp(P, 0.35 * smooth(0.04, 0.14, p.getZ(i)) * smooth(0.12, 0.03, Math.abs(p.getX(i)))),
   );
   put(chest.done(), b.chest);
-  put(alienHead(who, k).scale(1.4, 1.4, 1.4), b.head);
+  put(alienHead(who, k, shades).scale(1.4, 1.4, 1.4), b.head);
 
   const fist = new THREE.Group();
   ([1, -1] as const).forEach((side, i) => {

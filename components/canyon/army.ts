@@ -34,6 +34,7 @@ const wears = (army: ArmyWear, head: Recipe): RobotChoice => ({
   flat: true,
   cut: 'army',
   cloth: 'officer',
+  star: 'back',
 });
 
 /** Asked 2026-12-29: "we can have a few generals on the next rows, you know, so it adds power". */

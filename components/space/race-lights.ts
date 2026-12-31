@@ -31,9 +31,9 @@ export const ROWS: Record<RaceTrack['id'], Row> = {
     up: 13.8,
     round: 4.2,
     from: 20,
-    phone: { apart: 9.4, left: -13, round: 3.5 },
+    phone: { apart: 9.4, left: -3, round: 3.5 },
   },
-  rally: { apart: 16, up: 21, round: 5, from: 68, phone: { apart: 11, left: -17, round: 4.1 } },
+  rally: { apart: 16, up: 21, round: 5, from: 68, phone: { apart: 11, left: -3, round: 4.1 } },
 };
 /** Metres before the line: the lamps, and the fires, which come up nearer to the riders. */
 export const BEFORE = { lamps: 5.5, fires: 9 };
