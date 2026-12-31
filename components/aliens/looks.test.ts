@@ -13,10 +13,10 @@ import {
 const count = (g: THREE.BufferGeometry) => (g.index as THREE.BufferAttribute).count / 3;
 
 describe('the aliens of the game', () => {
-  it('are eight, no two alike, and never the guitarist', () => {
-    expect(ALIEN_NAMES).toHaveLength(8);
+  it('are twelve, no two alike, and never the guitarist', () => {
+    expect(ALIEN_NAMES).toHaveLength(12);
     const all = ALIEN_NAMES.map((n) => ALIENS[n]);
-    expect(new Set(all.map((a) => a.nr)).size).toBe(8);
+    expect(new Set(all.map((a) => a.nr)).size).toBe(12);
     expect(all.map((a) => a.nr)).not.toContain(47);
     expect(new Set(all.map((a) => a.paw)).size).toBe(5);
   });

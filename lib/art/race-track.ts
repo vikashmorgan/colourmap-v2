@@ -65,6 +65,8 @@ export interface RaceTrack {
   back: string;
   /** What you are told as the last lap begins, where it is more than that. */
   last?: string;
+  /** Times round it to win. */
+  laps: number;
   length: number;
   gates: TrackGate[];
   rivals: RivalId[];
@@ -114,6 +116,7 @@ export const RALLY_TRACK: RaceTrack = {
   hot: 'Magma fills your flame',
   back: 'Turn back to the flags',
   last: 'Last lap. The wind rises',
+  laps: 2,
   length: COURSE_LENGTH,
   gates: GATES,
   rivals: ['rust', 'ox', 'needle'],
@@ -154,6 +157,7 @@ export const CANYON_TRACK: RaceTrack = {
   hot: 'The bright stream fills your flame',
   back: 'Turn back to the canyon',
   last: 'Last lap. The wind rises',
+  laps: 3,
   length: CANYON_LENGTH,
   gates: CANYON_GATE_LIST,
   rivals: ['nine', 'hask', 'velvet', 'comrade', 'hound', 'fathom'],
