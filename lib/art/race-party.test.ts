@@ -11,6 +11,7 @@ const ACTS: Act[] = [
   'groove',
   'twist',
   'stomp',
+  'knee',
   'hug',
   'hugged',
   'huddle',

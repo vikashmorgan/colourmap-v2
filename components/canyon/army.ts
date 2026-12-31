@@ -8,9 +8,12 @@ import * as THREE from 'three';
 import { type ArmyWear, stride } from '@/components/mothership/army-coats';
 import { bones, type Dressed } from '@/components/mothership/cowboy';
 import { ARM, HIP_JOINT, LEG, reach, SOLE } from '@/components/mothership/lantern-suit';
+import { layPose } from '@/components/mothership/rebel-pose';
 import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
 import type { Recipe } from '@/components/robots/head';
 import type { Tone } from '@/components/robots/kit';
+import { hold } from '@/components/space/party-body';
+import { kneeDance } from '@/lib/art/knee-dance';
 import type { Pose } from '@/lib/art/space-race-drill';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -159,7 +162,8 @@ const HIPS = SOLE + LONG - HIP_JOINT[1];
 const quat = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
 
 export function pose(b: Bones, p: Pose) {
-  b.hips.position.y = HIPS - p.low * LONG;
+  b.hips.position.set(0, HIPS - p.low * LONG, 0);
+  b.hips.rotation.set(0, 0, 0);
   // The chest leans and turns; the legs hang straight from the hips.
   b.chest.rotation.set(p.lean, p.twist, 0);
   b.head.rotation.set(p.nod, -p.twist, 0);
@@ -189,6 +193,12 @@ export function pose(b: Bones, p: Pose) {
     parts.forEach((o, i) => {
       o.quaternion.slerpQuaternions(quat[i], o.quaternion.clone(), p.salute);
     });
+  }
+  if (p.knee && p.knee.k > 0) {
+    const g = kneeDance(p.knee.t);
+    layPose(b, g.pose, p.knee.k);
+    b.root.updateMatrixWorld(true);
+    hold(b, null, g.hands, p.knee.k);
   }
   b.root.updateMatrixWorld(true);
   stride(b.tails, b.chest, b.legs, 0, 0);

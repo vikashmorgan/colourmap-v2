@@ -18,6 +18,7 @@ import {
   type Role,
   STEPS,
 } from '@/lib/art/race-finale';
+import { LONG_COATS } from '@/lib/art/race-finale-cast';
 import type { RaceTrack } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
 import { CampForge, settleCamp } from './canyon-camp';
@@ -306,6 +307,8 @@ export interface FinaleNow {
   place: number;
   t: number;
   who: (role: Role) => string | null;
+  /** The Russians have won, and dance. */
+  knee?: boolean;
 }
 
 export interface FinaleView {
@@ -367,7 +370,10 @@ export function finaleView(track: RaceTrack, phone = false): FinaleView {
       group.visible = !!now;
       if (!now) return;
       const { t } = now;
-      const actors = castFor(now.place, phone).filter((x) => onStage(x.role, now.place, t));
+      const coated = LONG_COATS.includes(now.who('you') ?? '');
+      const actors = castFor(now.place, phone, now.knee, coated).filter((x) =>
+        onStage(x.role, now.place, t),
+      );
       const on = new Map(
         actors.map((x) => [
           x.role,

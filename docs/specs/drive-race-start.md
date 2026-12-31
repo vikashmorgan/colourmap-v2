@@ -34,7 +34,7 @@ In the Mars Rally five shots, 19 seconds, black bars above and below like a cine
 **In the Canyon Race the third shot is another**: asked 2026-12-30, "you have to do like this video of the whole
 atmosphere". The drone goes through the six teams' stations (`drive-race-stations.md`), four seconds in each,
 left and right in turn: the Communists, the Blue Aliens, the Miners, the Dust Riders, the Robot Mafia, the
-Pirates, the name of each below. Then the soldiers, the riders and down: 43.6 seconds.
+Pirates, the name of each below. Then the soldiers, their knee dance, the riders and down: 47.6 seconds.
 
 Then 3, 2, 1, Go, as before. Nobody moves and the clock stands still while it plays.
 

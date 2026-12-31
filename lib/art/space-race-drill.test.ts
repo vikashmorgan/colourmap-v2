@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { kneeDance } from './knee-dance';
 import { TRACKS } from './race-track';
 import {
   ASIDE,
@@ -79,6 +80,27 @@ describe('the drill before the race', () => {
     expect(end.ahead).toBeCloseTo(0, 5);
     expect(end.pose.salute).toBe(1);
     expect(end.pose.legs).toEqual(attention().legs);
+  });
+
+  it('dances on its knees in its own shot, turned once to show its backs, and only there', () => {
+    const [from, to] = whole.dance ?? [0, 0];
+    expect(from).toBeCloseTo(armyAt + 4.6);
+    expect(to - from).toBe(4);
+    expect(at(from + 0.02).pose.knee?.k).toBe(1);
+    // The officer in his long coat stays on his feet.
+    expect(at(from + 1).officer.knee?.t).toBeLessThan(0);
+    const round = (t: number) => Math.cos(kneeDance(at(t).pose.knee?.t ?? 0).pose.hips[1]);
+    expect(round(from + 1)).toBeGreaterThan(0.9);
+    expect(round(from + 2.8)).toBeCloseTo(-1);
+    expect(round(to - 0.1)).toBeCloseTo(1);
+    expect(at(to + 0.29).pose.knee?.k ?? 0).toBeLessThan(0.01);
+    expect(at(to + 0.5).pose.knee).toBeUndefined();
+    // A pair of boots on every beat.
+    expect(at(from + 1.6).boots - at(from + 0.1).boots).toBe(3);
+    expect(drillFor(short).dance).toBeNull();
+    // Cut short in the middle of it, they get up as they run off.
+    expect(at(from + 1.1, from + 1).pose.knee?.k).toBeLessThan(1);
+    expect(at(from + 1.3, from + 1).pose.knee).toBeUndefined();
   });
 
   it('waits up the way until it is time, however long the film is', () => {

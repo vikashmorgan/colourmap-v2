@@ -66,6 +66,16 @@ export function along(line: readonly (readonly [at: number, pose: BodyPose])[], 
   return between(p, q, ease((t - a) / (b - a)));
 }
 
+/** Behind and before the ankle, how far a boot reaches (m). */
+const HEEL = 0.09;
+const TOE = 0.2;
+/**
+ * How far a foot is tipped against the ground, over 0 with the toes down, `shin` being how far the leg
+ * above it is: flat if the ankle can, and lying on its toes behind who kneels.
+ */
+export const footPitch = (shin: number) =>
+  shin + (shin > 1 ? 0.75 : Math.max(-0.5, Math.min(0.75, -shin)));
+
 /**
  * How high the hips' middle is so that the lowest of his knees and feet is on the ground: `long` his
  * thigh and shin, `joint` how far under that middle his legs begin, `sole` from ankle to floor, `knee`
@@ -80,13 +90,16 @@ export function hipsOver(
   for (const [fore, out, bend] of p.legs) {
     const thigh = p.hips[0] + fore;
     const at = long[0] * Math.cos(thigh) * Math.cos(out);
+    // A leg out to the side takes its shin with it: what the knee bends stays in the thigh's own plane.
+    const shin =
+      Math.cos(out) * Math.cos(bend) * Math.cos(thigh) - Math.sin(bend) * Math.sin(thigh);
+    const tip = footPitch(thigh + bend);
     // A foot that hangs back over the sand lies on its toes, not on its sole.
-    const shin = Math.cos(thigh + bend);
-    deep = Math.max(
-      deep,
-      at + knee,
-      at + long[1] * shin * Math.cos(out) + sole * Math.max(0.6, shin),
-    );
+    const foot =
+      thigh + bend > 1
+        ? sole * 0.6
+        : sole * Math.cos(tip) + (tip < 0 ? HEEL : TOE) * Math.abs(Math.sin(tip));
+    deep = Math.max(deep, at + knee, at + long[1] * shin + foot);
   }
   return deep + joint * Math.cos(p.hips[0]) + p.up;
 }

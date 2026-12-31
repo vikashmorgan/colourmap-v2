@@ -115,6 +115,16 @@ export const SHOTS: Record<RaceTrack['id'], DroneShot[]> = {
         key([-17.5, -4, 2.5], [-6, 0.3, 2.9], 33),
       ],
     },
+    // Then all of them dance on their knees (knee-dance.ts), and turn once to show their stars.
+    {
+      id: 'knee',
+      secs: 4,
+      keys: [
+        key([-16.5, 6.5, 2.4], [-4, 1, 1.7], 34),
+        key([-17, 3.5, 2.6], [-4, 0.6, 1.7], 36),
+        key([-18, 0.5, 3.6], [-3, 0, 1.8], 40),
+      ],
+    },
     {
       id: 'riders',
       secs: 3,

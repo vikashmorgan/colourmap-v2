@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { KICK, kneeDance, ROUND } from '@/lib/art/knee-dance';
 import { gesture } from '@/lib/art/race-party';
 import { stand } from './party-body';
 import { PARTY_CAST } from './party-cast';
@@ -33,6 +34,29 @@ describe('somebody at the party', () => {
     f.sway();
     f.root.updateMatrixWorld(true);
     expect(top(f)).toBeGreaterThan(was + 0.1);
+  });
+
+  // Asked 2026-12-31: "Feet go below earth."
+  it('never has a boot in the ground, standing or dancing on his knees', () => {
+    const f = partyFigure(shapeOf(PARTY_CAST.first(), 'far'));
+    const p = new THREE.Vector3();
+    const { position } = f.mesh.geometry.attributes;
+    const lowest = (g: ReturnType<typeof kneeDance>) => {
+      stand(f, g.pose);
+      f.sway();
+      f.root.updateMatrixWorld(true);
+      let low = 9;
+      for (let i = 0; i < position.count; i++)
+        low = Math.min(low, f.mesh.localToWorld(f.mesh.getVertexPosition(i, p)).y);
+      return low;
+    };
+    expect(Math.abs(lowest(gesture('stand', 0)))).toBeLessThan(0.02);
+    for (let beats = -1; beats < ROUND + 1; beats += 0.23) {
+      const low = lowest(kneeDance(beats * KICK));
+      expect(low, `${beats}`).toBeGreaterThan(-0.02);
+      // And never floats, but for a hop or a leap.
+      expect(low - kneeDance(beats * KICK).pose.up, `${beats}`).toBeLessThan(0.05);
+    }
   });
 
   it('has a shadow with the same bones, and is as big as he is', () => {

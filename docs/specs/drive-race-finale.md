@@ -1,7 +1,7 @@
 # Drive: the end of a race on Mars
 
 Code: `lib/art/race-party.ts` (every gesture), `lib/art/race-finale.ts` (who does what when, and the
-camera), `lib/art/race-finale-cast.ts` (who stands where), `components/space/race-finale.ts` (the podium,
+camera), `lib/art/race-finale-cast.ts` (who stands where), `lib/art/knee-dance.ts` (the Russians' dance), `components/space/race-finale.ts` (the podium,
 the cup, the gold), `party-shape.ts`, `party-figure.ts`, `party-body.ts`, `party-cast.ts` (the robots),
 `finale-show.ts` (runs it in the game), `scripts/bake-party.ts`.
 
@@ -31,6 +31,22 @@ the film before the race.
 **You came second or later** (9.6 s): only 5 and 6. Second or third, you stand on your step. Fourth or later,
 you stand in front of the podium and applaud the winner.
 
+**When the Russians win** (asked 2026-12-31: "a Russian army knee dance for the game celebration. When the
+Russians win. Can also be used in the intro") there is a seventh part, 8 seconds more, whoever of them it was
+and wherever you came in:
+
+7. Four soldiers run in beside the winner's team. In one line before the podium they fold their arms and dance
+   low on their knees: down on one flat foot with the knees open, the other leg kicked out to the side, a hop
+   and the other leg, one on every beat; then they leap with arms and legs wide, turn their backs
+   so that the red stars are seen, and leap round again. The winner holds the cup over them, everybody else
+   claps the beat. Behind the result they dance on. Six in the line, on a phone five.
+
+Asked the same day: "Improve Russian dance. Feet go below earth. Unclear." So no boot ever goes into the
+ground, the drone sees the line from in front, and only short jackets dance: a long coat hides the legs and
+would drag in the sand. Who wears one (the officer, the professor) claps at the ends of the line.
+
+If **you** race as one of the Russians, your own team is the soldiers, and in part 3 you dance it too with them, in a long coat you clap.
+
 Then the result is shown, as before, and behind it they go on dancing. In the Canyon Race on a hover bike you
 first go to your team's station and set the bike for the next race (`drive-race-pit.md`); the lower bar then
 says "Tap to go to your team".
@@ -50,8 +66,9 @@ close as at the start. Nobody runs about with flags.
 ## Who
 
 - **You** are whoever you raced as; your own robot is the one you built.
-- **Your team**: four robots of the Rebel town. **The others'**: soldiers for the Comrade and Ram, the Dust
-  Riders for Hound and Buzzard, and whoever is left for the rest. No two on the podium share a team.
+- **Your team**: four robots of the Rebel town. **The others'**: soldiers for the Russians (the Comrade and
+  Ram in the canyon, Ox and Needle in the Rally), the Dust Riders for Hound and Buzzard, and whoever is left for
+  the rest. No two on the podium share a team.
 - **The main racers** (drive-bike-racers.md) stand there as they ride: Number Nine keeps his helmet on, and
   Velvet's gown hangs open to the shins.
 - On a phone there are three of the winner's team and two of each other one.
@@ -71,4 +88,5 @@ phones. They are fetched while you race, so nothing waits at the line. After a c
 ## Sound
 
 The drums of the start again (whole when you won, short otherwise), the crowd, the clap of the high five, and
-applause of tin hands as the cup goes up.
+applause of tin hands as the cup goes up. The knee dance
+has the soldiers' march from the film before the Canyon Race, a kick on every beat.

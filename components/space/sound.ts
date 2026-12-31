@@ -469,8 +469,9 @@ export class SpaceSound {
     });
   }
 
-  /** Plays the drums under the film before a race, the soundtrack low beneath them; null ends them. */
-  score(name: Score | null) {
+  /** Plays the drums under the film before a race, the soundtrack low beneath them; null ends them.
+   * `from`: where in the piece it begins (s). */
+  score(name: Score | null, from = 0) {
     const { ctx, master } = this;
     this.wanted = name;
     if (!ctx || !master) return;
@@ -487,7 +488,7 @@ export class SpaceSound {
     this.race(ctx, name).then((buffer) => {
       // Skipped, or another race began, while it was on its way.
       if (!buffer || this.ctx !== ctx || this.wanted !== name || this.playingScore) return;
-      const late = ctx.currentTime - asked;
+      const late = from + ctx.currentTime - asked;
       if (late > buffer.duration) return;
       const gain = ctx.createGain();
       gain.gain.value = RACE_MIX.score;

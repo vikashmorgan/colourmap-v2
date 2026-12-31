@@ -71,6 +71,8 @@ export const PARTY_CAST: Record<string, Build> = {
   professor: robot(COMRADES.professor),
   first: soldier('first'),
   marshal: soldier('marshal'),
+  second: soldier('second'),
+  third: soldier('third'),
   [GIVER]: soldier('general'),
   ...Object.fromEntries([0, 3, 4, 5].map((i) => [`dust ${i}`, dust(i)])),
   // The main racers, whom you meet in the canyon.
@@ -104,8 +106,9 @@ const RACERS = [...Object.values(TRACKS).flatMap((t) => t.rivals), 'skink', 'buz
 /** Everybody's files: from near only whom the camera comes close to. */
 export const PARTY_FILES: { name: string; detail: Detail }[] = (() => {
   const { near, far } = comersFor(RACERS, '');
+  // Close by too, when you race as one of the Russians and they take you in their arms.
   return [
-    ...near.map((name) => ({ name, detail: 'near' as const })),
+    ...[...near, ...CREWS.comrades].map((name) => ({ name, detail: 'near' as const })),
     ...[...near, ...far].map((name) => ({ name, detail: 'far' as const })),
   ];
 })();

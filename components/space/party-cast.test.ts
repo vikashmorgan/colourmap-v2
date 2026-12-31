@@ -18,10 +18,10 @@ describe('the robots who come to the end of a race', () => {
       const path = `public${partyFile(name, detail)}`;
       expect(existsSync(path), path).toBe(true);
       const size = readFileSync(path).length;
-      expect(size, path).toBeLessThan(detail === 'near' ? 520_000 : 250_000);
+      expect(size, path).toBeLessThan(detail === 'near' ? 540_000 : 250_000);
       if (detail === 'far') far += size;
     }
-    expect(far).toBeLessThan(5_000_000);
+    expect(far).toBeLessThan(5_500_000);
   });
 
   // When this fails, their looks have changed: run `bun scripts/bake-party.ts`.

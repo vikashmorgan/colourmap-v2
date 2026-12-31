@@ -27,13 +27,16 @@ that they are seen over the first rank. On a phone too.
    one arm bent across the chest, the other straight back. Two steps a second.
 2. **Halt**: the knee comes up and the boot down hard beside the other.
 3. **Salute** the riders, the officer a moment before the others: a flat right hand, the palm down, the
-   thumb at the back, the fingertips at the edge of the cap. The film cuts to whom they salute.
-4. **Turn** sharply, half to the left and half to the right, with a stamp.
-5. **Quick march** off to both sides. By the go they stand 16.5 m from the middle and more, before the crowd they
+   thumb at the back, the fingertips at the edge of the cap. 
+4. **Dance on their knees** (asked 2026-12-31, `lib/art/knee-dance.ts`): the film cuts to all of them low, arms
+   folded, a leg kicked out on every beat of the march; one leap turns their backs with the red stars to you, the
+   next brings them round. Four seconds; the officer in his long coat stands with folded arms and gives the beat. Only in the whole film.
+5. **Turn** sharply, half to the left and half to the right, with a stamp.
+6. **Quick march** off to both sides. By the go they stand 16.5 m from the middle and more, before the crowd they
    hold back at the line, past everybody on the grid. As the riders come they step back with it, more than 28 m
    from the middle and out of every lane.
-6. **About turn**, and salute whoever rides by.
-7. Six seconds after the go they go back to the edges, and stand there for the later laps.
+7. **About turn**, and salute whoever rides by.
+8. Six seconds after the go they go back to the edges, and stand there for the later laps.
 
 - They are all in one time, so every boot lands at once, and you hear it.
 - A foot on the ground never slides.
