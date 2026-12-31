@@ -2,17 +2,18 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CANYON_TRACK } from '@/lib/art/race-track';
 import { newRally } from '@/lib/art/space-rally';
-import { onBike, RIDERS, type RiderId } from './canyon-riders';
+import { onBike, RIDER_IDS } from './canyon-riders';
 
 describe('the riders of the Canyon Race', () => {
-  it('are the rivals of its track, each on another bike', () => {
-    expect(Object.keys(RIDERS).sort()).toEqual([...CANYON_TRACK.rivals].sort());
-    expect(new Set(Object.values(RIDERS).map((r) => r.bike)).size).toBe(5);
+  it('are the rivals of its track', () => {
+    expect(RIDER_IDS).toEqual(CANYON_TRACK.rivals);
   });
 
-  it.each(Object.keys(RIDERS) as RiderId[])('%s goes where the race puts them, and leans', (id) => {
+  it.each(RIDER_IDS)('%s goes where the race puts them, and leans', (id) => {
     const on = onBike(id, null, false);
-    const c = newRally(CANYON_TRACK).racers.find((r) => r.id === id);
+    // With another of them as you, everybody else is on the grid.
+    const you = RIDER_IDS.find((r) => r !== id);
+    const c = newRally(CANYON_TRACK, you).racers.find((r) => r.id === id);
     if (!c) throw new Error('not on the grid');
     c.speed = 100;
     c.roll = 0.5;

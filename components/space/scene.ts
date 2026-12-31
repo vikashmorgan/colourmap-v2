@@ -26,7 +26,7 @@ import { ARRIVAL_BACK, ARRIVAL_SHOT, ARRIVAL_UP, arrivalWide } from '@/lib/art/m
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { RALLY_TRACK, type RaceTrack, TRACKS } from '@/lib/art/race-track';
-import type { RacerId } from '@/lib/art/racers';
+import { goesLike, type RacerId } from '@/lib/art/racers';
 import { tumbled } from '@/lib/art/ride-flow';
 import { CAMERA_LEAN } from '@/lib/art/ship-feel';
 import { dragStand, faceStand, newStand, releaseStand, stepStand } from '@/lib/art/ship-stand';
@@ -1583,7 +1583,11 @@ export class SpaceScene {
     this.rally =
       this.rallyRide === 'ship'
         ? newRally(this.track)
-        : newRally(this.track, as, raceHandling(bikeOf(this.rallyRide).feel));
+        : newRally(
+            this.track,
+            as,
+            raceHandling(bikeOf(goesLike(this.rallyAs, this.rallyRide)).feel),
+          );
     if (this.finale?.track !== this.track || this.finale.as !== as) {
       this.finale?.dispose();
       this.finale = new FinaleShow(this.track, as, this.phone, (group) => {

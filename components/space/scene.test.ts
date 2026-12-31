@@ -64,6 +64,8 @@ vi.mock('three', async (importOriginal) => {
 import { DEPART_TIME } from '@/lib/art/departure';
 import { TUNNEL_SWAP, TUNNEL_TIME } from '@/lib/art/gate-tunnel';
 import { ROLL_ON } from '@/lib/art/race-finale';
+import { comersFor } from '@/lib/art/race-finale-cast';
+import { TRACKS } from '@/lib/art/race-track';
 import {
   type BattleEvent,
   DOOR_MARS,
@@ -1307,8 +1309,9 @@ describe('the Mars Rally in the scene', () => {
     run(scene, 0.2);
     expect(scene.status().finale).toBeNull();
     const party = () => files.mock.calls.filter(([url]) => `${url}`.includes('/party/'));
-    // With the two soldiers more who come for the knee dance.
-    await vi.waitFor(() => expect(party()).toHaveLength(20), 5000);
+    // Everybody who races, their crews and the general; your own robot is made on the spot.
+    const { near, far } = comersFor(TRACKS.canyon.rivals, '');
+    await vi.waitFor(() => expect(party()).toHaveLength(near.length + far.length), 5000);
     await new Promise((r) => setTimeout(r, 50));
     yourRacer(rally).done = rally.time;
     rally.phase = 'done';

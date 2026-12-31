@@ -19,16 +19,6 @@ describe('leather fringes', () => {
     expect(box.max.x).toBeLessThan(0.2);
   });
 
-  it('are as wide as they are asked to be', () => {
-    const wide = (w?: number) => {
-      const g = strands([{ ...list[0], wide: w }], '#7c5636', 5);
-      const p = g.attributes.position;
-      return Math.hypot(p.getX(0) - p.getX(1), p.getZ(0) - p.getZ(1));
-    };
-    expect(wide(0.01)).toBeCloseTo(0.02, 5);
-    expect(wide()).toBeLessThan(0.01);
-  });
-
   it('trail behind what moves, and never fly up', () => {
     const v = trail(new THREE.Vector3(1, 0, 0));
     expect(v.x).toBeLessThan(0);

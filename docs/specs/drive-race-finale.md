@@ -59,10 +59,11 @@ close as at the start. Nobody runs about with flags.
 ## Who
 
 - **You** are whoever you raced as; your own robot is the one you built.
-- **Your team**: four robots of the Rebel town. **The others'**: soldiers for the Russians (Ram and the
-  Comrade in the canyon, Ox and Needle in the Rally), the Dust Riders for Hound
-  and Buzzard, and whoever is left for the rest. No two on the podium share a team. The main racers and their
-  own teams take these places once they are in the game.
+- **Your team**: four robots of the Rebel town. **The others'**: soldiers for the Russians (the Comrade and
+  Ram in the canyon, Ox and Needle in the Rally), the Dust Riders for Hound and Buzzard, and whoever is left for
+  the rest. No two on the podium share a team.
+- **The main racers** (drive-bike-racers.md) stand there as they ride: Number Nine keeps his helmet on, and
+  Velvet's gown hangs open to the shins.
 - On a phone there are three of the winner's team and two of each other one.
 
 ## The gestures

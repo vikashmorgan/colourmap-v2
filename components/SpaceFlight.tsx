@@ -37,7 +37,7 @@ import { useHere } from '@/components/WaitFor';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { type RaceTrack, TRACKS } from '@/lib/art/race-track';
-import { bikeFor, loadRacer, type RacerId } from '@/lib/art/racers';
+import { bikeFor, loadRacer, type RacerId, rideOf } from '@/lib/art/racers';
 import {
   type BattleEvent,
   type CrewId,
@@ -1329,7 +1329,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       {riding === 'racer' && (
         <RacerChoice
           racer={racer}
-          onRace={(as) => race(bikeFor(as), track, as)}
+          onRace={(as) => race(rideOf(as), track, as)}
           onBike={(as) => {
             setRacer(as);
             setRiding('garage');

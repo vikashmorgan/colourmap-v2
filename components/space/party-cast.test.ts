@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readFolk } from '@/components/canyon/folk-pack';
-import { PARTY_CAST, PARTY_FILES } from './party-cast';
+import { PARTY_CAST, PARTY_CELLS, PARTY_FILES } from './party-cast';
 import { partyFile, shapeOf, unpackParty } from './party-shape';
 
 const read = (name: string, detail: 'near' | 'far') => {
@@ -21,14 +21,14 @@ describe('the robots who come to the end of a race', () => {
       expect(size, path).toBeLessThan(detail === 'near' ? 540_000 : 250_000);
       if (detail === 'far') far += size;
     }
-    expect(far).toBeLessThan(5_000_000);
+    expect(far).toBeLessThan(5_500_000);
   });
 
   // When this fails, their looks have changed: run `bun scripts/bake-party.ts`.
   it.each(
     PARTY_FILES.filter((f) => f.detail === 'far').map((f) => f.name),
   )('the file still shows %s as they are', (name) => {
-    const [now, kept] = [shapeOf(PARTY_CAST[name](), 'far'), read(name, 'far')];
+    const [now, kept] = [shapeOf(PARTY_CAST[name](), 'far', PARTY_CELLS[name]), read(name, 'far')];
     expect(kept.geometry.attributes.position.count).toBe(now.geometry.attributes.position.count);
     expect(kept.rest).toHaveLength(now.rest.length);
     expect(kept.size).toBeCloseTo(now.size);

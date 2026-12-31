@@ -208,7 +208,7 @@ export function steelGuitar(p: Shop): Guitar {
 export function electricGuitar(p: Shop): Guitar {
   const g = new THREE.Group();
   const s = { p };
-  const paint = p.worn('#d8c9a4', true, 0.32);
+  const paint = p.worn('#f0a800', true, 0.28);
   const black = p.metal('#0d0a09', 0.2, 0.22);
   const chrome = p.worn('#c9bba4', false, 0.16);
   const gold = p.worn('#c08f3c', false, 0.24);

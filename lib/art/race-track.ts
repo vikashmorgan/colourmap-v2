@@ -45,7 +45,16 @@ export interface TrackGate {
   half: number;
 }
 
-export type RivalId = 'rust' | 'ox' | 'needle' | 'marrow' | 'seven' | 'latch' | 'skink' | 'ram';
+export type RivalId =
+  | 'rust'
+  | 'ox'
+  | 'needle'
+  | 'nine'
+  | 'hask'
+  | 'velvet'
+  | 'comrade'
+  | 'hound'
+  | 'fathom';
 
 export interface RaceTrack {
   id: 'rally' | 'canyon';
@@ -147,7 +156,7 @@ export const CANYON_TRACK: RaceTrack = {
   last: 'Last lap. The wind rises',
   length: CANYON_LENGTH,
   gates: CANYON_GATE_LIST,
-  rivals: ['seven', 'marrow', 'latch', 'skink', 'ram'],
+  rivals: ['nine', 'hask', 'velvet', 'comrade', 'hound', 'fathom'],
   grid: [
     [47, -3],
     [47, 3],

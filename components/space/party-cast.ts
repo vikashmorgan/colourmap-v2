@@ -12,10 +12,11 @@ import { COMRADES } from '@/components/mothership/comrades';
 import type { Dressed } from '@/components/mothership/cowboy';
 import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
 import { racerBody } from '@/components/riders/cast';
+import { velvet } from '@/components/riders/velvet';
 import { FOLK } from '@/components/town/folk';
 import { CREWS, comersFor, GIVER } from '@/lib/art/race-finale-cast';
 import { TRACKS } from '@/lib/art/race-track';
-import { RIDERS } from './canyon-riders';
+import { jointed } from './party-joints';
 import type { Detail } from './party-shape';
 
 type Build = () => Dressed;
@@ -74,20 +75,34 @@ export const PARTY_CAST: Record<string, Build> = {
   third: soldier('third'),
   [GIVER]: soldier('general'),
   ...Object.fromEntries([0, 3, 4, 5].map((i) => [`dust ${i}`, dust(i)])),
-  // Who races in the canyon.
-  ...Object.fromEntries(
-    Object.entries(RIDERS).map(([id, r]): [string, Build] => [id, () => r.body(null, true)]),
-  ),
+  // The main racers, whom you meet in the canyon.
+  comrade: () => racerBody('comrade', null),
+  hask: () => racerBody('hask', null),
+  hound: () => racerBody('hound', null),
+  nine: () => {
+    const d = jointed(racerBody('nine', null));
+    d.root.traverse((o) => {
+      // Mostly trousers: how much each part shines is told inside its paint, which stays behind here.
+      if (o instanceof THREE.SkinnedMesh) o.material.metalness = 0.1;
+    });
+    return d;
+  },
+  fathom: () => racerBody('fathom', null),
+  velvet: () => jointed(velvet(null, false, true)),
+  // Whom you can also be.
   skink: () => scaled(racerBody('skink', null)),
   buzzard: () => racerBody('buzzard', null),
-  hound: () => racerBody('hound', null),
+  ram: () => racerBody('ram', null),
   // The drivers of the Mars Rally, whom nobody has seen out of their cars.
   rust: dust(2),
   ox: robot(COMRADES.operator),
   needle: robot(COMRADES.chemist),
 };
 
-const RACERS = [...Object.values(TRACKS).flatMap((t) => t.rivals), 'buzzard', 'hound'];
+/** Fur and a gown in full folds have so many corners that these two are cut in wider cells. */
+export const PARTY_CELLS: Partial<Record<string, number>> = { hask: 1.55, velvet: 1.18 };
+
+const RACERS = [...Object.values(TRACKS).flatMap((t) => t.rivals), 'skink', 'buzzard', 'ram'];
 /** Everybody's files: from near only whom the camera comes close to. */
 export const PARTY_FILES: { name: string; detail: Detail }[] = (() => {
   const { near, far } = comersFor(RACERS, '');

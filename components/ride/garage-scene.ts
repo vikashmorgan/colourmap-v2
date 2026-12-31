@@ -5,15 +5,16 @@
 
 import * as THREE from 'three';
 import { racerBody } from '@/components/riders/cast';
+import { buildMount } from '@/components/riders/machines';
 import { BuilderScene, type Focus, type Shown } from '@/components/robot-builder/scene';
 import { hangs, stepLean, upright } from '@/lib/art/bike-lean';
 import type { BikeCoat, BikeId } from '@/lib/art/bikes';
 import { coatFor, type RacerId } from '@/lib/art/racers';
 import type { RobotBuild } from '@/lib/art/robot-build';
-import { buildHoverBike } from './hover-bike';
 
 export interface Parked {
-  bike: BikeId;
+  /** 'own' is the machine its rider came with. */
+  bike: BikeId | 'own';
   coat: BikeCoat;
   /** Who sits on it; your robot unless told. */
   rider?: RacerId;
@@ -35,7 +36,13 @@ export class GarageScene extends BuilderScene<Parked> {
   }
 
   protected make({ bike, coat, rider = 'you' }: Parked, env: THREE.Texture, fine: boolean): Shown {
-    const view = buildHoverBike(env, fine, bike, coatFor(rider, bike, coat));
+    const view = buildMount(
+      rider,
+      bike,
+      env,
+      fine,
+      bike === 'own' ? coat : coatFor(rider, bike, coat),
+    );
     view.seat(racerBody(rider, env, fine));
     view.group.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;

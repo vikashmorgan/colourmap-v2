@@ -14,7 +14,7 @@ vi.mock('./party-shape', async (real) => ({
 const track = TRACKS.canyon;
 let one: PartyShape;
 beforeEach(() => {
-  one ??= shapeOf(PARTY_CAST.latch(), 'far');
+  one ??= shapeOf(PARTY_CAST.hound(), 'far');
   vi.mocked(loadParty).mockReset().mockResolvedValue(one);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -89,9 +89,9 @@ describe('the end of a race in the game', () => {
     const show = new FinaleShow(track, '', true);
     const { rally } = await racing(show);
     over(rally);
-    const ram = rally.racers.find((r) => r.id === 'ram');
-    if (!ram) throw new Error('Ram does not race');
-    ram.done = 90;
+    const comrade = rally.racers.find((r) => r.id === 'comrade');
+    if (!comrade) throw new Error('The Comrade does not race');
+    comrade.done = 90;
     expect(play(show, rally, ROLL_ON + 0.1 + lengthFor(2))).toEqual(['begin', 'applause', 'knee']);
     expect(show.film).toBe(true);
     expect(show.look()?.shot.id).toBe('knee');

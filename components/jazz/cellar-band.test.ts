@@ -59,7 +59,8 @@ describe('the band on the stage', () => {
     for (let t = 0; t < 12; t += 0.05) {
       band.update(t);
       seen.add(Math.round(lids[0].rotation.x * 10));
-      expect(lids[1].rotation.x).toBe(lids[0].rotation.x);
+      // One may be lower than the other: he smirks.
+      expect(Math.abs(lids[1].rotation.x - lids[0].rotation.x)).toBeLessThan(0.35);
     }
     expect(seen.size).toBeGreaterThan(3);
   });
