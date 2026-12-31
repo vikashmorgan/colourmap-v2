@@ -38,8 +38,11 @@ const said = (text: string) => 600 + text.length * 12;
 const seedOf = (text: string) => [...text].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
 const asks = (q: string) => window.matchMedia?.(q).matches ?? false;
 
+/** With `data-team`, this class gives anything the letters of that team. */
+export const TEAM_LETTERS = styles.team;
+
 /** A canvas that is always the size of what stands before it, painted. */
-function Plate({ paint, seed, team }: { paint: string; seed: number; team?: TalkTeam }) {
+export function Plate({ paint, seed, team }: { paint: string; seed: number; team?: TalkTeam }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -270,7 +273,12 @@ export default function Talk({
     '--your-ink': inkOn(yours),
   } as CSSProperties;
   return (
-    <div className={styles.talk} style={vars} data-calm={calm || undefined} data-team={team}>
+    <div
+      className={`${styles.talk} ${styles.team}`}
+      style={vars}
+      data-calm={calm || undefined}
+      data-team={team}
+    >
       <div aria-hidden data-testid="talk-next" className={styles.next} onPointerDown={next} />
       {picked < 0 && (
         <div ref={plate} className={styles.box}>

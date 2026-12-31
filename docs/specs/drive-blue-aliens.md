@@ -37,6 +37,10 @@ The numbers are those of the drawings he was shown. Number 47 is kept for the gu
 | `trio` | 52 | violet, one eye, three antennas with lamps, fins | Rebel town, spiral shirt |
 | `roots` | 48 | red, long roots like dreadlocks | Rebel town, poncho |
 | `goblin` | 53 | blue, long ears, two gold rings in each | biker bar, at cards, with the sign of the Dust Riders on his back |
+| `ladle` | 56 | blue-green, one eye, long veils | the cook of the steam kitchen (`drive-street-food.md`) |
+| `brine` | 57 | violet, roots like dreadlocks, dog ears with gold rings | keeper of the first deli |
+| `whisk` | 58 | deep blue, three antennas, fins for ears | behind the ring of the diner |
+| `smoke` | 59 | violet-blue, leaves combed back, long ears | keeper of the second deli |
 
 The names are ours and appear nowhere in the game.
 

@@ -503,6 +503,196 @@ const STAR: Sign = {
   ],
 };
 
+/** The steam kitchen: a bowl, three curls of steam that rise in turn, and an arm over its rim. */
+const BOWL: Sign = {
+  beats: 4,
+  every: 0.5,
+  strokes: [
+    { gas: 'ember', pts: oval(0, 0.4, 3.7, 0.55), closed: true },
+    {
+      gas: 'ember',
+      pts: [
+        [-3.7, 0.3],
+        [-3.3, -1.5],
+        [-2.1, -2.8],
+        [-1.2, -3.2],
+        [1.2, -3.2],
+        [2.1, -2.8],
+        [3.3, -1.5],
+        [3.7, 0.3],
+      ],
+    },
+    {
+      gas: 'amber',
+      pts: [
+        [-3.0, -1.5],
+        [-1.5, -1.1],
+        [0, -1.5],
+        [1.5, -1.1],
+        [3.0, -1.5],
+      ],
+    },
+    {
+      gas: 'rose',
+      pts: [
+        [2.3, 0.5],
+        [3.0, 1.9],
+        [4.4, 2.3],
+        [5.0, 1.3],
+        [4.4, 0.6],
+        [3.9, 1.1],
+      ],
+    },
+    ...[-1.6, 0, 1.6].map(
+      (x, i): Stroke => ({
+        gas: 'jade',
+        beat: i + 1,
+        pts: [
+          [x, 1.4],
+          [x + 0.55, 2.2],
+          [x - 0.3, 3.1],
+          [x + 0.45, 4.1],
+          [x, 4.8],
+        ],
+      }),
+    ),
+  ],
+};
+
+/** The groovy restaurant: a planet served on a plate, its moon going round. */
+const PLANET: Sign = {
+  beats: 4,
+  every: 0.55,
+  strokes: [
+    { gas: 'amber', pts: oval(0, 1.2, 2.3), closed: true },
+    { gas: 'rose', pts: oval(0, 1.2, 4.2, 1.0, 2.75, 3.95) },
+    { gas: 'rose', pts: oval(0, 1.2, 3.5, 0.7, 2.85, 3.75) },
+    { gas: 'ember', pts: oval(0, -2.3, 4.6, 0.6), closed: true },
+    {
+      gas: 'ember',
+      pts: [
+        [-2.0, -3.0],
+        [0, -3.6],
+        [2.0, -3.0],
+      ],
+    },
+    ...[0.5, 1.6, 2.7].map(
+      (a, i): Stroke => ({
+        gas: 'jade',
+        beat: i + 1,
+        closed: true,
+        pts: oval(Math.cos(a) * 4.1, 1.4 + Math.sin(a) * 3.6, 0.42),
+      }),
+    ),
+  ],
+};
+
+/** The first delicatessen: a jar with somebody in it, who winks. */
+const JAR: Sign = {
+  beats: 5,
+  every: 0.7,
+  strokes: [
+    {
+      gas: 'jade',
+      closed: true,
+      pts: [
+        [-1.7, 3.2],
+        [-2.7, 2.3],
+        [-2.9, 0.5],
+        [-2.8, -2.8],
+        [-1.9, -3.5],
+        [1.9, -3.5],
+        [2.8, -2.8],
+        [2.9, 0.5],
+        [2.7, 2.3],
+        [1.7, 3.2],
+      ],
+    },
+    {
+      gas: 'ember',
+      closed: true,
+      sharp: true,
+      pts: [
+        [-2.0, 3.6],
+        [2.0, 3.6],
+        [2.0, 4.6],
+        [-2.0, 4.6],
+      ],
+    },
+    { gas: 'amber', pts: oval(0, 0.6, 1.35, 0.9), closed: true, beat: 1 },
+    { gas: 'amber', pts: oval(0, 0.6, 0.42), closed: true, beat: 1 },
+    ...[-1.2, 0, 1.2].map(
+      (x): Stroke => ({
+        gas: 'rose',
+        pts: [
+          [x * 0.8, -0.7],
+          [x * 1.2, -1.5],
+          [x * 0.9, -2.2],
+          [x * 1.5, -2.8],
+        ],
+      }),
+    ),
+  ],
+};
+
+/** The second: a moon fish on its hook, smoke going up from under it. */
+const MOONFISH: Sign = {
+  beats: 3,
+  every: 0.6,
+  strokes: [
+    {
+      gas: 'amber',
+      pts: [
+        [2.6, 0.3],
+        [1.3, 1.8],
+        [-0.8, 2.1],
+        [-2.8, 1.1],
+        [-3.8, 0],
+        [-2.8, -1.1],
+        [-0.8, -2.1],
+        [1.3, -1.8],
+        [2.6, -0.3],
+      ],
+    },
+    {
+      gas: 'amber',
+      pts: [
+        [2.6, 0.3],
+        [4.4, 1.9],
+        [3.9, 0],
+        [4.4, -1.9],
+        [2.6, -0.3],
+      ],
+      sharp: true,
+    },
+    { gas: 'ember', pts: oval(-2.3, 0.4, 0.4), closed: true },
+    ...[-0.7, 0.5, 1.6].map(
+      (x): Stroke => ({ gas: 'rose', pts: oval(x, 0, 0.55, 1.1, -1.2, 2.4) }),
+    ),
+    {
+      gas: 'ember',
+      pts: [
+        [-0.8, 2.2],
+        [-0.8, 3.7],
+        [0, 4.3],
+        [0.7, 3.7],
+      ],
+    },
+    ...[-1.8, 0, 1.8].map(
+      (x, i): Stroke => ({
+        gas: 'rose',
+        beat: i,
+        pts: [
+          [x, -4.6],
+          [x + 0.45, -4.0],
+          [x - 0.25, -3.4],
+          [x + 0.2, -2.8],
+        ],
+      }),
+    ),
+  ],
+};
+
 export const SIGNS = {
   saxophone: SAXOPHONE,
   hand: HAND,
@@ -512,6 +702,10 @@ export const SIGNS = {
   hotel: HOTEL,
   record: RECORD,
   star: STAR,
+  bowl: BOWL,
+  planet: PLANET,
+  jar: JAR,
+  moonfish: MOONFISH,
 } as const;
 export type SignName = keyof typeof SIGNS;
 

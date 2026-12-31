@@ -4,6 +4,7 @@
  */
 
 import { COURT, ENDS, HALF_WAY, TOWER_FOOT } from './neon-street';
+import { FOOD_NAMES, foodBefore } from './street-food';
 import { chance, type Soul, stretch } from './town-people';
 import type { Spot, TownMap, Walker } from './town-walk';
 
@@ -53,13 +54,15 @@ const PARTS: readonly [number, string][] = [
 ];
 export function partOfStreet(x: number, z: number): string {
   if (x > HALF_WAY) return 'The jazz court';
+  const food = foodBefore([x, z]);
+  if (food) return FOOD_NAMES[food];
   return (PARTS.find(([to]) => z < to) as [number, string])[1];
 }
 
 /** Who stands talking, and round what spot: before the bars, at the corner, down in the court. */
 const TALKS: readonly { at: Spot; r: number; n: number }[] = [
   { at: [5.6, -41], r: 1.3, n: 2 },
-  { at: [-5.4, -25], r: 1.3, n: 2 },
+  { at: [-5, -37], r: 1.3, n: 2 },
   { at: [-5.2, 6], r: 1.5, n: 3 },
   { at: [19, -3], r: 1.4, n: 3 },
   { at: [26.5, 3.4], r: 1.3, n: 2 },

@@ -34,10 +34,10 @@ const meshes = () => {
 
 describe('the neon street, built', () => {
   it('is a few drawings, light enough to walk through', () => {
-    expect(meshes().length).toBeLessThan(30);
+    expect(meshes().length).toBeLessThan(32);
     const n = meshes().reduce((sum, m) => sum + (m.geometry.index?.count ?? 0) / 3, 0);
     expect(n).toBeGreaterThan(50000);
-    expect(n).toBeLessThan(260000);
+    expect(n).toBeLessThan(310000);
   });
 
   it('has no broken corner, and nothing solid in the way at head height', () => {

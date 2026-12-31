@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { asItCame } from './bike-tune';
 import { BIKES, bikeOf, raceHandling } from './bikes';
 import { deckOff, deckTop } from './race-decks';
 import { CANYON_TRACK, RALLY_TRACK } from './race-track';
@@ -22,7 +23,6 @@ import {
   entersRally,
   GATE_WIDE,
   GRID_TIME,
-  LAPS,
   LOST,
   MISSED,
   newRally,
@@ -156,11 +156,11 @@ describe('the race', () => {
     expect(r.phase).toBe('done');
     const s = rallyStatus(r);
     expect(s.place).toBe(1);
-    expect(s.lap).toBe(LAPS);
+    expect(s.lap).toBe(RALLY_TRACK.laps);
     expect(s.order[0]).toBe('You');
     expect(s.time).toBeGreaterThan(80);
     expect(said(seen, 'finish')).toHaveLength(1);
-    expect(said(seen, 'lap')).toHaveLength(LAPS - 1);
+    expect(said(seen, 'lap')).toHaveLength(RALLY_TRACK.laps - 1);
   });
 
   it('stays mostly on the sand over the hills, and nobody is thrown off the way', () => {
@@ -452,7 +452,7 @@ describe('the Canyon Race', () => {
     const r = newRally(CANYON_TRACK);
     expect(rallyStatus(r).name).toBe('Canyon Race');
     const seen: BattleEvent[] = [];
-    while (r.time < 200 && r.racers.some((c) => c.done === null)) {
+    while (r.time < 330 && r.racers.some((c) => c.done === null)) {
       const y = yourRacer(r);
       const s = CANYON_TRACK.on(y.pos[0], y.pos[2]).s + 80;
       const p = CANYON_TRACK.at(s);
@@ -742,9 +742,13 @@ describe('how it rides', () => {
   it('says that the wind rises as the last lap of the canyon begins', () => {
     const { r, c } = at(CANYON_TRACK, CANYON_TRACK.gates[0].s - 30, 0, 110);
     c.next = 0;
-    c.passed = 10;
-    expect(said(steps(r, 1), 'lap')).toHaveLength(1);
+    c.passed = 20;
+    expect(said(steps(r, 1), 'lap')).toMatchObject([{ text: CANYON_TRACK.last }]);
     expect(CANYON_TRACK.last).toContain('wind');
+    const second = at(CANYON_TRACK, CANYON_TRACK.gates[0].s - 30, 0, 110);
+    second.c.next = 0;
+    second.c.passed = 10;
+    expect(said(steps(second.r, 1), 'lap')).toMatchObject([{ text: 'Lap 2' }]);
   });
 
   it('drops you off the side of a line, falling, not set down at once', () => {
@@ -816,5 +820,59 @@ describe('the grid of the Canyon Race', () => {
     // Another takes the place, so there are always six.
     expect(grid('hask').map((c) => c.id)).toContain(spare);
     for (const as of ['', 'hask', spare, 'buzzard']) expect(grid(as)).toHaveLength(6);
+  });
+});
+
+describe('what your team changed on your bike', () => {
+  /** How a lever changes a few seconds on the flat of the yellow hall. */
+  function rides(tune: Partial<Rally['tune']>, pad: Partial<typeof IDLE_PAD>, secs: number) {
+    const r = newRally(CANYON_TRACK, '', SHIP_HANDLING, { ...asItCame(), ...tune });
+    while (r.phase === 'grid') stepRally(r, IDLE_PAD, DT);
+    const c = yourRacer(r);
+    const p = CANYON_TRACK.at(4600);
+    Object.assign(c, { yaw: p.yaw, heading: p.yaw, speed: 40, swing: 0, roll: 0, vy: 0 });
+    Object.assign(c, { air: false, tank: 1, deck: null, next: 7, passed: 7 });
+    c.pos = [p.x, MARS_GROUND + CANYON_TRACK.floor(p.x, p.z) + RACERS.you.ride, p.z];
+    const from = c.yaw;
+    for (let t = 0; t < secs; t += DT) stepRally(r, { ...IDLE_PAD, ...pad }, DT);
+    return {
+      speed: c.speed,
+      turned: Math.abs(wrapAngle(c.yaw - from)),
+      roll: Math.abs(c.roll),
+      tank: c.tank,
+    };
+  }
+
+  it('is nothing unless they did', () => {
+    expect(newRally(CANYON_TRACK).tune).toEqual(asItCame());
+  });
+
+  it('rides on from lap to lap without a stop', () => {
+    const r = newRally(CANYON_TRACK);
+    while (r.phase === 'grid') stepRally(r, IDLE_PAD, DT);
+    const p = CANYON_TRACK.at(CANYON_TRACK.gates[0].s - 30);
+    const c = yourRacer(r);
+    Object.assign(c, { yaw: p.yaw, heading: p.yaw, speed: 80, next: 0, passed: 10 });
+    c.pos = [p.x, MARS_GROUND + CANYON_TRACK.floor(p.x, p.z) + RACERS.you.ride, p.z];
+    const was = r.time;
+    for (let i = 0; i < 30; i++) stepRally(r, IDLE_PAD, DT);
+    expect(c.passed).toBe(11);
+    expect(r.phase).toBe('race');
+    expect(r.time).toBeCloseTo(was + 30 * DT, 5);
+  });
+
+  it('makes each lever give one thing for another on the way', () => {
+    const [speed, turns] = [-2, 2].map((line) => ({
+      straight: rides({ line }, {}, 4),
+      bend: rides({ line }, { turn: 1 }, 0.3),
+    }));
+    expect(speed.straight.speed).toBeGreaterThan(turns.straight.speed + 2);
+    expect(turns.bend.turned).toBeGreaterThan(speed.bend.turned * 1.4);
+    expect(turns.bend.roll).toBeGreaterThan(speed.bend.roll * 1.2);
+    const [strong, long] = [-2, 2].map((flame) => rides({ flame }, { boost: true }, 1.5));
+    expect(strong.speed).toBeGreaterThan(long.speed);
+    expect(long.tank).toBeGreaterThan(strong.tank + 0.2);
+    const [light, heavy] = [-2, 2].map((weight) => rides({ weight }, {}, 0.6));
+    expect(light.speed).toBeGreaterThan(heavy.speed);
   });
 });

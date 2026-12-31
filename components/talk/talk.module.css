@@ -60,7 +60,7 @@
   margin-bottom: 8px;
 }
 /* Each team's letters. All are read at arm's length on a phone: checked at 390 px wide. */
-.talk[data-team="mafia"] {
+.team[data-team="mafia"] {
   --letters: var(--font-typewriter), var(--font-cowboy), serif;
   --heavy: 400;
   --wide: 0;
@@ -73,39 +73,39 @@
 .talk[data-team="russians"] .says p {
   -webkit-text-stroke: 0.35px currentColor;
 }
-.talk[data-team="russians"] {
+.team[data-team="russians"] {
   --letters: var(--font-factory), serif;
   --heavy: 400;
   --big: 1.06;
 }
-.talk[data-team="riders"] {
+.team[data-team="riders"] {
   --letters: var(--font-patch), serif;
   --heavy: 400;
   --big: 0.92;
   --wide: 0.03em;
 }
-.talk[data-team="rebels"] {
+.team[data-team="rebels"] {
   --letters: var(--font-brush), serif;
   --heavy: 400;
   --big: 1.22;
 }
-.talk[data-team="aliens"] {
+.team[data-team="aliens"] {
   --letters: var(--font-neon), serif;
   --heavy: 400;
   --big: 0.92;
 }
-.talk[data-team="pirates"] {
+.team[data-team="pirates"] {
   --letters: var(--font-black), serif;
   --heavy: 600;
   --big: 1.2;
 }
-.talk[data-team="scavengers"] {
+.team[data-team="scavengers"] {
   --letters: var(--font-scrap), serif;
   --heavy: 400;
   --big: 1.14;
   --wide: 0.03em;
 }
-.talk[data-team="lizards"] {
+.team[data-team="lizards"] {
   --letters: var(--font-carved), serif;
   --big: 1.12;
 }
