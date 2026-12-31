@@ -173,6 +173,81 @@ export const ALIENS = {
     paw: 'strong',
     hair: (c, _f, dye) => ears(c, 'goblin', dye('#2f74c4', '#143a86', '#8a5a9c'), 2),
   },
+  // The four who cook on the neon street (docs/specs/drive-street-food.md).
+  /** Blue-green; one big eye, veils that flow back, blue to violet. */
+  ladle: {
+    nr: 56,
+    face: {
+      mood: 'laugh',
+      skin: '#2f9cb4',
+      deep: '#14506e',
+      pale: '#a8e0e0',
+      iris: '#ffb42a',
+      skull: [0.09, 0.08],
+      lone: true,
+      eye: { up: 0.7, low: 0.64, pupil: 0.56 },
+    },
+    paw: 'curl',
+    hair: (c, f) => veil(c, f, ['#1f6f9a', '#5a62c4', '#a99be6']),
+  },
+  /** Violet; long roots, a gold ring in each dog ear. */
+  brine: {
+    nr: 57,
+    face: {
+      mood: 'grin',
+      skin: '#7a5cc8',
+      deep: '#3a2a86',
+      pale: '#cbbcf2',
+      iris: '#ffc83a',
+      skull: [0.092, 0.084],
+      spots: 0.5,
+    },
+    paw: 'strong',
+    hair: (c, f) => {
+      roots(c, f, ['#3a2f9a', '#b08ae0'], 36);
+      ears(c, 'dog', ['#7a5cc8', '#3a2a86', '#c080b0'], 1);
+    },
+  },
+  /** Deep blue; three antennas and fins for ears. */
+  whisk: {
+    nr: 58,
+    face: {
+      mood: 'smile',
+      skin: '#3a62d4',
+      deep: '#1a2c84',
+      pale: '#a4bcf4',
+      iris: '#ffb42a',
+      skull: [0.088, 0.078],
+      scales: 0.7,
+    },
+    paw: 'webbed',
+    fin: ['#2a4ab8', '#6a62cc', '#a99be6'],
+    hair: (c, f) => {
+      const [a, b] = pair(0.8, 0.95, 0.1, 0.045);
+      antennas(c, f, [a, { az: 0, el: 1.2, high: 0.12, out: 0 }, b], ['#3a62d4', '#1a2c84'], {
+        colour: '#9a80e0',
+      });
+      fins(c, ['#2a4ab8', '#6a62cc', '#a99be6']);
+    },
+  },
+  /** Light violet-blue; leaves combed back, and long ears with two gold rings. */
+  smoke: {
+    nr: 59,
+    face: {
+      mood: 'smirk',
+      skin: '#5a86c8',
+      deep: '#2a3f7e',
+      pale: '#bcd4f0',
+      iris: '#ffc83a',
+      skull: [0.092, 0.086],
+      spots: 0.6,
+    },
+    paw: 'pads',
+    hair: (c, f) => {
+      quiff(c, f, ['#2a3f8e', '#5a86c8', '#b8c8f0']);
+      ears(c, 'goblin', ['#5a86c8', '#2a3f7e', '#8a6ab0'], 2);
+    },
+  },
 } as const satisfies Record<string, Look>;
 export type AlienName = keyof typeof ALIENS;
 export const ALIEN_NAMES = Object.keys(ALIENS) as AlienName[];

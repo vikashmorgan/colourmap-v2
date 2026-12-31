@@ -87,6 +87,7 @@ import { HALL, MOUTH, onCanyon, wallHigh } from '@/lib/art/space-canyon-land';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
 import { lengthOf, shotsFor } from '@/lib/art/space-race-opening';
+import { pitSpot } from '@/lib/art/space-race-pit';
 import { GRID_TIME, type Rally, yourRacer } from '@/lib/art/space-rally';
 import { GATES } from '@/lib/art/space-rally-land';
 import type { RallyBike } from './rally-bike';
@@ -1524,6 +1525,58 @@ describe('the Mars Rally in the scene', () => {
     scene.endRally();
     const { s, off } = onCanyon(you()[0], you()[2]);
     expect(you()[1] + 320).toBeGreaterThan(wallHigh(s, off < 0 ? -1 : 1));
+  });
+
+  it('stands at your team after the race on a bike, before the result', () => {
+    const scene = overMars();
+    const { camera } = scene as unknown as { camera: THREE.PerspectiveCamera };
+    window.localStorage.setItem('ride.tune', JSON.stringify({ ram: { line: 2 } }));
+    const start = (ride: 'ship' | 'nomad', which: 'canyon' | 'rally') => {
+      scene.endRally();
+      scene.startRally(ride, which, 'ram');
+      for (let i = 0; scene.status().landing && i < 9000; i++) scene.frame(1 / 30);
+      scene.endFilm();
+      return scene.rally as Rally;
+    };
+    // Nobody comes to the party: there is no net here.
+    const finish = (rally: Rally) => {
+      rally.phase = 'race';
+      run(scene, 0.1);
+      expect(scene.status().pit).toBeNull();
+      rally.phase = 'done';
+      run(scene, 0.2);
+      const soon = scene.status().pit;
+      run(scene, ROLL_ON + 1);
+      return soon;
+    };
+    // A ship has no team at the side of the way, and wears nothing of the bike's.
+    const flown = start('ship', 'canyon');
+    expect(flown.tune.line).toBe(0);
+    expect(finish(flown)).toBeNull();
+    expect(scene.status().pit).toBeNull();
+    // The bike rides as they left it.
+    const rally = start('nomad', 'canyon');
+    expect(rally.tune).toEqual({ line: 2, flame: 0, weight: 0 });
+    expect(scene.pitMouth()).toBeNull();
+    scene.goOn();
+    expect(finish(rally)).toBe('soon');
+    expect(scene.status().pit).toBe('now');
+    // The camera is at the place of your team, not at the line where you came in.
+    const { at } = pitSpot('communist').bike;
+    expect(Math.hypot(camera.position.x - at[0], camera.position.z - at[2])).toBeLessThan(25);
+    expect(scene.pitMouth()).not.toBeNull();
+    scene.lookPit('levers');
+    run(scene, 0.5);
+    scene.goOn();
+    expect(scene.status()).toMatchObject({ pit: null, race: { phase: 'done' } });
+    run(scene, 0.2);
+    expect(scene.pitMouth()).toBeNull();
+    expect(scene.status().pit).toBeNull();
+    // The next race begins at the line again.
+    scene.startRally();
+    expect(scene.status().pit).toBeNull();
+    window.localStorage.removeItem('ride.tune');
+    scene.endRally();
   });
 
   it('takes you into the canyon when you fly low through the passage in the wall', () => {

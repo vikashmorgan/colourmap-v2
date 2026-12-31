@@ -22,6 +22,8 @@ just after rain. The real city stands over it: the Twist tower closes the view a
 - **Neon**: a few strong signs, never clutter. They are **drawings, never words**: a saxophone, a hand with
   an eye, a crocodile over the road, an oil can, a robot in a hat, a moon, stars. Orange red, amber and
   rose, and a rare pale green. Some of them move in two or three beats.
+- **Food**: two alien restaurants and two delis are open to the pavement (`drive-street-food.md`), each under
+  a small sign of its own: a bowl, a planet on a plate, a jar, a moon fish.
 - **The wet ground** mirrors all of it. The city far above and the people far off are left out of the
   mirror: it is a third of all there is to draw, and nobody sees it in water that shakes.
 - **Light** falls from the signs themselves on walls, people and the wet air. No strings of small lamps.
@@ -34,7 +36,8 @@ just after rain. The real city stands over it: the Twist tower closes the view a
 - You walk the whole street and the court. Chains hang across both ends. Two doors open: the jazz cellar and
   the restaurant.
 - The header names the part you stand in after what hangs there: the pipe bridge, the oil can, the
-  saxophone, the hand, the crocodile, the hotel, and the jazz court.
+  saxophone, the hand, the crocodile, the hotel, and the jazz court. Before a counter it is called after the
+  sign over that.
 - **The jazz court** lies between two houses at the foot of the Setback tower. At its end, stairs go down
   under three arches of neon to the jazz cellar, with the lift to the roof bar beside them. Before the
   arches a button, **Down to the jazz cellar**, takes you there (`drive-jazz-bars.md`). The lift is drawn

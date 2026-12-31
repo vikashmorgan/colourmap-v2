@@ -108,7 +108,6 @@ describe('the crowd at the start', () => {
     step(v, rally, 0.1);
     const before = offs(v).slice(0, fans);
     expect(Math.min(...before)).toBeLessThan(GROUNDS.canyon.press + 1);
-    // The second go, after a stop on the way, finds them at the edges (docs/specs/drive-race-pit.md).
     rally.phase = 'race';
     rally.time = 1.5;
     for (const r of rally.racers) r.way += 80;

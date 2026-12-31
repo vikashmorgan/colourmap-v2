@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // No WebGL in tests: a renderer that draws nothing, the real scene and rules underneath.
@@ -32,6 +33,7 @@ import { NEON_START, OUT_OF } from '@/lib/art/neon-people';
 import { NEON_STREET } from '@/lib/art/neon-street';
 import { DEFAULT_SMALL } from '@/lib/art/small-robots';
 import { soulAt } from '@/lib/art/town-people';
+import { DINERS_FILE } from './diners';
 import { NeonScene, type StreetStatus } from './scene';
 
 let scene: NeonScene;
@@ -50,8 +52,15 @@ const pen = () =>
           : () => {},
   });
 
+/** The diners' file, off the disk. */
+const served = () => {
+  const raw = readFileSync(`public${DINERS_FILE}`);
+  return Promise.resolve(new Response(new Uint8Array(raw)));
+};
+
 let drawnEarly = true;
 beforeAll(() => {
+  vi.stubGlobal('fetch', served);
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   vi.stubGlobal(
     'Path2D',
@@ -80,6 +89,17 @@ afterAll(() => {
 });
 
 describe('the neon street', () => {
+  it('has its cooks and guests in once their file is there', async () => {
+    const cooks = () => {
+      let n = 0;
+      scene.scene.traverse((o) => {
+        if (o.visible && o instanceof THREE.Mesh && o.geometry.attributes.aHow) n++;
+      });
+      return n;
+    };
+    await vi.waitFor(() => expect(cooks()).toBeGreaterThan(10));
+  });
+
   it('shows nothing until it is built, then says where you stand', () => {
     expect(drawnEarly).toBe(false);
     expect(told[0]).toEqual({ ready: true, part: 'The pipe bridge' });

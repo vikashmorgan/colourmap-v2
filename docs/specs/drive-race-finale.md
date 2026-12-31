@@ -31,7 +31,9 @@ the film before the race.
 **You came second or later** (9.6 s): only 5 and 6. Second or third, you stand on your step. Fourth or later,
 you stand in front of the podium and applaud the winner.
 
-Then the result is shown, as before, and behind it they go on dancing.
+Then the result is shown, as before, and behind it they go on dancing. In the Canyon Race on a hover bike you
+first go to your team's station and set the bike for the next race (`drive-race-pit.md`); the lower bar then
+says "Tap to go to your team".
 
 - **One tap, Enter or Space goes straight to the result.** The words "Tap to see the result" / "Enter to see
   the result" stay on the lower bar. Escape leaves the race.
