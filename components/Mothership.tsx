@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton } from '@/components/keys/SoundButton';
 import type { MothershipScene, MothershipStatus } from '@/components/mothership/scene';
 import { loadSpaceDesign, STICK_REACH, saveSpaceDesign, stickOf } from '@/components/SpaceFlight';
 import { CapePick, loadMainCape } from '@/components/space/CapePick';
@@ -427,6 +428,7 @@ export default function Mothership() {
             />
           )}
           <KeysButton style={pill} />
+          <SoundButton style={pill} />
         </div>
         {say && (
           <p

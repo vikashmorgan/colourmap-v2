@@ -10,12 +10,14 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { bindsOf, saveBinds, useBinds, useHintLine, useLayout } from '@/components/keys/use-keys';
 import { standStill } from '@/lib/art/stand-still';
+import { toggleMuted } from '@/lib/audio/sound-switch';
 import {
   alsoOf,
   assign,
   bindable,
   type GameId,
   heard,
+  isSound,
   keyName,
   keyOfAction,
   keySet,
@@ -147,6 +149,12 @@ export function KeyMap({ game }: { game: GameId }) {
       }
       if (e.key === 'Tab') clicked = null;
       if (writing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isSound(game, bindsOf(game), e.code)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) toggleMuted();
+        return;
+      }
       const code = heard(game, bindsOf(game), e.code);
       if (code === undefined) return;
       const button = buttonAt(e.target);

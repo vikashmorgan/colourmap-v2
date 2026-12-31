@@ -85,6 +85,7 @@ import { gainXp, POWERS_KEY, START_LOADOUT } from '@/lib/art/ship-powers';
 import { driveSound } from '@/lib/audio/drive-sound';
 import { SOUND_KEY } from '@/lib/audio/drive-sound-map';
 import { FakeAudioContext } from '@/lib/audio/fake-audio-context';
+import { loadMuted } from '@/lib/audio/sound-switch';
 import DriveGame, { BACK_HREF, LAST_TRACK_KEY } from './DriveGame';
 
 /** Opens the game and leaves the track ring by racing on the track it shows. */
@@ -768,10 +769,9 @@ describe('Drive sound', () => {
     const muted = screen.getByRole('button', { name: 'Muted' });
     fireEvent.click(muted);
     expect(muted.getAttribute('aria-pressed')).toBe('true');
-    expect(JSON.parse(window.localStorage.getItem(SOUND_KEY) ?? '{}').muted).toBe(true);
+    expect(loadMuted()).toBe(true);
     fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '30' } });
     expect(JSON.parse(window.localStorage.getItem(SOUND_KEY) ?? '{}')).toEqual({
-      muted: true,
       volume: 0.3,
     });
     cleanup();

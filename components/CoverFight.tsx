@@ -21,6 +21,7 @@ import LongSecond from '@/components/cover/LongSecond';
 import type { CoverOpts, CoverScene, CoverStatus } from '@/components/cover/scene';
 import { CoverAudio } from '@/components/cover/sound';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton } from '@/components/keys/SoundButton';
 import { NO_SELECT, padOf } from '@/components/Mothership';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import { painted } from '@/components/space/first-picture';
@@ -610,6 +611,7 @@ export default function CoverFight({
         {!second && (
           <div style={{ display: 'flex', gap: 8 }}>
             <KeysButton style={leave} />
+            <SoundButton style={leave} />
             {onLeave ? (
               <button type="button" onClick={onLeave} style={leave}>
                 Leave

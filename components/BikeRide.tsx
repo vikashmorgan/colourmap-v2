@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton } from '@/components/keys/SoundButton';
 import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
 import BikeGarage from '@/components/ride/BikeGarage';
@@ -311,9 +312,10 @@ export default function BikeRide({ roam }: { roam?: { begin: Begin } }) {
               </span>
             ))}
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
           <KeysButton style={pill} />
-          <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
+          <SoundButton style={pill} />
+          <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none', whiteSpace: 'nowrap' }}>
             {roam ? 'Change ride' : 'All places'}
           </Link>
         </div>

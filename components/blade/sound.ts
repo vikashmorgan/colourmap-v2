@@ -3,8 +3,9 @@
  * Web Audio only, so it never stops your own music, sits under it, and follows the same Sound switch.
  */
 
-import { loadMuted, MIX, shareAudio } from '@/components/space/sound';
+import { MIX, shareAudio } from '@/components/space/sound';
 import { type BladeCue, type BladeSound, humOf } from '@/lib/art/blade-sound';
+import { speaker } from '@/lib/audio/sound-switch';
 
 export const BLADE_SOUNDS_AT = '/sounds/blade/';
 
@@ -62,13 +63,11 @@ export class BladeAudio {
   private samples = new Map<string, AudioBuffer>();
   private turns = new Map<BladeSound, number>();
   private hums: { source: AudioBufferSourceNode; gain: GainNode }[] = [];
-  readonly muted = loadMuted();
 
   constructor(private make: () => AudioContext | null = makeContext) {}
 
   /** Browsers only let sound start on a tap or a key; safe to call on each. */
   start() {
-    if (this.muted) return;
     if (!this.ctx) {
       const ctx = this.make();
       if (!ctx) return;
@@ -76,7 +75,7 @@ export class BladeAudio {
       const limit = ctx.createDynamicsCompressor();
       limit.threshold.value = -14;
       limit.ratio.value = 6;
-      limit.connect(ctx.destination);
+      limit.connect(speaker(ctx));
       this.out = ctx.createGain();
       this.out.gain.value = MIX;
       this.out.connect(limit);

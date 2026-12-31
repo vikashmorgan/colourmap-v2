@@ -14,6 +14,7 @@ import AtomWait from '@/components/AtomWait';
 import { BladeAudio } from '@/components/blade/sound';
 import { AIM_ZONE, Cross, IDLE, PunchButton, useAim } from '@/components/combat/Aim';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton } from '@/components/keys/SoundButton';
 import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import { landOf } from '@/components/ride/land-of';
@@ -471,9 +472,13 @@ export default function LizardRide({
             </p>
           )}
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
           <KeysButton style={pill} />
-          <Link href={game ? FIGHTS_HREF : ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
+          <SoundButton style={pill} />
+          <Link
+            href={game ? FIGHTS_HREF : ROAM_HREF}
+            style={{ ...pill, textDecoration: 'none', whiteSpace: 'nowrap' }}
+          >
             {game ? 'Leave' : roam ? 'Change ride' : 'All places'}
           </Link>
         </div>

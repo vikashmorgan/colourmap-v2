@@ -4,9 +4,9 @@
  * and radars of the old launch station.
  */
 
-import { loadMuted } from '@/components/space/sound';
 import type { RoomId } from '@/lib/art/communist-insides';
 import { RATE, signals } from '@/lib/art/station-signals';
+import { speaker } from '@/lib/audio/sound-switch';
 
 /** Nearly four minutes, to a great last chord: it does not go round, it is sung again after a rest (s). */
 export const HYMN = {
@@ -34,7 +34,6 @@ export class RoomSound {
 
   /** On a tap or a key: browsers let sound begin only then. */
   start() {
-    if (loadMuted()) return;
     if (this.ctx) {
       void this.ctx.resume();
       return;
@@ -50,7 +49,7 @@ export class RoomSound {
     void ctx.resume();
     const out = ctx.createGain();
     out.gain.value = 0;
-    out.connect(ctx.destination);
+    out.connect(speaker(ctx));
     this.out = out;
     if (this.room === 'pit') this.radars(ctx, out);
     else this.sing(ctx, out, HYMN.from[this.room]);
@@ -105,7 +104,7 @@ export class RoomSound {
     this.near = near;
     if (!this.ctx || !this.out) return;
     const loud = LOUD[this.room] * (0.2 + 0.8 * near ** 2);
-    this.out.gain.setTargetAtTime(loadMuted() ? 0 : loud, this.ctx.currentTime, 0.5);
+    this.out.gain.setTargetAtTime(loud, this.ctx.currentTime, 0.5);
   }
 
   dispose() {

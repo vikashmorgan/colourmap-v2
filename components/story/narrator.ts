@@ -6,8 +6,9 @@
  */
 
 import { createContext, useContext, useEffect } from 'react';
-import { loadMuted, shareAudio } from '@/components/space/sound';
+import { shareAudio } from '@/components/space/sound';
 import { NARRATED, takeOf } from '@/lib/art/narrator';
+import { speaker } from '@/lib/audio/sound-switch';
 
 const STORE = 'story.narrator';
 /** Whether you want to hear him, on this device. */
@@ -66,7 +67,7 @@ export class Narrator {
 
   /** On a tap or a key: browsers let sound begin only then. Safe to call on each. */
   start() {
-    if (loadMuted() || !loadNarrator()) return;
+    if (!loadNarrator()) return;
     if (!this.ctx) {
       try {
         this.ctx = this.make();
@@ -164,7 +165,7 @@ export class Narrator {
     const gain = ctx.createGain();
     source.buffer = buffer;
     source.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(speaker(ctx));
     source.onended = () => {
       if (this.now?.source !== source) return;
       this.now = null;

@@ -709,7 +709,7 @@ follows the design language's sound line (docs/specs/drive-design-language.md).
 - **Mellow**: every level is small and capped, every change glides (0.1-0.35 s), and a gentle
   compressor (−20 dB, 4:1, soft knee) sits before the master volume.
 - **Settings**: the menu's **Settings** category (components/drive/DriveMenu.tsx, its `settingsExtra` slot) ends
-  with **Sound** (Sound on / Muted) and a **Volume** slider; both remembered on the device (`drive.sound`, `{ muted, volume }`, read and
+  with **Sound** (Sound on / Muted, the one switch of all games: `drive-sound-switch.md`) and a **Volume** slider, remembered on the device (`drive.sound`, `{ volume }`, read and
   written inside try/catch). The volume is eased (squared) so the slider feels even.
 - Not yet: a whoosh for passing fire arches needs a hook from the engine (none today).
 

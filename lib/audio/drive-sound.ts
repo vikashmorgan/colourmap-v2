@@ -13,6 +13,7 @@
  * on the master, so nothing jumps (the mellow rule).
  */
 
+import { speaker } from '@/lib/audio/sound-switch';
 import {
   boostStarted,
   countdownTone,
@@ -269,7 +270,7 @@ function build(ctx: AudioContext): Graph {
   comp.release.value = 0.3;
   const master = ctx.createGain();
   master.gain.value = 0;
-  comp.connect(master).connect(ctx.destination);
+  comp.connect(master).connect(speaker(ctx));
   const drive = ctx.createGain();
   drive.gain.value = 0;
   drive.connect(comp);

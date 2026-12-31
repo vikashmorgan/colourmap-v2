@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton } from '@/components/keys/SoundButton';
 import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
 import type { GlideScene, GlideStatus } from '@/components/ride/glide-scene';
@@ -268,7 +269,12 @@ export default function GlideRide({ on, begin }: { on: FlyerId; begin: Begin }) 
       >
         <span
           data-testid="speed"
-          style={{ fontSize: 14, textShadow: SHADE, fontVariantNumeric: 'tabular-nums' }}
+          style={{
+            fontSize: 14,
+            textShadow: SHADE,
+            fontVariantNumeric: 'tabular-nums',
+            whiteSpace: 'nowrap',
+          }}
         >
           <strong style={{ fontSize: 24, fontWeight: 400 }}>
             {ship ? flight.speed : glide.speed}
@@ -280,9 +286,10 @@ export default function GlideRide({ on, begin }: { on: FlyerId; begin: Begin }) 
             </span>
           )}
         </span>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
           <KeysButton style={pill} />
-          <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
+          <SoundButton style={pill} />
+          <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none', whiteSpace: 'nowrap' }}>
             Change ride
           </Link>
         </div>

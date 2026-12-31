@@ -16,6 +16,7 @@ import {
 } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { CellarMusic } from '@/components/jazz/music';
+import { SoundButton } from '@/components/keys/SoundButton';
 import { painted } from '@/components/space/first-picture';
 import { pill, Stage } from '@/components/story/hud';
 import { tap } from '@/lib/hooks/tap';
@@ -178,7 +179,10 @@ export default function MorningView({
           pointerEvents: 'none',
         }}
       >
-        <div style={{ pointerEvents: 'auto' }}>{leave}</div>
+        <div style={{ display: 'flex', gap: 8, pointerEvents: 'auto' }}>
+          {leave}
+          <SoundButton style={small} />
+        </div>
         {moved && (
           <button
             type="button"

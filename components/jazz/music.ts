@@ -4,8 +4,8 @@
  * stage are where the sound is.
  */
 
-import { loadMuted } from '@/components/space/sound';
 import { TUNE } from '@/lib/art/cellar-band';
+import { speaker } from '@/lib/audio/sound-switch';
 
 /** A recording that goes round: `lead` seconds before its beginning, then `loop` seconds. */
 export interface Tune {
@@ -51,7 +51,7 @@ export class CellarMusic {
     const out = ctx.createGain();
     this.out = out;
     out.gain.value = 0;
-    out.connect(ctx.destination);
+    out.connect(speaker(ctx));
     this.get(this.tune.file)
       .then((raw) => ctx.decodeAudioData(raw))
       .then((buffer) => {
@@ -84,7 +84,7 @@ export class CellarMusic {
   hear(near: number) {
     this.near = near;
     if (!this.ctx || !this.out) return;
-    const loud = loadMuted() ? 0 : (this.tune.loud ?? LOUD) * (0.45 + 0.55 * near);
+    const loud = (this.tune.loud ?? LOUD) * (0.45 + 0.55 * near);
     this.out.gain.setTargetAtTime(loud, this.ctx.currentTime, 0.3);
   }
 

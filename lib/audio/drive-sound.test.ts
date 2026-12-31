@@ -46,15 +46,15 @@ describe('DriveSound', () => {
     expect(s.ready).toBe(false);
   });
 
-  it('sets the master from the prefs: silent when muted', () => {
+  it('sets the master from the volume', () => {
     s.unlock();
     const ctx = FakeAudioContext.made[0];
     const master = ctx.nodes.find((n) => n.kind === 'compressor')?.outs[0] as {
       gain: { value: number };
     };
-    s.setPrefs({ muted: false, volume: 1 });
+    s.setPrefs({ volume: 1 });
     expect(master.gain.value).toBeGreaterThan(0);
-    s.setPrefs({ muted: true, volume: 1 });
+    s.setPrefs({ volume: 0 });
     expect(master.gain.value).toBe(0);
   });
 

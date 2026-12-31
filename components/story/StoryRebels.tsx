@@ -10,6 +10,7 @@ import AtomWait from '@/components/AtomWait';
 import { JukeMusic } from '@/components/biker-bar/music';
 import { BladeAudio } from '@/components/blade/sound';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton, SoundCorner } from '@/components/keys/SoundButton';
 import { painted } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
 import Talk from '@/components/talk/Talk';
@@ -82,7 +83,7 @@ export default function StoryRebels({
     const blows = new BladeAudio();
     const juke = new JukeMusic();
     // Only for the gang's voices round you.
-    const space = new SpaceSound(undefined, undefined, undefined, false);
+    const space = new SpaceSound(undefined, undefined, false);
     let loud = 0;
     juke.nr = RECORD[at === 'bar' ? 'lonely' : at === 'shop' ? 'slow' : 'fast'];
     juke.hear(0.2);
@@ -239,6 +240,7 @@ export default function StoryRebels({
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
       <KeyMap game="rebels" />
+      {!plays && <SoundCorner style={{ ...pill, padding: '8px 16px' }} />}
       {failed && !status && (
         <p
           role="alert"
@@ -281,6 +283,7 @@ export default function StoryRebels({
                 Leave
               </button>
               <KeysButton style={{ ...pill, padding: '8px 16px' }} />
+              <SoundButton style={{ ...pill, padding: '8px 16px' }} />
             </div>
           </div>
           {fight && <Bar label="Hammer" value={fight.him / 100} />}

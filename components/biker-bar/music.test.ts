@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const muted = vi.hoisted(() => ({ on: false }));
-vi.mock('@/components/space/sound', () => ({ loadMuted: () => muted.on }));
-
 import { RECORDS } from '@/lib/art/juke-box';
 import { JukeMusic } from './music';
 
@@ -43,9 +40,7 @@ const fake = () => {
   return { ctx, sources, gains, thumps, get, m };
 };
 const settle = () => new Promise((r) => setTimeout(r, 0));
-afterEach(() => {
-  muted.on = false;
-});
+afterEach(() => {});
 
 describe('the jukebox', () => {
   it('plays the first record from its beginning, round and round', async () => {
@@ -90,7 +85,7 @@ describe('the jukebox', () => {
     expect(f.get).toHaveBeenCalledTimes(3);
   });
 
-  it('is louder from near, and silent when you turned the sound off', () => {
+  it('is louder from near', () => {
     const f = fake();
     f.m.hear(1);
     f.m.start();
@@ -98,9 +93,6 @@ describe('the jukebox', () => {
     f.m.hear(1);
     const loud = f.gains[0].setTargetAtTime.mock.calls.map((c) => c[0]);
     expect(loud.at(-1)).toBeGreaterThan(loud.at(-2));
-    muted.on = true;
-    f.m.hear(1);
-    expect(f.gains[0].setTargetAtTime.mock.calls.at(-1)?.[0]).toBe(0);
   });
 
   it('still counts the records when there is no sound, or one does not come', async () => {

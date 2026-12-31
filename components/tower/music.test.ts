@@ -1,7 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { saveMuted } from '@/components/space/sound';
 import { BAR, barAfter, DISH, LONG, PARTS, TowerMusic, UNDER_VOICE } from './music';
 
 function fake() {
@@ -137,12 +136,5 @@ describe('the radio tower’s music', () => {
     const [[low], [back]] = gain.setTargetAtTime.mock.calls;
     expect(low).toBeCloseTo(back * UNDER_VOICE);
     expect(back).toBe(gain.value);
-  });
-
-  it('stays silent when the sound is off', () => {
-    saveMuted(true);
-    const make = vi.fn();
-    new TowerMusic(make).start();
-    expect(make).not.toHaveBeenCalled();
   });
 });

@@ -3,8 +3,8 @@
  * falls. Louder the nearer you are. It tells where in the record it is, so that heads nod with it.
  */
 
-import { loadMuted } from '@/components/space/sound';
 import { nextRecord, RECORDS } from '@/lib/art/juke-box';
+import { speaker } from '@/lib/audio/sound-switch';
 
 const LOUD = 0.6;
 /** From the kick to the first note: the arm goes back, a record falls (s). */
@@ -44,7 +44,7 @@ export class JukeMusic {
     void ctx.resume();
     this.out = ctx.createGain();
     this.out.gain.value = 0;
-    this.out.connect(ctx.destination);
+    this.out.connect(speaker(ctx));
     this.hear(this.near);
     this.play(0);
   }
@@ -113,7 +113,7 @@ export class JukeMusic {
   hear(near: number) {
     this.near = near;
     if (!this.ctx || !this.out) return;
-    const loud = loadMuted() ? 0 : LOUD * (0.4 + 0.6 * near);
+    const loud = LOUD * (0.4 + 0.6 * near);
     this.out.gain.setTargetAtTime(loud, this.ctx.currentTime, 0.3);
   }
 

@@ -3,8 +3,8 @@
  * crocodile. Far off on the sand it is small; at the house it is loud; while Jack speaks it steps back.
  */
 
-import { loadMuted } from '@/components/space/sound';
 import type { LakeStage } from '@/lib/art/jack-lake';
+import { speaker } from '@/lib/audio/sound-switch';
 
 export const SONG = {
   file: '/sounds/lake/crocodile-life.mp3',
@@ -41,7 +41,6 @@ export class LakeSong {
 
   /** On every tap or key: browsers let sound begin only then, and may have refused the first time. */
   start() {
-    if (loadMuted()) return;
     if (!this.ctx) {
       try {
         this.ctx = this.make();
@@ -51,7 +50,7 @@ export class LakeSong {
       }
       this.out = this.ctx.createGain();
       this.out.gain.value = 0;
-      this.out.connect(this.ctx.destination);
+      this.out.connect(speaker(this.ctx));
       this.song = this.play(SONG.file);
       this.song.addEventListener('ended', () => {
         this.again = setTimeout(() => this.sing(), SONG.rest * 1000);

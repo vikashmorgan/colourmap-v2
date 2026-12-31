@@ -1,7 +1,7 @@
 /*
  * Drive's sound, the pure part (docs/specs/drive-game.md, "Sound"): how speed, gear and revs become
  * the engine's pitch and loudness, how the wind rises, when the tyres hiss, the countdown's tones,
- * the finish flourish, and the remembered mute and volume. No Web Audio here, so it is all tested;
+ * the finish flourish, and the remembered volume. No Web Audio here, so it is all tested;
  * lib/audio/drive-sound.ts plays what these say.
  *
  * The mellow rule: every level is small and capped, so nothing spikes; the player smooths each
@@ -145,31 +145,29 @@ export function finishFlourish(r: {
 export const TICK: Tone = { freq: 330, dur: 0.06, gain: 0.05 };
 export const SWELL: Tone = { freq: 220, dur: 0.55, gain: 0.08 };
 
-/* ── Mute and volume, remembered on the device ───────────────── */
+/* ── Volume, remembered on the device (on and off is lib/audio/sound-switch.ts) ── */
 
 export const SOUND_KEY = 'drive.sound';
 
 export interface SoundPrefs {
-  muted: boolean;
   /** The master volume, 0..1. */
   volume: number;
 }
 
-export const DEFAULT_PREFS: SoundPrefs = { muted: false, volume: 0.7 };
+export const DEFAULT_PREFS: SoundPrefs = { volume: 0.7 };
 
 interface PrefStore {
   getItem(k: string): string | null;
   setItem(k: string, v: string): void;
 }
 
-/** The remembered mute and volume; the defaults when there are none or they are broken. */
+/** The remembered volume; the defaults when there are none or they are broken. */
 export function loadSoundPrefs(store: PrefStore | null): SoundPrefs {
   try {
     const raw = store?.getItem(SOUND_KEY);
     if (!raw) return { ...DEFAULT_PREFS };
     const p = JSON.parse(raw) as Partial<SoundPrefs>;
     return {
-      muted: typeof p.muted === 'boolean' ? p.muted : DEFAULT_PREFS.muted,
       volume:
         typeof p.volume === 'number' && Number.isFinite(p.volume)
           ? clamp(p.volume, 0, 1)
@@ -182,15 +180,15 @@ export function loadSoundPrefs(store: PrefStore | null): SoundPrefs {
 
 export function saveSoundPrefs(store: PrefStore | null, p: SoundPrefs): void {
   try {
-    store?.setItem(SOUND_KEY, JSON.stringify({ muted: p.muted, volume: clamp(p.volume, 0, 1) }));
+    store?.setItem(SOUND_KEY, JSON.stringify({ volume: clamp(p.volume, 0, 1) }));
   } catch {
     // Storage may be blocked: the choice then lasts the visit.
   }
 }
 
-/** The master gain for the prefs: the volume squared (it feels even), and silence when muted. */
+/** The master gain for the prefs: the volume squared (it feels even). */
 export function masterGain(p: SoundPrefs): number {
-  return p.muted ? 0 : 0.8 * clamp(p.volume, 0, 1) ** 2;
+  return 0.8 * clamp(p.volume, 0, 1) ** 2;
 }
 
 /** Fiji's jellyfish trip makes every sound deeper (2026-12-06: "psychedelic mode makes all sounds

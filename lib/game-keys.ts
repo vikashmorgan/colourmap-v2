@@ -41,6 +41,8 @@ const ROLL_KEY: KeyAction = {
   hint: 'roll',
   key: 'KeyR',
 };
+/** In every game with sound; `KeyMap` does it itself, so no game has to listen for it. */
+const SOUND_KEY: KeyAction = { id: 'sound', label: 'Sound on or off', key: 'KeyM' };
 const riding = moves('Faster', 'Slower', 'Turn left', 'Turn right');
 
 export const GAME_KEYS = {
@@ -59,7 +61,7 @@ export const GAME_KEYS = {
       { id: 'lock', label: 'Lock on or off', hint: 'lock', key: 'KeyL' },
       { id: 'view', label: 'Change the view', hint: 'view', key: 'KeyV' },
       { id: 'design', label: 'Design your ship', hint: 'design', key: 'KeyE' },
-      { id: 'sound', label: 'Sound on or off', key: 'KeyM' },
+      SOUND_KEY,
     ],
     note: 'Press left or right twice quickly to roll that way. Hold boost with no pirate near for the travel drive. In the race, Space is the brake and Shift the flame.',
   },
@@ -81,6 +83,7 @@ export const GAME_KEYS = {
       { id: 'special', label: 'Special, when its button is up', hint: 'special', key: 'KeyX' },
       { id: 'pulse', label: 'Sand pulse, in the arenas', key: 'KeyQ' },
       { id: 'sand', label: 'Sand in the eyes, in the arenas', key: 'KeyR' },
+      SOUND_KEY,
     ],
     note: 'When the blades lock, press strike again and again.',
   },
@@ -117,6 +120,7 @@ export const GAME_KEYS = {
         also: ['Enter'],
       },
       { id: 'door', label: 'Step through a door', hint: 'step through a door', key: 'KeyF' },
+      SOUND_KEY,
     ],
     note: 'Hold leap longer to jump higher.',
   },
@@ -126,6 +130,7 @@ export const GAME_KEYS = {
       ...moves('Climb', 'Dive', 'Turn left', 'Turn right'),
       { id: 'fire', label: 'Laser eyes', hint: 'laser eyes', key: 'Space' },
       { id: 'lunge', label: 'Lunge', hint: 'lunge', key: 'ShiftLeft', also: ['KeyJ'] },
+      SOUND_KEY,
     ],
   },
   velo: {
@@ -135,6 +140,7 @@ export const GAME_KEYS = {
       { id: 'bell', label: 'Bell', hint: 'bell', key: 'Space' },
       { id: 'hop', label: 'Hop', hint: 'hop', key: 'KeyE', emit: 'KeyJ', also: ['KeyJ'] },
       { id: 'rockets', label: 'Rockets', hint: 'rockets', key: 'ShiftLeft' },
+      SOUND_KEY,
     ],
   },
   bike: {
@@ -148,6 +154,7 @@ export const GAME_KEYS = {
         key: 'Space',
       },
       { id: 'boost', label: 'Boost', hint: 'boost', key: 'ShiftLeft' },
+      SOUND_KEY,
     ],
   },
   glide: {
@@ -156,6 +163,7 @@ export const GAME_KEYS = {
       ...riding,
       { id: 'climb', label: 'Climb, while you hold it', hint: 'climb', key: 'Space' },
       { id: 'dash', label: 'Dash', hint: 'dash', key: 'ShiftLeft' },
+      SOUND_KEY,
     ],
   },
   roamShip: {
@@ -164,6 +172,7 @@ export const GAME_KEYS = {
       ...moves('Climb', 'Dive', 'Turn left', 'Turn right'),
       { id: 'fire', label: 'Fire', hint: 'fire', key: 'Space' },
       { id: 'boost', label: 'Boost, for as long as you hold it', hint: 'boost', key: 'ShiftLeft' },
+      SOUND_KEY,
     ],
     note: 'It flies by itself and keeps its height. The longer you boost, the faster it goes.',
   },
@@ -178,6 +187,7 @@ export const GAME_KEYS = {
       { id: 'gun', label: 'Next gun', hint: 'next gun', key: 'KeyG' },
       { id: 'before', label: 'Ship before, in the hangar', key: 'KeyQ' },
       { id: 'after', label: 'Next ship, in the hangar', key: 'KeyF' },
+      SOUND_KEY,
     ],
     note: 'With no gun in hand, the fire key talks and opens too.',
   },
@@ -188,6 +198,7 @@ export const GAME_KEYS = {
       { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' },
       ROLL_KEY,
       { id: 'sit', label: 'Sit down with the fortune teller, get up', key: 'KeyE' },
+      SOUND_KEY,
     ],
     note: 'Drag the picture with the mouse to look around.',
   },
@@ -198,6 +209,7 @@ export const GAME_KEYS = {
       { id: 'fire', label: 'Fire', hint: 'fire', key: 'Space' },
       { id: 'boost', label: 'Boost', hint: 'boost', key: 'ShiftLeft' },
       { id: 'roll', label: 'Roll', hint: 'roll', key: 'KeyR' },
+      SOUND_KEY,
     ],
   },
   story: {
@@ -209,6 +221,7 @@ export const GAME_KEYS = {
       { id: 'punch', label: 'Punch', hint: 'punch', key: 'KeyE' },
       { id: 'gun', label: 'Next weapon', hint: 'weapon', key: 'KeyG' },
       { id: 'skip', label: 'Skip a film', key: 'Enter' },
+      SOUND_KEY,
     ],
     note: 'Aim with the mouse.',
   },
@@ -219,6 +232,7 @@ export const GAME_KEYS = {
       { id: 'duck', label: 'Duck', hint: 'duck', key: 'KeyS', also: ['ArrowDown'] },
       { id: 'big', label: 'Wreck him, when its button is up', hint: 'wreck him', key: 'KeyE' },
       { id: 'skip', label: 'Skip a film', key: 'Enter' },
+      SOUND_KEY,
     ],
   },
   storyTown: {
@@ -235,6 +249,7 @@ export const GAME_KEYS = {
         emit: 'Enter',
         also: ['Enter'],
       },
+      SOUND_KEY,
     ],
     note: 'Drag the picture with the mouse to look around.',
   },
@@ -246,6 +261,7 @@ export const GAME_KEYS = {
       { id: 'crouch', label: 'Crouch and hide, stand up', hint: 'crouch', key: 'KeyC' },
       { id: 'punch', label: 'Punch', hint: 'punch', key: 'KeyE' },
       { id: 'freeze', label: 'Freeze time', hint: 'freeze', key: 'KeyQ', also: ['KeyV'] },
+      SOUND_KEY,
     ],
     note: 'Aim with the mouse. While time stands still, 1 to 4 pick a part, left and right the robot, Enter shoots and Esc goes back.',
   },
@@ -289,6 +305,8 @@ export const GAME_KEYS = {
       { id: 'camera', label: 'Camera', key: 'KeyC' },
       { id: 'mirror', label: 'Mirror', hint: 'mirror', key: 'KeyR' },
       { id: 'map', label: 'Map', key: 'KeyM' },
+      // M is the map here.
+      { ...SOUND_KEY, key: 'KeyN' },
       { id: 'restart', label: 'Restart', hint: 'restart', key: 'Backspace' },
     ],
     note: 'Push left or right twice quickly for a roll.',
@@ -327,6 +345,12 @@ export function heard(game: GameId, binds: Binds, code: string): string | null |
   // The number keys count from 1 on every keyboard, with or without Shift.
   return /^Digit\d$/.test(c) ? c : undefined;
 }
+
+/** Is it the sound's key? The switch is the same in all games, so `KeyMap` turns it. */
+export const isSound = (game: GameId, binds: Binds, code: string): boolean => {
+  const a = keySet(game).actions.find((x) => x.id === 'sound');
+  return a !== undefined && keyOfAction(a, binds) === same(code);
+};
 
 /** Can a key be given to an action? Not Esc, F1 to F12, Ctrl, Alt: those are the browser's. */
 export const bindable = (code: string) =>

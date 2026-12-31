@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton } from '@/components/keys/SoundButton';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import type { SharkScene, SharkStatus } from '@/components/ride/shark-scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
@@ -220,9 +221,10 @@ export default function MegalodonRide() {
             </span>
           )}
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
           <KeysButton style={pill} />
-          <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
+          <SoundButton style={pill} />
+          <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none', whiteSpace: 'nowrap' }}>
             All places
           </Link>
         </div>

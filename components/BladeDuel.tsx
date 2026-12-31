@@ -20,6 +20,7 @@ import { PlaceMenu } from '@/components/blade/PlaceMenu';
 import type { DuelScene, DuelStatus } from '@/components/blade/scene';
 import { BladeAudio } from '@/components/blade/sound';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton } from '@/components/keys/SoundButton';
 import { NO_SELECT, padOf } from '@/components/Mothership';
 import RobotBuilder from '@/components/RobotBuilder';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
@@ -606,13 +607,14 @@ export default function BladeDuel({
             </div>
           )}
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
           {ready && !calm && status.over === 'none' && (
             <button type="button" onClick={() => setCard(true)} style={pill}>
               Combos
             </button>
           )}
           <KeysButton style={pill} />
+          {place !== null && <SoundButton style={pill} />}
           <Link href={home} style={pill}>
             Leave
           </Link>

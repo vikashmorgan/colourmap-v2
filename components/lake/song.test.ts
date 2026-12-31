@@ -2,9 +2,6 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const muted = vi.hoisted(() => ({ on: false }));
-vi.mock('@/components/space/sound', () => ({ loadMuted: () => muted.on }));
-
 import { LakeSong, SONG, songAt } from './song';
 
 const setup = () => {
@@ -15,7 +12,10 @@ const setup = () => {
     resume: vi.fn(async () => {}),
     close: vi.fn(async () => {}),
     createMediaElementSource: () => ({ connect: vi.fn() }),
-    createGain: () => ({ gain, connect: vi.fn() }),
+    // The first is its own loudness; the next is the games' sound switch.
+    createGain: vi
+      .fn(() => ({ gain: { value: 1 }, connect: vi.fn() }))
+      .mockImplementationOnce(() => ({ gain, connect: vi.fn() }) as never),
   };
   const audio = Object.assign(new EventTarget(), { play: vi.fn(async () => {}), pause: vi.fn() });
   const make = vi.fn(() => ctx as unknown as AudioContext);
@@ -27,7 +27,6 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {
-  muted.on = false;
   vi.useRealTimers();
 });
 
@@ -100,12 +99,8 @@ describe('Crocodile Life at the lake', () => {
     expect(s.ctx.close).toHaveBeenCalledOnce();
   });
 
-  it('stays quiet when you turned the sound off, or where there is none', () => {
+  it('stays quiet where there is no sound', () => {
     const s = setup();
-    muted.on = true;
-    s.song.start();
-    expect(s.make).not.toHaveBeenCalled();
-    muted.on = false;
     s.make.mockImplementationOnce(() => {
       throw new Error('no sound');
     });

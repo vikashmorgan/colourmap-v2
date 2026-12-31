@@ -16,6 +16,7 @@ import {
 } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { SoundButton, SoundCorner } from '@/components/keys/SoundButton';
 import type { LakeScene, LakeStatus } from '@/components/lake/scene';
 import { LakeSong, songAt } from '@/components/lake/song';
 import { padOf } from '@/components/Mothership';
@@ -160,6 +161,7 @@ export default function JackLake({ who, told, onLeave, onDone }: LakeMount) {
         style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
       />
       <KeyMap game="storyTown" />
+      {(!status || talks) && <SoundCorner style={small} />}
       {failed && !status && (
         <p
           role="alert"
@@ -221,6 +223,7 @@ export default function JackLake({ who, told, onLeave, onDone }: LakeMount) {
                 </Link>
               )}
               <KeysButton style={small} />
+              <SoundButton style={small} />
             </div>
             {status.goal && <Goal {...status.goal} />}
           </header>

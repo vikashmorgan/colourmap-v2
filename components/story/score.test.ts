@@ -122,7 +122,8 @@ describe('the score', () => {
     s.play('walk');
     await loaded();
     ctx.currentTime = 20;
-    const { gain } = ctx.gains[ctx.sources.indexOf(of(PARTS.danger)[0]) + 1];
+    // Before the voices come the score's own loudness and the sound switch.
+    const { gain } = ctx.gains[ctx.sources.indexOf(of(PARTS.danger)[0]) + 2];
     s.danger(true);
     s.danger(true);
     expect(gain.calls.at(-1)).toEqual(['line', 1, 21]);
@@ -184,10 +185,7 @@ describe('the score', () => {
     expect(existsSync(join(process.cwd(), 'public', PARTS.radio))).toBe(true);
   });
 
-  it('is silent when you turned the sound off, and plays on when nothing can be heard', async () => {
-    localStorage.setItem('drive.space.sound', 'off');
-    const off = make();
-    off.start();
+  it('plays on when nothing can be heard', async () => {
     const none = new Score(() => {
       throw new Error('no sound');
     });

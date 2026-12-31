@@ -727,7 +727,7 @@ Item 2 of the improvement plan: smoother play on Android (rules lib/art/space-qu
   wingman starts in formation on you, at your heading and speed, and when the call cools down
   (20 s) the squadron launches again on its own. The call is no longer a button.
 - **A calm screen** ("too much info … less stuff on screen"): along the top only your hull and
-  "N down". The rarely used pills (Drive, Design, Sound, View, Lock) sit in one Menu pill. The
+  "N down". The rarely used pills (Drive, Design, View, Lock; Sound came out again 2026-12-31, drive-sound-switch.md) sit in one Menu pill. The
   carrier and mothership percentages, Call wing, Next target and the PIRATES / HOSTILE tags are
   gone; the gun rings are small, with the gun's name under them.
 - **The aim in red** ("all in red or light dégradé"): the lock reticle, its diamond, the target's
@@ -837,8 +837,7 @@ distance". Made in code with Web Audio (`components/space/music.ts`), no audio f
   mostly in long echoes, and now and then murmuring voices and a creature's call far off to one
   side. It stays calm in a fight, with the same deep passages.
 - **The Music switch** in the menu, its own beside Sound: Music: Pulse, Music: Drift, Music off,
-  round again, kept on this device. It never touches the effects, and Sound off never stops the
-  music. The music sits under the effects, and like all the game's sound mixes in with your own
+  round again, kept on this device. It never touches the effects. Sound off silences the music too (since 2026-12-31, `drive-sound-switch.md`). The music sits under the effects, and like all the game's sound mixes in with your own
   music app rather than stopping it.
 
 ## Round 20: bigger Sputniks (built 2026-12-22)

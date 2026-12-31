@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const muted = vi.hoisted(() => ({ on: false }));
-vi.mock('@/components/space/sound', () => ({ loadMuted: () => muted.on }));
-
 import { TUNE } from '@/lib/art/cellar-band';
 import { CellarMusic } from './music';
 
@@ -39,9 +36,7 @@ const make = (f: ReturnType<typeof fake>, at = 0) => {
   return { m, get };
 };
 const settle = () => new Promise((r) => setTimeout(r, 0));
-afterEach(() => {
-  muted.on = false;
-});
+afterEach(() => {});
 
 describe('the music of the cellar', () => {
   it('comes in where the band is, and goes round inside the recording', async () => {
@@ -61,7 +56,7 @@ describe('the music of the cellar', () => {
     expect(m.now()).toBeNull();
   });
 
-  it('is louder near the stage, and silent when you turned the sound off', async () => {
+  it('is louder near the stage', async () => {
     const f = fake();
     const { m } = make(f);
     m.hear(1);
@@ -71,9 +66,6 @@ describe('the music of the cellar', () => {
     m.hear(1);
     const loud = f.gain.setTargetAtTime.mock.calls.map((c) => c[0]);
     expect(loud.at(-1)).toBeGreaterThan(loud.at(-2));
-    muted.on = true;
-    m.hear(1);
-    expect(f.gain.setTargetAtTime.mock.calls.at(-1)?.[0]).toBe(0);
   });
 
   it('lets them play on in silence when there is no sound, or no tune', async () => {
