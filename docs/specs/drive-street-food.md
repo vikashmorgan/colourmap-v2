@@ -23,7 +23,12 @@ All are open to the pavement: you see everything from the street, and nobody has
 | a moon fish on its hook | west, 16 to 42 | **The second deli**: a smoking drum like the front of a locomotive, moon fish and hams on hooks, barrels on the pavement |
 
 - Signs are drawings, never words. They are smaller and hang lower than the great signs of the street.
-- One proper lamp over each counter, no strings of small ones.
+- **Mushrooms** (asked 2026-12-31: "Make mushrooms look like real natural things, not iron base stem. In
+  alien places."): every stool is a broad mushroom, and the one or two lamps over a counter are tall ones that
+  have come up behind it, light falling out of their gills, with young ones at their foot. Bent, fibrous stems
+  that swell at the foot, torn skirts, caps that are never quite round. No metal in them. Shape:
+  `components/space/street-mushroom.ts`.
+- No strings of small lamps.
 - Before a counter the header is called after its sign: The steaming bowl, The planet on a plate, The jar,
   The moon fish.
 - What there is to eat is nothing anybody knows. No animal of ours is on a hook.

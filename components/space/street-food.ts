@@ -21,6 +21,7 @@ import {
 } from '@/lib/art/street-food';
 import { inAir } from './mars-air';
 import { inNeon } from './neon-light';
+import { type MushroomLook, mushroomShape } from './street-mushroom';
 import { HALF, smokes, TAU, type TownForge, V } from './town-kit';
 
 type P3 = [number, number, number];
@@ -51,10 +52,14 @@ export class Panes {
   /** `much`: how solid it is; `lit`: how brightly it shines. */
   add(g: THREE.BufferGeometry, at: THREE.Matrix4, colour: string, much: number, lit = 1) {
     const own = (g.index ? g.toNonIndexed() : g).applyMatrix4(at);
+    const tint = own.attributes.color;
     for (const k of Object.keys(own.attributes)) if (k !== 'position') own.deleteAttribute(k);
     const c = new THREE.Color(colour).multiplyScalar(lit);
     const n = own.attributes.position.count;
-    const rgba = Float32Array.from({ length: n * 4 }, (_, i) => [c.r, c.g, c.b, much][i % 4]);
+    const rgba = Float32Array.from({ length: n * 4 }, (_, i) => {
+      const k = i % 4;
+      return k === 3 ? much : [c.r, c.g, c.b][k] * (tint ? tint.getComponent(i >> 2, k) : 1);
+    });
     own.setAttribute('color', new THREE.BufferAttribute(rgba, 4));
     this.all.push(own);
   }
@@ -109,45 +114,71 @@ function waves(e: TownForge, x: number, y: number, from: number, to: number, hig
   });
 }
 
-/** The one lamp over a counter: an enamel shade like a mushroom's cap, and its globe. */
-function mushroom(k: FoodKit, [x, y, z]: P3, r: number, hang: number, colour = ORANGE) {
-  const { metal: m, enamel: e } = k;
-  m.bar(V(x, y, z), V(x, hang, z), 0.05, 'copper');
-  e.dyed(colour, () =>
-    e.turned(
-      [
-        [r, 0],
-        [r * 0.97, r * 0.2],
-        [r * 0.8, r * 0.45],
-        [r * 0.45, r * 0.62],
-        [0.05, r * 0.68],
-      ],
-      [x, y, z],
-      'sand',
-      { seg: 24, plate: 9 },
-    ),
-  );
-  m.at(x, y, z, 0, () => m.hoop(r, 0.04, 0, 'copper', 0, TAU, 28));
-  glow(k, ball([x, y + r * 0.08, z], r * 0.52, [1, 0.8, 1], 16), '#ffb060', 1.05);
-  m.lamp(x, y - 0.3, z, 9, 2.6, 0);
+/** The kinds that grow here: their crown and their rim. */
+const CAPS = {
+  fly: { crown: '#8e1408', rim: '#d8481a', warts: true },
+  chestnut: { crown: '#5a2a10', rim: '#c8843c' },
+  honey: { crown: '#a85a10', rim: '#e8b45a' },
+  violet: { crown: '#3c1a5c', rim: '#a070c0' },
+} as const;
+type CapKind = keyof typeof CAPS;
+
+/** Something grown, in the kit: its flesh takes the light of the room. */
+function grow(k: FoodKit, look: MushroomLook, shines: number) {
+  const { flesh, gills } = mushroomShape(look);
+  const own = (g: THREE.BufferGeometry) => Float32Array.from(g.attributes.color.array);
+  k.enamel.add(flesh, 'sand', own(flesh));
+  if (shines) glow(k, gills, '#ffc070', shines);
+  else k.enamel.add(gills, 'sand', own(gills));
 }
 
-/** A stool like a tulip. */
-function stool(k: FoodKit, x: number, z: number, colour = ORANGE) {
-  k.metal.shaft([0.42, 0.36, 0.08], [x, 0.02, z], 'copper', { seg: 16 });
-  k.metal.turned(
-    [
-      [0.3, 0.08],
-      [0.09, 0.3],
-      [0.08, STOOL - 0.4],
-      [0.3, STOOL - 0.14],
-    ],
-    [x, 0, z],
-    'copper',
-    { seg: 14 },
-  );
-  k.enamel.dyed(colour, () =>
-    k.enamel.shaft([0.4, 0.44, 0.16], [x, STOOL - 0.16, z], 'sand', { seg: 18, plate: 9 }),
+/** The one lamp over a counter: a tall mushroom that has come up behind it, light falling out of its
+ * gills, and two young ones at its foot. */
+function lampMushroom(k: FoodKit, foot: P3, top: P3, wide: number, kind: CapKind) {
+  const seed = foot[2] + top[1];
+  const cap = CAPS[kind];
+  grow(k, { ...cap, foot, top, wide, dome: 0.62, thick: 0.1 + 0.05 * wide, seed }, 1.05);
+  for (const [s, h] of [
+    [-1, 0.9],
+    [1, 0.55],
+  ]) {
+    const [x, y, z] = foot;
+    const at: P3 = [x - 0.1 * s, y, z + s * 0.34];
+    const up: P3 = [x - 0.16 * s, y + h, z + s * 0.44];
+    grow(
+      k,
+      {
+        ...cap,
+        foot: at,
+        top: up,
+        wide: h * 0.3,
+        dome: 0.85,
+        thick: 0.06,
+        seed: seed + s,
+        small: true,
+      },
+      0,
+    );
+  }
+  k.metal.lamp(top[0], top[1] - 0.3, top[2], 9, 2.6, 0);
+}
+
+/** A stool: a mushroom broad and flat enough to sit on. */
+function stool(k: FoodKit, x: number, z: number, kind: CapKind = 'fly') {
+  const seed = x * 3 + z * 1.7;
+  grow(
+    k,
+    {
+      ...CAPS[kind],
+      foot: [x, 0, z],
+      top: [x + 0.04 * Math.sin(seed), STOOL - 0.2, z + 0.04 * Math.cos(seed)],
+      wide: 0.5 + 0.04 * Math.sin(seed * 2),
+      dome: 0.4,
+      thick: 0.15,
+      seed,
+      small: true,
+    },
+    0,
   );
 }
 
@@ -634,8 +665,8 @@ function kitchen(k: FoodKit, w: number, high: number) {
   tentacle(e, [0, COUNTER + 0.12, -5.5], 0.3, '#b0568a', 0.4);
   for (let i = 0; i < 5; i++)
     bowl(e, [-0.7, COUNTER + i * 0.12, -7.6], 0.32, CREAM, i % 2 ? TEAL : CREAM);
-  mushroom(k, [-0.9, 3.9, -4.6], 0.95, high);
-  mushroom(k, [-0.9, 3.9, 2.2], 0.95, high, GOLD);
+  lampMushroom(k, [-1.55, 0, -5.1], [-0.9, 3.8, -4.6], 0.95, 'fly');
+  lampMushroom(k, [-1.55, 0, 2.8], [-0.9, 3.9, 2.2], 1, 'honey');
   m.lamp(-3, 2.6, -1.4, 9, 2.2, 0);
   beads(k, -DEEP.kitchen + 0.3, 8.4, 2.4, 4);
 }
@@ -698,8 +729,8 @@ export function dinerRoom(k: FoodKit, h: number, glass: number, zg: number) {
     { closed: true },
   );
   for (const z of [-4, -2, 0, 2, 4]) {
-    stool(k, -0.8, RING.z + z, TEAL);
-    stool(k, -6.05, RING.z + z, TEAL);
+    stool(k, -0.8, RING.z + z, 'violet');
+    stool(k, -6.05, RING.z + z, 'violet');
   }
   // A steam organ stands in the ring: one boiler with five pipes.
   boiler(k, [RING.x, 0.1, RING.z - 3.1], 0.72, 3.9, 6.6);
@@ -716,7 +747,13 @@ export function dinerRoom(k: FoodKit, h: number, glass: number, zg: number) {
         9,
       );
   });
-  mushroom(k, [RING.x + 0.4, 5.1, RING.z + 2.2], 1.5, high);
+  lampMushroom(
+    k,
+    [RING.x - 0.2, 0.08, RING.z + 3.7],
+    [RING.x + 0.4, 4.9, RING.z + 2.4],
+    1.45,
+    'chestnut',
+  );
   m.lamp(-5.4, 3.4, zg, 12, 2.6, 0);
   m.lamp(-1, 3.6, zg - 4, 10, 2, 0);
   m.lamp(x + 1.6, 5.2, zg, 9, 0.7, 0);
@@ -820,7 +857,7 @@ function jars(k: FoodKit, w: number, high: number) {
   });
   gauge(k, [-0.85, 3, 2.7], 0.3, 1);
   m.box([0.3, 0.7, 0.8], [-1.05, 2.5, 2.7], 'copper');
-  mushroom(k, [-1.3, 4.1, -2], 1.05, high, TEAL);
+  lampMushroom(k, [-1.95, 0, -2.7], [-1.3, 4, -2], 1.05, 'violet');
   beads(k, -DEEP.jars + 0.3, 7.5, 2.2, 4);
   m.lamp(-3, 2.6, -5, 8, 1.6, 0);
   m.lamp(-3, 2.6, 2, 8, 1.6, 0);
@@ -900,7 +937,7 @@ function smokehouse(k: FoodKit, w: number, high: number) {
       i % 2 ? '#c8b8a0' : '#e0a83a',
       1.2 + i,
     );
-  mushroom(k, [-1.6, 4.0, 1.4], 1.05, high, GOLD);
+  lampMushroom(k, [-2, 0, 3.3], [-1.5, 4, 2.2], 1.05, 'chestnut');
   // Barrels on the pavement, their lids off.
   for (const [z, c] of [
     [7.4, '#3f9aa8'],
