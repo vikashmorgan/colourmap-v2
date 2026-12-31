@@ -102,13 +102,14 @@ const people: Person[] = [
 ];
 
 /** Asked 2026-12-30: "you can make purple mushroom lamps all around the alien room". Where each stands,
- * how tall it is, how wide its cap, and the floor under it where that is the sand beside the ramp. */
-const MUSHROOMS: [x: number, z: number, high: number, wide: number, floor?: number][] = [
+ * how tall it is, how wide its cap, and the floor under it where that is the sand beside the ramp. The
+ * bikers' containers begin past z = 10. */
+export const MUSHROOMS: [x: number, z: number, high: number, wide: number, floor?: number][] = [
   [8.7, 1.5, 3.7, 1.15],
   [8.5, 4.6, 2.3, 0.8],
   [8.8, 7.5, 3.2, 1.05],
-  [6.2, 10, 2.5, 0.9],
-  [2.6, 10.2, 1.7, 0.7],
+  [6.6, 9.3, 2.5, 0.9],
+  [0.6, 9.4, 1.7, 0.7],
   [-1.4, 10, 3, 1],
   [-4.9, 9.8, 1.5, 0.6],
   [-9, 5.6, 1.7, 0.65],
@@ -484,7 +485,7 @@ function things(k: Kit) {
   // Two lamps of slow wax.
   for (const [lx, lz, c] of [
     [6.9, 5, '#ff5a2a'],
-    [6.9, 8.4, '#d04aff'],
+    [6.9, 7.4, '#d04aff'],
   ] as const) {
     const l = inAt(k, place(lx, 0, lz, 0, B));
     l.add(

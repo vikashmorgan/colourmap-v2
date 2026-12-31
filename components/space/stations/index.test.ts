@@ -14,7 +14,7 @@ import {
   TEAM_IDS,
 } from '@/lib/art/space-race-stations';
 import { placesOf, StationsView, TEAMS } from '.';
-import { ALIENS_HERE } from './aliens';
+import { ALIENS_HERE, MUSHROOMS } from './aliens';
 import { FAVOURITES } from './communist';
 
 /** A camera in the front of a team's station. */
@@ -74,6 +74,10 @@ describe('the stations beside the grid', () => {
   it('have no star on an alien, but something cool before every alien’s eyes', () => {
     expect(stars('aliens')?.some(Boolean)).toBe(false);
     expect(Object.values(ALIENS_HERE).map((c) => c.shades)).not.toContain(undefined);
+  });
+
+  it('have no mushroom of the aliens in the wall of the bikers next to them', () => {
+    for (const [x, z, high] of MUSHROOMS) expect(z, `${x} ${high}`).toBeLessThanOrEqual(10);
   });
 
   it('are lived in only where you are: one at a time on a phone, none from far', () => {
