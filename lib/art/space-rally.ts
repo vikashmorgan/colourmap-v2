@@ -9,6 +9,7 @@
  * rules; the ground is space-rally-land.ts, the picture components/space/rally.ts.
  */
 
+import { asItCame, type Feel, feelOf, type Tune } from './bike-tune';
 import type { BikeId } from './bikes';
 import { pushOut } from './mars-city';
 import { CLIFF_GAP } from './mars-towns';
@@ -170,7 +171,6 @@ export const RACERS: Record<RacerId, CarTraits> = {
 };
 export const RIVALS = RALLY_TRACK.rivals;
 
-export const LAPS = 2;
 /** The count before the flag drops, in seconds. */
 export const GRID_TIME = 3;
 /** Seconds a full tank of flame burns, seconds to fill it again, and what a gate gives back. */
@@ -260,6 +260,8 @@ export interface Rally {
   racers: Racer[];
   /** What happened this step, for the notes and the sounds. */
   events: BattleEvent[];
+  /** What your team changed on your bike after the last race (docs/specs/drive-race-pit.md). */
+  tune: Tune;
   /** Far off the way (said once, until you are back). */
   lost: boolean;
   /** You have been told what the magma does. */
@@ -292,11 +294,12 @@ const say = (what: RallyNews, text: string | null = null): BattleEvent => ({
 });
 
 /** Everybody lined up behind the start. `as` is who you are: that one does not race against itself;
- * `handling` is how what you ride turns. */
+ * `handling` is how what you ride turns, `tune` what your team changed on it. */
 export function newRally(
   track: RaceTrack = RALLY_TRACK,
   as = '',
   handling: Handling = SHIP_HANDLING,
+  tune = asItCame(),
 ): Rally {
   const start = track.gates[0];
   // One more than fits waits, for when you race as one of the others.
@@ -344,6 +347,7 @@ export function newRally(
     time: 0,
     racers,
     events: [say('count', '3')],
+    tune,
     lost: false,
     skimmed: false,
     held: { at: [0, 0, 0], for: 0 },
@@ -455,7 +459,7 @@ function ride(r: Rally, c: Racer, pad: Pad, dt: number) {
 }
 function hop(r: Rally, c: Racer) {
   // On a ramp it adds to what the ramp gives.
-  c.vy = Math.max(0, c.vy) + hopOf(c.flow.crouch);
+  c.vy = Math.max(0, c.vy) + hopOf(c.flow.crouch) * feelOf(r.tune).hop;
   c.flow.crouch = 0;
   c.air = true;
   c.pos = [c.pos[0], c.pos[1] + 0.1, c.pos[2]];
@@ -525,6 +529,9 @@ export function wallAt(
   return { high, worth: Math.max(BEND.trough * round, outer), round, bank: outer * (1 - round) };
 }
 
+/** The rivals ride as they came. */
+const PLAIN_FEEL: Feel = feelOf(asItCame());
+
 /** Moves one racer: turn (right is +), whether the flame is asked for, and the brake. */
 function drive(
   r: Rally,
@@ -537,18 +544,21 @@ function drive(
 ) {
   const t = RACERS[c.id];
   const { track } = r;
+  const you = c.id === 'you';
+  const feel = you ? feelOf(r.tune) : PLAIN_FEEL;
   const pace = track.pace ?? 1;
   const floorAt = (x: number, z: number) => MARS_GROUND + track.floor(x, z);
   c.flame = flame && !brake && c.tank > 0;
   c.tank = c.flame
-    ? Math.max(0, c.tank - dt / FLAME_BURNS)
+    ? Math.max(0, c.tank - dt / (FLAME_BURNS * feel.burns))
     : Math.min(1, c.tank + dt / FLAME_FILLS);
-  const you = c.id === 'you';
   const h = you ? r.handling : SHIP_HANDLING;
+  // What you ride, and on top of it what your team changed.
+  const [tight, quick] = [t.turn * h.turn * feel.turn, h.quick * feel.quick];
   if (you) {
     // The Drive game's feel: the turn swings in and out, and a jump bends with it.
-    const want = turn * t.turn * h.turn * (c.air ? AIR_STEER : brake ? 1.35 : 1);
-    c.swing = swingTo(c.swing, want, c.air, dt, h.quick);
+    const want = turn * tight * (c.air ? AIR_STEER : brake ? 1.35 : 1);
+    c.swing = swingTo(c.swing, want, c.air, dt, quick);
     c.yaw = wrapAngle(c.yaw - c.swing * dt);
     if (c.air) c.heading = wrapAngle(c.heading - c.swing * AIR_STEER * dt);
   }
@@ -564,9 +574,14 @@ function drive(
   // The flame pushes harder than the engine pulls; a slide scrubs speed off.
   const hill = you ? hillPace(Math.atan2(c.vy, Math.max(30, c.speed))) * flowPace(c.flow) : 1;
   const want =
-    (brake ? 45 : c.flame ? t.flame : t.pace) * pace * k * hill * (c.wet && !c.air ? t.wet : 1) +
+    (brake ? 45 : (c.flame ? t.flame * feel.flame : t.pace) * feel.pace) *
+      pace *
+      k *
+      hill *
+      (c.wet && !c.air ? t.wet : 1) +
     (you && !brake ? c.flow.sling : 0);
-  if (!c.air) c.speed += (want - c.speed) * Math.min(1, dt * (c.speed > want ? 0.9 : 1.1));
+  if (!c.air)
+    c.speed += (want - c.speed) * Math.min(1, dt * (c.speed > want ? 0.9 : 1.1 * feel.start));
   if (!c.air) c.speed *= 1 - Math.min(0.5, Math.abs(slide) * 0.35 * h.scrub) * dt;
 
   const before: Vec3 = [...c.pos];
@@ -593,7 +608,7 @@ function drive(
       const side = -(nx * Math.cos(c.heading) - nz * Math.sin(c.heading));
       throwOver(r, c, thrown(into, side));
     }
-    c.speed *= 1 - costs * Math.min(1, into);
+    c.speed *= 1 - costs * feel.rock * Math.min(1, into);
   };
   for (const s of solidsOf(track)) {
     const out = pushOut(s, [x, c.pos[1] + 1, z], t.radius);
@@ -734,8 +749,8 @@ function drive(
         c.yaw = wrapAngle(c.yaw + by);
       }
     }
-    const by = c.air || !you ? turn : (c.swing / (t.turn * h.turn)) * lean;
-    c.roll = leanTo(c.roll, by, c.air, dt, tip, h.quick);
+    const by = c.air || !you ? turn : (c.swing / tight) * lean;
+    c.roll = leanTo(c.roll, by, c.air, dt, tip, quick);
   } else c.roll += (turn * -0.09 - c.roll) * Math.min(1, dt * 6);
 
   // The finish has to be driven through; the others forgive a wide line.
@@ -745,20 +760,27 @@ function drive(
   if (c.done === null) c.way = wayOf(track, c);
 }
 
+/** What you read as a lap begins. */
+function lapSaid(r: Rally): BattleEvent {
+  const lap = Math.ceil(yourRacer(r).passed / RALLY_GATES);
+  return say('lap', lap === r.track.laps ? (r.track.last ?? 'Last lap') : `Lap ${lap}`);
+}
+
 function pass(r: Rally, c: Racer, clean: boolean) {
   const lapped = c.next === 0 && c.passed > 0;
   c.passed++;
   c.next = (c.next + 1) % RALLY_GATES;
   if (c.passed > 1 && clean) c.tank = Math.min(1, c.tank + GATE_FLAME);
   const you = c.id === 'you';
-  if (c.passed > LAPS * RALLY_GATES) {
+  const { laps } = r.track;
+  if (c.passed > laps * RALLY_GATES) {
     c.done = r.time;
-    c.way = LAPS * r.track.length;
+    c.way = laps * r.track.length;
     if (you) {
       r.phase = 'done';
       r.events.push(say('finish'));
     }
-  } else if (you && lapped) r.events.push(say('lap', r.track.last ?? 'Last lap'));
+  } else if (you && lapped) r.events.push(lapSaid(r));
   else if (you && c.passed > 1 && clean) {
     holdUp(c.flow);
     r.events.push(say('gate'));
@@ -797,8 +819,10 @@ function shove(r: Rally) {
       const d = Math.hypot(dx, dz);
       const near = RACERS[a.id].radius + RACERS[b.id].radius;
       if (d >= near || d < 1e-3 || Math.abs(a.pos[1] - b.pos[1]) > 6) continue;
-      const wa = RACERS[a.id].weight;
-      const wb = RACERS[b.id].weight;
+      const heavy = (c: Racer) =>
+        RACERS[c.id].weight * (c.id === 'you' ? feelOf(r.tune).weight : 1);
+      const wa = heavy(a);
+      const wb = heavy(b);
       const push = (near - d) / d;
       const ka = (push * wb) / (wa + wb);
       const kb = (push * wa) / (wa + wb);
@@ -945,8 +969,8 @@ export function rallyStatus(r: Rally): RallyStatus {
     phase: r.phase,
     place: order.indexOf('you') + 1,
     of: order.length,
-    lap: Math.min(LAPS, Math.max(1, Math.ceil(you.passed / RALLY_GATES))),
-    laps: LAPS,
+    lap: Math.min(r.track.laps, Math.max(1, Math.ceil(you.passed / RALLY_GATES))),
+    laps: r.track.laps,
     time: you.done ?? r.time,
     tank: you.tank,
     flow: you.flow.chain,

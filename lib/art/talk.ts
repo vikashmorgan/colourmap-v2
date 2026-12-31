@@ -141,6 +141,12 @@ export const COATS = {
   bulldog: '#6e3d34',
   hammer: '#4a6a66',
   mechanic: '#3f5a70',
+  // The teams of the Canyon Race (race-teams.ts).
+  professor: '#8f8a76',
+  frond: '#35607a',
+  bragg: '#4a3524',
+  boss: '#3b3330',
+  lamp: '#7d3f22',
 } as const;
 /** Your own: the yellow of the main robot and his bike. */
 export const YOURS = '#d2933a';
