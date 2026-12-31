@@ -8,7 +8,7 @@ import { cartsView, SHOWN } from './canyon-carts';
 describe('the carts drawn', () => {
   const v = cartsView();
   const meshes = v.group.children as THREE.InstancedMesh[];
-  const first = PUSHERS.findIndex((p) => p.s > 3500);
+  const first = PUSHERS.findIndex((p) => p.s > 4060);
   const p = PUSHERS[first];
 
   it('stand on Mars in a few drawings, one robot behind each', () => {

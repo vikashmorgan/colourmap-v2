@@ -15,7 +15,7 @@ const smooth = (a: number, b: number, v: number) => {
 };
 
 /** The stretch with no light at all, and how many metres it takes to get dark and light again. */
-export const BLACK = { from: 4650, to: EXIT.from, edge: 34 };
+export const BLACK = { from: 5210, to: EXIT.from, edge: 34 };
 /** How black it is at a place along the loop, 0 to 1. */
 export const blackAt = (s: number) => {
   const at = roundCanyon(s);
@@ -87,7 +87,7 @@ const run = (from: number, to: number, every: number, seed: number): Vein[] =>
   });
 /** Close together in the dark, a few in the working mine, none in the yellow hall. */
 export const VEINS: Vein[] = [
-  ...run(3870, HALL.from - 90, 34, 11),
+  ...run(4430, HALL.from - 90, 34, 11),
   ...run(BLACK.from - 30, BLACK.to - 30, 9, 50),
 ];
 /** How brightly a vein glows `ahead` metres before you (behind you: negative). */

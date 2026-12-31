@@ -70,9 +70,9 @@ export const CANYON_DECKS: Deck[] = [
     wall: -1,
   },
   { id: 'grave pipe', kind: 'pipe', from: 3016, to: 3180, off: [-54, -50], high: 12 },
-  { id: 'mine road', kind: 'road', from: 3932, to: 4150, off: [-36, -40], high: 10 },
-  { id: 'west pipe', kind: 'pipe', from: 5250, to: 5396, off: [-28, -31], high: 10 },
-  { id: 'last road', kind: 'road', from: 6120, to: 6310, off: [-36, -32], high: 12 },
+  { id: 'mine road', kind: 'road', from: 4492, to: 4710, off: [-36, -40], high: 10 },
+  { id: 'west pipe', kind: 'pipe', from: 6370, to: 6516, off: [-28, -31], high: 10 },
+  { id: 'last road', kind: 'road', from: 7240, to: 7430, off: [-36, -32], high: 12 },
 ];
 
 export const RALLY_DECKS: Deck[] = [

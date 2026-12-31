@@ -27,7 +27,7 @@ it('ties each frame to the next only where they stand close', () => {
 
 it('keeps the lights in line where the frames are, and loose where they end', () => {
   const [steel, timber, few, out] = FRAME_RUNS;
-  for (const s of [steel.from, 3700, (steel.to + timber.from) / 2, 3820, out.from + 20])
+  for (const s of [steel.from, 4260, (steel.to + timber.from) / 2, 4380, out.from + 20])
     expect(orderAt(s)).toBeCloseTo(1);
   expect(orderAt(timber.to + 15)).toBe(0);
   expect(orderAt(few.from + 50)).toBe(0);
@@ -37,5 +37,5 @@ it('keeps the lights in line where the frames are, and loose where they end', ()
 it('knows the holes in the roof', () => {
   const h = SKYLIGHTS[0];
   expect(underSky(h.s, h.off)).toBe(true);
-  expect(underSky(3700, 0)).toBe(false);
+  expect(underSky(4260, 0)).toBe(false);
 });

@@ -266,7 +266,8 @@ export function mesas(): THREE.Mesh {
   );
   const flat = volcano.toNonIndexed();
   flat.deleteAttribute('uv');
-  flat.translate(-4600, -40, -6200);
+  // Far enough south that its foot does not come up through the floor of the canyon's old mine.
+  flat.translate(-4600, -40, -6650);
   parts.push(flat);
   const m = new THREE.Mesh(mergeGeometries(parts) as THREE.BufferGeometry, strata());
   for (const g of parts) g.dispose();

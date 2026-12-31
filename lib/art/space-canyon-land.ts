@@ -32,6 +32,7 @@ const smooth = (a: number, b: number, v: number) => {
   return u * u * (3 - 2 * u);
 };
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const TAU = Math.PI * 2;
 
 const hash = (i: number, j: number) => {
   const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
@@ -74,15 +75,48 @@ const BENDS: Spot[] = [
 export const CANYON_STEP = 10;
 
 /** Where the loop was made longer without taking from anywhere else, in points of the loop as the
- * corners give it: between the two it lies `SOUTH` metres farther south, just as it was. Each stretch
- * is one long bend to the left, `more` points longer; `turn` is how much farther right it sets out
- * and left it ends, so that the tunnel bends enough to swing up its outer wall. Asked 2026-12-28 of
- * the tunnel with the round windows and of the broken ship: "too short … lengthen their segment
- * without taking off from other spots. Lengthen track there." */
+ * corners give it: between the first and the last it lies `SOUTH` metres farther south, just as it was,
+ * and between the two in the middle, where the old mine is, `OUT_WEST` besides. Each stretch is one
+ * long bend, `more` points longer; `turn` is how much farther right it sets out and left it ends, so
+ * that the tunnel bends enough to swing up its outer wall, and `sway` how far it winds to the left and
+ * then to the right on its way (m). Asked 2026-12-28 of the tunnel with the round windows and of the
+ * broken ship: "too short … lengthen their segment without taking off from other spots. Lengthen track
+ * there." And 2026-12-31: "make track longer and dark part of tunnel longer": the canyon between the
+ * graveyard and the round gates, and the dark passage. */
 const SOUTH = 306;
-const LONGER = [
-  { from: 233, to: 276, more: 30, turn: 0, south: [0, SOUTH] },
-  { from: 504, to: 539, more: 32, turn: 0.3, south: [SOUTH, 0] },
+const OUT_WEST: Spot = [-370, -SOUTH - 400];
+const LONGER: {
+  from: number;
+  to: number;
+  more: number;
+  turn: number;
+  sway: number;
+  by: [Spot, Spot];
+}[] = [
+  {
+    from: 233,
+    to: 276,
+    more: 30,
+    turn: 0,
+    sway: 0,
+    by: [
+      [0, 0],
+      [0, -SOUTH],
+    ],
+  },
+  { from: 288, to: 290, more: 56, turn: 0, sway: 45, by: [[0, -SOUTH], OUT_WEST] },
+  { from: 439, to: 441, more: 56, turn: 0, sway: 24, by: [OUT_WEST, [0, -SOUTH]] },
+  {
+    from: 504,
+    to: 539,
+    more: 32,
+    turn: 0.3,
+    sway: 0,
+    by: [
+      [0, -SOUTH],
+      [0, 0],
+    ],
+  },
 ];
 
 /** The loop as evenly spaced points, closed. */
@@ -134,22 +168,25 @@ export const CANYON_COURSE: Spot[] = (() => {
   return lengthen(out);
 })();
 
-/** The loop with its two stretches drawn out. */
+/** The loop with its stretches drawn out. */
 function lengthen(loop: Spot[]): Spot[] {
   const out: Spot[] = [];
   const joins: number[] = [];
   let done = 0;
   for (const l of LONGER) {
-    const [near, far] = l.south;
-    for (; done < l.from; done++) out.push([loop[done][0], loop[done][1] - near]);
+    const [near, far] = l.by;
+    for (; done < l.from; done++) out.push([loop[done][0] + near[0], loop[done][1] + near[1]]);
     joins.push(out.length);
     const [p, q] = [loop[l.from], loop[l.to]];
     const [a, d]: Spot[] = [
-      [p[0], p[1] - near],
-      [q[0], q[1] - far],
+      [p[0] + near[0], p[1] + near[1]],
+      [q[0] + far[0], q[1] + far[1]],
     ];
+    const apart = Math.hypot(d[0] - a[0], d[1] - a[1]);
+    // To its left, as it runs from end to end.
+    const left: Spot = [(d[1] - a[1]) / apart, (a[0] - d[0]) / apart];
     // A curve that leaves and lands the way the loop runs there, but for its `turn`.
-    const long = 0.36 * Math.hypot(d[0] - a[0], d[1] - a[1]);
+    const long = 0.36 * apart;
     const hand = (i: number, turn: number): Spot => {
       const [u, v] = [loop[i - 1], loop[i + 1]];
       const yaw = Math.atan2(v[0] - u[0], v[1] - u[1]) + turn;
@@ -159,7 +196,9 @@ function lengthen(loop: Spot[]): Spot[] {
     const fine = Array.from({ length: 2001 }, (_, k): Spot => {
       const u = k / 2000;
       const v = 1 - u;
+      const wind = l.sway * Math.sin(u * TAU) * Math.sin(u * Math.PI);
       const at = (i: 0 | 1) =>
+        wind * left[i] +
         v * v * v * a[i] +
         3 * v * v * u * (a[i] + h[i]) +
         3 * v * u * u * (d[i] - g[i]) +
@@ -264,7 +303,7 @@ export function onCanyon(x: number, z: number): { s: number; off: number } {
 
 /* ── The gates and their bridges ───────────────────────────── */
 
-export const CANYON_GATES = 10;
+export const CANYON_GATES = 12;
 /** The start stands a little way down the first straight, so the grid lines up behind it. */
 export const CANYON_START = 130;
 
@@ -287,12 +326,12 @@ export interface CanyonBridge {
  * canyon race"; between walls everything goes by closer. */
 export const CANYON_PACE = 0.65;
 
-/** Where the gates stand along the loop: evenly but for the two long stretches. */
-const GATE_AT = [CANYON_START, 736, 1342, 1948, 2704, 3460, 4066, 4672, 5278, 6204];
+/** Where the gates stand along the loop: evenly but for the long stretches. */
+const GATE_AT = [CANYON_START, 736, 1342, 1948, 2704, 3362, 4020, 4626, 5232, 5815, 6398, 7324];
 export const gateS = (gate: number) => GATE_AT[gate % CANYON_GATES];
 /** Two gates are no bridges: the gap in the broken mothership, and the round gates of the mine. */
 export const WRECK_GATE = 4;
-export const ROUND_GATE = 5;
+export const ROUND_GATE = 6;
 
 /** The bridges. None is level or straight across (asked 2026-12-26: "too flat … if it has a bit of
  * curve or diagonals"). */
@@ -301,10 +340,12 @@ export const CANYON_BRIDGES: CanyonBridge[] = (
     [1, 'rope', 40, 31, 26, -6],
     [2, 'scrap', 27, 34, -22, 9],
     [3, 'stone', 30, 38, 18, 14],
-    [6, 'scrap', 25, 20, 20, 5],
-    [7, 'rope', 32, 27, -24, -5],
-    [8, 'scrap', 28, 38, 24, 8],
-    [9, 'rope', 34, 44, -28, -6],
+    [5, 'scrap', 36, 28, 26, 7],
+    [7, 'scrap', 25, 20, 20, 5],
+    [8, 'rope', 32, 27, -24, -5],
+    [9, 'scrap', 24, 29, -20, 6],
+    [10, 'scrap', 28, 38, 24, 8],
+    [11, 'rope', 34, 44, -28, -6],
   ] as [number, BridgeKind, number, number, number, number][]
 ).map(([gate, kind, right, left, skew, bow]) => ({
   gate,
@@ -359,7 +400,7 @@ export const MOUTH_S = onCanyon(MOUTH.x, MOUTH.z).s;
 const MOUTH_SIDE = Math.sign(onCanyon(MOUTH.x, MOUTH.z).off);
 
 /** The cave: where along the loop the canyon runs under the rock. Its end looks into the low sun. */
-export const CAVE = { from: 3535, to: 4940, rise: 47 };
+export const CAVE = { from: 4095, to: 6060, rise: 47 };
 /** How far in from the nearer mouth of the cave a place is (m), under 0 outside. */
 export const inCave = (s: number) => {
   const at = roundCanyon(s);
@@ -385,17 +426,18 @@ export const SPLITS: Split[] = [
   { from: 2065, to: 2225, off: -5, half: 11, high: 40 },
   // In the cave a wall: on its right the tunnel of the bright stream, on its left the miners' dry
   // one, with a ramp.
-  { from: 3652, to: 3768, off: 2, half: 7, high: 90 },
+  { from: 4212, to: 4328, off: 2, half: 7, high: 90 },
 ];
 
 /** The high road: a shelf of sand along one wall that ends in the air. */
 export const SHELVES: { from: number; to: number; side: Side; high: number }[] = [
   { from: 1420, to: 1660, side: -1, high: 13 },
   { from: 2050, to: 2200, side: 1, high: 9 },
+  { from: 3520, to: 3690, side: -1, high: 11 },
 ];
 
 /** The parts of the cave, in the order you race through them. */
-export const HALL = { from: 4235, to: 4545 };
+export const HALL = { from: 4795, to: 5105 };
 /** How high its floor lies, so its still water can lie on it. */
 export const WATER = 12;
 /** How far a place is in the yellow hall (1) rather than in the dark mine round it (0). */
@@ -403,27 +445,27 @@ export const hallAt = (s: number) =>
   smooth(HALL.from - 70, HALL.from + 40, s) * smooth(HALL.to + 70, HALL.to - 40, s);
 /** Still water: where along the cave, how far beside the middle, and how wide to each side. */
 const POOLS = [
-  { from: 3800, to: 3880, off: -30, half: 17 },
-  { from: 4060, to: 4150, off: -16, half: 24 },
+  { from: 4360, to: 4440, off: -30, half: 17 },
+  { from: 4620, to: 4710, off: -16, half: 24 },
   { from: HALL.from + 5, to: HALL.to - 5, off: 0, half: 46 },
 ];
 /** Holes in the roof that let the sun in: where, and how wide (m). */
 export const SKYLIGHTS = [
-  { s: 3885, off: -16, r: 9 },
-  { s: 3968, off: 20, r: 12 },
-  { s: 4045, off: -6, r: 8 },
-  { s: 4122, off: 15, r: 11 },
-  { s: 4205, off: -22, r: 8 },
-  { s: 4390, off: 6, r: 7 },
-  { s: 4590, off: -14, r: 13 },
+  { s: 4445, off: -16, r: 9 },
+  { s: 4528, off: 20, r: 12 },
+  { s: 4605, off: -6, r: 8 },
+  { s: 4682, off: 15, r: 11 },
+  { s: 4765, off: -22, r: 8 },
+  { s: 4950, off: 6, r: 7 },
+  { s: 5150, off: -14, r: 13 },
 ];
 
 /** Side tunnels of the mine, framed in timber, a lamp in each: where, and in which wall. */
 export const PORTALS: { s: number; side: Side }[] = [
-  { s: 3945, side: -1 },
-  { s: 4095, side: -1 },
-  { s: 4190, side: -1 },
-  { s: 4568, side: -1 },
+  { s: 4505, side: -1 },
+  { s: 4655, side: -1 },
+  { s: 4750, side: -1 },
+  { s: 5128, side: -1 },
 ];
 
 /** The mothership that lies broken in two over the way: how far its torn ends stand from the middle,
@@ -457,7 +499,7 @@ export const RIBS = Array.from({ length: 9 }, (_, i) => ({
 /** The abandoned passage: a round tunnel of old plaster over the whole way, `lift` its middle over the
  * floor (lib/art/space-canyon-passage.ts). Asked 2026-12-28: "passage like tunnels with round windows
  * and diagonal light coming through. Sandy, abandoned". */
-export const PASSAGE = { from: 5412, to: 5952, radius: 40, lift: 4 };
+export const PASSAGE = { from: 6532, to: 7072, radius: 40, lift: 4 };
 /** How much of a place along the loop is in it. Its sand lies in a round trough, for swinging up its
  * sides (asked 2026-12-28 for the ship: "the floor curving down … not so flat"). */
 export const inPassage = (s: number) =>
@@ -582,17 +624,18 @@ export interface Jump {
 export const CANYON_JUMPS: Jump[] = [
   { s: 1120, h: 7, up: 95, down: 26 },
   { s: 3088, h: 7, up: 95, down: 26 },
+  { s: 3480, h: 7, up: 95, down: 26 },
   // The mine's own: down the dry tunnel, and up into the daylight.
-  { s: 3728, h: 5, up: 62, down: 20, side: 1 },
-  { s: 4936, h: 23, up: 190, down: 9 },
+  { s: 4288, h: 5, up: 62, down: 20, side: 1 },
+  { s: 6056, h: 23, up: 190, down: 9 },
 ];
 
 /** The gap you jump over where the mine throws you out: how deep the floor falls away under you, and
  * the long slope at its far side, so whoever falls in can ride out again. Asked 2026-12-28: "the exit
  * of the mine u jump out. Over large gap". */
-export const GAP = { from: 4938, to: 5162, deep: 11, out: 80 };
+export const GAP = { from: 6058, to: 6282, deep: 11, out: 80 };
 /** The round mouth of the mine over it: a tunnel of plates, `lift` its middle over the floor. */
-export const EXIT = { from: 4866, radius: 52, lift: 14 };
+export const EXIT = { from: 5986, radius: 52, lift: 14 };
 
 /** How hard the way bends, evened out (one over metres; + bends to the left). */
 const BEND = (() => {
@@ -684,7 +727,7 @@ export const TOWN: { side: Side; from: number; to: number }[] = [
   { side: -1, from: 1690, to: 1880 },
 ];
 /** The yard of the furnaces, where the old mine throws you out (space-canyon-pipes.ts). */
-export const FURNACES: { side: Side; from: number; to: number } = { side: 1, from: 5110, to: 5242 };
+export const FURNACES: { side: Side; from: number; to: number } = { side: 1, from: 6230, to: 6362 };
 /** Metres a yard of the town goes into the wall. */
 const YARD = 46;
 
@@ -807,7 +850,7 @@ export function passageRoof(at: number, off: number): number | null {
 export const caveTop = (s: number) => bed(s, 0) + Math.min(wallHigh(s, 1), wallHigh(s, -1)) * 0.92;
 
 /** The bright stream that winds through the cave: how far beside the loop's middle it runs. */
-export const STREAM = { from: CAVE.from + 24, to: 4045, half: 5.4 };
+export const STREAM = { from: CAVE.from + 24, to: 4605, half: 5.4 };
 export const streamAt = (s: number) => {
   const at = roundCanyon(s) - CAVE.from;
   const free = 17 * Math.sin(at * 0.0235) + 5 * Math.sin(at * 0.061 + 1);
@@ -1086,8 +1129,9 @@ export const STANDS: Stand[] = (
     { s: 1424, side: -1, y: 18, half: 9 },
     { s: 2091, side: -1, y: 15, half: 7 },
     { s: 2966, side: 1, y: 18, half: 8 },
-    { s: 5087, side: -1, y: 15, half: 9 },
-    { s: 6316, side: -1, y: 12, half: 7 },
+    { s: 3420, side: 1, y: 15, half: 9 },
+    { s: 6207, side: -1, y: 15, half: 9 },
+    { s: 7436, side: -1, y: 12, half: 7 },
   ] as Stand[]
 ).filter((s) => wallHigh(s.s, s.side) > 60 && inCave(s.s) < -30);
 
@@ -1156,7 +1200,7 @@ export const POSTS: Post[] = [
     [
       [2, 'bragg', false],
       [3, 'fathom', false],
-      [6, 'splint', true],
+      [7, 'splint', true],
     ] as const
   ).map(([gate, who, phone]): Post => {
     const b = CANYON_BRIDGES.find((q) => q.gate === gate) as CanyonBridge;

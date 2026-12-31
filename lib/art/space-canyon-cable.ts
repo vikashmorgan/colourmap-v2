@@ -17,7 +17,7 @@ import {
 
 /** Its place along the loop, how high each house stands over the way's middle (left, right), how far
  * the ropes start before the wall, how much they sag, and half the way between the two ropes (m). */
-export const CABLE = { s: 5212, high: { left: 104, right: 78 }, reach: 17, sag: 17, half: 4.6 };
+export const CABLE = { s: 6332, high: { left: 104, right: 78 }, reach: 17, sag: 17, half: 4.6 };
 /** The cabin: how long and high, and how far its roof hangs under the ropes (m). */
 export const CABIN = { long: 42, high: 13, drop: 9 };
 /** Metres a second, how long it waits in a house (s), and how far over it is as you fly out. */

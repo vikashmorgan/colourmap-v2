@@ -21,7 +21,7 @@ to the center". "Like Abandoned Mines vibes."
   floor, so that in free roam any ride goes in there too (`drive-free-roam.md`). In the fight over Mars, fly low (under 190 m) into the passage of the capsule wall.
 - **Leaving** sets you down over the canyon's rim, with sky all round, back in the fight.
 
-## The lap (6.7 km, two laps, ten gates)
+## The lap (7.8 km, two laps, twelve gates)
 
 1. **The friendly start.** The mine's shack with ШАХТА in big lit letters above its roof, a cluster of little shops and the old racers' saloon (see "The start"). Whoever watches here carries no rifle.
 2. **The canyon.** Tall banded sandstone, old pipelines, bridges of rope, scrap and stone which are the
@@ -46,6 +46,17 @@ their segment without taking off from other spots. Lengthen track there." The la
 those two places only: 300 at the ship, 320 at the tunnel. Each is one long bend to the left. All that
 lies between them stands as it did, only farther south (`LONGER` in `space-canyon-land.ts`). The gates
 moved with their bridges, so the two that span a long stretch are farther apart.
+
+**Longer again.** Asked 2026-12-31: "Make track longer and dark part of tunnel longer in the race." The
+lap grew by 1,120 metres, about 15 seconds, in two places:
+
+- **560 metres of new canyon** between the graveyard of ships and the round gates. It winds left and
+  right, with a bridge of scrap that is a gate, a pipeline across, bowls of fire, a jump, and a high road
+  along the right wall.
+- **560 metres more of the dark passage** ("What you feel in the mine"), with a bridge in it that is a gate.
+
+All that lies between the two, the whole old mine with its yellow hall, stands as it did, only farther out
+(`OUT_WEST` in `space-canyon-land.ts`).
 
 ## How fast
 
@@ -108,14 +119,14 @@ have wooden or metallic structures that hold the cave together … like you have
 Asked 2026-12-28, picked from a list of ideas: "Do the what u feel ones" (darkness, light, sound,
 life); "a passage section of darkness"; "and some flashing ones like old broken lights".
 
-- **The dark passage.** Right after the yellow hall the mine goes on for some 215 metres with no light at
-  all, about three seconds. The lamps there are dead. Your own lamp lights a cone before you, and at the end you come into the lit mouth of the mine. The
-  mine is 200 metres longer for it. It is one fixed place, always the same.
+- **The dark passage.** Right after the yellow hall the mine goes on for some 775 metres with no light at
+  all, about nine seconds (215 metres at first; "dark part of tunnel longer", 2026-12-31). It winds a
+  little, and the lit mouth at its end grows slowly before you. The lamps there are dead. Your own lamp lights a cone before you, and at the end you come into the lit mouth of the mine. It is one fixed place, always the same.
 - **Veins of ore** run through the rock there, and a few in the working mine. They glow faintly and
   flare up as you pass, in a wave that runs along with you, so they also show the way. None in the
   yellow hall, which stays as it is.
 - **Old broken lamps** flicker: one here and there along the frames, all of them on the last stretch
-  before the dark, two that still try inside it. Each keeps its own uneven beat, soft and slow (never
+  before the dark, a few that still try inside it. Each keeps its own uneven beat, soft and slow (never
   three flashes in a second), so the picture as a whole never flashes.
 - **Light in the dust.** Under some lamps a cone of light hangs in the dust. Pickaxes strike sparks.
 - **Life.** Miners work along both walls: some swing a pick, some hold a lamp. When you come close
@@ -196,7 +207,7 @@ so that it's not so flat."
 Asked 2026-12-28: "Also fire and pipelines"; of the stone arches: "these look like pipeline metal, not
 rock arches … make them pipes."
 
-- **No stone arches.** Seven old pipelines cross the way where they stood, at least 20 m up, none level;
+- **No stone arches.** Eight old pipelines cross the way where they stood, at least 20 m up, none level;
   two are broken in the middle and burn at both ends (`space-canyon-pipes.ts`, `canyon-pipes.ts`).
 - Pipelines run along the feet of the walls on stands, with patches of other paint.
 - Bowls of fire stand in pairs before some of the gates and go up one after another ahead of you, as

@@ -35,16 +35,16 @@ export const CAPSULES: { s: number; side: Side; turn: number; r: number }[] = [
   { s: CAVE.from + 252, side: 1, turn: 0.12, r: 5.2 },
   { s: CAVE.from + 280, side: 1, turn: -0.22, r: 4.4 },
   { s: CAVE.from + 306, side: 1, turn: 0.1, r: 5.4 },
-  { s: 4618, side: -1, turn: -0.15, r: 5 },
-  { s: 4646, side: -1, turn: 0.2, r: 5.6 },
+  { s: 5178, side: -1, turn: -0.15, r: 5 },
+  { s: 5206, side: -1, turn: 0.2, r: 5.6 },
 ];
 
 /** Where the rovers stand. */
 export const ROVERS: { s: number; side: Side; out: number; turn: number }[] = [
   { s: CAVE.from + 116, side: 1, out: 6, turn: 0.5 },
   { s: CAVE.from + 232, side: 1, out: 6, turn: -0.4 },
-  { s: 4672, side: -1, out: 6, turn: 0.7 },
-  { s: 4680, side: 1, out: 7, turn: 2.6 },
+  { s: 5232, side: -1, out: 6, turn: 0.7 },
+  { s: 5240, side: 1, out: 7, turn: 2.6 },
   { s: SHACK.s - 58, side: SHACK.side, out: 9, turn: 0.9 },
 ];
 

@@ -18,7 +18,7 @@ describe('the veins of ore', () => {
   });
 
   it('follow you', () => {
-    v.update(4744);
-    expect((v.mesh.material as THREE.ShaderMaterial).uniforms.uYou.value).toBe(4744);
+    v.update(5864);
+    expect((v.mesh.material as THREE.ShaderMaterial).uniforms.uYou.value).toBe(5864);
   });
 });

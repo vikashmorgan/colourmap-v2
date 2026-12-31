@@ -35,13 +35,13 @@ export const SCAFFOLDS = SPLITS.filter((p) => p.from > 1700 && p.to < 1900).map(
 export const MILL = { on: 1, r: 13 };
 
 /** On the open side by the start: a round house of two cracked domes, and the headframe. */
-export const DOUBLE_DOME = { s: 6422, side: 1 as Side, out: 27, r: 23 };
-export const HEADFRAME = { s: 6582, side: 1 as Side, out: 20, high: 58 };
+export const DOUBLE_DOME = { s: 7542, side: 1 as Side, out: 27, r: 23 };
+export const HEADFRAME = { s: 7702, side: 1 as Side, out: 20, high: 58 };
 /** The rocket where the first yards of the town end. */
 export const ROCKET = { s: 1297, side: 1 as Side, out: 17, high: 74, r: 6.4 };
 
 /** The camp in the wreck, in the graveyard of ships. */
-export const WRECK_CAMP = { s: 3225, side: 1 as Side, out: 6, r: 14, long: 46 };
+export const WRECK_CAMP = { s: 3785, side: 1 as Side, out: 6, r: 14, long: 46 };
 /** Its people, round the fires. */
 export const CAMPERS: Watcher[] = (
   [
@@ -90,8 +90,9 @@ export const PARTIES: Party[] = [
   { from: 1012, to: 1072, side: 1, many: 4 },
   { from: 1665, to: 1735, side: -1, many: 3 },
   { from: 2950, to: 3035, side: 1, many: 5 },
-  { from: 3285, to: 3350, side: -1, many: 2 },
-  { from: 6310, to: 6390, side: 1, many: 4 },
+  { from: 3560, to: 3630, side: 1, many: 4 },
+  { from: 3845, to: 3910, side: -1, many: 2 },
+  { from: 7430, to: 7510, side: 1, many: 4 },
 ];
 /** Metres a second on foot, from one of them to the next, and how near you make them stop. */
 export const STROLL = { pace: 1.9, apart: 4.2, near: 165 };
@@ -129,7 +130,7 @@ export const CANYON_PLAY = (
     [600, 1],
     [1340, -1],
     [2310, 1],
-    [6260, -1],
+    [7380, -1],
   ] as const
 ).map(([s, side]) => ({
   s,

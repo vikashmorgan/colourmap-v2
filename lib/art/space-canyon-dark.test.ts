@@ -13,8 +13,8 @@ import { FRAMES } from './space-canyon-frames';
 import { HALL, inCave, onCanyon } from './space-canyon-land';
 
 describe('the dark passage', () => {
-  it('is one stretch inside the mine, long enough to ride for a few seconds', () => {
-    expect(BLACK.to - BLACK.from).toBeGreaterThan(200);
+  it('is one stretch inside the mine, long enough to ride for some ten seconds', () => {
+    expect(BLACK.to - BLACK.from).toBeGreaterThan(700);
     for (const s of [BLACK.from, BLACK.to]) expect(inCave(s)).toBeGreaterThan(0);
     expect(blackAt((BLACK.from + BLACK.to) / 2)).toBe(1);
     for (const s of [0, 600, HALL.from, HALL.to, BLACK.from - 1, BLACK.to + 1])
@@ -40,7 +40,7 @@ describe('the lamps', () => {
   });
 
   it('mostly burn in the working mine', () => {
-    const all = kinds(3500, HALL.from);
+    const all = kinds(4060, HALL.from);
     expect(all.filter((k) => k === 'lit').length).toBeGreaterThan(all.length * 0.8);
     expect(all).toContain('broken');
   });
