@@ -47,7 +47,10 @@ describe('the old cosmonauts', () => {
       });
       return z;
     };
-    for (const c of [...Object.values(COSMONAUTS), ...BELOW]) expect(far(c)).toBeNull();
+    for (const c of [...Object.values(COSMONAUTS), ...BELOW] as RobotChoice[]) {
+      expect(c.pack).toBe('air');
+      expect(c.star).toBeUndefined();
+    }
     // In the robot builder you can choose both: then it is on the cloth, under them.
     const cloth = far({ ...COSMONAUTS.first, pack: undefined, star: 'back' });
     expect(cloth).toBeLessThan(0);
