@@ -194,7 +194,7 @@ export const ARMY = {
     future: true,
     fur: { pelt: 'wolf' },
   },
-  /** A white bear for the ice, in rings with warm wires between. */
+  /** A white bear for the ice, all fur. Asked 2026-12-31: "no red horiz lines on the white fur jackets". */
   icebear: {
     stuff: 'suede',
     dye: { base: '#8b7e64', worn: '#bdb092', deep: '#4a4230' },
@@ -1236,13 +1236,10 @@ function furSleeve(
   const cells: [number, number] = fine ? [30, 18] : [18, 10];
   const folds = (a: number, y: number) =>
     0.012 * crease(Math.sin(a) * 1.2 + i * 5, y * 7, Math.cos(a) * 1.2);
-  const lit = pelt === 'polar';
   const long =
-    (m: number, seams: number[] = []): Patch['long'] =>
-    (p, r) =>
-      m *
-      (0.6 + 0.65 * r) *
-      seams.reduce((k, y) => Math.min(k, 0.12 + ease(Math.abs(p.y - y), 0.008, 0.045)), 1);
+    (m: number): Patch['long'] =>
+    (_, r) =>
+      m * (0.6 + 0.65 * r);
   if (!whole) {
     const cuff = sleeve(
       [
@@ -1259,7 +1256,7 @@ function furSleeve(
     growFur(arm.low, [{ skin: cuff, hairs: 2600, long: long(m), out: 0.8 }], pelt, env, { fine });
     return;
   }
-  const m = lit ? 0.05 : 0.066;
+  const m = pelt === 'polar' ? 0.05 : 0.066;
   const up = sleeve(
     [
       [0.066, -0.365],
@@ -1286,23 +1283,8 @@ function furSleeve(
     BARE,
     folds,
   );
-  growFur(arm.group, [{ skin: up, hairs: 3600, long: long(m, lit ? [-0.16] : []) }], pelt, env, {
-    fine,
-  });
-  growFur(arm.low, [{ skin: low, hairs: 3600, long: long(m, lit ? [-0.11] : []) }], pelt, env, {
-    fine,
-  });
-  if (!lit) return;
-  const wire = (on: THREE.Object3D, y: number, r: number, mats: Mats) => {
-    const p = new Cloth(fine);
-    const ring = line(28, (k) => V(Math.sin(k * TURN) * r, y, Math.cos(k * TURN) * r)).slice(0, -1);
-    p.add('glow', cord(ring, 0.0042, true, 6, 1), HOT, 1.5);
-    p.into(on, mats, 'army wire');
-  };
-  return (mats: Mats) => {
-    wire(arm.group, -0.16, 0.121, mats);
-    wire(arm.low, -0.11, 0.122, mats);
-  };
+  growFur(arm.group, [{ skin: up, hairs: 3600, long: long(m) }], pelt, env, { fine });
+  growFur(arm.low, [{ skin: low, hairs: 3600, long: long(m) }], pelt, env, { fine });
 }
 
 /** Presses the fur flat round the waist, for a belt. */
@@ -2039,44 +2021,9 @@ const TRIM: Record<ArmyKind, { cuff: Cuff; sew: (t: Table) => void }> = {
     cuff: 'ring',
     sew: (t) => {
       t.press.push(girdle);
-      const seams = [0.4, 0.27, 0.14, -0.12];
-      t.press.push((p) =>
-        seams.reduce((k, y) => Math.min(k, 0.12 + ease(Math.abs(p.y - y), 0.008, 0.05)), 1),
-      );
       // Shut under a band of leather, with steel clasps.
       t.press.push((p) => (p.z > 0 ? ease(Math.abs(p.x), 0.045, 0.075) : 1));
       furBody(t, 0.052);
-      const from = 0.2;
-      for (const y of seams) {
-        const p = (k: number) => t.on(k, y, 0.019);
-        if (y > 0)
-          t.high.add(
-            'glow',
-            cord(
-              line(70, (k) => p(mix(from, TURN - from, k))),
-              0.0042,
-              false,
-              6,
-              1,
-            ),
-            HOT,
-            1.5,
-          );
-        else
-          for (const side of SIDES)
-            t.low[side].add(
-              'glow',
-              cord(
-                line(36, (k) => p(side * mix(from + 0.1, Math.PI, k))),
-                0.0042,
-                false,
-                6,
-                1,
-              ),
-              HOT,
-              1.5,
-            );
-      }
       const band = (u: number, v: number) =>
         t.front(mix(-0.05, 0.05, u), mix(0.55, 0.05, v), 0.014);
       t.high.sheet(band, [10, 30], {
@@ -2659,7 +2606,7 @@ export function armyCoat(
   const { envMap: env } = mats.soft as THREE.MeshStandardMaterial;
   SIDES.forEach((side, i) => {
     sewSleeve(arms[i], side, mine, cut, { rolled: armyRolled(wear), cuff, fine });
-    furSleeve(arms[i], i, cut, env, fine)?.(mine);
+    furSleeve(arms[i], i, cut, env, fine);
   });
   if (cut.fur) growFur(top, t.furs.high, cut.fur.pelt, env, { fine });
   return SIDES.map((side) => {

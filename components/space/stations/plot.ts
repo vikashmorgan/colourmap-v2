@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import type { Kit } from '@/components/lake/kit';
-import type { BikeCoat, BikeId } from '@/lib/art/bikes';
+import type { RacerId } from '@/lib/art/racers';
 import { DECK, PLOT, type TeamId } from '@/lib/art/space-race-stations';
 import type { CampForge } from '../canyon-camp';
 import type { Glow, Paint, Tone } from '../copper';
@@ -13,7 +13,8 @@ export interface StationLook {
   id: TeamId;
   tones: Record<Tone, string>;
   lights: Record<Glow, [string, number]>;
-  bike: { id: BikeId; coat: BikeCoat };
+  /** Its racer, whose own machine stands in it. */
+  racer: Exclude<RacerId, 'you'>;
   /** Its house, in the metal, cloth and lamps of the canyon: x 0, z 0 is its middle, y 0 the sand. */
   build(f: CampForge): void;
   /** What stands in it, in finer stuff; y 0 is its floor. */

@@ -9,7 +9,6 @@ import { box, inAt, lathe } from '@/components/jazz/furniture';
 import { type Kit, place, tube } from '@/components/lake/kit';
 import type { RobotChoice } from '@/components/mothership/rebel-robot';
 import { smallRobot } from '@/components/small-robots/robot';
-import { OWN_COAT } from '@/lib/art/bikes';
 import { SMALL_ROBOTS } from '@/lib/art/small-robots';
 import { type Spot, TALKER } from '@/lib/art/space-race-stations';
 import type { CampForge } from '../canyon-camp';
@@ -340,10 +339,7 @@ export const miners: StationLook = {
   id: 'miners',
   tones: { sand: '#a08a68', copper: '#6d452a', burnt: '#4a3222', iron: '#2a1e18' },
   lights: { neon: ['#ffb347', 1.3], window: ['#ff9a34', 0.9], deep: ['#ff6a14', 0.9] },
-  bike: {
-    id: 'nomad',
-    coat: { ...OWN_COAT, main: '#6b3a24', second: '#4c4038', nose: 'borer', finish: 'worn' },
-  },
+  racer: 'fathom',
   build,
   things,
   people,
