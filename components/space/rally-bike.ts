@@ -4,15 +4,14 @@
  */
 
 import * as THREE from 'three';
-import type { Dressed } from '@/components/mothership/cowboy';
 import { yourCape } from '@/components/mothership/your-robot';
 import { type BikeBeam, bikeBeam } from '@/components/ride/bike-beam';
 import type { BikeView } from '@/components/ride/bike-kit';
-import { buildHoverBike } from '@/components/ride/hover-bike';
 import { racerBody } from '@/components/riders/cast';
+import { buildMount } from '@/components/riders/machines';
 import { hangs, type Lean, needs, stepLean, upright } from '@/lib/art/bike-lean';
 import { type BikeCoat, type BikeId, bikeOf } from '@/lib/art/bikes';
-import { coatFor, type RacerId } from '@/lib/art/racers';
+import { coatFor, goesLike, type RacerId, racerOf } from '@/lib/art/racers';
 import { tumbled } from '@/lib/art/ride-flow';
 import { RACERS, type Racer } from '@/lib/art/space-rally';
 import { inAir } from './mars-air';
@@ -40,6 +39,12 @@ function rearOf(jets: BikeView['jets']): Omit<Plume, 'group'> {
   return { at, spread: Math.max(...rear.map((j) => Math.abs(j.at.x - at.x))), size: 1 };
 }
 
+/** Yours wears what you painted it; nobody else's does. */
+function paintOf(id: BikeId | 'own', who: RacerId, yours: boolean): BikeCoat {
+  const own = racerOf(who).own?.coat;
+  return own && (id === 'own' || !yours) ? own : coatFor(who, id as BikeId);
+}
+
 export class RallyBike {
   readonly group = new THREE.Group();
   readonly coat: BikeCoat;
@@ -56,22 +61,27 @@ export class RallyBike {
   private burn = 0;
   private boost = 0;
   private lean: Lean = upright();
+  private readonly flick: number;
   private over = new THREE.Vector3();
 
   constructor(
-    readonly id: BikeId,
+    /** A bike, or 'own': the machine that racer came with. */
+    readonly id: BikeId | 'own',
     env: THREE.Texture | null,
     fine: boolean,
-    /** Who you race as; or somebody else on a bike of theirs, in its paint. */
-    who: RacerId | { rider: Dressed; coat: BikeCoat } = 'you',
+    /** Who races on it. */
+    who: RacerId = 'you',
+    /** Whether that is you. */
+    yours = true,
   ) {
-    const yours = typeof who === 'string';
     this.as = yours ? who : null;
-    this.coat = yours ? coatFor(who, id) : who.coat;
-    this.view = buildHoverBike(env, fine, id, this.coat);
+    this.flick = bikeOf(goesLike(who, id)).feel.flick;
+    this.coat = paintOf(id, who, yours);
+    this.view = buildMount(who, id, env, fine, this.coat);
     this.plume = { group: this.group, ...rearOf(this.view.jets) };
     this.beam = yours ? bikeBeam(this.view) : null;
-    const body = yours ? racerBody(who, env, fine) : who.rider;
+    // The others are never as near as you, and six of them made fine would hold up the start.
+    const body = racerBody(who, env, fine && yours);
     this.view.seat(body);
     this.view.update({ t: 0, burn: 0, boost: 0, steer: 0, lean: 0.3, roll: 0, bank: 0, look: 0 });
     this.cape = who === 'you' ? yourCape(body, env, fine) : null;
@@ -88,9 +98,9 @@ export class RallyBike {
   }
 
   /** Whether this is still that racer on that bike, in the paint and parts you gave it. */
-  is(id: BikeId, as: RacerId = 'you') {
+  is(id: BikeId | 'own', as: RacerId = 'you') {
     if (this.id !== id || this.as !== as) return false;
-    return JSON.stringify(this.coat) === JSON.stringify(coatFor(as, id));
+    return JSON.stringify(this.coat) === JSON.stringify(paintOf(id, as, true));
   }
 
   /** `c` null puts it away. `turn` is the wheel, + to the right; `inside` when you look from its seat. */
@@ -102,7 +112,7 @@ export class RallyBike {
     this.burn += (0.15 + 0.7 * Math.min(1, pace) - this.burn) * soft;
     this.boost += (Math.max(c.flame ? 1 : 0, this.rev) - this.boost) * soft;
     // Your robot goes over with the wheel; the bike with the race's own lean, which comes after.
-    stepLean(this.lean, needs(c.speed, -turn * STEERS), -c.roll, dt, bikeOf(this.id).feel.flick);
+    stepLean(this.lean, needs(c.speed, -turn * STEERS), -c.roll, dt, this.flick);
     this.lean.bike = -c.roll;
     this.group.position.set(...c.pos);
     // Leaning, its lower jet stays off the sand.

@@ -855,6 +855,9 @@ describe('the Mars Rally screen', () => {
     fireEvent.click(screen.getByRole('button', { name: /A hover bike/ }));
     expect(screen.getByRole('heading', { name: 'Your robot' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Next racer' }));
+    expect(screen.getByRole('heading', { name: 'The Comrade' })).toBeDefined();
+    for (let i = 0; i < 9 && !screen.queryByRole('heading', { name: 'Skink' }); i++)
+      fireEvent.click(screen.getByRole('button', { name: 'Next racer' }));
     // To the garage with them, and back to them.
     fireEvent.click(screen.getByRole('button', { name: 'Change bike' }));
     expect(screen.getByRole('heading', { name: 'The Bobber' })).toBeDefined();
@@ -862,6 +865,16 @@ describe('the Mars Rally screen', () => {
     expect(screen.getByRole('heading', { name: 'Skink' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Race' }));
     expect(made[0].startRally).toHaveBeenLastCalledWith('bobber', 'canyon', 'skink');
+    window.localStorage.removeItem('ride.racer');
+  });
+
+  it('puts a main racer on the grid on the machine that is theirs alone', () => {
+    render(<SpaceFlight />);
+    fireEvent.click(screen.getByRole('button', { name: 'CANYON RACE' }));
+    fireEvent.click(screen.getByRole('button', { name: /A hover bike/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next racer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Race' }));
+    expect(made[0].startRally).toHaveBeenLastCalledWith('own', 'canyon', 'comrade');
     window.localStorage.removeItem('ride.racer');
   });
 

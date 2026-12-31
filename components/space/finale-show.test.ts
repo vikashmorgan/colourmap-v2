@@ -14,7 +14,7 @@ vi.mock('./party-shape', async (real) => ({
 const track = TRACKS.canyon;
 let one: PartyShape;
 beforeEach(() => {
-  one ??= shapeOf(PARTY_CAST.latch(), 'far');
+  one ??= shapeOf(PARTY_CAST.hound(), 'far');
   vi.mocked(loadParty).mockReset().mockResolvedValue(one);
 });
 afterEach(() => vi.restoreAllMocks());
