@@ -9,7 +9,7 @@
  */
 
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
-import Talk, { Plate } from '@/components/talk/Talk';
+import Talk, { Plate, TEAM_LETTERS } from '@/components/talk/Talk';
 import {
   doesNow,
   keepTune,
@@ -21,10 +21,11 @@ import {
   setTo,
   type Tune,
 } from '@/lib/art/bike-tune';
-import { ASKS, type AskId, pitTalk, teamOf, WORDS } from '@/lib/art/race-teams';
+import { ASKS, type AskId, BOX_OF, pitTalk, teamOf, WORDS } from '@/lib/art/race-teams';
 import type { RacerId } from '@/lib/art/racers';
 import { standing } from '@/lib/art/stand-still';
 import { inkOn, type Mouth, TalkRun, YOURS } from '@/lib/art/talk';
+import { type TalkTeam, TEAM_BOXES } from '@/lib/art/talk-teams';
 import { tap } from '@/lib/hooks/tap';
 import styles from './pit-stop.module.css';
 import type { PitLook } from './pit-view';
@@ -90,23 +91,24 @@ export default function PitStop({ racer, first, mouth, onLook, onGo }: PitStopPr
       <Talk
         line={run.line}
         coat={WORDS[team].coat}
+        team={BOX_OF[team]}
         choices={run.choices}
         mouth={mouth}
         onNext={next}
         onPick={pick}
       />
     );
-  return <Levers tune={tune} coat={WORDS[team].coat} onTune={change} onGo={onGo} />;
+  return <Levers tune={tune} team={BOX_OF[team]} onTune={change} onGo={onGo} />;
 }
 
 function Levers({
   tune,
-  coat,
+  team,
   onTune,
   onGo,
 }: {
   tune: Tune;
-  coat: string;
+  team: TalkTeam;
   onTune: (tune: Tune) => void;
   onGo: () => void;
 }) {
@@ -127,15 +129,17 @@ function Levers({
       onGo();
     }
   };
+  const { paint, ink } = TEAM_BOXES[team];
   return (
     <fieldset
       ref={box}
       data-testid="levers"
-      className={styles.levers}
-      style={{ color: inkOn(coat) }}
+      data-team={team}
+      className={`${styles.levers} ${TEAM_LETTERS}`}
+      style={{ color: ink }}
       onKeyDown={key}
     >
-      <Plate paint={coat} seed={11} />
+      <Plate paint={paint} seed={11} team={team} />
       <legend className="sr-only">Your bike for the next race</legend>
       {LEVERS.map((l) => (
         <div key={l.id} className={styles.lever}>

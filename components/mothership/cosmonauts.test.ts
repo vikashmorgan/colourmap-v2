@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { COSMONAUTS as BELOW } from '@/components/insides/pit-folk';
 import { COSMONAUTS } from './cosmonauts';
-import { rebelRobot } from './rebel-robot';
+import { type RobotChoice, rebelRobot } from './rebel-robot';
 
 describe('the old cosmonauts', () => {
   it.each(
@@ -31,5 +32,28 @@ describe('the old cosmonauts', () => {
     });
     expect(dome.min.y).toBeLessThan(wear.max.y);
     expect(dome.max.y).toBeGreaterThan(wear.max.y + 0.4);
+  });
+
+  // Asked 2026-12-31: "no red star on chrome bottles at the back".
+  it('never have a star over their bottles', () => {
+    const far = (choice: RobotChoice) => {
+      const d = rebelRobot('plain', null, choice, false);
+      let z: number | null = null;
+      d.chest.traverse((o) => {
+        if (!(o instanceof THREE.Mesh) || o.userData.part !== 'painted star') return;
+        const at = o.geometry.getAttribute('position');
+        const { array } = o.geometry.index as THREE.BufferAttribute;
+        z = Math.min(...Array.from(array, (i) => at.getZ(i)));
+      });
+      return z;
+    };
+    for (const c of [...Object.values(COSMONAUTS), ...BELOW] as RobotChoice[]) {
+      expect(c.pack).toBe('air');
+      expect(c.star).toBeUndefined();
+    }
+    // In the robot builder you can choose both: then it is on the cloth, under them.
+    const cloth = far({ ...COSMONAUTS.first, pack: undefined, star: 'back' });
+    expect(cloth).toBeLessThan(0);
+    expect(far({ ...COSMONAUTS.first, star: 'back' })).toBeCloseTo(cloth ?? 0, 5);
   });
 });

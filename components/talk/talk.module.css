@@ -13,18 +13,6 @@
   pointer-events: auto;
   touch-action: none;
 }
-.arrow {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.arrow path {
-  stroke: #25110a;
-  stroke-width: 2;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 3px 3px rgba(30, 12, 4, 0.5));
-}
 .plate {
   position: absolute;
   max-width: none;
@@ -42,9 +30,11 @@
   max-width: min(400px, calc(100vw - 32px));
   padding: 24px 28px;
   color: var(--ink);
-  font-size: 20px;
+  font-family: var(--letters, inherit);
+  font-weight: var(--heavy, 700);
+  font-size: calc(20px * var(--big, 1));
   line-height: 1.32;
-  letter-spacing: 0.015em;
+  letter-spacing: var(--wide, 0.015em);
   transform-origin: 50% 60%;
   animation: put 0.22s ease-out both;
 }
@@ -62,9 +52,72 @@
   display: block;
   width: max-content;
   margin-bottom: 4px;
-  font-size: 14px;
+  color: var(--name, inherit);
+  font-size: calc(14px * var(--big, 1));
   letter-spacing: 0.08em;
 }
+.talk[data-team] .who {
+  margin-bottom: 8px;
+}
+/* Each team's letters. All are read at arm's length on a phone: checked at 390 px wide. */
+.team[data-team="mafia"] {
+  --letters: var(--font-typewriter), var(--font-cowboy), serif;
+  --heavy: 400;
+  --wide: 0;
+}
+.talk[data-team="mafia"] .who {
+  font-family: var(--font-serif), serif;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.talk[data-team="russians"] .says p {
+  -webkit-text-stroke: 0.35px currentColor;
+}
+.team[data-team="russians"] {
+  --letters: var(--font-factory), serif;
+  --heavy: 400;
+  --big: 1.06;
+}
+.team[data-team="riders"] {
+  --letters: var(--font-patch), serif;
+  --heavy: 400;
+  --big: 0.92;
+  --wide: 0.03em;
+}
+.team[data-team="rebels"] {
+  --letters: var(--font-brush), serif;
+  --heavy: 400;
+  --big: 1.22;
+}
+.team[data-team="aliens"] {
+  --letters: var(--font-neon), serif;
+  --heavy: 400;
+  --big: 0.92;
+}
+.team[data-team="pirates"] {
+  --letters: var(--font-black), serif;
+  --heavy: 600;
+  --big: 1.2;
+}
+.team[data-team="scavengers"] {
+  --letters: var(--font-scrap), serif;
+  --heavy: 400;
+  --big: 1.14;
+  --wide: 0.03em;
+}
+.team[data-team="lizards"] {
+  --letters: var(--font-carved), serif;
+  --big: 1.12;
+}
+/* Light words on dark, dark words on light: no shade under dark ink. */
+.talk:is([data-team="mafia"], [data-team="rebels"]) .says p {
+  text-shadow: none;
+}
+.talk[data-team="aliens"] .says p {
+  mask-image: none;
+  text-shadow: 0 0 10px rgba(255, 190, 110, 0.45);
+}
+
 .word {
   display: inline-block;
   opacity: 0;
@@ -214,7 +267,7 @@
   .says {
     max-width: 260px;
     padding-block: 16px;
-    font-size: 16px;
+    font-size: calc(16px * var(--big, 1));
   }
 }
 

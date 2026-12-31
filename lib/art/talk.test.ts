@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  arrowPath,
   type Beat,
   COATS,
   contrast,
@@ -126,13 +125,5 @@ describe('where the plate hangs', () => {
     expect(left[0] - plate.w / 2).toBeGreaterThan(460);
     const right = plateAt({ x: 1000, y: 300, r: 60 }, plate, desk);
     expect(right[0] + plate.w / 2).toBeLessThan(940);
-  });
-
-  it('points at his face, and has no arrow where the plate is on it', () => {
-    const m = { x: 200, y: 330, r: 40 };
-    expect(arrowPath(m, plateAt(m, plate, phone), plate)).toMatch(/^M[\d.]+ [\d.]+L.*Z$/);
-    const wide = { x: 400, y: 300, r: 60 };
-    expect(arrowPath(wide, plateAt(wide, plate, desk), plate)).toMatch(/^M/);
-    expect(arrowPath(m, [200, 330], plate)).toBe('');
   });
 });

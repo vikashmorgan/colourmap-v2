@@ -2,7 +2,7 @@
 
 /**
  * Talking, for every character of the games (docs/specs/drive-talk.md): what he says is painted on an
- * iron plate in his own old paint, with an arrow at his face; what you can answer hangs on chains in
+ * iron plate in his own old paint, what you can answer hangs on chains in
  * yours. By thumb, mouse and keyboard. It knows nothing of the scene but where his face is.
  */
 
@@ -10,15 +10,14 @@ import {
   type CSSProperties,
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
-import { mixEnamel, PAD, paintPlate, paintSwatch, wornWords } from '@/components/talk/enamel';
+import { paintBox } from '@/components/talk/boxes';
+import { mixEnamel, PAD, paintPlate, wornWords } from '@/components/talk/enamel';
 import { standing } from '@/lib/art/stand-still';
 import {
-  arrowPath,
   inkOn,
   type Mouth,
   plateAt,
@@ -28,6 +27,7 @@ import {
   wordTimes,
   YOURS,
 } from '@/lib/art/talk';
+import { type TalkTeam, TEAM_BOXES } from '@/lib/art/talk-teams';
 import { tap } from '@/lib/hooks/tap';
 import styles from './talk.module.css';
 
@@ -38,8 +38,11 @@ const said = (text: string) => 600 + text.length * 12;
 const seedOf = (text: string) => [...text].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
 const asks = (q: string) => window.matchMedia?.(q).matches ?? false;
 
+/** With `data-team`, this class gives anything the letters of that team. */
+export const TEAM_LETTERS = styles.team;
+
 /** A canvas that is always the size of what stands before it, painted. */
-export function Plate({ paint, seed }: { paint: string; seed: number }) {
+export function Plate({ paint, seed, team }: { paint: string; seed: number; team?: TalkTeam }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -50,14 +53,15 @@ export function Plate({ paint, seed }: { paint: string; seed: number }) {
       const [w, h] = [on.offsetWidth, on.offsetHeight];
       if (was === `${w} ${h}`) return;
       was = `${w} ${h}`;
-      paintPlate(c, w, h, paint, seed);
+      if (team) paintBox(c, w, h, TEAM_BOXES[team], seed);
+      else paintPlate(c, w, h, paint, seed);
     };
     draw();
     if (typeof ResizeObserver === 'undefined') return;
     const eye = new ResizeObserver(draw);
     eye.observe(on);
     return () => eye.disconnect();
-  }, [paint, seed]);
+  }, [paint, seed, team]);
   return (
     <canvas
       ref={ref}
@@ -76,6 +80,8 @@ export interface TalkProps {
   line: TalkLine | null;
   /** The paint of whoever speaks: `COATS`, or any colour. */
   coat: string;
+  /** His team: he speaks from its box, in its letters. Without one he has an iron plate. */
+  team?: TalkTeam;
   /** Your own paint. */
   yours?: string;
   /** What you can answer; it shows once he has said it. */
@@ -91,25 +97,25 @@ const NOTHING: NonNullable<TalkProps['choices']> = [];
 
 export default function Talk({
   line,
-  coat,
+  coat: own,
+  team,
   yours = YOURS,
   choices = NOTHING,
   mouth,
   onNext,
   onPick,
 }: TalkProps) {
+  const box = team && TEAM_BOXES[team];
+  const coat = box ? box.paint : own;
   const [calm] = useState(() => asks('(prefers-reduced-motion: reduce)'));
   const [touch] = useState(() => asks('(pointer: coarse)'));
   const [mask, setMask] = useState('');
-  const [swatch, setSwatch] = useState('');
   /** How many of his words are there. */
   const [shown, setShown] = useState(0);
   const [open, setOpen] = useState(false);
   const [hot, setHot] = useState(-1);
   const [picked, setPicked] = useState(-1);
-  const id = useId();
   const plate = useRef<HTMLDivElement>(null);
-  const bar = useRef<SVGPathElement>(null);
   const panel = useRef<HTMLFieldSetElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const text = line?.text ?? '';
@@ -127,7 +133,6 @@ export default function Talk({
       if (timer.current) clearTimeout(timer.current);
     };
   }, []);
-  useEffect(() => setSwatch(paintSwatch(coat)), [coat]);
 
   /** Who spoke last: his name is only said when it is somebody else. */
   const last = useRef<TalkLine | null>(null);
@@ -163,14 +168,14 @@ export default function Talk({
       const size = { w: box.offsetWidth, h: box.offsetHeight };
       const screen = { w: window.innerWidth, h: window.innerHeight };
       // On an upright phone your answers lie under his words; else beside them.
-      const floor =
-        upright(screen) && panel.current
-          ? panel.current.getBoundingClientRect().top - 16
-          : undefined;
-      const at = plateAt(m, size, screen, floor);
+      const under = panel.current?.getBoundingClientRect();
+      const floor = under && under.top - 16;
+      let at = plateAt(m, size, screen, upright(screen) ? floor : undefined);
+      // Beside his face it could still hang over them: then it goes up.
+      if (under && at[0] + size.w / 2 > under.left && at[0] - size.w / 2 < under.right)
+        at = plateAt(m, size, screen, floor);
       box.style.transform = `translate(${(at[0] - size.w / 2).toFixed(1)}px, ${(at[1] - size.h / 2).toFixed(1)}px)`;
       box.style.opacity = '1';
-      bar.current?.setAttribute('d', arrowPath(m, at, size));
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
@@ -263,48 +268,44 @@ export default function Talk({
   const answers = open && waits;
   const vars = {
     '--worn': mask || 'none',
-    '--ink': inkOn(coat),
+    '--ink': box ? box.ink : inkOn(coat),
+    '--name': box?.name,
     '--your-ink': inkOn(yours),
   } as CSSProperties;
   return (
-    <div className={styles.talk} style={vars} data-calm={calm || undefined}>
+    <div
+      className={`${styles.talk} ${styles.team}`}
+      style={vars}
+      data-calm={calm || undefined}
+      data-team={team}
+    >
       <div aria-hidden data-testid="talk-next" className={styles.next} onPointerDown={next} />
       {picked < 0 && (
-        <>
-          <svg aria-hidden className={styles.arrow}>
-            <defs>
-              <pattern id={id} width={420} height={420} patternUnits="userSpaceOnUse">
-                {swatch && <image href={swatch} width={420} height={420} />}
-              </pattern>
-            </defs>
-            <path ref={bar} fill={`url(#${id})`} />
-          </svg>
-          <div ref={plate} className={styles.box}>
-            <div className={styles.says} key={text}>
-              <Plate paint={coat} seed={seedOf(text)} />
-              <p
-                ref={speech}
-                data-testid="line"
-                aria-live="polite"
-                className={text.includes('♪') ? styles.tune : undefined}
-              >
-                {line.who && (
-                  <span data-word className={named ? styles.who : 'sr-only'}>
-                    {line.who}
+        <div ref={plate} className={styles.box}>
+          <div className={styles.says} key={text}>
+            <Plate paint={coat} seed={seedOf(text)} team={team} />
+            <p
+              ref={speech}
+              data-testid="line"
+              aria-live="polite"
+              className={text.includes('♪') ? styles.tune : undefined}
+            >
+              {line.who && (
+                <span data-word className={named ? styles.who : 'sr-only'}>
+                  {line.who}
+                </span>
+              )}
+              {words.map((w, i) => (
+                <span key={i}>
+                  <span data-word className={styles.word} data-on={i < shown || undefined}>
+                    {w.word}
                   </span>
-                )}
-                {words.map((w, i) => (
-                  <span key={i}>
-                    <span data-word className={styles.word} data-on={i < shown || undefined}>
-                      {w.word}
-                    </span>
-                    {i < words.length - 1 && ' '}
-                  </span>
-                ))}
-              </p>
-            </div>
+                  {i < words.length - 1 && ' '}
+                </span>
+              ))}
+            </p>
           </div>
-        </>
+        </div>
       )}
       {answers && (
         <fieldset

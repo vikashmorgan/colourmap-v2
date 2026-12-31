@@ -54,6 +54,20 @@ describe('the army clothes', () => {
     }
   });
 
+  // Asked 2026-12-31: "no red horiz lines on the white fur jackets".
+  it('has no glowing lines on the white fur', () => {
+    const glows = (kind: ArmyKind) => {
+      const { b } = worn(kind);
+      let n = 0;
+      b.root.traverse((o) => {
+        if (/glow|wire/.test(o.userData.part ?? '')) n++;
+      });
+      return n;
+    };
+    expect(glows('icebear')).toBe(0);
+    expect(glows('redline')).toBeGreaterThan(0);
+  });
+
   it.each(KINDS)('%s hangs in two halves under the waist, as far as it is long', (kind) => {
     const { tails } = worn(kind);
     expect(tails).toHaveLength(2);

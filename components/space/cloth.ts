@@ -41,6 +41,8 @@ export type Dye = keyof typeof DYES;
 
 export interface ClothLook {
   dye?: Dye;
+  /** Several dyes: stripes sewn edge to edge across it, one whole cloth without a gap. */
+  dyes?: readonly Dye[];
   /** Its own run of chance: folds, tears and when it stirs. */
   seed?: number;
   /** 0: a clean hem; 1: hanging in rags. */
@@ -144,6 +146,32 @@ export class ClothLot {
     );
   }
 
+  /**
+   * One tent roof: a single cloth from its peak out to every place of its `rim` (in order, all the way
+   * round). With `dyes`, a panel to each side of the rim, sewn to its neighbours along the seams.
+   */
+  tent(peak: V3, rim: readonly V3[], look: ClothLook = {}) {
+    const n = rim.length;
+    const wide = rim.reduce((sum, p, i) => sum + p.distanceTo(rim[(i + 1) % n]), 0);
+    const deep = Math.max(...rim.map((p) => p.distanceTo(peak)));
+    const { sag = deep * 0.08 } = look;
+    this.sheet(
+      (u, v) => {
+        const side = Math.min(n - 1, Math.floor(u * n + 1e-6));
+        const along = u * n - side;
+        const p = peak.clone().lerp(rim[side].clone().lerp(rim[(side + 1) % n], along), v);
+        // Each panel hangs between its seams, and the seams a little between peak and rim.
+        const [eu, ev] = [4 * along * (1 - along), 4 * v * (1 - v)];
+        p.y -= sag * ev * (0.35 + 0.65 * eu);
+        // Seams and rim are tied: whatever the wind does, the panels never part.
+        return { p, free: Math.max(0, 0.35 * eu * ev) };
+      },
+      [wide, deep],
+      look,
+      n * 9,
+    );
+  }
+
   /** A curtain in a doorway `w` wide and `h` high, standing on y = 0 across z, facing +x. */
   curtain(w: number, h: number, look: ClothLook & { open?: number } = {}) {
     const { open = 0.3, seed = this.pieces.length + 1 } = look;
@@ -161,18 +189,33 @@ export class ClothLot {
   private sheet(
     at: Sheet,
     [wide, high]: [number, number],
-    { dye = 'burgundy', seed = 1, torn = 0, loose = 1, fine = 1, woven = false }: ClothLook,
+    {
+      dye = 'burgundy',
+      dyes = [dye],
+      seed = 1,
+      torn = 0,
+      loose = 1,
+      fine = 1,
+      woven = false,
+    }: ClothLook,
     across: number,
   ) {
     const r = chance(seed * 53 + 11);
-    const nu = Math.max(4, Math.min(64, Math.round(Math.max(across, 10) * fine)));
+    // Every stripe has its own columns; where two meet, both have one at the very same place.
+    const most = dyes.length > 1 ? 128 : 64;
+    const each = Math.ceil(
+      Math.max(4, Math.min(most, Math.round(Math.max(across, 10) * fine))) / dyes.length,
+    );
+    const nu = each * dyes.length;
+    const columns = dyes.flatMap((_, s) =>
+      Array.from({ length: each + 1 }, (_, i) => (s * each + i) / nu),
+    );
     const nv = Math.max(4, Math.min(22, Math.round((nu * high) / wide), Math.round(16 * fine)));
     const [pos, uv, blow, look]: number[][] = [[], [], [], []];
     const start = r() * 40;
     const index: number[] = [];
     for (let j = 0; j <= nv; j++)
-      for (let i = 0; i <= nu; i++) {
-        const u = i / nu;
+      for (const [i, u] of columns.entries()) {
         // Rags: the hem runs up and down.
         const rag = torn * 0.3 * (0.5 + 0.5 * Math.sin(u * 23 + start) * Math.sin(u * 9.1 + seed));
         const { p, free } = at(u, (j / nv) * (1 - rag));
@@ -180,9 +223,10 @@ export class ClothLot {
         uv.push(u * wide, (j / nv) * high);
         blow.push(free * loose, u * wide + start, Math.min(high, wide, 14));
         look.push(j / nv, torn, seed % 17, woven ? 1 : 0);
-        if (i < nu && j < nv) {
-          const k = j * (nu + 1) + i;
-          index.push(k, k + nu + 1, k + 1, k + 1, k + nu + 1, k + nu + 2);
+        if ((i + 1) % (each + 1) && j < nv) {
+          const k = j * columns.length + i;
+          const under = k + columns.length;
+          index.push(k, under, k + 1, k + 1, under, under + 1);
         }
       }
     const g = new THREE.BufferGeometry();
@@ -193,10 +237,24 @@ export class ClothLot {
     g.setIndex(index);
     g.applyMatrix4(this.here);
     g.computeVertexNormals();
-    const c = new THREE.Color(DYES[dye]).multiplyScalar(0.9 + 0.2 * r());
+    // The wind pushes cloth along its normals: both sides of a seam share one, so that no gust parts them.
+    const nor = g.attributes.normal;
+    const [one, two] = [new THREE.Vector3(), new THREE.Vector3()];
+    for (let j = 0; j <= nv; j++)
+      for (let s = 1; s < dyes.length; s++) {
+        const k = j * columns.length + s * (each + 1);
+        one
+          .fromBufferAttribute(nor, k - 1)
+          .add(two.fromBufferAttribute(nor, k))
+          .normalize();
+        nor.setXYZ(k - 1, one.x, one.y, one.z);
+        nor.setXYZ(k, one.x, one.y, one.z);
+      }
+    const shades = dyes.map((d) => new THREE.Color(DYES[d]).multiplyScalar(0.9 + 0.2 * r()));
     const n = pos.length / 3;
     const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    for (let i = 0; i < n; i++)
+      shades[Math.floor((i % columns.length) / (each + 1))].toArray(col, i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     this.pieces.push(g);
   }

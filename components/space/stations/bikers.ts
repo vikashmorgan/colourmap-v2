@@ -6,7 +6,6 @@ import { box, inAt } from '@/components/jazz/furniture';
 import { hoop, type Kit, place, tube } from '@/components/lake/kit';
 import { DUST_RIDERS_GANG } from '@/components/mothership/biker-cast';
 import { DUST_RIDERS } from '@/components/mothership/biker-sign';
-import { OWN_COAT } from '@/lib/art/bikes';
 import { TALKER } from '@/lib/art/space-race-stations';
 import type { CampForge } from '../canyon-camp';
 import { cushion } from '../lounge-things';
@@ -266,10 +265,7 @@ export const bikers: StationLook = {
   id: 'bikers',
   tones: { sand: '#a09078', copper: '#8a4628', burnt: '#43332a', iron: '#211a16' },
   lights: { neon: ['#ffa850', 1.25], window: ['#ff9a40', 0.9], deep: ['#ff5a1a', 0.9] },
-  bike: {
-    id: 'chopper',
-    coat: { ...OWN_COAT, main: '#b07a28', second: '#3c5058', finish: 'worn' },
-  },
+  racer: 'hound',
   build,
   things,
   people,

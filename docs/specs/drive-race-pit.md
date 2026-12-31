@@ -15,7 +15,7 @@ Vikash, 2026-12-31, once he had seen the stop after lap one: "Merge it all. But 
 
 1. You ride all three laps without a stop, cross the line, and the party plays (`drive-race-finale.md`). Its lower bar says that a tap takes you to your team.
 2. You sit on your bike at your team's station. The camera shows the station, then whoever speaks for the team.
-3. They tell you how it went, first or not first, and ask what you want for the next race: **More speed**, **Quicker turns**, **A stronger flame**, or **Leave it as it is**. The words are painted plates (`drive-talk.md`).
+3. They tell you how it went, first or not first, and ask what you want for the next race: **More speed**, **Quicker turns**, **A stronger flame**, or **Leave it as it is**. They speak from the box of their team, in its letters, and the levers stand on the same box (`drive-talk.md`).
 4. They say what they did, and what it costs you. Then the three levers are yours to change further.
 5. **Done**: the result, with "Race again". The next race begins with the bike as you left it.
 

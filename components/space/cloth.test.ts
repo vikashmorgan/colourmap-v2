@@ -43,6 +43,58 @@ describe('the cloth kit', () => {
     expect(box(m).min.y).toBeCloseTo(3, 0);
   });
 
+  /** The edges of a mesh that only one triangle has, once corners at the same place count as one. */
+  const openEdges = (m: THREE.Mesh) => {
+    const p = m.geometry.attributes.position;
+    const index = m.geometry.index as THREE.BufferAttribute;
+    const id = (i: number) =>
+      [p.getX(i), p.getY(i), p.getZ(i)].map((n) => (Math.round(n * 1e3) + 0).toString()).join();
+    const used = new Map<string, number>();
+    for (let t = 0; t < index.count; t += 3) {
+      const c = [0, 1, 2].map((k) => id(index.getX(t + k)));
+      if (new Set(c).size < 3) continue;
+      for (let k = 0; k < 3; k++) {
+        const e = [c[k], c[(k + 1) % 3]].sort().join(' ');
+        used.set(e, (used.get(e) ?? 0) + 1);
+      }
+    }
+    return [...used].filter(([, n]) => n === 1).map(([e]) => e);
+  };
+
+  it('makes a tent of several colours one whole cloth, open only along its rim', () => {
+    const lot = new ClothLot();
+    const rim = [V(-6, 5, -5), V(-6, 5, 5), V(6, 5, 5), V(6, 5, -5)];
+    lot.tent(V(1, 9, 0), rim, { dyes: ['violet', 'rose', 'tangerine', 'wine'] });
+    const m = lot.finish();
+    const open = openEdges(m);
+    expect(open.length).toBeGreaterThan(8);
+    for (const edge of open)
+      for (const corner of edge.split(' ')) expect(corner.split(',')[1]).toBe('5000');
+    const c = m.geometry.attributes.color;
+    const hues = new Set(Array.from({ length: c.count }, (_, i) => c.getX(i).toFixed(4)));
+    expect(hues.size).toBe(4);
+  });
+
+  it('never lets the wind part two colours of one cloth', () => {
+    const lot = new ClothLot();
+    lot.hang(V(0, 7, -10), V(0, 7, 10), 6, { dyes: ['violet', 'rose', 'tangerine'] });
+    const { position, normal, aBlow } = lot.finish().geometry.attributes;
+    const at = new Map<string, string>();
+    let seams = 0;
+    for (let i = 0; i < position.count; i++) {
+      const read = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) =>
+        [a.getX(i), a.getY(i), a.getZ(i)].map((n) => n.toFixed(4)).join();
+      const here = read(position);
+      const moves = `${read(normal)} ${read(aBlow)}`;
+      if (at.has(here)) {
+        seams++;
+        expect(at.get(here)).toBe(moves);
+      }
+      at.set(here, moves);
+    }
+    expect(seams).toBeGreaterThan(10);
+  });
+
   it('keeps a sail tied at its corners and bellies it down between them', () => {
     const lot = new ClothLot();
     const corners = [V(0, 6, 0), V(9, 6, 0), V(9, 6, 9), V(0, 6, 9)];
