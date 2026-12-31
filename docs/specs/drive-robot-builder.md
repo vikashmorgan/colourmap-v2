@@ -1,4 +1,4 @@
-# Robot builder
+# Robot creator
 
 Build your own robot on Mars: `/robot-builder`.
 
@@ -41,9 +41,20 @@ Build your own robot on Mars: `/robot-builder`.
 - With two pictures: "The orange one with the wheel around, and the beige one that's like a concept art. So we
   need this for when we choose a robot and when we create our robot."
 
+- 2026-12-31: "ability to design your robot to go with you ship"; "a quick match the ship tool. For paints. And
+  randomize with same paints palette"; "ability to save ur favourite ship and robot designs"; "Clear robot creator
+  tab at starting menu".
+
+- 2026-12-31, on that: "Show me robot creator. With aliens in it. When u randomize it also shows aliens"; "And
+  option for clothing after"; with a picture of the shelves: "Brown chocolate bground blocks add confusion. Make it
+  united" (one even background).
+
 ## The way in
 
-"Build a robot" in the Rebel town, and the map of all pages. "Rebel town" leads back.
+"Robot creator" on the main menu (`drive-main-menu.md`), "Robot" beside the parts of your ship in the Space menu and at
+the hangar's pod, "Your robot" in free roam, "Build a robot" in the Rebel town, and the map of all pages. The link at the
+top leads back to the main menu, your ship or the hangar if you came from there (`?from=`), else to the Rebel town.
+From the ship and the hangar it opens on Ship.
 "Small robots" leads to the bench of the little ones (`drive-small-robots.md`).
 
 ## What you see
@@ -61,8 +72,10 @@ Build your own robot on Mars: `/robot-builder`.
   see it from below, never from under the sand. The arrow keys do both too. Pinch or use the wheel to
   come closer. Left alone for a few seconds it turns slowly by itself, but not for
   somebody who asked for less motion.
-- The panel is a card on the right, or a sheet along the bottom of a phone (up to 760 px wide). Its
-  areas: Start, Head, Body, Back, Clothes, Paint, Place. On Head the camera comes close to the head, on
+- The panel is a card on the right, or a sheet along the bottom of a phone (up to 760 px wide, or any upright screen).
+  A phone whose browser has "Desktop site" on says it is 980 px wide: held upright it gets the sheet too, with everything
+  twice as big. The browser never stays zoomed in here (`lib/page-zoom.ts`). Its
+  areas: Start, Clothes, Saved, Head, Body, Back, Paint, Ship, Place. On Head the camera comes close to the head, on
   Chest and Arms to the chest; on Back the robot turns its back to you.
 - "Walk" lets the robot walk on the spot, on the same feet as everybody in the towns
   (`components/space/walker.ts`); pressed again it stands at ease.
@@ -74,7 +87,9 @@ Build your own robot on Mars: `/robot-builder`.
   - On top is a row of bolted plates that slides: one for each area, each with a glass eye. The open one is
     cream and its eye is lit.
   - On its screen are the parts of the open area (where there is more than one), then shelves with the choices of
-    one part at a time. On the shelf stands the part itself, with its name under it; a paint or a dye is a can.
+    one part at a time. Behind all of them is one even dark wall; each row stands on a thin ledge in
+    the robot's paint, with the names straight on the wall, and there are no more ledges than rows. On the shelf stands
+    the part itself; a paint or a dye is a can.
     The chosen one has light behind it, and is in sight when you open the part. An area opens at the part you left.
 - **He picks it up**: when the page opens, the robot looks at his open hand, takes the small machine from his hip
   and holds it before his face; there it grows out of his hand into yours. It takes under two seconds, and at
@@ -82,13 +97,62 @@ Build your own robot on Mars: `/robot-builder`.
 - **He moves**: when you look at the whole robot and leave it alone for five seconds, it shows its muscles, a kung fu
   kick, one fist up, or two punches, in turn. Not while you hold it, while it walks, close by, or for somebody who
   asked for less motion.
-- "Surprise me" makes another robot by chance, in the same place.
+- "Surprise me" makes another robot or alien by chance, in the same place: two in five are aliens.
+
+## Aliens
+
+You can be one of the game's blue aliens (`drive-blue-aliens.md`) in place of a robot, and play as one everywhere.
+
+- **Start** has Robots, Aliens, and "Then clothes", which opens Clothes: first who you are, then what you wear.
+- Eight are ready-made, each dressed: Quiff, Dog ears, One eye, Pineapple, Long ears, Veils, Fin ears, Roots.
+- **Head** has the eight faces, glasses (none, black sunglasses, speed glasses, welding goggles) and the glass bubble for
+  the three whose hair fits in it. Another face keeps the clothes and comes in its own skin. No hats: there is hair.
+- **Paint** has the skin: seven colours, the ones the aliens of the game have, blue to violet and two reds, never green.
+  Hair, fins and ears change with it. Only a pack on the back is painted besides.
+- **Clothes** and capes are the robots' own, but no bare metal legs or feet and no knee pads. In the rider's suit only the
+  head shows.
+- Surprise me gives an alien no Russian army clothes ("the Russians … are only robots"); you can still choose them.
+- Shuffle, same paints: an alien keeps its skin; a robot that becomes one gets the skin nearest to its paint, and the
+  other way round. Match ship gives an alien the skin nearest to the ship; the ship takes the colour of the skin.
+- The machine in its hands is in the colour of the skin.
+- Code: `kind`, `skin` and `shades` in `lib/art/robot-build.ts`; `components/aliens/worn.ts` puts the flesh on the bones.
+
+## With your ship
+
+- **With ship** hangs your ship over the robot; pressed again it goes. It is the ship you fly, in its own metal, light
+  and fire, at a size that fits the picture. Both turn together under your finger, each on its own spot, so neither
+  ever hides the other. It stays while you go through the other areas. Match ship and the Ship area bring it too.
+- **Match ship** gives the robot the ship's paints in one tap: its colour, a second paint that stands out from it, the
+  finish (a metal ship makes a metal robot, polished when the ship is clean), the metal parts, the lights in the
+  colour of the neon, and the nearest dye for its clothes. Its shape stays.
+- **Shuffle, same paints** makes another robot by chance in the paints it wears: head, body, gear and clothes change;
+  paints, finish, lights, dyes, cloth and star stay. Clothes that have colours of their own never come. Mostly he
+  wears no jacket, because the few dyes are all warm and it is his paint that goes with the ship.
+- **Ship**, an area of its own: Match, with both ways (robot like ship, ship like robot), then the ship, its metal,
+  finish, reactors, neon, neon lines, windows and, on an open ship, the front window. It is
+  the same ship as in the Space menu, at the pod and in free roam
+  (`drive-space.md`, "Round 40"), kept in the same place. Reactors shows them from behind.
+- Ship like robot takes the nearest of the ship's colours; reactors, windows and the kind of ship stay.
+- Code: `lib/art/robot-ship.ts` (who takes what), `components/robot-builder/ship.ts` (the ship and its pictures),
+  `lib/my-ship.ts` (where it is kept).
+
+## Your favourites
+
+- **Save** keeps the robot you see, and the ship too when it hangs there. The button then says Saved; pressed again
+  it takes that design out.
+- **Saved**, the second area, has them in three rows: Robots, Together, Ships. A robot or a ship is put on by
+  itself, Together puts on both. They stand there as they look, named by paint and head, or metal and ship.
+- Thirty are kept, the newest first; then the oldest goes. The same design is there once.
+- On this device at once, and in your account when you are signed in (`user_prefs`, key `drive.favourites`). What
+  two devices saved is put together, and what you took out on one does not come back from the other
+  (`lib/art/favourites.ts`, `lib/my-favourites.ts`).
+- Before a fight the saved robots are there to choose from; there is no Save and no ship.
 
 ## Before a fight
 
 `<RobotBuilder fight={{ label, onDone, build, leave }} />` is the same page as the "Choose your robot" menu.
 
-- It opens on the ready-made characters, with "Your robot" first; the one you have is lit. "Surprise me" is
+- It opens on the ready-made robots, the aliens beside them, with "Your robot" first; the one you have is lit. "Surprise me" is
   in the header, and every part can be changed as in the builder.
 - One main button over the panel, named by `label`, hands over the robot you see; "Leave" goes back.
 - Your own robot is safe there: nothing is kept until you press "Make it mine", which shows only while the

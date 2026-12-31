@@ -76,7 +76,7 @@ function blackGlass(env: THREE.Texture | null) {
 /** Puts a ship's windows in black glass or in its own hull metal. The saucer's dome is black glass
  * already. Done before weather(), so metal windows wear with the hull. */
 export function glazeShip(ship: THREE.Object3D, glass: ShipGlass, env: THREE.Texture | null) {
-  if (glass === 'none') return;
+  if (glass === 'none' || glass === 'open') return;
   const canopies: THREE.Mesh[] = [];
   let hull: THREE.Material | undefined;
   ship.traverse((o) => {

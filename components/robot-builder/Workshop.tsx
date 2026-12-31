@@ -80,7 +80,7 @@ const name = (piece: string) => words(piece, '32% 11%', '8px 10px');
 /** The menu is a machine that the robot holds: made of the same plates, screws and hoses, in the same old
  * paint. On top a row of bolted plates that slides, on its screen the shelves with the parts themselves. */
 const CSS = `
-  .rb { --cream: #d6cab0; --ink: #2a160b; --dark: #35291f;
+  .rb { --cream: #d6cab0; --ink: #2a160b; --dark: #35291f; --wall: #33261c;
     position: fixed; inset: 0; z-index: 1300; background: #1c120c; overflow: hidden;
     font-family: var(--font-cowboy), 'Courier New', serif; color: #F5ECDC;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -115,7 +115,7 @@ const CSS = `
   @keyframes rb-pick { from { transform: scale(0.14) rotate(-7deg); } }
   .rb-machine { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
   .rb-well { position: absolute; left: ${INSET.screen.side}px; right: ${INSET.screen.side}px; top: ${INSET.screen.top}px;
-    bottom: ${MACHINE.foot}px; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: #1a120d; }
+    bottom: ${MACHINE.foot}px; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--wall); }
   .rb-well::after { content: ''; position: absolute; inset: 0; border-radius: 16px; pointer-events: none;
     box-shadow: inset 0 6px 12px rgba(12,7,4,0.75), inset 0 0 6px rgba(12,7,4,0.8); }
   .rb-strip { position: absolute; z-index: 2; left: ${INSET.head.side}px; right: ${INSET.head.side}px; top: ${INSET.head.top}px;
@@ -134,17 +134,18 @@ const CSS = `
   .rb-made .rb-area i { background-color: transparent; }
   .rb-area[aria-selected='true'] i::after { content: ''; position: absolute; inset: 7px; border-radius: 50%;
     border: 2px solid #ffb14a; box-shadow: 0 0 6px #ff9a2e, inset 0 0 4px #ff9a2e; }
-  .rb-folders { display: flex; gap: 4px; padding: 8px 8px 4px; overflow-x: auto; scrollbar-width: none; flex: none; background: #1a120d; }
+  .rb-folders { display: flex; gap: 4px; padding: 8px 8px 4px; overflow-x: auto; scrollbar-width: none; flex: none; }
   .rb-folders[hidden] { display: none; }
   .rb-folder, .rb-box > span { box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center;
     font: inherit; font-size: 14px; line-height: 1.1; color: #F5ECDC; background: var(--dark); border-radius: 4px; }
   .rb-folder { flex: none; min-height: 40px; padding: 0 4px; border: 0; cursor: pointer; }
-  .rb-made .rb-folder, .rb-made .rb-box > span { ${name('tag')} }
+  .rb-made .rb-folder { ${name('tag')} }
+  .rb-box > span { background: none; }
   .rb-folder[aria-selected='true'], .rb-box[aria-pressed='true'] > span { color: var(--ink); font-weight: 700; background: var(--cream); }
   .rb-made .rb-folder[aria-selected='true'], .rb-made .rb-box[aria-pressed='true'] > span { ${name('tagOn')} }
   .rb-tray { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
   .rb-tray::-webkit-scrollbar { display: none; }
-  .rb-choices { min-height: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 136px; align-content: start;
+  .rb-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 136px; align-content: start;
     background: var(--shelf) 0 0 / 256px 136px; }
   .rb-box { position: relative; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
   .rb-box > i { position: absolute; left: 0; right: 0; top: 0; bottom: 36px; background: center bottom / contain no-repeat; }
@@ -156,12 +157,12 @@ const CSS = `
     background: var(--can) center / 100% 100% no-repeat, var(--pot); background-color: var(--pot); background-blend-mode: multiply;
     -webkit-mask: var(--can) center / 100% 100% no-repeat; mask: var(--can) center / 100% 100% no-repeat; }
   .rb-box > span { position: absolute; left: 2px; right: 2px; bottom: 0; height: 32px; padding: 0; font-size: 13px; }
-  .rb-made .rb-box > span { border-width: 3px 8px; border-image-width: 10px 12px; }
+  .rb-made .rb-box[aria-pressed='true'] > span { border-width: 3px 8px; border-image-width: 10px 12px; }
   .rb-box input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .rb-note { margin: 0; padding: 12px 16px; font-size: 14px; line-height: 1.5; }
   .rb-say { position: absolute; left: 0; right: 0; top: 30%; margin: 0; padding: 0 24px;
     text-align: center; font-size: 16px; pointer-events: none; }
-  @media (max-width: 760px) {
+  @media (max-width: 760px), (max-aspect-ratio: 5/6) {
     .rb-head, .rb-away .rb-head { left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); }
     .rb-head, .rb-head > div { gap: 0; }
     .rb-head h1, .rb-head .rb-pill { padding: 0; font-size: 14px; }
@@ -169,6 +170,8 @@ const CSS = `
     .rb-walk { left: 8px; bottom: calc(clamp(340px, 55%, 560px) + 4px); }
     .rb-next { right: 8px; bottom: calc(clamp(340px, 55%, 560px) - 20px); }
   }
+  /* A phone with "Desktop site" on says it is 980 wide: twice as big, it is a phone again. */
+  @media (min-width: 761px) and (max-aspect-ratio: 5/8) and (pointer: coarse) { .rb { zoom: 2; } }
   @media (max-width: 380px) { .rb-head h1, .rb-head .rb-pill { font-size: 13px; } }
   @media (prefers-reduced-motion: reduce) { .rb-panel[data-held='now'] { animation: none; } .rb-strip { scroll-behavior: auto; } }
 `;
@@ -302,7 +305,8 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
       sceneRef.current?.resize(wide, high, {
         right: card ? wide - panel.offsetLeft : 0,
         bottom: foot ? high - foot.offsetTop : panel && !card ? high - panel.offsetTop : 0,
-        top: headRef.current?.getBoundingClientRect().bottom ?? 0,
+        // In the page's own measure, however big it is shown.
+        top: headRef.current ? headRef.current.offsetTop + headRef.current.offsetHeight : 0,
       });
     };
     frameRef.current = frameIt;
@@ -423,6 +427,17 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
   const area = w.areas.find((t) => t.id === w.area) ?? w.areas[0];
   const part = w.parts.find((p) => p.name === w.part) ?? w.parts[0];
 
+  // The open area and part come into sight, also when the page opens on one.
+  const stripRef = useRef<HTMLDivElement>(null);
+  const foldersRef = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: when another one is opened.
+  useEffect(() => {
+    for (const row of [stripRef.current, foldersRef.current]) {
+      const on = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (row && on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    }
+  }, [area.id, part.name]);
+
   // What is chosen comes into sight.
   const shown = `${area.id} ${part.name}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: when another part is opened, not when one is chosen.
@@ -487,6 +502,7 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
         onAnimationEnd={() => setHeld('yes')}
       >
         <div
+          ref={stripRef}
           className="rb-strip"
           role="tablist"
           aria-label="Areas"
@@ -502,13 +518,7 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
               aria-selected={area.id === t.id}
               aria-controls="rb-tray"
               className="rb-area"
-              onClick={(e) => {
-                // Its neighbours come into sight, so you see that the row goes on.
-                const row = e.currentTarget.parentElement;
-                const { offsetLeft: x, offsetWidth: wide } = e.currentTarget;
-                if (row) row.scrollLeft = x - (row.clientWidth - wide) / 2;
-                w.onOpen(t.id);
-              }}
+              onClick={() => w.onOpen(t.id)}
             >
               <i aria-hidden />
               {t.name}
@@ -517,6 +527,7 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
         </div>
         <div className="rb-well">
           <div
+            ref={foldersRef}
             className="rb-folders"
             role="tablist"
             aria-label={`Parts of ${area.name}`}

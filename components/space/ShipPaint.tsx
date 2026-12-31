@@ -6,8 +6,10 @@
  * hull, one part at a time so it all fits on a phone. A choice changes the ship at once.
  */
 
+import Link from 'next/link';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
+  isOpenShip,
   SHIP_COLOURS,
   SHIP_ENGINES,
   SHIP_GLASSES,
@@ -31,6 +33,19 @@ const PARTS: { id: ShipPart; name: string }[] = [
   { id: 'hull', name: 'Hull' },
 ];
 
+const TAB: CSSProperties = {
+  boxSizing: 'border-box',
+  borderBottom: '1px solid transparent',
+  background: 'none',
+  fontFamily: serif,
+  fontSize: 14,
+  lineHeight: '22px',
+  letterSpacing: '0.08em',
+  minHeight: 40,
+  padding: '8px 10px',
+  cursor: 'pointer',
+};
+
 /** The fire's own neon is shown in the fire's orange. */
 const FIRE = '#ff9a3c';
 
@@ -38,11 +53,14 @@ export function ShipPaint({
   look,
   onChange,
   onPart,
+  robot,
 }: {
   look: ShipLook;
   onChange: (look: ShipLook) => void;
   /** Which part is being chosen, so the ship can turn that side to you. */
   onPart?: (part: ShipPart) => void;
+  /** Where your robot is designed to go with it. */
+  robot?: string;
 }) {
   const [part, setPart] = useState<ShipPart>('metal');
   return (
@@ -55,33 +73,43 @@ export function ShipPaint({
         fontFamily: serif,
       }}
     >
-      <div role="tablist" aria-label="Your ship" style={{ display: 'flex', gap: 4 }}>
-        {PARTS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="tab"
-            aria-selected={p.id === part}
-            onClick={() => {
-              setPart(p.id);
-              onPart?.(p.id);
-            }}
+      <div style={{ display: 'flex' }}>
+        <div role="tablist" aria-label="Your ship" style={{ display: 'flex' }}>
+          {PARTS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={p.id === part}
+              onClick={() => {
+                setPart(p.id);
+                onPart?.(p.id);
+              }}
+              style={{
+                border: 0,
+                ...TAB,
+                borderBottom: `1px solid ${p.id === part ? GOLD : 'transparent'}`,
+                color: `${ink}${p.id === part ? 0.95 : 0.65})`,
+              }}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+        {robot && (
+          <Link
+            href={robot}
             style={{
-              border: 0,
-              borderBottom: `1px solid ${p.id === part ? GOLD : 'transparent'}`,
-              background: 'none',
-              color: `${ink}${p.id === part ? 0.95 : 0.65})`,
-              fontFamily: serif,
-              fontSize: 14,
-              letterSpacing: '0.08em',
-              minHeight: 40,
-              padding: '8px 12px',
-              cursor: 'pointer',
+              ...TAB,
+              display: 'inline-flex',
+              alignItems: 'center',
+              color: `${ink}0.65)`,
+              textDecoration: 'none',
             }}
           >
-            {p.name}
-          </button>
-        ))}
+            Robot
+          </Link>
+        )}
       </div>
       {/* One height for every part, so nothing jumps when you change it. */}
       <div
@@ -89,7 +117,8 @@ export function ShipPaint({
         aria-label={PARTS.find((p) => p.id === part)?.name}
         style={{
           display: 'grid',
-          alignContent: 'center',
+          // The hull's choices keep low: over them you see the ship, and who sits in it.
+          alignContent: part === 'hull' ? 'end' : 'center',
           justifyItems: 'center',
           gap: 8,
           width: '100%',
@@ -161,8 +190,7 @@ export function ShipPaint({
         )}
         {part === 'hull' && (
           <>
-            <span style={{ fontSize: 14, color: `${ink}0.7)` }}>Windows</span>
-            <Row>
+            <Row gap={4}>
               {SHIP_GLASSES.map((g) => (
                 <Pick
                   key={g.id}
@@ -172,6 +200,15 @@ export function ShipPaint({
                 />
               ))}
             </Row>
+            {isOpenShip(look) && (
+              <Pick
+                name="Round front window"
+                on={look.screen === 'round'}
+                onPick={() =>
+                  onChange({ ...look, screen: look.screen === 'round' ? 'none' : 'round' })
+                }
+              />
+            )}
           </>
         )}
       </div>
@@ -377,7 +414,7 @@ function Pick({ name, on, onPick }: { name: string; on: boolean; onPick: () => v
         fontFamily: serif,
         borderRadius: 999,
         minHeight: 40,
-        padding: '8px 16px',
+        padding: '8px 12px',
         fontSize: 14,
         cursor: 'pointer',
       }}

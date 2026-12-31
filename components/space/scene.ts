@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { ARMY_FILE } from '@/components/canyon/army-pack';
 import { FOLK_FILE, loadFolk } from '@/components/canyon/folk-pack';
 import { glowSprite } from '@/components/drive/vehicles';
+import { yourBody } from '@/components/mothership/your-robot';
 import { asItCame, loadTune } from '@/lib/art/bike-tune';
 import { bikeOf, raceHandling } from '@/lib/art/bikes';
 import { type Boarding, newBoarding, onHull, stepBoarding } from '@/lib/art/boarders';
@@ -380,6 +381,8 @@ export function gunsLost(all: MissionTarget[], on: number): number {
 /** How far under the ship the turntable's camera looks on an upright screen (metres), more on a
  * shorter one, where the menu reaches higher. */
 const showLift = (aspect: number) => Math.max(2, Math.min(7.5, 3.6 + (aspect - 0.48) * 47));
+/** How much lower the ship hangs while you choose its hull, clear of the menu's words (metres). */
+const HULL_DROP = 1.6;
 /** How far the camera turns (radians, times the screen's shape) to stand the ship in the gap between
  * the start menu's halves. */
 const MENU_GAP = 0.032;
@@ -660,6 +663,7 @@ export class SpaceScene {
   private arcs = new Arcs();
   private rays = new Arcs(RAY_LOOK);
   private shieldShell = new ShieldSkin();
+  private low = false;
   voice: Voice = newVoice();
   war!: War;
   view: ViewId = 'chase';
@@ -848,6 +852,7 @@ export class SpaceScene {
       garage ? this.parts : undefined,
       c.id,
       c.player ? this.design : undefined,
+      c.player ? () => yourBody(this.env, !this.phone) : undefined,
     );
     this.scene.add(v.group);
     this.views.set(c.id, v);
@@ -1410,6 +1415,11 @@ export class SpaceScene {
     faceStand(this.stand, on ? BACK_YAW : null);
   }
 
+  /** Hangs it lower while you choose its hull, so that you see who sits in it. */
+  showHull(on: boolean) {
+    this.low = on;
+  }
+
   /** The ships the design space shows on its turntable for a category (none for the rest). */
   showroomCrafts(cat: SpaceCategoryId): Craft[] {
     const b = this.battle;
@@ -1497,7 +1507,11 @@ export class SpaceScene {
     this.camera.up.set(0, 1, 0);
     // Upright on a phone the menu fills the lower half: the ship turns a little above the middle.
     if (ships.length > 0 && this.camera.aspect < 1)
-      this.camera.lookAt(at.x, at.y - showLift(this.camera.aspect), at.z);
+      this.camera.lookAt(
+        at.x,
+        at.y - showLift(this.camera.aspect) + (this.low ? HULL_DROP : 0),
+        at.z,
+      );
     else this.camera.lookAt(at);
     // Between the menu's two halves, which are not equally wide.
     if (this.menuOpen && this.camera.aspect >= 1)

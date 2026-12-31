@@ -18,17 +18,17 @@ import type { FlyerId } from '@/components/ride/gliders';
 import { landOf } from '@/components/ride/land-of';
 import type { ShipScene, ShipStatus } from '@/components/ride/ship-scene';
 import type { RideWorld } from '@/components/ride/world';
-import { loadSpaceDesign, STICK_REACH, storage } from '@/components/SpaceFlight';
+import { STICK_REACH } from '@/components/SpaceFlight';
 import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
-import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { glideCue, shipCue, shipTone } from '@/lib/art/glide-sound';
 import type { Begin } from '@/lib/art/lizard-land';
 import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
+import { loadShipParts, loadSpaceDesign } from '@/lib/my-ship';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -96,7 +96,7 @@ export default function GlideRide({ on, begin }: { on: FlyerId; begin: Begin }) 
         who: loadMainCharacter(),
         cape: loadMainCape(),
         design: loadSpaceDesign(),
-        parts: shipParts(loadDesign(storage(), [])),
+        parts: loadShipParts(),
         begin,
         autoplay: false,
       };

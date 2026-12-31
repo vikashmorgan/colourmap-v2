@@ -10,6 +10,7 @@ import { hang, lens, ring, shop, turned } from '@/components/robots/kit';
 import { dullPaint, onceDrawn, workshopLight } from '@/components/robots/machine';
 import { PACKS } from '@/components/robots/packs';
 import {
+  ALIEN_STARTS,
   DEFAULT_BUILD,
   hexOf,
   isCape,
@@ -17,6 +18,7 @@ import {
   type RobotBuild,
   STARTS,
   TRIMS,
+  turnedInto,
 } from '@/lib/art/robot-build';
 import { bodyOf, buildRobot, toneOf } from './body';
 
@@ -62,12 +64,16 @@ export function subjectOf(
   fine = true,
 ): Subject | null {
   if (key === 'start') {
-    const start = STARTS.find((s) => s.id === id);
+    const start = [...STARTS, ...ALIEN_STARTS].find((s) => s.id === id);
     return start ? headOf({ ...start.build, place: 'plain' }, env, fine) : null;
   }
   const b = { ...DEFAULT_BUILD, [key]: id } as RobotBuild;
   const site = { p: shop(env, fine, b.finish === 'chrome'), t: toneOf(b) };
   switch (key) {
+    case 'kind':
+      return headOf(turnedInto(b, b.kind), env, fine);
+    case 'shades':
+      return headOf({ ...turnedInto(b, 'goblin'), shades: b.shades }, env, fine);
     case 'head':
     case 'size':
     case 'eyes':

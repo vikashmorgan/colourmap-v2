@@ -5,12 +5,15 @@
  */
 
 import {
+  ALIEN_SHADES,
   ARMS,
   BACKS,
   BUBBLES,
   CHESTS,
   COATS,
   HEADS,
+  isAlien,
+  KINDS,
   type RobotBuild,
   TROUSER_CUTS,
 } from '@/lib/art/robot-build';
@@ -54,12 +57,12 @@ const CSS = `
   .rb-part img { display: block; width: 100%; filter: saturate(0.55) contrast(1.05); }
   .rb-part, .rb-sheet svg { transition: opacity 0.4s; }
   .rb-near .rb-part, .rb-near svg { opacity: 0; }
-  @media (max-width: 760px) {
+  @media (max-width: 760px), (max-aspect-ratio: 5/6) {
     .rb-draw > svg, .rb-draw > div { right: 0; top: 56px; bottom: clamp(340px, 55%, 560px); }
     .rb-draw > svg { width: 100%; height: calc(100% - clamp(340px, 55%, 560px) - 56px); }
     .rb-wheel > svg { height: calc(100% - clamp(340px, 55%, 560px) - 20px); }
   }
-  @media (max-width: 760px) { .rb-part { width: 22%; } }
+  @media (max-width: 760px), (max-aspect-ratio: 5/6) { .rb-part { width: 22%; } }
   @media (max-width: 760px) and (max-height: 820px) {
     .rb-part:nth-of-type(3), .rb-part:nth-of-type(4), .rb-sheet path:nth-of-type(3), .rb-sheet path:nth-of-type(4) { display: none; } }
   @media (prefers-reduced-motion: reduce) { .rb-wheel g { animation: none; } }
@@ -117,9 +120,19 @@ export function partsOn(b: RobotBuild): { what: string; name: string; pic?: stri
     pic: picture(key, b[key]),
   });
   return [
-    b.bubble === 'none' ? part('Head', 'head', HEADS) : part('Hat', 'bubble', BUBBLES),
-    b.coat === 'none' ? part('Chest', 'chest', CHESTS) : part('Jacket', 'coat', COATS),
-    b.back === 'none' ? part('Arms', 'arms', ARMS) : part('Back', 'back', BACKS),
+    isAlien(b)
+      ? part('Alien', 'kind', KINDS)
+      : b.bubble === 'none'
+        ? part('Head', 'head', HEADS)
+        : part('Hat', 'bubble', BUBBLES),
+    b.coat === 'none' && !isAlien(b)
+      ? part('Chest', 'chest', CHESTS)
+      : part('Jacket', 'coat', COATS),
+    b.back !== 'none'
+      ? part('Back', 'back', BACKS)
+      : isAlien(b)
+        ? part('Glasses', 'shades', ALIEN_SHADES)
+        : part('Arms', 'arms', ARMS),
     part('Legs', 'cut', TROUSER_CUTS),
   ];
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SHIP_LOOK,
+  isOpenShip,
   SHIP_COLOURS,
   SHIP_ENGINES,
   SHIP_GLASSES,
@@ -50,12 +51,17 @@ describe('ship paint', () => {
       colour: 'chrome',
       wear: 'clean',
       glass: 'black',
+      screen: 'none',
       engine: 'turbine',
       neon: 'fire',
       lines: 'edges',
     });
     expect(SHIP_WEARS.map((w) => w.id)).toEqual(['clean', 'worn', 'damaged']);
-    expect(SHIP_GLASSES.map((g) => g.id)).toEqual(['black', 'metal', 'none']);
+    expect(SHIP_GLASSES.map((g) => g.id)).toEqual(['black', 'metal', 'open', 'none']);
+    expect(SHIP_GLASSES.filter((g) => isOpenShip({ glass: g.id })).map((g) => g.id)).toEqual([
+      'open',
+      'none',
+    ]);
   });
 
   it('finds a colour, chrome when unknown', () => {

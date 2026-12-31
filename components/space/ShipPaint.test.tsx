@@ -120,5 +120,31 @@ describe('your ship’s look', () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...RUST, glass: 'metal' });
     tap('No hull');
     expect(onChange).toHaveBeenLastCalledWith({ ...RUST, glass: 'none' });
+    tap('Open top');
+    expect(onChange).toHaveBeenLastCalledWith({ ...RUST, glass: 'open' });
   });
+
+  it('offers the round front window only on an open ship', () => {
+    show();
+    open('Hull');
+    expect(screen.queryByText('Round front window')).toBeNull();
+    cleanup();
+    const OPEN = { ...RUST, glass: 'open' as const };
+    const { onChange } = show(OPEN);
+    open('Hull');
+    tap('Round front window');
+    expect(onChange).toHaveBeenLastCalledWith({ ...OPEN, screen: 'round' });
+    cleanup();
+    const on = show({ ...OPEN, screen: 'round' });
+    open('Hull');
+    tap('Round front window');
+    expect(on.onChange).toHaveBeenLastCalledWith({ ...OPEN, screen: 'none' });
+  });
+});
+
+it('leads to the robot that goes with the ship, where there is a way to it', () => {
+  const { rerender } = render(<ShipPaint look={DEFAULT_SHIP_LOOK} onChange={() => {}} />);
+  expect(screen.queryByRole('link', { name: 'Robot' })).toBeNull();
+  rerender(<ShipPaint look={DEFAULT_SHIP_LOOK} onChange={() => {}} robot="/robot-builder" />);
+  expect(screen.getByRole('link', { name: 'Robot' }).getAttribute('href')).toBe('/robot-builder');
 });

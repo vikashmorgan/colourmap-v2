@@ -202,6 +202,7 @@ describe('Mothership', () => {
       colour: 'sand',
       wear: 'clean',
       glass: 'black',
+      screen: 'none',
       engine: 'turbine',
       neon: 'fire',
       lines: 'edges',

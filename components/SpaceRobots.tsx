@@ -2,7 +2,7 @@
 
 /**
  * The main menu of the game (docs/specs/drive-main-menu.md): the neon halo over Mars, and three
- * modes, story, race and fight. Free roam opens from the story's first page.
+ * modes, story, race and fight, and the robot creator. Free roam opens from the story's first page.
  */
 
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import { labelFace, lit } from '@/components/drive/lettering';
 import WaitLink from '@/components/WaitLink';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { ROAM_RIDES, ROAM_SPOTS, type RoamRide, roamHref } from '@/lib/art/free-roam';
+import { robotWithShip } from '@/lib/art/robot-ship';
 import {
   doorFrom,
   GAME,
@@ -131,6 +132,9 @@ export default function SpaceRobots() {
         </WaitLink>
         <WaitLink href={FIGHTS_HREF} line="The fights" data-door className="sr-choice">
           Fight mode
+        </WaitLink>
+        <WaitLink href={robotWithShip('menu')} line="Your robot" data-door className="sr-choice">
+          Robot creator
         </WaitLink>
       </nav>
     </main>

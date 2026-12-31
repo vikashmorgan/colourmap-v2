@@ -480,18 +480,21 @@ export class ShieldSkin {
     this.group.clear();
     ship.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(ship.matrixWorld).invert();
-    ship.traverse((o) => {
+    // Not over the robot in an open ship: he moves, and the skin does not.
+    const hull = (o: THREE.Object3D): THREE.Object3D[] =>
+      o.name === 'driver' ? [] : [o, ...o.children.flatMap(hull)];
+    for (const o of hull(ship)) {
       const m = o as THREE.Mesh;
-      if (!m.isMesh || !m.geometry?.attributes.normal) return;
+      if (!m.isMesh || !m.geometry?.attributes.normal) continue;
       // Only the hull's own solid parts: no glows, flames or other light.
       const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
-      if (mat.blending === THREE.AdditiveBlending || mat.transparent) return;
+      if (mat.blending === THREE.AdditiveBlending || mat.transparent) continue;
       const skin = new THREE.Mesh(m.geometry, this.mat);
       skin.matrixAutoUpdate = false;
       skin.matrix.multiplyMatrices(inv, m.matrixWorld);
       skin.userData.shieldSkin = true;
       this.group.add(skin);
-    });
+    }
   }
 
   setColour(colour: ShieldColour) {

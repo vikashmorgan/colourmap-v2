@@ -12,7 +12,7 @@ import { smallRobot } from './robot';
 
 export type Benched = SmallBuild & { place: RobotBuild['place'] };
 
-const VIEWS: Record<Focus, { y: number; high: number; wide: number }> = {
+const VIEWS: Record<Exclude<Focus, 'ship'>, { y: number; high: number; wide: number }> = {
   whole: { y: 0.58, high: 1.6, wide: 1.3 },
   head: { y: 0.82, high: 0.84, wide: 0.8 },
   chest: { y: 0.5, high: 1.05, wide: 0.95 },
@@ -22,7 +22,8 @@ const VIEWS: Record<Focus, { y: number; high: number; wide: number }> = {
 
 export class BenchScene extends BuilderScene<Benched> {
   protected viewOf(focus: Focus) {
-    return VIEWS[focus];
+    // No ship hangs over the bench.
+    return VIEWS[focus === 'ship' ? 'whole' : focus];
   }
 
   protected make({ place: _, ...build }: Benched, env: THREE.Texture, fine: boolean): Shown {

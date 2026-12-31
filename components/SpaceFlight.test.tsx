@@ -35,6 +35,7 @@ const { made, FakeScene } = vi.hoisted(() => {
     spinShip = vi.fn();
     letGoShip = vi.fn();
     showBack = vi.fn();
+    showHull = vi.fn();
     startRally = vi.fn();
     flyMars = vi.fn();
     cover = vi.fn();
@@ -76,12 +77,12 @@ import { beginRush, rushing } from '@/components/space/LaunchRush';
 import { PLAYER_HP } from '@/lib/art/space';
 import { SHIELD_MAX, WRECK_LINES } from '@/lib/art/space-arms';
 import { SPACE_DESIGN_KEY } from '@/lib/art/space-design';
+import { loadSpaceDesign } from '@/lib/my-ship';
 import SpaceFlight, {
   DRIVE_HREF,
   HULL_CELLS,
   HullBar,
   loadMods,
-  loadSpaceDesign,
   MODS_KEY,
   RADIO_MS,
   ShieldBar,
@@ -648,6 +649,9 @@ describe('the launch menu, parts and the supernova', () => {
     expect(s.showBack).toHaveBeenLastCalledWith(true);
     fireEvent.click(screen.getByRole('tab', { name: 'Neon' }));
     expect(s.showBack).toHaveBeenLastCalledWith(false);
+    expect(s.showHull).toHaveBeenLastCalledWith(false);
+    fireEvent.click(screen.getByRole('tab', { name: 'Hull' }));
+    expect(s.showHull).toHaveBeenLastCalledWith(true);
   });
 
   it('skips the menu when you launch from the mothership pod', () => {

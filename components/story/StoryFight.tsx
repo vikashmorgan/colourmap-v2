@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useKeyName } from '@/components/keys/use-keys';
-import { CALLED, loadMods, loadSpaceDesign, MARK_EDGE } from '@/components/SpaceFlight';
+import { CALLED, loadMods, MARK_EDGE } from '@/components/SpaceFlight';
 import { NO_LAND, openPlace } from '@/components/space/first-picture';
 import type { SpaceScene, SpaceStatus } from '@/components/space/scene';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
@@ -16,6 +16,7 @@ import { FIGHT, FIGHT_LINES, lineAt } from '@/lib/art/story';
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
+import { loadSpaceDesign } from '@/lib/my-ship';
 import { AMBER, Bar, CREAM, fireLook, pill, round, Said, Stage, ThumbStick } from './hud';
 import { useNarrator } from './narrator';
 

@@ -7,7 +7,6 @@ import AtomWait from '@/components/AtomWait';
 import { AIM_ZONE, Cross, IDLE, PunchButton, useAim } from '@/components/combat/Aim';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { padOf } from '@/components/Mothership';
-import { loadSpaceDesign } from '@/components/SpaceFlight';
 import { painted } from '@/components/space/first-picture';
 import { inTurns } from '@/components/space/slices';
 import { SpaceSound } from '@/components/space/sound';
@@ -20,6 +19,7 @@ import { COATS } from '@/lib/art/talk';
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
+import { loadSpaceDesign } from '@/lib/my-ship';
 import {
   AMBER,
   Bar,

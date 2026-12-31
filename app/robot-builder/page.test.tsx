@@ -8,5 +8,5 @@ import RobotBuilderPage, { metadata } from './page';
 it('opens the robot builder', () => {
   render(<RobotBuilderPage />);
   expect(screen.getByTestId('builder')).toBeTruthy();
-  expect(metadata.title).toBe('Robot Builder');
+  expect(metadata.title).toBe('Robot Creator');
 });

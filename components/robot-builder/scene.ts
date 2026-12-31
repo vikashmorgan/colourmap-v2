@@ -14,9 +14,11 @@ import { mesas } from '@/components/space/mars-land';
 import { MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { paintPlanet, planet, turnPlanet } from '@/components/space/planet';
 import { spaceEnv } from '@/components/space/props';
+import type { ShipParts } from '@/lib/art/drive-design';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import type { RobotBuild } from '@/lib/art/robot-build';
 import { MARS_GROUND } from '@/lib/art/space';
+import type { SpaceDesign } from '@/lib/art/space-design';
 import {
   budgetFrame,
   type FrameBudget,
@@ -27,10 +29,11 @@ import {
 } from '@/lib/art/space-quality';
 import { type BuiltRobot, buildRobot } from './body';
 import { type Act, LONG, nextMove, TAKEN } from './moves';
+import type { Moored } from './ship';
 
 type Place = RobotBuild['place'];
 /** What the camera looks at: all of it, or the part you are choosing. */
-export type Focus = 'whole' | 'head' | 'chest' | 'back' | 'behind';
+export type Focus = 'whole' | 'head' | 'chest' | 'back' | 'behind' | 'ship';
 
 /** How high the middle of the picture is, and how much of the robot fits above and below it (m). */
 type View = { y: number; high: number; wide: number };
@@ -41,7 +44,11 @@ const VIEW: Record<Focus, View> = {
   back: { y: 1.32, high: 1.4, wide: 1.1 },
   // All of it, from behind: for a cape.
   behind: { y: 1.0, high: 2.34, wide: 1.3 },
+  ship: { y: 2.75, high: 2.1, wide: 3.7 },
 };
+/** All of the robot with your ship over it, and where the ship hangs: behind him, and how high (m). */
+const PAIR: View = { y: 1.78, high: 3.9, wide: 4.3 };
+const BERTH = { back: 1.6, up: 2.95 };
 /** The way the camera looks: at the planet, with the sun over its left shoulder. */
 const AWAY = new THREE.Vector3(0.2, 0, 1).normalize();
 /** How you first see the robot: turned a little out of the light (radians). */
@@ -377,7 +384,20 @@ export class BuilderScene<B extends { place: Place } = RobotBuild> {
     this.yours.target = this.sun.target;
     this.table.position.y = MARS_GROUND;
     this.table.scale.set(wide, 1, wide);
-    this.scene.add(this.sky, this.sun, this.sun.target, this.yours, this.pivot, this.table);
+    this.scene.add(
+      this.sky,
+      this.sun,
+      this.sun.target,
+      this.yours,
+      this.pivot,
+      this.table,
+      this.berth,
+    );
+    this.berth.position
+      .copy(AWAY)
+      .multiplyScalar(BERTH.back)
+      .setY(MARS_GROUND + PLATE + BERTH.up);
+    this.berth.rotation.y = Math.atan2(-AWAY.x, -AWAY.z);
     this.setRobot(first);
     this.build();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
@@ -419,6 +439,27 @@ export class BuilderScene<B extends { place: Place } = RobotBuild> {
   /** How wide the plate is, against the robot's. */
   protected plate(): number {
     return 1;
+  }
+
+  /** Your ship, hanging over the robot, and the one that was asked for last. */
+  private moored: Moored | null = null;
+  private berth = new THREE.Group();
+  private asked = '';
+
+  /** Hangs your ship over the robot, or takes it away with null. It turns as the robot does. */
+  async setShip(design: SpaceDesign | null, parts?: ShipParts) {
+    const key = design ? JSON.stringify(design) : '';
+    if (key === this.asked) return;
+    this.asked = key;
+    const next = design && (await import('./ship')).moorShip;
+    // Another one was asked for while this one came, or the page is gone.
+    if (key !== this.asked) return;
+    if (this.moored) {
+      this.berth.remove(this.moored.group);
+      this.moored.dispose();
+    }
+    this.moored = next && design ? next(design, this.env, parts) : null;
+    if (this.moored) this.berth.add(this.moored.group);
   }
 
   private build() {
@@ -643,7 +684,8 @@ export class BuilderScene<B extends { place: Place } = RobotBuild> {
     this.idle = free && !this.held ? this.idle + step : 0;
     if (this.idle <= 5) return;
     this.act = { kind: nextMove(this.shows++), at: 0 };
-    // He turns to you for it.
+    // He turns to you for it; with your ship over him you may be looking at its back.
+    if (this.moored) return;
     this.toward = FACING + Math.round((this.turn - FACING) / TAU) * TAU;
   }
   /** Which way it faced a frame ago. */
@@ -676,7 +718,8 @@ export class BuilderScene<B extends { place: Place } = RobotBuild> {
       } else if (this.alone > TURN.rest && !this.still && !this.act && this.focus === 'whole')
         this.turn += TURN.idle * step * Math.min(1, (this.alone - TURN.rest) / 2);
     } else if (this.alone > 0.08) this.speed = 0;
-    const to = { ...this.viewOf(this.focus) };
+    const pair = this.moored && this.focus === 'whole';
+    const to = { ...(pair ? PAIR : this.viewOf(this.focus)) };
     // Longer legs: the eye goes up with the head, or farther off to see all of it.
     const rise = this.robot?.rise ?? 0;
     const all = this.focus === 'whole' || this.focus === 'behind';
@@ -698,6 +741,7 @@ export class BuilderScene<B extends { place: Place } = RobotBuild> {
       act: this.act,
     });
     this.turned = this.turn;
+    this.moored?.update(this.still ? 0 : this.t, this.turn);
     if (this.place) this.worlds[this.place]?.update(this.still ? 0 : this.t);
     const ratio = budgetFrame(this.budget, dt);
     if (ratio) {
@@ -711,7 +755,10 @@ export class BuilderScene<B extends { place: Place } = RobotBuild> {
     dropPictures(this.renderer, this.scene);
     cancelAnimationFrame(this.raf);
     setMood(null);
+    this.asked = 'gone';
     this.robot?.dispose();
+    this.moored?.dispose();
+    this.moored = null;
     this.sun.shadow.dispose();
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return;

@@ -1,11 +1,17 @@
 import * as THREE from 'three';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { alienHead, SKINS } from '@/components/aliens/looks';
 import { YELLOW_ROBOTS } from '@/components/mothership/rebel-cast';
+import { BIGGEST } from '@/components/robots/bubble';
 import {
+  ALIEN_KINDS,
+  ALIEN_SKINS,
+  ALIEN_STARTS,
   BACKS,
   CHESTS,
   COATS,
   DEFAULT_BUILD,
+  fitsGlass,
   isCape,
   type RobotBuild,
   STARTS,
@@ -258,5 +264,50 @@ describe('a robot from the choices', () => {
     expect(r.take(false)).toBe(machine);
     expect(machine.visible).toBe(false);
     r.dispose();
+  });
+});
+
+describe('an alien you build', () => {
+  const quiff = { ...DEFAULT_BUILD, ...ALIEN_STARTS[0].build };
+
+  it('has the skin and the glasses you chose, and no robot’s head', () => {
+    const c = choiceOf({ ...quiff, skin: 'red', shades: 'weld' });
+    expect(c).toMatchObject({ alien: 'quiff', skin: 'red', shades: 'weld' });
+    expect(c.head ?? c.lamp).toBeUndefined();
+    expect(choiceOf({ ...quiff, shades: 'none' }).shades).toBeUndefined();
+    expect(choiceOf(DEFAULT_BUILD).alien).toBeUndefined();
+  });
+
+  it('knows every skin on offer by the same colour', () => {
+    expect(Object.fromEntries(ALIEN_SKINS.map((s) => [s.id, s.hex]))).toEqual(
+      Object.fromEntries(Object.entries(SKINS).map(([id, s]) => [id, s.skin])),
+    );
+  });
+
+  it.each(
+    ALIEN_STARTS.map((s) => [s.name, s.build] as const),
+  )('stands on the ground, walks, and takes the machine in its hand: %s', (_, build) => {
+    const r = built(build);
+    const box = boxOf(r);
+    expect(box.min.y).toBeGreaterThan(-0.03);
+    expect(box.min.y).toBeLessThan(0.03);
+    expect(box.max.y).toBeGreaterThan(1.7);
+    expect(box.max.y).toBeLessThan(2.4);
+    for (let i = 1; i < 20; i++) r.update(i / 20, { walk: true });
+    expect(r.take(true).visible).toBe(true);
+    r.dispose();
+  });
+
+  it('has all of its hair in the glass bubble where there is one', () => {
+    // The biggest there is, standing in its collar.
+    const up = Math.sqrt(BIGGEST ** 2 - 0.165 ** 2) - 0.2;
+    for (const { id } of ALIEN_KINDS) {
+      const at = alienHead(id, 0.3).scale(1.4, 1.4, 1.4).attributes.position;
+      let far = 0;
+      for (let i = 0; i < at.count; i++)
+        if (at.getY(i) > -0.1)
+          far = Math.max(far, Math.hypot(at.getX(i), at.getY(i) - up, at.getZ(i)));
+      expect(far < BIGGEST, id).toBe(fitsGlass(id));
+    }
   });
 });

@@ -143,20 +143,16 @@ const PIECES = {
       glass.scale.z = 0.7;
     },
   },
-  /** A shelf and the wall over it: it goes on to the side, and the next one under it. */
+  /** A thin ledge, clear all round: it goes on to the side, and the page has one even wall behind all of
+   * them. Asked 2026-12-31: "Brown chocolate bground blocks add confusion. Make it united". */
   shelf: {
     w: 256,
     h: 136,
     make(d) {
-      plate(d, [400, 300], 1, 2, d.p.worn('#2b2019'), { z: -60 });
-      for (const x of [-96, -32, 32, 96]) {
-        const o = hang(d.site.g, d.at(x, -100, -48), new THREE.Vector3(0, 1, 0));
-        bar(d.site, o, 2.4 * M, 0, 0.2, d.p.worn('#17100c'), 16);
-      }
-      const g = hang(d.site.g, d.at(0, -47, 0));
+      const g = hang(d.site.g, d.at(0, -34, 0));
       g.rotation.x = 0.26;
-      const o = mesh(new THREE.BoxGeometry(0.4, 0.034, 0.05), d.p.worn(d.t.plate, d.t.painted), g);
-      o.position.set(0, -0.005, -0.025);
+      const o = mesh(new THREE.BoxGeometry(0.4, 0.004, 0.02), d.p.worn(d.t.plate, d.t.painted), g);
+      o.position.set(0, -0.001, -0.01);
     },
   },
   /** A can of white paint: the page gives it its colour. */

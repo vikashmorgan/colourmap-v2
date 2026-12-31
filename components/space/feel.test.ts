@@ -181,6 +181,17 @@ describe('your shield skin', () => {
     expect(new THREE.Vector3().setFromMatrixScale(s.group.matrix).x).toBeCloseTo(SHIELD_LIFT);
   });
 
+  it('leaves out the robot in an open ship', () => {
+    const s = new ShieldSkin();
+    const g = ship();
+    const driver = new THREE.Group();
+    driver.name = 'driver';
+    driver.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()));
+    g.add(driver);
+    s.update(0.01, g, 1);
+    expect(s.group.children.filter((o) => o.userData.shieldSkin)).toHaveLength(1);
+  });
+
   it('is unseen until hit, lights up and fades, flares red when it gives out', () => {
     const s = new ShieldSkin('blue');
     const g = ship();

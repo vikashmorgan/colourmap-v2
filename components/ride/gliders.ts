@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { gunsOf } from '@/components/mothership/hand-guns';
 import { saddle } from '@/components/mothership/rebel-cape';
 import { buildYou } from '@/components/mothership/rebels';
+import { yourBody } from '@/components/mothership/your-robot';
 import { buildFighter } from '@/components/space/fighters';
 import { inAir } from '@/components/space/mars-air';
 import type { ShipParts } from '@/lib/art/drive-design';
@@ -120,9 +121,11 @@ function seahorse(kit: GliderKit): GliderView {
   };
 }
 
-function ship({ env, design, parts }: GliderKit): GliderView {
+function ship({ env, fine, design, parts }: GliderKit): GliderView {
   const own = !design || design.ship === 'garage' ? 'manta' : design.ship;
-  const v = buildFighter(own, env, own === 'manta' ? parts : undefined, 0, design);
+  const v = buildFighter(own, env, own === 'manta' ? parts : undefined, 0, design, () =>
+    yourBody(env, fine),
+  );
   return {
     group: v.group,
     back: 17,

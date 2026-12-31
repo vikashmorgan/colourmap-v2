@@ -16,6 +16,8 @@ const PLAY_PATHS = [
   '/space-play',
   '/story',
   '/space-robots',
+  '/robot-builder',
+  '/small-robots',
   ...[...FIGHTS, ...Object.values(TOWNS)].map((p) => p.href),
 ];
 
