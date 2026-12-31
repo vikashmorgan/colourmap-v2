@@ -145,6 +145,13 @@ export class TownForge extends Forge {
     );
   }
 
+  /** One whole tent roof from its peak to its rim, a colour to each side of it (`ClothLot.tent`). */
+  tent(peak: THREE.Vector3, rim: readonly THREE.Vector3[], look: ClothLook) {
+    this.lot.under(this.here, () =>
+      this.lot.tent(peak, rim, { seed: this.lot.count + 1, ...look }),
+    );
+  }
+
   /** The whole of the space being built in, as the town counts it. */
   get place(): THREE.Matrix4 {
     return this.here.clone();

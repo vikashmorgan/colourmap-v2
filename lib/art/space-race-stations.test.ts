@@ -19,10 +19,12 @@ import {
   fromLine,
   groundOf,
   inStation,
+  liftAt,
   PLOT,
   pitOf,
   ROUND,
   roundAt,
+  STAGES,
   STATIONS,
   TALKER,
   TEAM_IDS,
@@ -111,6 +113,28 @@ describe('the stations of the racing teams', () => {
       const nose = [bike.at[0] + 3 * Math.sin(bike.yaw), bike.at[2] + 3 * Math.cos(bike.yaw)];
       expect(far([gx, gz], nose)).toBeGreaterThan(far([gx, gz], [bike.at[0], bike.at[2]]));
     }
+  });
+});
+
+describe('the round stage of the aliens', () => {
+  const { wide, step } = STAGES.aliens ?? { wide: [], step: 0 };
+
+  it('has three steps, each narrower than the one below, inside their floor', () => {
+    expect(wide).toHaveLength(3);
+    expect([...wide].sort((a, b) => b - a)).toEqual(wide);
+    expect(wide[0]).toBeLessThan(BIKE.at[0] + PLOT.deep / 2);
+  });
+
+  it('lifts the bike and who talks to you onto its top, and nobody beside it', () => {
+    const { bike, talker } = pitOf('aliens');
+    for (const [now, at] of [
+      [bike.at, BIKE.at],
+      [talker.at, TALKER.at],
+    ] as const)
+      expect(now[1] - inStation('aliens', at)[1]).toBeCloseTo(3 * step);
+    expect(liftAt('aliens', BIKE.at[0], wide[0] - 0.1)).toBeCloseTo(step);
+    expect(liftAt('aliens', BIKE.at[0], wide[0] + 0.1)).toBe(0);
+    expect(liftAt('miners', BIKE.at[0], BIKE.at[2])).toBe(0);
   });
 });
 

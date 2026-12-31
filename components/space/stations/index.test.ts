@@ -3,7 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { TRACKS } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
 import { droneAt, SHOTS } from '@/lib/art/space-race-opening';
-import { inStation, PLOT, TALKER, TEAM_IDS } from '@/lib/art/space-race-stations';
+import {
+  BIKE,
+  DECK,
+  inStation,
+  liftAt,
+  PLOT,
+  STAGES,
+  TALKER,
+  TEAM_IDS,
+} from '@/lib/art/space-race-stations';
 import { placesOf, StationsView, TEAMS } from '.';
 import { ALIENS_HERE } from './aliens';
 import { FAVOURITES } from './communist';
@@ -28,7 +37,7 @@ describe('the stations beside the grid', () => {
     for (const id of TEAM_IDS) {
       const all = placesOf(id);
       expect(all.length, id).toBeGreaterThanOrEqual(4);
-      expect(all.some((p) => p.at === TALKER.at)).toBe(true);
+      expect(all.some((p) => p.at[0] === TALKER.at[0] && p.at[2] === TALKER.at[2])).toBe(true);
       expect(new Set(all.map((p) => p.name)).size).toBe(all.length);
     }
   });
@@ -94,6 +103,22 @@ describe('the stations beside the grid', () => {
     expect(at().distanceTo(home)).toBeGreaterThan(2);
     v.update(106, 0.02, eye, { talking: 'communist' });
     expect(at().distanceTo(home)).toBeLessThan(0.01);
+  });
+
+  // Asked 2026-12-31: "a purple circle futuristic with black base and purple neons around 3 stairs levels".
+  it('have the aliens’ bike and crew on their round stage, nobody with a foot over an edge', () => {
+    const wide = STAGES.aliens?.wide ?? [];
+    for (const { name, at } of placesOf('aliens'))
+      for (const r of wide)
+        expect(
+          Math.abs(Math.hypot(at[0] - BIKE.at[0], at[2] - BIKE.at[2]) - r),
+          name,
+        ).toBeGreaterThan(0.5);
+    v.update(1, 0.02, outside('aliens'));
+    const top = DECK.up + liftAt('aliens', BIKE.at[0], BIKE.at[2]);
+    expect(find('frond')?.position.y).toBeCloseTo(top);
+    expect(find('pine')?.position.y).toBeCloseTo(top);
+    expect(find('quiff')?.position.y).toBeCloseTo(DECK.up);
   });
 
   it('leave the place of the bike free when your own stands there', () => {

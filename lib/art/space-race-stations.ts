@@ -44,6 +44,23 @@ export const TALKER: { at: Spot; yaw: number } = { at: [-6.2, DECK.up, 1.9], yaw
 /** The heads of those who talk are here over their feet (m). */
 export const TALKER_HEAD = 2.75;
 
+/**
+ * A round stage under a team's bike and its crew: how wide each of its steps is, from the floor up, and how
+ * high one is (m). Asked 2026-12-31 for the aliens, in place of their biggest carpet: "make it a purple
+ * circle futuristic with black base and purple neons around 3 stairs levels".
+ */
+export const STAGES: Partial<Record<TeamId, { wide: readonly number[]; step: number }>> = {
+  aliens: { wide: [5.3, 4.75, 4.2], step: 0.24 },
+};
+/** How far over the floor of its station somebody at this place stands (m). */
+export function liftAt(id: TeamId, x: number, z: number): number {
+  const stage = STAGES[id];
+  if (!stage) return 0;
+  const far = Math.hypot(x - BIKE.at[0], z - BIKE.at[2]);
+  return stage.step * stage.wide.filter((r) => far < r).length;
+}
+const lifted = (id: TeamId, [x, y, z]: Spot): Spot => [x, y + liftAt(id, x, z), z];
+
 export const TALKERS: Record<TeamId, string> = {
   communist: 'The Professor',
   miners: 'Lamp',
@@ -90,10 +107,10 @@ export function inStation(id: TeamId, [x, y, z]: Spot): Spot {
 export function pitOf(id: TeamId) {
   const { yaw } = groundOf(stationOf(id));
   return {
-    bike: { at: inStation(id, BIKE.at), yaw: yaw + BIKE.yaw, scale: BIKE_BIG },
+    bike: { at: inStation(id, lifted(id, BIKE.at)), yaw: yaw + BIKE.yaw, scale: BIKE_BIG },
     talker: {
       name: TALKERS[id],
-      at: inStation(id, TALKER.at),
+      at: inStation(id, lifted(id, TALKER.at)),
       yaw: yaw + TALKER.yaw,
       head: TALKER_HEAD,
     },

@@ -15,6 +15,7 @@ import {
   BIKE,
   BIKE_BIG,
   groundOf,
+  liftAt,
   roundAt,
   type Spot,
   STATIONS,
@@ -153,7 +154,8 @@ export class StationsView {
           const it = who.make(env, !phone && who.at === TALKER.at);
           const place = new THREE.Group();
           place.name = who.name;
-          place.position.set(...who.at);
+          const [x, y, z] = who.at;
+          place.position.set(x, y + liftAt(look.id, x, z), z);
           place.rotation.y = who.yaw;
           place.scale.setScalar(BIG * (who.big ?? 1));
           place.add(it.group);
@@ -184,7 +186,8 @@ export class StationsView {
         bike.group.visible = this.away !== h.look.id;
         bike.update({ ...PARKED, t });
         const [x, y, z] = BIKE.at;
-        bike.group.position.set(x, y + 0.34 + 0.05 * Math.sin(t * 1.3), z);
+        const up = y + liftAt(h.look.id, x, z);
+        bike.group.position.set(x, up + 0.34 + 0.05 * Math.sin(t * 1.3), z);
       }
       const eye = h.group.worldToLocal(this.to.copy(camera));
       for (const { who, it, place } of h.folk) {
@@ -204,5 +207,8 @@ export class StationsView {
 
 /** Where each of a team stands, for whoever moves a camera. */
 export const placesOf = (id: TeamId): { name: string; at: Spot }[] =>
-  (TEAMS.find((s) => s.id === id)?.people ?? []).map(({ name, at }) => ({ name, at }));
+  (TEAMS.find((s) => s.id === id)?.people ?? []).map(({ name, at: [x, y, z] }) => ({
+    name,
+    at: [x, y + liftAt(id, x, z), z],
+  }));
 export { STATIONS };
