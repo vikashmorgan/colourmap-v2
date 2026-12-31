@@ -53,7 +53,8 @@ describe('the stations beside the grid', () => {
     expect(stars('communist')?.every(Boolean)).toBe(true);
     expect(stars('aliens')?.some(Boolean)).toBe(false);
     expect(Object.values(ALIENS_HERE).map((c) => c.shades)).not.toContain(undefined);
-  });
+    // It makes everybody anew: more than 15 s on a slow machine that counts the coverage.
+  }, 60_000);
 
   it('are lived in only where you are: one at a time on a phone, none from far', () => {
     v.update(1, 0.02, outside('miners'));
