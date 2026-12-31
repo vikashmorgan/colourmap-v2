@@ -28,6 +28,8 @@ import RideChoice from '@/components/ride/RideChoice';
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
 import LaunchRush, { endRush, rushing } from '@/components/space/LaunchRush';
+import PitStop from '@/components/space/PitStop';
+import type { PitLook } from '@/components/space/pit-view';
 import { FlameTank, RallyBar, RallyCard, RallyFilm, SHADE } from '@/components/space/RallyHud';
 import { ShipPaint, type ShipPart } from '@/components/space/ShipPaint';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
@@ -123,6 +125,7 @@ const START: SpaceStatus = {
   race: null,
   film: null,
   finale: null,
+  pit: null,
   falling: false,
   leaving: false,
   landing: false,
@@ -646,6 +649,9 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     if (launchingRef.current) closeMenu();
     sceneRef.current?.startRally(on, which, as);
   };
+  const pitMouth = useCallback(() => sceneRef.current?.pitMouth() ?? null, []);
+  const lookPit = useCallback((look: PitLook) => sceneRef.current?.lookPit(look), []);
+  const goOn = useCallback(() => sceneRef.current?.goOn(), []);
   const leaveRace = () => {
     setMenu(false);
     setNote(null);
@@ -803,7 +809,8 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
             status.leaving ||
             status.landing ||
             status.film ||
-            status.finale
+            status.finale ||
+            status.pit
               ? 'none'
               : 'contents',
         }}
@@ -1362,16 +1369,25 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           onSkip={() => sceneRef.current?.endFilm()}
         />
       )}
+      {rally && status.pit === 'now' && (
+        <PitStop
+          racer={racer}
+          first={rally.place === 1}
+          mouth={pitMouth}
+          onLook={lookPit}
+          onGo={goOn}
+        />
+      )}
       {rally && status.finale === 'film' && (
         <RallyFilm
           race={rally}
           says={null}
-          go="see the result"
+          go={status.pit ? 'go to your team' : 'see the result'}
           touch={touch}
           onSkip={() => sceneRef.current?.endFinale()}
         />
       )}
-      {rally?.phase === 'done' && !status.finale && (
+      {rally?.phase === 'done' && !status.finale && !status.pit && (
         <RallyCard race={rally} onAgain={() => race()} onLeave={leaveRace} />
       )}
       {message && !designing && (

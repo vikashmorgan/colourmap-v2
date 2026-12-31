@@ -1,0 +1,154 @@
+/* The levers at your team's station (docs/specs/drive-race-pit.md): old painted iron, as the talk's plates. */
+.levers {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  width: min(560px, calc(100% - 32px));
+  translate: -50% 0;
+  margin: 0;
+  padding: 24px;
+  border: 0;
+  display: grid;
+  gap: 16px;
+  font-family: var(--font-stencil), var(--font-cowboy), serif;
+  font-weight: 700;
+}
+/* The painted plates (Talk.tsx) lie under what stands on them. */
+.levers canvas {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+.lever {
+  position: relative;
+  display: grid;
+  grid-template-columns: 88px 1fr 88px;
+  align-items: center;
+  column-gap: 12px;
+}
+.lever button {
+  grid-row: 1;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lever button:disabled {
+  border-color: transparent;
+  cursor: default;
+}
+.left {
+  grid-column: 1;
+}
+.right {
+  grid-column: 3;
+}
+.lever input {
+  grid-area: 1 / 2;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  cursor: pointer;
+  /* A slot with five notches: the knob is 24 wide, so its middle goes from 12 to 12 before the end. */
+  background:
+    linear-gradient(currentColor, currentColor) 50% 50% / calc(100% - 24px) 4px no-repeat,
+    repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px calc((100% - 2px) / 4)) 50%
+    50% / calc(100% - 22px) 16px no-repeat;
+}
+.lever input::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 36px;
+  border: 2px solid #24130b;
+  border-radius: 4px;
+  background: #d2933a;
+}
+.lever input::-moz-range-thumb {
+  width: 20px;
+  height: 32px;
+  border: 2px solid #24130b;
+  border-radius: 4px;
+  background: #d2933a;
+}
+.lever p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+.go {
+  position: relative;
+  justify-self: center;
+  min-height: 48px;
+  padding: 12px 32px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.go span {
+  position: relative;
+}
+.levers button:focus-visible {
+  outline: 2px solid #f5ecdc;
+  outline-offset: 4px;
+}
+/* The lever you hold is lit; a ring round the whole slot would cross its words. */
+.lever input:focus-visible {
+  outline: none;
+}
+.lever input:focus-visible::-webkit-slider-thumb {
+  background: #f5d28a;
+  outline: 2px solid #f5ecdc;
+  outline-offset: 2px;
+}
+.lever input:focus-visible::-moz-range-thumb {
+  background: #f5d28a;
+  outline: 2px solid #f5ecdc;
+  outline-offset: 2px;
+}
+/* A broad picture: to the right, and your bike stands to their left (BESIDE in pit-view.ts). */
+@media (min-aspect-ratio: 4 / 3) {
+  .levers {
+    left: auto;
+    right: calc(24px + env(safe-area-inset-right));
+    width: min(480px, calc(60% - 24px));
+    translate: none;
+  }
+}
+@media (max-width: 420px) {
+  .levers {
+    padding: 20px 16px;
+  }
+  .lever {
+    grid-template-columns: 72px 1fr 72px;
+    column-gap: 8px;
+  }
+}
+/* A phone held sideways: low rows, so that they all fit. */
+@media (max-height: 480px) {
+  .levers {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    padding: 12px 20px;
+    gap: 4px;
+  }
+  .lever p {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  .go {
+    min-height: 44px;
+    padding-block: 8px;
+  }
+}
