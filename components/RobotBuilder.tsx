@@ -34,6 +34,10 @@ import {
   takeOut,
 } from '@/lib/art/favourites';
 import {
+  ALIEN_KINDS,
+  ALIEN_SHADES,
+  ALIEN_SKINS,
+  ALIEN_STARTS,
   ARMS,
   BUBBLES,
   BUILDS,
@@ -41,15 +45,19 @@ import {
   CHESTS,
   COATS,
   CUFFS,
+  colourOf,
+  cutsFor,
   DEFAULT_BUILD,
   DYES,
   EARS,
   EYES,
   FINISHES,
   FOREARMS,
+  fitsGlass,
   HAT_TILTS,
   HEADS,
   hasSleeves,
+  isAlien,
   isArmy,
   isBiker,
   isCape,
@@ -59,12 +67,12 @@ import {
   isLamp,
   LIGHTS,
   MOUTHS,
+  machineOf,
   onTop,
   PACK_CHOICES,
   PADS,
   PAINTS,
   PLACES,
-  paintsOf,
   type RobotBuild,
   SIGNS,
   SIZES,
@@ -74,8 +82,8 @@ import {
   shuffledInPaint,
   TRIMS,
   TROUSER_CLOTHS,
-  TROUSER_CUTS,
   takesMouth,
+  turnedInto,
   wornOver,
 } from '@/lib/art/robot-build';
 import {
@@ -95,11 +103,11 @@ import { loadShipParts, loadSpaceDesign, saveSpaceDesign } from '@/lib/my-ship';
 /** The areas of the row on top, and what the camera goes to in each. */
 const TABS = [
   { id: 'start', name: 'Start', focus: 'whole' },
+  { id: 'clothes', name: 'Clothes', focus: 'whole' },
   { id: 'saved', name: 'Saved', focus: 'whole' },
   { id: 'head', name: 'Head', focus: 'head' },
   { id: 'body', name: 'Body', focus: 'whole' },
   { id: 'back', name: 'Back', focus: 'back' },
-  { id: 'clothes', name: 'Clothes', focus: 'whole' },
   { id: 'paint', name: 'Paint', focus: 'whole' },
   { id: 'ship', name: 'Ship', focus: 'whole' },
   { id: 'place', name: 'Place', focus: 'whole' },
@@ -118,6 +126,9 @@ const SHIP_PARTS = [
 ] as const satisfies readonly { key: keyof SpaceDesign; name: string }[];
 /** How far it is turned to show its reactors (radians). */
 const [FRONT, REACTORS] = [0.42, Math.PI - 0.45];
+
+/** In Start, after who you are: what you wear. It leads to Clothes. */
+const THEN = 'Then clothes';
 
 /** `focus` where the area's own does not show it. */
 interface RobotPart extends Part {
@@ -312,7 +323,9 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
           key={o.id}
           on={build[key] === o.id}
           // A dye is a can of it; whatever else there is stands there itself.
-          pic={key === 'dye' || key === 'capeDye' ? undefined : picture(key, o.id)}
+          pic={
+            key === 'dye' || key === 'capeDye' || key === 'skin' ? undefined : picture(key, o.id)
+          }
           hex={o.hex}
           // The suit comes in the colour of the picture it was made from.
           onPick={() =>
@@ -431,7 +444,7 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
           </Box>
           <Box
             on={wearsPaintOf(ship, build)}
-            hex={build.main}
+            hex={colourOf(build)}
             onPick={() => changeShip(shipLikeRobot(shipLook(ship), build))}
           >
             Ship like robot
@@ -492,12 +505,25 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
     );
   };
 
+  const ready = (list: typeof STARTS) =>
+    list.map((s) => (
+      <Box
+        key={s.id}
+        on={same(build, s.build)}
+        pic={picture('start', s.id)}
+        onPick={() => change({ ...s.build, place: build.place })}
+      >
+        {s.name}
+      </Box>
+    ));
+
   const partsOf = (id: Tab): RobotPart[] => {
+    const alien = isAlien(build);
     switch (id) {
       case 'start':
         return [
           {
-            name: 'Ready-made',
+            name: 'Robots',
             choices: (
               <Choices>
                 {fight && (
@@ -509,23 +535,48 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
                     Your robot
                   </Box>
                 )}
-                {STARTS.map((s) => (
-                  <Box
-                    key={s.id}
-                    on={same(build, s.build)}
-                    pic={picture('start', s.id)}
-                    onPick={() => change({ ...s.build, place: build.place })}
-                  >
-                    {s.name}
-                  </Box>
-                ))}
+                {ready(STARTS)}
               </Choices>
             ),
           },
+          { name: 'Aliens', choices: <Choices>{ready(ALIEN_STARTS)}</Choices> },
+          { name: THEN, choices: null },
         ];
       case 'saved':
         return savedParts();
       case 'head':
+        if (alien)
+          return [
+            {
+              name: 'Face',
+              choices: (
+                <Choices>
+                  {ALIEN_KINDS.map((k) => (
+                    <Box
+                      key={k.id}
+                      on={build.kind === k.id}
+                      pic={picture('kind', k.id)}
+                      onPick={() => change(turnedInto(build, k.id))}
+                    >
+                      {k.name}
+                    </Box>
+                  ))}
+                </Choices>
+              ),
+            },
+            { name: 'Glasses', choices: boxes('shades', ALIEN_SHADES) },
+            ...(fitsGlass(build.kind)
+              ? [
+                  {
+                    name: 'Glass bubble',
+                    choices: boxes(
+                      'bubble',
+                      BUBBLES.filter((o) => o.id === 'none' || o.id === 'glass'),
+                    ),
+                  },
+                ]
+              : []),
+          ];
         // Under a helmet nothing of the head shows.
         if (isHelmet(build.bubble)) return [{ name: 'Hats', choices: boxes('bubble', BUBBLES) }];
         return [
@@ -546,8 +597,9 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
               ]),
         ];
       case 'body':
-        // The rider's suit covers the rest.
-        if (build.coat === 'rider') return [{ name: 'Build', choices: boxes('build', BUILDS) }];
+        // The rider's suit covers the rest, and an alien is flesh there.
+        if (alien || build.coat === 'rider')
+          return [{ name: 'Build', choices: boxes('build', BUILDS) }];
         return [
           { name: 'Chest', focus: 'chest', choices: boxes('chest', CHESTS) },
           { name: 'Arms', focus: 'chest', choices: boxes('arms', ARMS) },
@@ -562,11 +614,11 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
         ];
       case 'clothes': {
         const legs = [
-          { name: 'Legs', choices: boxes('cut', TROUSER_CUTS) },
+          { name: 'Legs', choices: boxes('cut', cutsFor(build)) },
           ...(build.cut === 'thin'
             ? []
             : [{ name: 'Cloth', choices: boxes('cloth', TROUSER_CLOTHS) }]),
-          { name: 'Knees', choices: boxes('pads', PADS) },
+          ...(alien ? [] : [{ name: 'Knees', choices: boxes('pads', PADS) }]),
         ];
         const { coat } = build;
         const sleeves = hasSleeves(coat)
@@ -590,6 +642,17 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
         ];
       }
       case 'paint':
+        if (alien)
+          return [
+            { name: 'Skin', choices: boxes('skin', ALIEN_SKINS) },
+            // What it carries is painted.
+            ...(build.back === 'none' || isCape(build.back)
+              ? []
+              : [
+                  { name: 'Gear', choices: pots('Paint of the gear', 'main') },
+                  { name: 'Second', choices: pots('Second paint', 'second') },
+                ]),
+          ];
         return [
           { name: 'Main', choices: pots('Main paint', 'main') },
           { name: 'Second', choices: pots('Second paint', 'second') },
@@ -612,7 +675,11 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
   const part = parts.find((p) => p.name === folders[tab]) ?? parts[0];
 
   /** Opens an area where you left it, or one of its parts. */
-  const open = (id: Tab, name = folders[id]) => {
+  const open = (id: Tab, name = folders[id]): void => {
+    if (id === 'start' && name === THEN) {
+      open('clothes');
+      return;
+    }
     const all = partsOf(id);
     const on = all.find((p) => p.name === name) ?? all[0];
     setTab(id);
@@ -645,8 +712,8 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
   return (
     <Workshop
       title={fight ? 'Choose your robot' : 'Robot Creator'}
-      paint={build.main}
-      tone={paintsOf(build)}
+      paint={colourOf(build)}
+      tone={machineOf(build)}
       label="Your robot. Drag to spin it, or use the arrow keys."
       loading="Landing on Mars…"
       handed

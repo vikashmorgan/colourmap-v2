@@ -25,7 +25,7 @@ import type { GarageScene, Parked } from './garage-scene';
 const CSS = `
   .garage.garage-racer:not(.garage-fitting) { width: min(560px, calc(100% - 32px)); grid-template-columns: 1fr 1fr; gap: 12px }
   .garage.garage-racer:not(.garage-fitting) .garage-name { grid-column: 1 / -1 }
-  @media (max-width: 760px) { .garage.garage-racer:not(.garage-fitting) { width: calc(100% - 16px) } }
+  @media (max-width: 760px), (max-aspect-ratio: 5/6) { .garage.garage-racer:not(.garage-fitting) { width: calc(100% - 16px) } }
   @media (max-height: 520px) {
     .garage.garage-racer:not(.garage-fitting) { width: min(640px, calc(100% - 32px)); grid-template-columns: 1fr 1fr 1fr }
     .garage.garage-racer:not(.garage-fitting) .garage-name { grid-column: auto }

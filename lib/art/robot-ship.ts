@@ -4,7 +4,8 @@
  * the light of the other; the shape of both stays as it was chosen. Pure.
  */
 
-import { DYES, type RobotBuild } from './robot-build';
+import { nearest, seen } from './nearest';
+import { ALIEN_SKINS, colourOf, DYES, isAlien, type RobotBuild } from './robot-build';
 import {
   SHIP_COLOURS,
   type ShipColour,
@@ -45,32 +46,6 @@ const NEON_OF: Record<Exclude<Light, 'off'>, ShipNeon> = {
   blue: 'ice',
 };
 
-/** A colour as the eye tells it from others (Oklab): how light, then how green or red, blue or yellow. */
-function seen(hex: string): [number, number, number] {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const v = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  ];
-}
-
-/** The one of the list nearest to `hex`. How light it is counts for half as much as the colour itself. */
-function nearest<T extends { hex: string }>(list: readonly T[], hex: string, light = 0.5): T {
-  const a = seen(hex);
-  const far = (o: T) => {
-    const b = seen(o.hex);
-    return Math.hypot((a[0] - b[0]) * light, a[1] - b[1], a[2] - b[2]);
-  };
-  return list.reduce((best, o) => (far(o) < far(best) ? o : best));
-}
-
 /** Your robot in the paint of your ship: its colours, finish, metal, light, and the dye of its clothes. */
 export function robotLikeShip(build: RobotBuild, look: ShipLook): RobotBuild {
   const { hex } = shipColour(look.colour);
@@ -85,6 +60,8 @@ export function robotLikeShip(build: RobotBuild, look: ShipLook): RobotBuild {
     light: look.lines === 'none' ? 'off' : LIGHT_OF[look.neon],
     dye,
     capeDye: dye,
+    // Skin has only its own colours: the nearest of them.
+    ...(isAlien(build) && { skin: nearest(ALIEN_SKINS, hex).id }),
   };
 }
 
@@ -116,10 +93,10 @@ export function wearsPaintOf(look: ShipLook, build: RobotBuild): boolean {
 export function shipLikeRobot(look: ShipLook, build: RobotBuild): ShipLook {
   // A pair stays a pair, also where two ship metals look alike on a robot.
   if (goesWith(build, look)) return look;
-  const metal = build.finish !== 'old';
+  const metal = build.finish !== 'old' && !isAlien(build);
   const colour = nearest(
     SHIP_COLOURS.filter((c) => c.id !== 'trio' && METALS.includes(c.id) === metal),
-    build.main,
+    colourOf(build),
     // Bare metal is as light as what it mirrors: only its colour tells it from the others.
     metal ? 0.1 : 0.5,
   ).id;
@@ -128,7 +105,7 @@ export function shipLikeRobot(look: ShipLook, build: RobotBuild): ShipLook {
   return {
     ...look,
     colour,
-    wear: build.finish === 'chrome' ? 'clean' : 'worn',
+    wear: metal && build.finish === 'chrome' ? 'clean' : 'worn',
     neon: light === 'off' ? look.neon : NEON_OF[light],
     lines,
   };

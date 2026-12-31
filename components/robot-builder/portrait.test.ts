@@ -23,6 +23,9 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import {
+  ALIEN_KINDS,
+  ALIEN_SHADES,
+  ALIEN_STARTS,
   ARMS,
   BACKS,
   BUBBLES,
@@ -55,7 +58,9 @@ import { picture } from './Drawing';
 import { frameOf, headOf, PICTURE, photograph, subjectOf } from './portrait';
 
 const LISTS: [keyof RobotBuild | 'start', readonly { id: string }[]][] = [
-  ['start', STARTS],
+  ['start', [...STARTS, ...ALIEN_STARTS]],
+  ['kind', ALIEN_KINDS],
+  ['shades', ALIEN_SHADES],
   ['head', HEADS],
   ['size', SIZES],
   ['eyes', EYES],

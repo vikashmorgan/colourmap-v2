@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BUILD, toBuild } from './robot-build';
+import { ALIEN_SKINS, DEFAULT_BUILD, toBuild, turnedInto } from './robot-build';
 import { goesWith, robotLikeShip, robotWithShip, shipLikeRobot, wearsPaintOf } from './robot-ship';
 import { DEFAULT_SHIP_LOOK, SHIP_COLOURS, SHIP_NEONS, type ShipLook } from './space-paint';
 
@@ -67,4 +67,24 @@ describe('your ship in the paint of your robot', () => {
 
 it('opens the creator from where you are', () => {
   expect(robotWithShip('hangar')).toBe('/robot-builder?from=hangar');
+});
+
+describe('an alien and its ship', () => {
+  const alien = turnedInto(DEFAULT_BUILD, 'quiff');
+
+  it('takes the skin nearest to the ship, and nothing else of its look', () => {
+    const b = robotLikeShip(alien, RED);
+    expect(b).toMatchObject({ kind: 'quiff', skin: 'red', cut: 'boots' });
+    expect(goesWith(b, RED)).toBe(true);
+    expect(goesWith(alien, RED)).toBe(false);
+    expect(robotLikeShip(DEFAULT_BUILD, RED).skin).toBe(DEFAULT_BUILD.skin);
+  });
+
+  it('gives the ship the colour of its skin, never bare metal', () => {
+    const like = (skin: (typeof ALIEN_SKINS)[number]['id']) =>
+      shipLikeRobot(DEFAULT_SHIP_LOOK, { ...alien, skin, finish: 'chrome' });
+    expect(like('red')).toMatchObject({ colour: 'ember', wear: 'worn' });
+    const metals = ['chrome', 'oldChrome', 'gold', 'bronze', 'pyrite'];
+    for (const { id } of ALIEN_SKINS) expect(metals).not.toContain(like(id).colour);
+  });
 });

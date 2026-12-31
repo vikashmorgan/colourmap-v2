@@ -40,8 +40,14 @@ describe('the pieces of the menu', () => {
     const box = new THREE.Box3().setFromObject(buildPiece(kind, shop(null, false), tone), true);
     const size = box.getSize(new THREE.Vector3());
     expect(size.x).toBeGreaterThan(0.02);
-    expect(size.y).toBeGreaterThan(0.02);
+    // A shelf is a thin ledge.
+    expect(size.y).toBeGreaterThan(kind === 'shelf' ? 0.004 : 0.02);
     expect(Number.isFinite(size.z)).toBe(true);
+  });
+
+  it('has a shelf that is only a thin ledge, so that one even wall shows behind all of them', () => {
+    const box = new THREE.Box3().setFromObject(buildPiece('shelf', shop(null, false), tone), true);
+    expect(box.max.y - box.min.y).toBeLessThan(0.014);
   });
 
   it('are pictures: all of them, or only the ones you ask for', () => {

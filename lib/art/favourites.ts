@@ -4,7 +4,15 @@
  * was one. Pure: lib/my-favourites.ts keeps them.
  */
 
-import { HEADS, PAINTS, type RobotBuild, toBuild } from './robot-build';
+import {
+  ALIEN_SKINS,
+  HEADS,
+  isAlien,
+  KINDS,
+  PAINTS,
+  type RobotBuild,
+  toBuild,
+} from './robot-build';
 import { parseSpaceDesign, SPACE_CATEGORIES, type SpaceDesign } from './space-design';
 import { SHIP_COLOURS, type ShipLook, shipColour, shipLook } from './space-paint';
 
@@ -88,10 +96,14 @@ export function toFavourites(raw: unknown): Favourites {
   };
 }
 
-/** What a saved robot is called: its paint and its head. */
+/** What a saved robot is called: its paint and its head, or an alien's skin and who it is. */
 export function robotName(r: SavedRobot): string {
-  const paint = [...PAINTS, ...SHIP_COLOURS].find((p) => p.hex === r.main)?.name;
-  const head = HEADS.find((h) => h.id === r.head)?.name ?? '';
+  const paint = isAlien(r)
+    ? ALIEN_SKINS.find((p) => p.id === r.skin)?.name
+    : [...PAINTS, ...SHIP_COLOURS].find((p) => p.hex === r.main)?.name;
+  const head =
+    (isAlien(r) ? KINDS.find((k) => k.id === r.kind) : HEADS.find((h) => h.id === r.head))?.name ??
+    '';
   const both = `${paint} ${head.toLowerCase()}`;
   // Two lines on its tag, at most.
   return paint && both.length <= 22 ? both : head;
