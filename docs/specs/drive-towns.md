@@ -293,11 +293,19 @@ important". So a town is composed as you walk in it, not only in its pictures.
   inside the gate, Tamber in the shipyard, two robot lizards on guard at the gate and one by the pit. They
   turn their heads to you when you come near, and are drawn only from 55 m on.
 - **The Rebels' bare robots** stand in the Rebel town (`REBEL_SPOTS`; who wears what is `REBEL_CAST` in
-  `components/mothership/rebel-cast.ts`): the leader, alone with a red crest, between two fires where the
+  `components/mothership/rebel-cast.ts`): Uncle Jim (below) between two fires where the
   market opens on the desert; a captain before the bar and one, with a sand crest, by the fire barrel; a
   pilot by the workshop; a scout who walks to the gate and back. They stand on one leg with the other at
   rest, on the sand itself, and turn their heads to you. The nearest three are drawn, two on a phone. The
   sun is behind them, so the one you come near has a little lamplight on them. Nobody of the crowd stands
   in their spot.
+- **Uncle Jim is the boss of the Rebel town** (asked 2026-12-31, with a picture of a robot he had made in the
+  robot builder: "Make this dude Uncle Jim Boss of the rebel town"). He is that robot part for part, kept as
+  the builder's own choices (`UNCLE_JIM` in `rebel-cast.ts`): soot brown paint, one glass eye, the crocodile
+  hat, the long burgundy coat over a shield of a chest, sand trousers with leather knees, tall boots. He has
+  the place of the leader with the red crest, who is gone. Within 8 m of him the header reads "Uncle Jim, boss
+  of the town". He has nothing to say yet.
+- **The Twins, Dusk and Dawn, guard the gate**, one on the left and one on the right, and you can talk to them
+  (`drive-rebel-twins.md`).
 - The way in from the dunes is the trail to the Rebel town (`drive-trails.md`).
 - Next, once the look is settled: a light outline of each town on Mars with a way in.

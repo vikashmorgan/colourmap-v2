@@ -187,7 +187,7 @@ export const GAME_KEYS = {
       ...walking,
       { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' },
       ROLL_KEY,
-      { id: 'sit', label: 'Sit down with the fortune teller, get up', key: 'KeyE' },
+      { id: 'sit', label: 'Talk to the twins, sit down with the fortune teller', key: 'KeyE' },
     ],
     note: 'Drag the picture with the mouse to look around.',
   },

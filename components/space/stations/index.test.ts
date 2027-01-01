@@ -74,7 +74,8 @@ describe('the stations beside the grid', () => {
   it('have no star on an alien, but something cool before every alien’s eyes', () => {
     expect(stars('aliens')?.some(Boolean)).toBe(false);
     expect(Object.values(ALIENS_HERE).map((c) => c.shades)).not.toContain(undefined);
-  });
+    // Everybody of two teams is built from nothing, which is slow while coverage is counted.
+  }, 60_000);
 
   it('have no mushroom of the aliens in the wall of the bikers next to them', () => {
     for (const [x, z, high] of MUSHROOMS) expect(z, `${x} ${high}`).toBeLessThanOrEqual(10);

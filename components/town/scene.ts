@@ -7,8 +7,9 @@
 import * as THREE from 'three';
 import { buildRobot } from '@/components/drive/robots';
 import { groundBlob } from '@/components/drive/vehicles';
-import { REBEL_CAST } from '@/components/mothership/rebel-cast';
-import { buildRebel, buildYou, type RebelView } from '@/components/mothership/rebels';
+import { REBEL_CAST, UNCLE_JIM } from '@/components/mothership/rebel-cast';
+import { buildTwin, TWIN_MANNERS } from '@/components/mothership/rebel-twins';
+import { buildBuilt, buildRebel, buildYou, type RebelView } from '@/components/mothership/rebels';
 import { onFoot } from '@/components/mothership/tumble';
 import { buildPirate } from '@/components/pirates/crew';
 import { Helper } from '@/components/small-robots/helper';
@@ -25,6 +26,8 @@ import { type SandVeil, sandVeil } from '@/components/space/sand-veil';
 import { later, Slices } from '@/components/space/slices';
 import { sulfurGround, sulfurSkin } from '@/components/space/sulfur';
 import { Walker as Feet } from '@/components/space/walker';
+import { mouthOf } from '@/components/talk/framing';
+import type { Manner } from '@/lib/art/carriage';
 import {
   fromTown,
   hallFloor,
@@ -50,7 +53,7 @@ import { SULFUR, type SulfurField, sulfurAt } from '@/lib/art/mars-sulfur';
 import { deckAt } from '@/lib/art/rebel-decks';
 import { BIKER_BAR, inward, ringAt } from '@/lib/art/rebel-plan';
 import { robotById } from '@/lib/art/robots';
-import { startRoll } from '@/lib/art/roll';
+import { dropRoll, startRoll } from '@/lib/art/roll';
 import type { SmallBuild } from '@/lib/art/small-robots';
 import { MARS_GROUND } from '@/lib/art/space';
 import {
@@ -62,14 +65,17 @@ import {
   startStep,
 } from '@/lib/art/space-quality';
 import { standing } from '@/lib/art/stand-still';
+import type { Mouth, TalkChoice, TalkLine } from '@/lib/art/talk';
 import { DUNES_END, duneAt, levelAt, shoreAt } from '@/lib/art/town-dunes';
 import { postAt, type Soul, soulAt, townsfolk } from '@/lib/art/town-people';
 import { type Pad, type Spot, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
+import { BEFORE_TWINS, byTheTwins, type TwinName } from '@/lib/art/twins';
 import { FOLK } from './folk';
 import { FolkOut } from './folk-out';
 import { candlelight, MonksOut } from './monks-out';
 import { NEON_FOLK } from './neon-folk';
 import { TellerOut } from './teller-out';
+import { TWIN_FACE, TwinsTalk } from './twins-talk';
 
 export interface TownStatus {
   /** Whether the town is built and you can walk. */
@@ -78,7 +84,11 @@ export interface TownStatus {
   part: string;
   /** The fortune teller, while you stand before her: whether she reads for you now, and what she says. */
   teller?: { reads: boolean; says: string };
+  /** The Twins at the Rebels' gate, while you stand by them: what they say once you talk. */
+  twins?: { talks: boolean; line: TalkLine | null; choices: readonly TalkChoice[] };
 }
+
+const isTwin = (who: RebelName): who is TwinName => who === 'dusk' || who === 'dawn';
 
 /** How long one piece of building may hold a frame (ms). */
 const PIECE = 14;
@@ -177,6 +187,7 @@ export class TownScene {
   private folk: FolkOut | null = null;
   private monks: MonksOut | null = null;
   private teller: TellerOut | null = null;
+  private twins: TwinsTalk | null = null;
   private blobs: THREE.InstancedMesh | null = null;
   private tick: (t: number) => void = () => {};
   /** How far you look aside and up from straight ahead. */
@@ -264,6 +275,7 @@ export class TownScene {
       this.sand.only.add(this.sand.veil.mesh);
     }
     if (this.side === 'rebel') this.plan.add(this.onThem);
+    if (this.side === 'rebel') this.twins = new TwinsTalk(this.ground, () => this.snapCamera());
     this.building = new Slices(() => this.build());
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
@@ -454,8 +466,16 @@ export class TownScene {
 
   private bringRobot(who: RebelName) {
     const post = REBEL_SPOTS[who];
-    const { kind, choice, manner } = REBEL_CAST[who];
-    const v = this.dressed(buildRebel(kind, this.env, choice, !this.phone), THEIR_SCALE);
+    const fine = !this.phone;
+    const made = (): [RebelView, Partial<Manner>] => {
+      if (isTwin(who)) return [buildTwin(who, this.env, fine), TWIN_MANNERS[who]];
+      if (who === 'uncleJim')
+        return [buildBuilt(UNCLE_JIM.build, this.env, fine), UNCLE_JIM.manner];
+      const { kind, choice, manner } = REBEL_CAST[who];
+      return [buildRebel(kind, this.env, choice, fine), manner];
+    };
+    const [built, manner] = made();
+    const v = this.dressed(built, THEIR_SCALE);
     v.group.userData.robot = who;
     // The shadows are worked out once, and they move.
     v.group.traverse((o) => {
@@ -606,12 +626,38 @@ export class TownScene {
 
   /** Rolls the way the stick points. */
   roll(): boolean {
-    return this.map !== null && startRoll(this.walker, this.pad);
+    return this.map !== null && !this.twins?.on && startRoll(this.walker, this.pad);
   }
 
   /** Sits you down before the fortune teller, or lets you get up. */
   sit(): boolean {
     return this.teller?.sit() ?? false;
+  }
+
+  /** You stop before the Twins, and they speak to you. */
+  talk() {
+    const { twins, walker } = this;
+    if (!this.map || !twins || twins.on || !byTheTwins(...walker.pos)) return;
+    walker.pos = [BEFORE_TWINS.x, BEFORE_TWINS.z];
+    walker.yaw = BEFORE_TWINS.yaw;
+    walker.speed = 0;
+    dropRoll(walker);
+    this.aside = this.lift = 0;
+    this.opened = OPENING.hold + OPENING.glide;
+    twins.begin();
+  }
+  goOn() {
+    this.twins?.goOn();
+  }
+  answer(id: string) {
+    this.twins?.answer(id);
+  }
+  /** Where the face of whoever speaks is on the screen. */
+  mouth(): Mouth | null {
+    if (!this.twins?.on) return null;
+    const { clientWidth: w, clientHeight: h } = this.renderer.domElement;
+    const at = this.plan.localToWorld(this.twins.face());
+    return mouthOf(this.camera, { at, size: TWIN_FACE.size }, w, h);
   }
 
   /** Everything still to build, at once. */
@@ -662,6 +708,7 @@ export class TownScene {
   }
 
   protected walk(dt: number) {
+    if (this.twins?.on) return this.twins.step(dt);
     // Whoever walks off gets up first.
     if (this.teller?.reads && (this.pad.x !== 0 || this.pad.y !== 0)) this.teller.sit();
     if (this.map) stepWalker(this.walker, this.pad, this.map, dt);
@@ -734,7 +781,11 @@ export class TownScene {
       if (!v.group.visible) return;
       v.go?.([x, z], faces, dt);
       const turn = Math.atan2(pos[0] - x, pos[1] - z) - faces;
-      v.update(t, far < NAMED.sees ? Math.atan2(Math.sin(turn), Math.cos(turn)) : 0);
+      // While one of the Twins speaks, the other looks over at him.
+      const who = v.group.userData.robot as RebelName;
+      const over = this.twins?.on && isTwin(who) && who !== this.twins.speaker;
+      if (over) v.update(t, who === 'dusk' ? 1.2 : -1.2);
+      else v.update(t, far < NAMED.sees ? Math.atan2(Math.sin(turn), Math.cos(turn)) : 0);
     });
     const first = away.indexOf(Math.min(...away));
     if (this.side === 'rebel' && first >= 0) {
@@ -754,6 +805,11 @@ export class TownScene {
         this.onThem.intensity = 15 * THREE.MathUtils.smoothstep(34 - far, 0, 14);
       }
     }
+    if (this.twins?.on) {
+      const { at, power } = this.twins.lamp();
+      this.onThem.position.copy(at);
+      this.onThem.intensity = power;
+    }
     this.monks?.draw(t, pos, this.camAt);
     this.teller?.draw(t, dt, pos);
     blobs.instanceMatrix.needsUpdate = true;
@@ -763,7 +819,7 @@ export class TownScene {
 
   /** Where a film is seen from, in the plan; null while the camera is yours. */
   protected film(): { at: THREE.Vector3; look: THREE.Vector3; fov: number } | null {
-    return null;
+    return this.twins?.film(this.camera.aspect < 1) ?? null;
   }
 
   private camWant(): { at: THREE.Vector3; look: THREE.Vector3 } {
@@ -854,6 +910,7 @@ export class TownScene {
     const w = this.camWant();
     this.camAt.copy(w.at);
     this.look.copy(w.look);
+    this.zoom();
     this.aim();
   }
 
@@ -880,12 +937,15 @@ export class TownScene {
   status(): TownStatus {
     const at = { ready: this.map !== null, part: partOf(this.side, ...this.walker.pos) };
     const v = this.teller;
+    const { twins } = this;
+    if (twins && at.ready && (twins.on || byTheTwins(...this.walker.pos)))
+      return { ...at, twins: { talks: twins.on, line: twins.line, choices: twins.choices } };
     return v && (v.asks || v.reads) ? { ...at, teller: { reads: v.reads, says: v.says } } : at;
   }
 
   private tell() {
     const s = this.status();
-    const key = `${s.ready}${s.part}${s.teller?.reads}${s.teller?.says}`;
+    const key = `${s.ready}${s.part}${s.teller?.reads}${s.teller?.says}${s.twins?.talks}${s.twins?.line?.text}${s.twins?.choices.length}`;
     if (key === this.told) return;
     this.told = key;
     this.onStatus(s);

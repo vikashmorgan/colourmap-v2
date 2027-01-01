@@ -9,6 +9,8 @@ import type { RobotKind } from '@/components/mothership/rebels';
 import type { Tone } from '@/components/robots/kit';
 import type { Manner } from '@/lib/art/carriage';
 import type { RebelName } from '@/lib/art/faction-towns';
+import { DEFAULT_BUILD, type RobotBuild } from '@/lib/art/robot-build';
+import type { TwinName } from '@/lib/art/twins';
 
 export interface Part {
   kind: RobotKind;
@@ -17,13 +19,33 @@ export interface Part {
   manner: Partial<Manner>;
 }
 
-export const REBEL_CAST: Record<RebelName, Part> = {
-  /** The only one with a red crest, and the great shield of a chest. */
-  leader: {
-    kind: 'robot-fin',
-    choice: { line: false, body: 'shield', crest: 'brush', dye: 'red' },
-    manner: { sway: 1.1, arms: 0.8, late: 0 },
+/**
+ * Uncle Jim, the boss of the Rebel town. Vikash made him in the robot builder and sent his picture
+ * (2026-12-31: "Make this dude Uncle Jim Boss of the rebel town"), so he is kept as the builder's own
+ * choices: soot brown, one glass eye, the crocodile hat, the long burgundy coat.
+ */
+export const UNCLE_JIM: { build: RobotBuild; manner: Partial<Manner> } = {
+  build: {
+    ...DEFAULT_BUILD,
+    head: 'tin',
+    size: 'short',
+    ears: 'wings',
+    build: 'slim',
+    arms: 'grille',
+    coat: 'captain',
+    dye: 'burgundy',
+    cut: 'army',
+    cloth: 'sand',
+    pads: 'leather',
+    bubble: 'teeth',
+    trim: 'brass',
+    main: '#4a3a2c',
+    second: '#4a3a2c',
   },
+  manner: { sway: 1.1, arms: 0.8, late: 0 },
+};
+
+export const REBEL_CAST: Record<Exclude<RebelName, 'uncleJim' | TwinName>, Part> = {
   /** The two captains: long coats over a chest of bands. */
   tallCaptain: {
     kind: 'robot-tall',

@@ -46,6 +46,7 @@ import { ANKLE, TOP_SPEED } from '@/lib/art/detective-walk';
 import type { Deed } from '@/lib/art/faction-towns';
 import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
+import type { RobotBuild } from '@/lib/art/robot-build';
 import { detective } from './detective';
 import { layPose } from './rebel-pose';
 import { yourBody, yourBuild, yourCape } from './your-robot';
@@ -82,9 +83,13 @@ export const buildYou = (
   cape?: MainCape,
 ): RebelView => {
   if (who !== 'yellow') return buildRebel(YOU[who], env, undefined, fine);
-  const b = yourBuild(cape);
+  return buildBuilt(yourBuild(cape), env, fine);
+};
+
+/** Somebody out of the robot builder: you, or whoever has a build of his own (rebel-cast.ts). */
+export const buildBuilt = (b: RobotBuild, env: THREE.Texture | null, fine = true): RebelView => {
   const body = yourBody(env, fine, b);
-  return viewOf(YOU[who], tall(body), mats(env), {
+  return viewOf(YOU.yellow, tall(body), mats(env), {
     poncho: b.coat === 'poncho',
     cape: () => yourCape(body, env, fine, b),
   });
