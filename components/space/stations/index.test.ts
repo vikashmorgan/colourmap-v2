@@ -3,9 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { TRACKS } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
 import { droneAt, SHOTS } from '@/lib/art/space-race-opening';
-import { inStation, PLOT, TALKER, TEAM_IDS } from '@/lib/art/space-race-stations';
+import {
+  BIKE,
+  DECK,
+  inStation,
+  liftAt,
+  PLOT,
+  STAGES,
+  TALKER,
+  TEAM_IDS,
+} from '@/lib/art/space-race-stations';
 import { placesOf, StationsView, TEAMS } from '.';
-import { ALIENS_HERE } from './aliens';
+import { ALIENS_HERE, MUSHROOMS } from './aliens';
 import { FAVOURITES } from './communist';
 
 /** A camera in the front of a team's station. */
@@ -28,9 +37,14 @@ describe('the stations beside the grid', () => {
     for (const id of TEAM_IDS) {
       const all = placesOf(id);
       expect(all.length, id).toBeGreaterThanOrEqual(4);
-      expect(all.some((p) => p.at === TALKER.at)).toBe(true);
+      expect(all.some((p) => p.at[0] === TALKER.at[0] && p.at[2] === TALKER.at[2])).toBe(true);
       expect(new Set(all.map((p) => p.name)).size).toBe(all.length);
     }
+  });
+
+  it('have the machine of a racer of their own, each another', () => {
+    const racers = TEAMS.map((t) => t.racer);
+    expect(racers).toEqual(['comrade', 'fathom', 'nine', 'velvet', 'hound', 'hask']);
   });
 
   it('have his six favourite Russians in the communist one', () => {
@@ -39,22 +53,33 @@ describe('the stations beside the grid', () => {
     for (const n of ['one', 'three', 'four', 'eight', 'ten', 'eleven']) expect(names).toContain(n);
   });
 
-  it('have a red star on every Russian’s back, and something cool before every alien’s eyes', () => {
-    const stars = (id: 'communist' | 'aliens') =>
-      TEAMS.find((t) => t.id === id)?.people.map((p) => {
-        let has = false;
-        p.make(null, false).group.traverse((o) => {
-          const { map, depthWrite } = ((o as THREE.Mesh).material ??
-            {}) as THREE.MeshStandardMaterial;
-          if (map && depthWrite === false) has = true;
-        });
-        return has;
+  /** Who of a team has the star. Those who stand there already, and only the few a phone leaves out made
+   * anew: making everybody again takes a slow machine over 15 seconds. */
+  const stars = (id: 'communist' | 'aliens') =>
+    TEAMS.find((t) => t.id === id)?.people.map((p) => {
+      const who = find(p.name) ?? p.make(null, false).group;
+      let has = false;
+      who.traverse((o) => {
+        const { map, depthWrite } = ((o as THREE.Mesh).material ??
+          {}) as THREE.MeshStandardMaterial;
+        if (map && depthWrite === false) has = true;
       });
+      return has;
+    });
+
+  it('have a red star on every Russian’s back', () => {
     expect(stars('communist')?.every(Boolean)).toBe(true);
+  });
+
+  it('have no star on an alien, but something cool before every alien’s eyes', () => {
     expect(stars('aliens')?.some(Boolean)).toBe(false);
     expect(Object.values(ALIENS_HERE).map((c) => c.shades)).not.toContain(undefined);
     // Everybody of two teams is built from nothing, which is slow while coverage is counted.
   }, 60_000);
+
+  it('have no mushroom of the aliens in the wall of the bikers next to them', () => {
+    for (const [x, z, high] of MUSHROOMS) expect(z, `${x} ${high}`).toBeLessThanOrEqual(10);
+  });
 
   it('are lived in only where you are: one at a time on a phone, none from far', () => {
     v.update(1, 0.02, outside('miners'));
@@ -90,6 +115,22 @@ describe('the stations beside the grid', () => {
     expect(at().distanceTo(home)).toBeGreaterThan(2);
     v.update(106, 0.02, eye, { talking: 'communist' });
     expect(at().distanceTo(home)).toBeLessThan(0.01);
+  });
+
+  // Asked 2026-12-31: "a purple circle futuristic with black base and purple neons around 3 stairs levels".
+  it('have the aliens’ bike and crew on their round stage, nobody with a foot over an edge', () => {
+    const wide = STAGES.aliens?.wide ?? [];
+    for (const { name, at } of placesOf('aliens'))
+      for (const r of wide)
+        expect(
+          Math.abs(Math.hypot(at[0] - BIKE.at[0], at[2] - BIKE.at[2]) - r),
+          name,
+        ).toBeGreaterThan(0.5);
+    v.update(1, 0.02, outside('aliens'));
+    const top = DECK.up + liftAt('aliens', BIKE.at[0], BIKE.at[2]);
+    expect(find('frond')?.position.y).toBeCloseTo(top);
+    expect(find('pine')?.position.y).toBeCloseTo(top);
+    expect(find('quiff')?.position.y).toBeCloseTo(DECK.up);
   });
 
   it('leave the place of the bike free when your own stands there', () => {

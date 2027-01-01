@@ -297,6 +297,7 @@ const retired = (
   army: { kind: 'cosmonaut', dye },
   dome: false,
   pack: undefined,
+  star: 'back',
 });
 
 export const COMRADES = {

@@ -313,6 +313,7 @@ export default function StoryDesert({
         <Talk
           line={status.line}
           coat={COATS.chief}
+          team="lizards"
           choices={status.choices}
           mouth={mouth}
           onNext={goOn}

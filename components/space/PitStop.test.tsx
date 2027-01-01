@@ -76,6 +76,18 @@ describe('the stop at your team', () => {
     expect(onGo).toHaveBeenCalledOnce();
   });
 
+  it('speaks from the box of your team, and so do the levers', () => {
+    stop({ racer: 'comrade' });
+    wait(2.5);
+    expect(screen.getByTestId('line').closest('[data-team]')).toHaveProperty(
+      'dataset.team',
+      'russians',
+    );
+    ask('speed');
+    wait(20);
+    expect(screen.getByTestId('levers').dataset.team).toBe('russians');
+  });
+
   it('goes straight on when you leave it as it is', () => {
     const was = { line: -1, flame: 2, weight: 0 };
     keepTune('you', was);

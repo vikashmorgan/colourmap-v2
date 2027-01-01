@@ -12,7 +12,6 @@ import type { ArmyKind } from '@/components/mothership/army-coats';
 import { COMRADES } from '@/components/mothership/comrades';
 import type { RobotChoice } from '@/components/mothership/rebel-robot';
 import { rebelRobot } from '@/components/mothership/rebel-robot';
-import { OWN_COAT } from '@/lib/art/bikes';
 import { TALKER } from '@/lib/art/space-race-stations';
 import type { CampForge } from '../canyon-camp';
 import { words } from '../canyon-mine';
@@ -429,17 +428,7 @@ export const communist: StationLook = {
   id: 'communist',
   tones: { sand: '#c9a878', copper: '#8a2417', burnt: '#5c4a38', iron: '#33291f' },
   lights: { neon: ['#ff8a3c', 1.25], window: ['#ffb45a', 0.9], deep: ['#ff5a1c', 0.9] },
-  bike: {
-    id: 'racer',
-    coat: {
-      ...OWN_COAT,
-      main: '#5f6641',
-      second: '#3a3a26',
-      light: 'red',
-      rear: 'triple',
-      finish: 'worn',
-    },
-  },
+  racer: 'comrade',
   build,
   things,
   extras,

@@ -204,11 +204,11 @@ export function steelGuitar(p: Shop): Guitar {
   return { group: g, strings };
 }
 
-/** One long horn and one short, white paint gone yellow, a black plate. */
-export function electricGuitar(p: Shop): Guitar {
+/** One long horn and one short, a black plate; its paint is yellow unless told otherwise. */
+export function electricGuitar(p: Shop, colour = '#f0a800'): Guitar {
   const g = new THREE.Group();
   const s = { p };
-  const paint = p.worn('#f0a800', true, 0.28);
+  const paint = p.worn(colour, true, 0.28);
   const black = p.metal('#0d0a09', 0.2, 0.22);
   const chrome = p.worn('#c9bba4', false, 0.16);
   const gold = p.worn('#c08f3c', false, 0.24);

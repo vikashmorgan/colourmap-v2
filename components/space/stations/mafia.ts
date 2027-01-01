@@ -20,7 +20,6 @@ import {
   plate,
 } from '@/components/restaurant/tableware';
 import { V as V3 } from '@/components/tower/smith';
-import { OWN_COAT } from '@/lib/art/bikes';
 import { type Spot, TALKER } from '@/lib/art/space-race-stations';
 import type { CampForge } from '../canyon-camp';
 import { bulbs, V } from '../town-kit';
@@ -426,10 +425,7 @@ export const mafia: StationLook = {
   id: 'mafia',
   tones: { sand: '#c4a878', copper: '#7a3a24', burnt: '#573220', iron: '#241814' },
   lights: { neon: ['#ffc06a', 1.2], window: ['#ffb860', 0.95], deep: ['#ff8a3a', 0.85] },
-  bike: {
-    id: 'speeder',
-    coat: { ...OWN_COAT, main: '#8e1510', second: '#d3c4a5', finish: 'clean' },
-  },
+  racer: 'nine',
   build,
   things,
   people,

@@ -245,6 +245,7 @@ export default function StoryLamp({
         <Talk
           line={says ? { text: says, who: SPEAKERS[talk.who] } : null}
           coat={PAINT[talk.who]}
+          team={talk.who === 'postman' ? undefined : 'scavengers'}
           choices={talk.choices}
           mouth={mouth}
           onNext={next}

@@ -19,7 +19,7 @@ made the same day: "a few communist Russian caps. With star or those Siberian ha
 | `sheepskin` | the sentry's long brown hide, pale wool over the collar, the cuffs and every edge | open |
 | `bear` | a whole brown bear to the knees, a belt with a star, a strap across | shut |
 | `wolf` | long black leather with a grey mantle of fur, a chain across, red light along its edge | open |
-| `icebear` | a short white fur in rings with warm wires between, steel clasps | shut |
+| `icebear` | a short white fur all over, no red lines on it (asked 2026-12-31), steel clasps | shut |
 | `sable` | a whole black sable to the shins, frost on its ends; no star: a rich man's (`drive-yuri.md`) | open |
 | `cosmonaut` | a heavy canvas suit of around 1960, laced up the front, a bronze ring for the glass | shut |
 | `labcoat` | a scientist's long pale coat, pens in the pocket, a half belt behind | open |
@@ -90,7 +90,8 @@ the communists' racing station, in the parade before the Canyon Race and at the 
 `star: 'back'`: half a metre across, over whatever he carries there, on a fur on top of the hair. To keep it
 free the guards have no bags and the soldiers indoors no blanket (`light`). In the parade and at the party,
 whose people are drawn once into a file, the star is a shape of its own (`solidStars`). Yuri has none: a rich
-man's coat.
+man's coat. Nor have the cosmonauts with their bottles on: "no red star on chrome bottles at the back"
+(2026-12-31). The two old ones at the chess board, without bottles, keep theirs.
 
 ## In the robot builder
 
