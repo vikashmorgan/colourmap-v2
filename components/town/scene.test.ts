@@ -225,7 +225,7 @@ describe('the Rebel town as a place of its own', () => {
     return Object.fromEntries(all.map((o) => [o.userData.robot, o]));
   };
 
-  it('has the five robots at their places, on free ground, Uncle Jim clear of the duels', () => {
+  it('has the robots with a name at their places, on free ground, Uncle Jim clear of the duels', () => {
     const { map } = scene;
     if (!map) throw new Error('not built');
     expect(Object.keys(robots())).toEqual(Object.keys(REBEL_SPOTS));
@@ -253,6 +253,37 @@ describe('the Rebel town as a place of its own', () => {
       if (o instanceof THREE.Mesh) box.union(new THREE.Box3().setFromObject(o));
     });
     expect(Math.abs(box.min.y - jim.position.y)).toBeLessThan(0.25);
+  });
+
+  it('has the Twins at its gate, who stop you, talk, and let you walk on', () => {
+    scene.walker.pos = [-150, 0];
+    scene.talk();
+    expect(scene.status().twins).toBeUndefined();
+    scene.walker.pos = [-122, 3];
+    run(0.2);
+    expect(robots().dusk.visible && robots().dawn.visible).toBe(true);
+    expect(scene.status().twins).toMatchObject({ talks: false, line: null });
+    expect(scene.mouth()).toBeNull();
+    scene.talk();
+    const before = [...scene.walker.pos];
+    scene.pad = { x: 0, y: 1, run: false };
+    run(1);
+    // You listen: nobody walks off or rolls in the middle of it.
+    expect(scene.walker.pos).toEqual(before);
+    expect(scene.roll()).toBe(false);
+    expect(scene.status().twins?.line?.who).toBe('Dusk');
+    expect(scene.mouth()).not.toBeNull();
+    const ask = () => {
+      for (let i = 0; i < 20 && !scene.status().twins?.choices.length; i++) scene.goOn();
+    };
+    ask();
+    run(0.1);
+    scene.answer('bye');
+    for (let i = 0; i < 9 && scene.status().twins?.talks; i++) scene.goOn();
+    expect(scene.status().twins?.talks).toBe(false);
+    run(1);
+    expect(scene.walker.pos[0]).toBeGreaterThan(before[0]);
+    scene.pad = { x: 0, y: 0, run: false };
   });
 
   it('is full of painted robots of its own, busy where the town has something for them', () => {

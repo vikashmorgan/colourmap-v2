@@ -14,6 +14,10 @@ class FakeScene {
   resize = vi.fn();
   roll = vi.fn();
   sit = vi.fn();
+  talk = vi.fn();
+  goOn = vi.fn();
+  answer = vi.fn();
+  mouth = vi.fn(() => null);
   constructor(
     _c: HTMLCanvasElement,
     readonly opts: { side: string; who: string; helper?: unknown },
@@ -104,6 +108,27 @@ describe('walking through a town', () => {
     fireEvent.keyDown(window, { key: 'e' });
     fireEvent.keyDown(window, { key: 'e', repeat: true });
     expect(scene.sit).toHaveBeenCalledTimes(3);
+  });
+
+  it('lets you talk to the Twins at the gate, with nothing else on the picture meanwhile', async () => {
+    const { scene } = await mount();
+    const part = 'The gate';
+    const quiet = { talks: false, line: null, choices: [] };
+    act(() => scene.onStatus({ ready: true, part: 'The street' }));
+    expect(screen.queryByRole('button', { name: 'Talk to the twins' })).toBeNull();
+    act(() => scene.onStatus({ ready: true, part, twins: quiet }));
+    fireEvent.click(screen.getByRole('button', { name: 'Talk to the twins' }));
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(scene.talk).toHaveBeenCalledTimes(2);
+    const line = { who: 'Dusk', text: 'Stop there.' };
+    act(() => scene.onStatus({ ready: true, part, twins: { talks: true, line, choices: [] } }));
+    expect(screen.getByTestId('line').textContent).toBe('DuskStop there.');
+    expect(screen.queryByRole('button', { name: 'Roll' })).toBeNull();
+    expect(screen.queryByTestId('walk-stick')).toBeNull();
+    // First the rest of his words, then the next ones.
+    fireEvent.click(screen.getByRole('button', { name: 'Go on' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go on' }));
+    expect(scene.goOn).toHaveBeenCalledTimes(1);
   });
 
   it('takes your small robot along once a mine is cleared', async () => {

@@ -23,6 +23,7 @@ import { STICK_REACH } from '@/components/SpaceFlight';
 import { CapePick, loadMainCape } from '@/components/space/CapePick';
 import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
 import { painted } from '@/components/space/first-picture';
+import Talk from '@/components/talk/Talk';
 import type { TownScene, TownStatus } from '@/components/town/scene';
 import WaitLink from '@/components/WaitLink';
 import { BIKERS_DOOR, TOWNS, type TownSide } from '@/lib/art/faction-towns';
@@ -31,6 +32,7 @@ import type { MainCharacter } from '@/lib/art/main-character';
 import { NEON_PLACE, type StreetDoor } from '@/lib/art/neon-people';
 import { helperNow } from '@/lib/art/small-robots';
 import { BIKER_BAR_HREF, CELLAR_HREF, RESTAURANT_HREF, ROAM_HREF } from '@/lib/art/space-robots';
+import { COATS } from '@/lib/art/talk';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
 
@@ -95,6 +97,15 @@ export default function TownWalk({
     const scene = sceneRef.current;
     if (scene && 'sit' in scene) scene.sit();
   }, []);
+  // Nor are there Twins at a gate.
+  const town = useCallback(() => {
+    const scene = sceneRef.current;
+    return scene && 'talk' in scene ? scene : null;
+  }, []);
+  const talk = useCallback(() => town()?.talk(), [town]);
+  const goOn = useCallback(() => town()?.goOn(), [town]);
+  const answer = useCallback((id: string) => town()?.answer(id), [town]);
+  const mouth = useCallback(() => town()?.mouth() ?? null, [town]);
   const [status, setStatus] = useState<TownStatus & Pick<StreetStatus, 'door'>>({
     ready: false,
     part: '',
@@ -118,7 +129,10 @@ export default function TownWalk({
     };
     const down = (e: KeyboardEvent) => {
       if (!e.repeat && e.key.toLowerCase() === 'r') sceneRef.current?.roll();
-      if (!e.repeat && e.key.toLowerCase() === 'e') sitDown();
+      if (!e.repeat && e.key.toLowerCase() === 'e') {
+        sitDown();
+        talk();
+      }
       keys.add(e.key.toLowerCase());
       walk();
     };
@@ -179,7 +193,7 @@ export default function TownWalk({
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [side, fromTrail, fromBar, outOf, sitDown]);
+  }, [side, fromTrail, fromBar, outOf, sitDown, talk]);
 
   // The thumb stick: put a thumb down anywhere low on the left and roll it.
   const stickRef = useRef<Hold | null>(null);
@@ -222,6 +236,7 @@ export default function TownWalk({
   };
 
   const teller = status.teller;
+  const { twins } = status;
   const door = status.ready && status.door ? DOORS[status.door] : undefined;
   const knob = stick ?? { dx: 0, dy: 0 };
   return (
@@ -264,13 +279,42 @@ export default function TownWalk({
       ) : (
         <AtomWait line={`Walking to the ${name}…`} done={status.ready} />
       )}
+      {twins?.talks && (
+        <Talk
+          line={twins.line}
+          coat={COATS.twins}
+          team="rebels"
+          choices={twins.choices}
+          mouth={mouth}
+          onNext={goOn}
+          onPick={answer}
+        />
+      )}
+      {twins && !twins.talks && (
+        <button
+          type="button"
+          {...tap(talk)}
+          style={{
+            ...pill,
+            position: 'absolute',
+            bottom: 'calc(152px + env(safe-area-inset-bottom))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1,
+            fontSize: 16,
+            padding: '12px 20px',
+          }}
+        >
+          Talk to the twins
+        </button>
+      )}
       <header
         style={{
           position: 'absolute',
           top: 'calc(12px + env(safe-area-inset-top))',
           left: 16,
           right: 16,
-          display: 'grid',
+          display: twins?.talks ? 'none' : 'grid',
           gap: 8,
           pointerEvents: 'none',
           textShadow: '0 1px 8px rgba(28,18,12,0.9)',
@@ -396,7 +440,7 @@ export default function TownWalk({
           {door.line}
         </WaitLink>
       )}
-      {status.ready && !teller?.reads && (
+      {status.ready && !teller?.reads && !twins?.talks && (
         <button
           type="button"
           {...tap(() => sceneRef.current?.roll())}
@@ -428,43 +472,47 @@ export default function TownWalk({
           Into the bikers’ bar
         </WaitLink>
       )}
-      {!teller?.reads && <KeyLine game="town" />}
-      <div
-        data-testid="walk-stick"
-        onPointerDown={stickDown}
-        onPointerMove={stickMove}
-        onPointerUp={stickUp}
-        onPointerCancel={stickUp}
-        style={{ position: 'absolute', left: 0, top: '50%', bottom: 0, width: '50%' }}
-      />
-      <div
-        aria-hidden
-        style={{
-          position: 'absolute',
-          ...(stick
-            ? { left: stick.x - STICK_REACH, top: stick.y - STICK_REACH }
-            : { left: 32, bottom: 'calc(48px + env(safe-area-inset-bottom))' }),
-          width: STICK_REACH * 2,
-          height: STICK_REACH * 2,
-          borderRadius: '50%',
-          border: `1px solid ${ink}${stick ? 0.3 : 0.18})`,
-          pointerEvents: 'none',
-          // Sitting, it only shows while you push it to get up.
-          opacity: teller?.reads && !stick ? 0 : 1,
-        }}
-      >
-        <div
-          style={{
-            position: 'absolute',
-            left: STICK_REACH - 20 + knob.dx,
-            top: STICK_REACH - 20 + knob.dy,
-            width: 40,
-            height: 40,
-            borderRadius: '50%',
-            background: `${ink}${stick ? 0.25 : 0.14})`,
-          }}
-        />
-      </div>
+      {!teller?.reads && !twins?.talks && <KeyLine game="town" />}
+      {!twins?.talks && (
+        <>
+          <div
+            data-testid="walk-stick"
+            onPointerDown={stickDown}
+            onPointerMove={stickMove}
+            onPointerUp={stickUp}
+            onPointerCancel={stickUp}
+            style={{ position: 'absolute', left: 0, top: '50%', bottom: 0, width: '50%' }}
+          />
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              ...(stick
+                ? { left: stick.x - STICK_REACH, top: stick.y - STICK_REACH }
+                : { left: 32, bottom: 'calc(48px + env(safe-area-inset-bottom))' }),
+              width: STICK_REACH * 2,
+              height: STICK_REACH * 2,
+              borderRadius: '50%',
+              border: `1px solid ${ink}${stick ? 0.3 : 0.18})`,
+              pointerEvents: 'none',
+              // Sitting, it only shows while you push it to get up.
+              opacity: teller?.reads && !stick ? 0 : 1,
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                left: STICK_REACH - 20 + knob.dx,
+                top: STICK_REACH - 20 + knob.dy,
+                width: 40,
+                height: 40,
+                borderRadius: '50%',
+                background: `${ink}${stick ? 0.25 : 0.14})`,
+              }}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }

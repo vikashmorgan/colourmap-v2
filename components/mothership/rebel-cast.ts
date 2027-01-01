@@ -10,6 +10,7 @@ import type { Tone } from '@/components/robots/kit';
 import type { Manner } from '@/lib/art/carriage';
 import type { RebelName } from '@/lib/art/faction-towns';
 import { DEFAULT_BUILD, type RobotBuild } from '@/lib/art/robot-build';
+import type { TwinName } from '@/lib/art/twins';
 
 export interface Part {
   kind: RobotKind;
@@ -44,7 +45,7 @@ export const UNCLE_JIM: { build: RobotBuild; manner: Partial<Manner> } = {
   manner: { sway: 1.1, arms: 0.8, late: 0 },
 };
 
-export const REBEL_CAST: Record<Exclude<RebelName, 'uncleJim'>, Part> = {
+export const REBEL_CAST: Record<Exclude<RebelName, 'uncleJim' | TwinName>, Part> = {
   /** The two captains: long coats over a chest of bands. */
   tallCaptain: {
     kind: 'robot-tall',

@@ -10,6 +10,7 @@
 import { TELLER } from './fortune';
 import { MARS_SUN } from './mars-light';
 import { ARENA, BIKER_BAR, RING, ringAt, ringOf } from './rebel-plan';
+import { byTheTwins, TWINS, TWINS_PART, type TwinName } from './twins';
 
 export interface Town {
   x: number;
@@ -148,14 +149,17 @@ export interface Post {
 
 /** Where the Rebels' robots are: Uncle Jim, the boss of the town, between the fires where the
  * market opens on the desert; a captain
- * before the bar and one at the fire, a pilot by the workshop, and a scout walking the gate. */
-export type RebelName = 'uncleJim' | 'tallCaptain' | 'sandCaptain' | 'pilot' | 'scout';
+ * before the bar and one at the fire, a pilot by the workshop, a scout walking the gate, and the Twins on
+ * guard at it. */
+export type RebelName = 'uncleJim' | 'tallCaptain' | 'sandCaptain' | 'pilot' | 'scout' | TwinName;
 export const REBEL_SPOTS: Record<RebelName, Post> = {
   uncleJim: { x: 118.6, z: 13.6, yaw: -Math.PI / 2 - 0.3 },
   tallCaptain: { x: -44, z: 7.4, yaw: Math.PI + 0.5 },
   sandCaptain: { x: 32.6, z: -7.4, yaw: -0.8 },
   pilot: { x: -9, z: -19, yaw: 2.2 },
   scout: { x: -101, z: -7.4, yaw: Math.PI / 2, to: [-76, -7.4] },
+  dusk: TWINS.dusk,
+  dawn: TWINS.dawn,
 };
 
 /** Everybody with a place of their own, on each side. */
@@ -183,6 +187,7 @@ export function partOf(side: TownSide, x: number, z: number): string {
   const near = (a: number, b: number, r: number) => Math.hypot(x - a, z - b) < r;
   if (side === 'rebel') {
     if (near(REBEL_SPOTS.uncleJim.x, REBEL_SPOTS.uncleJim.z, BOSS.near)) return BOSS.name;
+    if (byTheTwins(x, z)) return TWINS_PART.name;
     if (near(SHIP_HALL.x, SHIP_HALL.z, 32)) return 'The ship';
     if (near(MARKET.x, MARKET.z, 32)) return 'The market';
     if (near(...ringAt(BIKER_BAR.rad + 1, BIKER_BAR.deg), 6)) return BIKERS_DOOR;

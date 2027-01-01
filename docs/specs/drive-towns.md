@@ -305,5 +305,7 @@ important". So a town is composed as you walk in it, not only in its pictures.
   hat, the long burgundy coat over a shield of a chest, sand trousers with leather knees, tall boots. He has
   the place of the leader with the red crest, who is gone. Within 8 m of him the header reads "Uncle Jim, boss
   of the town". He has nothing to say yet.
+- **The Twins, Dusk and Dawn, guard the gate**, one on the left and one on the right, and you can talk to them
+  (`drive-rebel-twins.md`).
 - The way in from the dunes is the trail to the Rebel town (`drive-trails.md`).
 - Next, once the look is settled: a light outline of each town on Mars with a way in.

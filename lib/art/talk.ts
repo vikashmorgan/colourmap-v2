@@ -141,6 +141,7 @@ export const COATS = {
   bulldog: '#6e3d34',
   hammer: '#4a6a66',
   mechanic: '#3f5a70',
+  twins: '#b5812f',
   // The teams of the Canyon Race (race-teams.ts).
   professor: '#8f8a76',
   frond: '#35607a',

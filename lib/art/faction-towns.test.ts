@@ -26,6 +26,7 @@ import { TELLER } from './fortune';
 import { MARS_SUN } from './mars-light';
 import { SULFUR, sulfurAt } from './mars-sulfur';
 import { ARENA, BIKER_BAR, ringAt } from './rebel-plan';
+import { TWINS_PART } from './twins';
 
 describe('where the towns stand', () => {
   it('lays the Rebels’ street straight into the low sun', () => {
@@ -67,7 +68,7 @@ describe('where the towns stand', () => {
 describe('the parts of a town', () => {
   it('names where you stand among the Rebels', () => {
     const part = (x: number, z: number) => partOf('rebel', x, z);
-    expect(part(-118, 0)).toBe('The gate');
+    expect(part(-126, 0)).toBe('The gate');
     expect(part(-40, 2)).toBe('The street');
     expect(part(MARKET.x, MARKET.z)).toBe('The market');
     expect(part(SHIP_HALL.x, SHIP_HALL.z)).toBe('The ship');
@@ -79,6 +80,7 @@ describe('the parts of a town', () => {
     expect(part(-60, 190)).toBe('The open sand');
     const { x, z } = REBEL_SPOTS.uncleJim;
     expect(part(x - 4, z - 3)).toBe(BOSS.name);
+    expect(part(-118, 0)).toBe(TWINS_PART.name);
     expect(part(x - BOSS.near - 1, z)).toBe('The market');
   });
 

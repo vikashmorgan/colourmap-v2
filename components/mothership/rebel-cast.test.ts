@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { REBEL_SPOTS } from '@/lib/art/faction-towns';
 import { toBuild } from '@/lib/art/robot-build';
+import { TWINS } from '@/lib/art/twins';
 import { REBEL_CAST, UNCLE_JIM, YELLOW_ROBOTS } from './rebel-cast';
 
 describe('the robots with a place in the game', () => {
@@ -16,7 +17,7 @@ describe('the robots with a place in the game', () => {
 
   it('has somebody for every spot, no two with one head or in step', () => {
     const cast = Object.values(REBEL_CAST);
-    expect([...Object.keys(REBEL_CAST), 'uncleJim'].sort()).toEqual(
+    expect([...Object.keys(REBEL_CAST), 'uncleJim', ...Object.keys(TWINS)].sort()).toEqual(
       Object.keys(REBEL_SPOTS).sort(),
     );
     expect(new Set(cast.map((p) => p.kind)).size).toBe(cast.length);
