@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BIKERS_DOOR,
+  BOSS,
   fromTown,
   inTown,
   MARKET,
@@ -15,6 +16,7 @@ import {
   POSTS,
   partOf,
   REBEL_DEEDS,
+  REBEL_SPOTS,
   REBEL_TOWN,
   SHIP_HALL,
   STEW,
@@ -75,6 +77,9 @@ describe('the parts of a town', () => {
     expect(part(...ringAt(BIKER_BAR.rad, BIKER_BAR.deg))).toBe(BIKERS_DOOR);
     expect(part(TELLER.x, TELLER.z)).toBe('The fortune teller');
     expect(part(-60, 190)).toBe('The open sand');
+    const { x, z } = REBEL_SPOTS.uncleJim;
+    expect(part(x - 4, z - 3)).toBe(BOSS.name);
+    expect(part(x - BOSS.near - 1, z)).toBe('The market');
   });
 
   it('names where you stand among the Pirates', () => {

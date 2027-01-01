@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { buildRobot } from '@/components/drive/robots';
 import { groundBlob } from '@/components/drive/vehicles';
-import { REBEL_CAST } from '@/components/mothership/rebel-cast';
-import { buildRebel, buildYou, type RebelView } from '@/components/mothership/rebels';
+import { REBEL_CAST, UNCLE_JIM } from '@/components/mothership/rebel-cast';
+import { buildBuilt, buildRebel, buildYou, type RebelView } from '@/components/mothership/rebels';
 import { onFoot } from '@/components/mothership/tumble';
 import { buildPirate } from '@/components/pirates/crew';
 import { Helper } from '@/components/small-robots/helper';
@@ -454,8 +454,13 @@ export class TownScene {
 
   private bringRobot(who: RebelName) {
     const post = REBEL_SPOTS[who];
-    const { kind, choice, manner } = REBEL_CAST[who];
-    const v = this.dressed(buildRebel(kind, this.env, choice, !this.phone), THEIR_SCALE);
+    const fine = !this.phone;
+    const cast = who === 'uncleJim' ? UNCLE_JIM : REBEL_CAST[who];
+    const built =
+      'build' in cast
+        ? buildBuilt(cast.build, this.env, fine)
+        : buildRebel(cast.kind, this.env, cast.choice, fine);
+    const v = this.dressed(built, THEIR_SCALE);
     v.group.userData.robot = who;
     // The shadows are worked out once, and they move.
     v.group.traverse((o) => {
@@ -465,7 +470,7 @@ export class TownScene {
     const feet = new Feet(
       { leg: 1.1 * THEIR_SCALE, wide: 0.15 * THEIR_SCALE },
       { floor: this.stand },
-      manner,
+      cast.manner,
     );
     const town = TOWNS[this.side].at;
     const go = ([x, z]: readonly [number, number], yaw: number, dt: number) => {
