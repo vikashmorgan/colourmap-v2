@@ -245,6 +245,11 @@ export const HUBS: Hub[] = [
         line: 'Ride a yellow bike with three jets over the dunes of Mars',
       },
       {
+        href: '/camp-race',
+        label: 'Round the Camp',
+        line: 'Race the bikers up a green river and through glowing mushrooms',
+      },
+      {
         href: '/petit-velo',
         label: 'Petit Vélo',
         line: 'A tiny bicycle with rockets and a bell, over the dunes of Mars',

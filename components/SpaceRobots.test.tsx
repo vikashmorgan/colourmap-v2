@@ -102,11 +102,16 @@ describe('free roam', () => {
     expect(screen.getByRole('heading').textContent).toBe('Choose your ride');
   });
 
-  it('is race mode at its own address: the two races on Mars, and the way back to the main menu', () => {
+  it('is race mode at its own address: the three races on Mars, and the way back to the main menu', () => {
     window.history.replaceState(null, '', '/space-robots/roam?show=races');
     render(<Roam />);
     expect(screen.getByRole('heading').textContent).toBe('Race on Mars');
-    expect(hrefs()).toEqual(['/space-robots', '/space-play?mars=rally', '/space-play?mars=canyon']);
+    expect(hrefs()).toEqual([
+      '/space-robots',
+      '/space-play?mars=rally',
+      '/space-play?mars=canyon',
+      '/camp-race',
+    ]);
     window.history.replaceState(null, '', '/');
   });
 

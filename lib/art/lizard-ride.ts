@@ -94,6 +94,8 @@ export interface Land {
   sand?(x: number, z: number): boolean;
   /** The rock overhead, where there is any: endless under the open sky. Left out, it is all sky. */
   roof?(x: number, z: number): number;
+  /** Whether it is water or another liquid there: no sand flies up from it. Left out, it is dry. */
+  wet?(x: number, z: number): boolean;
 }
 
 export const RUN = 26;

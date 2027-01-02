@@ -362,7 +362,7 @@ export class BikeScene {
       (0.16 + 0.2 * this.burn) * clamp(1.6 - (b.y - under) / 3, 0, 1);
 
     // The jets throw the sand up behind it, more in a slide and under the boost.
-    if (b.y - under < 2.6) {
+    if (b.y - under < 2.6 && !this.world.land.wet?.(...b.pos)) {
       const slide = Math.abs(Math.sin(b.yaw - b.heading));
       this.owed +=
         dt * (this.phone ? 0.5 : 1) * (3 + 34 * pace + 50 * slide * pace + 24 * this.boost);
