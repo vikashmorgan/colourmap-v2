@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { enamel, mixEnamel, paintPlate, paintSwatch, wornAt, wornWords } from './enamel';
+import { enamel, mixEnamel, paintPlate, wornAt, wornWords } from './enamel';
 
 const W = 300;
 const H = 100;
@@ -59,11 +59,9 @@ describe('old paint', () => {
     expect(pen.drawImage).toHaveBeenCalledOnce();
     expect(pen.stroke).toHaveBeenCalledOnce();
     expect(pen.arc).toHaveBeenCalledTimes(8);
-    // Both are kept.
-    expect(paintSwatch('#3d5238')).toBe('data:,');
-    paintSwatch('#3d5238');
+    // Kept.
     expect(wornWords()).toBe('url(data:,)');
     wornWords();
-    expect(HTMLCanvasElement.prototype.toDataURL).toHaveBeenCalledTimes(2);
+    expect(HTMLCanvasElement.prototype.toDataURL).toHaveBeenCalledOnce();
   });
 });

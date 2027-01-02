@@ -1,13 +1,21 @@
 import type { Metadata, Viewport } from 'next';
 import {
+  Alfa_Slab_One,
+  Almendra,
+  Audiowide,
   Caveat,
+  Caveat_Brush,
   Courier_Prime,
   Geist,
+  Grenze_Gotisch,
   Kalam,
+  Kelly_Slab,
+  Londrina_Solid,
   Outfit,
   Playfair_Display,
   Righteous,
   Shrikhand,
+  Special_Elite,
   Stardos_Stencil,
 } from 'next/font/google';
 import './globals.css';
@@ -57,6 +65,56 @@ const shrikhand = Shrikhand({
 const stardos = Stardos_Stencil({
   subsets: ['latin'],
   variable: '--font-stencil',
+  weight: '700',
+  preload: false,
+});
+
+// Each team of the games speaks in its own letters (lib/art/talk-teams.ts); fetched when it speaks.
+const typewriter = Special_Elite({
+  subsets: ['latin'],
+  variable: '--font-typewriter',
+  weight: '400',
+  preload: false,
+});
+const factory = Kelly_Slab({
+  subsets: ['latin'],
+  variable: '--font-factory',
+  weight: '400',
+  preload: false,
+});
+const patch = Alfa_Slab_One({
+  subsets: ['latin'],
+  variable: '--font-patch',
+  weight: '400',
+  preload: false,
+});
+const brush = Caveat_Brush({
+  subsets: ['latin'],
+  variable: '--font-brush',
+  weight: '400',
+  preload: false,
+});
+const neon = Audiowide({
+  subsets: ['latin'],
+  variable: '--font-neon',
+  weight: '400',
+  preload: false,
+});
+const black = Grenze_Gotisch({
+  subsets: ['latin'],
+  variable: '--font-black',
+  weight: '600',
+  preload: false,
+});
+const scrap = Londrina_Solid({
+  subsets: ['latin'],
+  variable: '--font-scrap',
+  weight: '400',
+  preload: false,
+});
+const carved = Almendra({
+  subsets: ['latin'],
+  variable: '--font-carved',
   weight: '700',
   preload: false,
 });
@@ -116,6 +174,14 @@ export default function RootLayout({
         righteous.variable,
         shrikhand.variable,
         stardos.variable,
+        typewriter.variable,
+        factory.variable,
+        patch.variable,
+        brush.variable,
+        neon.variable,
+        black.variable,
+        scrap.variable,
+        carved.variable,
         caveat.variable,
         kalam.variable,
       )}

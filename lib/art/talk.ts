@@ -204,26 +204,3 @@ export function plateAt(m: Mouth, plate: Size, screen: Size, floor = screen.h): 
   const x = right + hw + 24 <= screen.w ? right : m.x - m.r * 1.9 - hw - 24;
   return [clamp(x, hw + 24, screen.w - hw - 24), clamp(m.y - m.r * 0.9, TOP + hh, low)];
 }
-
-/** The bar with an arrow head, from the plate's edge to his face; empty where the plate is too near. */
-export function arrowPath(m: Mouth, at: Pt, plate: Size): string {
-  const [hw, hh] = [plate.w / 2, plate.h / 2];
-  const [dx, dy] = [at[0] - m.x, at[1] - m.y];
-  const far = Math.hypot(dx, dy) || 1;
-  const tip: Pt = [m.x + (dx / far) * m.r * 1.18, m.y + (dy / far) * m.r * 1.18];
-  const beside = Math.abs(tip[0] - at[0]) > hw;
-  const from: Pt = beside
-    ? [
-        at[0] - Math.sign(dx) * (hw - 3),
-        clamp(tip[1], at[1] - Math.max(0, hh - 24), at[1] + Math.max(0, hh - 24)),
-      ]
-    : [clamp(tip[0] + 10, at[0] - hw + 40, at[0] + hw - 40), at[1] - Math.sign(dy) * (hh - 3)];
-  const [ux, uy] = [tip[0] - from[0], tip[1] - from[1]];
-  const l = Math.hypot(ux, uy);
-  if (l < 14 || (!beside && Math.abs(tip[1] - at[1]) < hh)) return '';
-  const [nx, ny] = [-uy / l, ux / l];
-  const q = (f: number, s: number) =>
-    `${(from[0] + ux * f + nx * s).toFixed(1)} ${(from[1] + uy * f + ny * s).toFixed(1)}`;
-  const neck = Math.max(0.2, 1 - 20 / l);
-  return `M${q(0, -6)}L${q(neck, -4.5)}L${q(neck, -11)}L${q(1, 0)}L${q(neck, 11)}L${q(neck, 4.5)}L${q(0, 6)}Z`;
-}

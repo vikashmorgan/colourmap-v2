@@ -774,6 +774,7 @@ export function rebelRobot(
   else if (!shut && crate) b.chest.add(crateChest(mats, paint, look, !choice.noPack));
   else if (!shut && !cloak)
     b.chest.add(body ? robotChest(body, painted, look) : rebelPlate(kind, painted, look));
+  const bottles = choice.pack === 'air';
   const paintOn = (place: StarPlace) =>
     paintStar(b.chest, [b.head, ...b.arms.map((arm) => arm.group)], place, env, fine);
   // Under an open coat it is on the metal; a coat that is shut has it on the cloth.
@@ -862,6 +863,8 @@ export function rebelRobot(
   else if (!alien) b.head.add(rebelHead(kind, mats, choice, fine));
   if (choice.dome) glassBubble({ ...site, g: b.head });
   if (choice.hood) robotHood(b.head, mats, choice.hood, choice.seed);
+  // Asked 2026-12-31: "no red star on chrome bottles at the back". Under them it is on the cloth.
+  if (choice.star === 'back' && bottles) paintOn('back');
   if (choice.pack) {
     const pack = new THREE.Group();
     pack.position.z = behind(b.chest);
@@ -869,8 +872,8 @@ export function rebelRobot(
     PACKS[choice.pack]({ ...site, g: pack }, false, worn);
     b.chest.add(join(pack));
   }
-  // Last, on whatever he carries behind him.
-  if (choice.star === 'back') paintOn('back');
+  // Last, on whatever else he carries behind him.
+  if (choice.star === 'back' && !bottles) paintOn('back');
   const relay = choice.cables && shoulderCables(site, b, choice.cables, !bare && !cloak);
   const whole = { ...b, long: thin ? THIN_LEG : LEG, fist, close };
   const fitted: Fitted = { ...whole, site, mats: painted, look };

@@ -9,6 +9,14 @@ vi.mock('next/font/google', () => ({
   Righteous: () => ({ variable: 'righteous-font' }),
   Shrikhand: () => ({ variable: 'shrikhand-font' }),
   Stardos_Stencil: () => ({ variable: 'stardos-font' }),
+  Alfa_Slab_One: () => ({ variable: 'patch-font' }),
+  Almendra: () => ({ variable: 'carved-font' }),
+  Audiowide: () => ({ variable: 'neon-font' }),
+  Caveat_Brush: () => ({ variable: 'brush-font' }),
+  Grenze_Gotisch: () => ({ variable: 'black-font' }),
+  Kelly_Slab: () => ({ variable: 'factory-font' }),
+  Londrina_Solid: () => ({ variable: 'scrap-font' }),
+  Special_Elite: () => ({ variable: 'typewriter-font' }),
   Caveat: () => ({ variable: 'caveat-font' }),
   Kalam: () => ({ variable: 'kalam-font' }),
 }));
@@ -30,6 +38,18 @@ describe('RootLayout', () => {
     expect(html).toContain('geist-font');
     expect(html).toContain('shrikhand-font');
     expect(html).toContain('stardos-font');
+    // What the teams of the games speak in.
+    for (const letters of [
+      'patch',
+      'carved',
+      'neon',
+      'brush',
+      'black',
+      'factory',
+      'scrap',
+      'typewriter',
+    ])
+      expect(html).toContain(`${letters}-font`);
     expect(html).toContain('min-h-screen');
     expect(html).toContain('Child content');
   });

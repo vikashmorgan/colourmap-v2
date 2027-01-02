@@ -24,7 +24,7 @@ Three on each side of the grid behind the fans, 62 m from the middle, 27, 52 and
 | left | The Communists | Half laboratory, half parade ground: a gold mosaic of happy workers, red banners, a board of sums, a star in the floor. The Professor, the chemist, and six of his favourite Russians |
 | left | The Miners | A pithead of old timber: a mine mouth, a wheel, rails, lamps. Lamp, Stoker, ragged miners, six little miner robots |
 | left | The Robot Mafia | An Italian garage of long ago: striped awning, chessboard tiles, a coffee machine, a laid table, a 9 in a circle. The Boss, a waiter, guards, two at cards |
-| right | The Blue Aliens | No walls, only cloth: violet, rose and orange sails, carpets, cushions, a wall of amplifiers, purple mushroom lamps all round. Everybody in sunglasses |
+| right | The Blue Aliens | One tent of violet, rose and orange cloth, carpets, cushions, a half circle of amplifiers, electric guitars, purple mushroom lamps all round. Everybody in sunglasses |
 | right | The Dust Riders | Two containers and a sail, their sign, a red sofa, an engine on a chain |
 | right | The Pirates | The ribs and skull of something huge, a throne, chests of gold, Captain Hask |
 
@@ -34,11 +34,23 @@ Three on each side of the grid behind the fans, 62 m from the middle, 27, 52 and
 - **The aliens' lamps and glasses** (2026-12-30: "you can make purple mushroom lamps all around the alien
   room, and they can also have [welding] glasses and speed sunglasses, or like black surf sunglasses. They all
   have sunglasses. They're all like really cool"): seventeen mushrooms with small ones at their feet, violet
-  caps with pale spots; black surf glasses, a mirror in sunset colours, or a welder's goggles, one-eyed for
+  caps with pale spots (since 2026-12-31, "make mushrooms look like real natural things not iron base stem":
+  grown ones, a crooked fibrous stem out of earth and moss, an uneven cap, lit gills; `mushrooms.ts`); black surf glasses, a mirror in sunset colours, or a welder's goggles, one-eyed for
   him with one eye.
+- **The aliens' stage** (2026-12-31: "main tapis on aliens spot on the race make it a purple circle futuristic
+  with black base and purple neons around 3 stairs levels", then "make it one purple moquette carpet. Without
+  three circles"): in place of the biggest carpet, a round black base in three steps, violet neon round each
+  (`STAGES`), and on it one thick, plain purple carpet with nothing drawn on it. Bike and crew stand on it,
+  yours too when you stop there (`pitOf`).
+- **The aliens' tent** (2026-12-31: "their tent full as one so pieces connect not open between colours"): the
+  roof is one cloth from its peak to its rim, a colour to each side of it, sewn along the seams (`tent` in
+  `cloth.ts`); its back wall is one cloth too, hung from the roof's edge. No gap between colours, in any wind.
+- **The aliens' amps and guitars** (2026-12-31: "a few electric guitars on racks next to the amps. And the
+  amps organized in a bit of a semi circle a bit convexe. Not square disposition"): twelve amplifiers on an
+  arc round their players, highest in the middle, and a rack of three electric guitars at each end of it.
 - Russians and mafia are robots only. The aliens are those of `drive-blue-aliens.md`, never the guitarist.
-- Each team's bike floats in the front of its station, its nose toward the way. Until the main racers' own
-  bikes are in the game these are the game's bikes in the team's colours.
+- Each team's racer has his own machine there (`racer`, `drive-bike-racers.md`): the Comrade, Fathom, Number
+  Nine, Velvet, Hound, Captain Hask. It floats in the front of the station, its nose toward the way.
 
 ## How they live
 

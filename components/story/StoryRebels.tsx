@@ -253,6 +253,7 @@ export default function StoryRebels({
         <Talk
           line={talk.says ? { text: talk.says, who: who && REBELS[who] } : null}
           coat={who ? COATS[who] : YOURS}
+          team={who && 'riders'}
           choices={talk.choices as readonly TalkChoice[]}
           mouth={mouth}
           onNext={next}

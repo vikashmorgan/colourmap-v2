@@ -1,4 +1,4 @@
-/* The levers at your team's station (docs/specs/drive-race-pit.md): old painted iron, as the talk's plates. */
+/* The levers at your team's station (docs/specs/drive-race-pit.md): the box and the letters of your team, as in the talk. */
 .levers {
   position: absolute;
   z-index: 3;
@@ -11,8 +11,8 @@
   border: 0;
   display: grid;
   gap: 16px;
-  font-family: var(--font-stencil), var(--font-cowboy), serif;
-  font-weight: 700;
+  font-family: var(--letters, var(--font-stencil), var(--font-cowboy), serif);
+  font-weight: var(--heavy, 700);
 }
 /* The painted plates (Talk.tsx) lie under what stands on them. */
 .levers canvas {
@@ -36,7 +36,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 16px;
+  font-size: calc(16px * var(--big, 1));
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -81,7 +81,7 @@
 .lever p {
   grid-column: 1 / -1;
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--big, 1));
   line-height: 1.4;
   text-align: center;
 }
@@ -93,6 +93,8 @@
   border: 0;
   background: none;
   font: inherit;
+  font-family: var(--font-stencil), var(--font-cowboy), serif;
+  font-weight: 700;
   font-size: 18px;
   cursor: pointer;
   touch-action: manipulation;
@@ -144,7 +146,7 @@
     gap: 4px;
   }
   .lever p {
-    font-size: 13px;
+    font-size: calc(13px * var(--big, 1));
     line-height: 1.2;
   }
   .go {
