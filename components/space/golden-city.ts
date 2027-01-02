@@ -20,9 +20,16 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * A ball of gold triangles `r` across the middle, about its own centre: `n` triangles along each
- * side of the twenty great ones it is made from. Whatever lies wholly below `cut` is left out.
+ * side of the twenty great ones it is made from. Whatever lies wholly below `cut` is left out, and so is
+ * what lies wholly above `top`, where a dome is open.
  */
-export function goldShell(f: Forge, r: number, n: number, cut = Number.NEGATIVE_INFINITY) {
+export function goldShell(
+  f: Forge,
+  r: number,
+  n: number,
+  cut = Number.NEGATIVE_INFINITY,
+  top = Number.POSITIVE_INFINITY,
+) {
   const p = new THREE.IcosahedronGeometry(r, n - 1).attributes.position;
   const at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i);
   const each = n * n;
@@ -47,7 +54,7 @@ export function goldShell(f: Forge, r: number, n: number, cut = Number.NEGATIVE_
       .map((q) => q.i);
     const windows = new Set(near.slice(n > 2 ? 1 : 0, n > 2 ? 4 : 1));
     for (const [i, [a, b, c]] of tris.entries()) {
-      if (Math.max(a.y, b.y, c.y) < cut) continue;
+      if (Math.max(a.y, b.y, c.y) < cut || Math.min(a.y, b.y, c.y) > top) continue;
       plates.push(...a.toArray(), ...b.toArray(), ...c.toArray());
       for (const [u, v] of [
         [a, b],
@@ -57,7 +64,8 @@ export function goldShell(f: Forge, r: number, n: number, cut = Number.NEGATIVE_
         const key = [name(u), name(v)].sort().join('|');
         if (!bars.has(key)) bars.set(key, [u, v]);
       }
-      if (!windows.has(i) || Math.min(a.y, b.y, c.y) < cut) continue;
+      if (!windows.has(i) || Math.min(a.y, b.y, c.y) < cut || Math.max(a.y, b.y, c.y) > top)
+        continue;
       const out = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
       const side = out.clone().cross(UP).normalize();
       const turn = new THREE.Quaternion().setFromRotationMatrix(

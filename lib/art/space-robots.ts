@@ -9,6 +9,9 @@ export const MENU_HREF = '/space-robots';
 export const ROAM_HREF = '/space-robots/roam';
 /** The jazz bar under the Mars city (docs/specs/drive-jazz-bars.md). */
 export const CELLAR_HREF = `${MENU_HREF}/jazz-cellar`;
+/** Where the aliens work on Sky Maps (docs/specs/drive-sky-lab.md). */
+export const SKY_LAB_HREF = `${MENU_HREF}/sky-lab`;
+export const SKY_COMPOUND_HREF = `${MENU_HREF}/sky-compound`;
 /** The rooms of the communists (docs/specs/drive-communist-insides.md). */
 export const communeHref = (room: RoomId) => `${MENU_HREF}/commune/${room}`;
 /** The bikers' bar in the wreck of the Rebel town, and back out of it (docs/specs/drive-biker-bar.md). */
@@ -122,6 +125,12 @@ export const PLACES: Place[] = [
     name: 'Jazz cellar',
     line: 'Under the city, a band plays',
     picture: picture('jazz-cellar'),
+  },
+  {
+    href: SKY_COMPOUND_HREF,
+    name: 'Sky Maps compound',
+    line: 'Six domes that think together',
+    picture: picture('sky-compound'),
   },
   {
     href: communeHref('hall'),

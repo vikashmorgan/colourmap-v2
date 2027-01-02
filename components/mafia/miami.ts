@@ -72,7 +72,7 @@ const of = (coat: Coat, colour: string): Coat => ({ colour, paint: coat.paint })
 type Top = 'suit' | 'camp' | 'vest' | 'double';
 type Scarf = 'head' | 'band' | 'neck';
 
-interface Look {
+export interface Look {
   /** One of the blue aliens (components/aliens) in these clothes: a face, hair and arms of his own, and
    * no glasses, because his eyes are the best of him. */
   alien?: AlienName;
@@ -775,8 +775,10 @@ function wide(m: Smith, F: Frame, look: Look, holds: [Hold, Hold]) {
 }
 
 /** `glass`: he has a drink in his right hand. */
-export function crewBody(who: CrewMan, glass: boolean): Body {
-  const look = lookOf(who);
+export const crewBody = (who: CrewMan, glass: boolean): Body => bodyOf(lookOf(who), glass);
+
+/** Anybody else in clothes of this cut (components/sky-lab/people.ts). */
+export function bodyOf(look: Look, glass = false): Body {
   const big = look.kind !== undefined;
   const holds: [Hold, Hold] = ['easy', glass ? 'gun' : 'easy'];
   return {
