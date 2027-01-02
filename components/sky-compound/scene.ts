@@ -31,6 +31,7 @@ import {
   fromAbove,
   type Hung,
   hungIn,
+  MUSIC,
   placeOf,
   REACH,
   roomAt,
@@ -110,8 +111,12 @@ const place = (shotAt: BarPlace['shotAt']): BarPlace => ({
 });
 
 export class CompoundScene extends BarScene<CompoundStatus> {
-  /** Where the middle of each room is in the picture (0 to 1), while you are above. */
+  /** You touched the music room, which is a place of its own. */
+  onMusic: () => void = () => {};
+  /** Where each room is in the picture (0 to 1), and the music room as the last, while you are above. */
   onPlan: (at: [number, number][]) => void = () => {};
+  /** How the music moves now (music.ts), or null while there is none. */
+  moves: (dt: number) => readonly number[] | null = () => null;
   /** The sentence you try in Marketing. */
   words = '';
   private uT = { value: 0 };
@@ -252,6 +257,7 @@ export class CompoundScene extends BarScene<CompoundStatus> {
     const dt = Math.min(0.1, Math.max(0, t - this.before));
     this.before = t;
     this.uT.value = t;
+    this.out?.hear(this.moves(dt), dt);
     this.light.uT.value = t;
     if (this.drawn && this.first !== null) {
       const to = this.first;
@@ -312,7 +318,7 @@ export class CompoundScene extends BarScene<CompoundStatus> {
     });
     if (this.at === 'above')
       this.onPlan(
-        DOMES.map((d) => {
+        [...DOMES, MUSIC].map((d) => {
           const p = new THREE.Vector3(d.x, 0, d.z + d.r * 1.02)
             .multiplyScalar(SIZE)
             .project(this.camera);
@@ -524,6 +530,7 @@ export class CompoundScene extends BarScene<CompoundStatus> {
     if (this.at === 'above') {
       const t = -ray.origin.y / ray.direction.y;
       const p = ray.origin.clone().addScaledVector(ray.direction, t);
+      if (Math.hypot(p.x - MUSIC.x, p.z - MUSIC.z) < MUSIC.r + 1) return this.onMusic();
       const i = DOMES.findIndex((d) => Math.hypot(p.x - d.x, p.z - d.z) < d.r + 1);
       if (i >= 0) this.go(i);
       return;

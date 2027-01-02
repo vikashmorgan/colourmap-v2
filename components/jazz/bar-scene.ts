@@ -50,6 +50,8 @@ export interface BarPlace {
   keep: { half: number; from: number; to: number };
   backFrom(x: number, z: number, dx: number, dz: number, far: number): number;
   underRoof(x: number, z: number): number;
+  /** Where you stand on something worth looking down on: how much higher the camera is there (m). */
+  above?(x: number, z: number): number;
   /** The picture after `t` seconds of sitting. */
   shotAt(t: number): { shot: Shot; k: number };
   /** From where metal and glass see the room (as it is drawn). */
@@ -87,7 +89,7 @@ export abstract class BarScene<Status extends object> {
   protected phone: boolean;
   protected env: THREE.Texture;
   private room: THREE.Texture | null = null;
-  private you: RebelView;
+  protected you: RebelView;
   private feet: Feet;
   private blob: THREE.Mesh;
   private glow = new Glow();
@@ -335,10 +337,12 @@ export abstract class BarScene<Status extends object> {
       CAMERA.head + Math.max(0.3, CAMERA.up - this.lift * 2.4) * near,
       THREE.MathUtils.clamp(pos[1] - fz * this.boom + fx * side, n, s),
     );
+    const above = this.place.above?.(pos[0], pos[1]) ?? 0;
+    at.y += above;
     at.y = Math.max(0.7, Math.min(at.y, this.place.underRoof(at.x, at.z)));
     const look = new THREE.Vector3(
       pos[0] + fx * 30 - fz * side,
-      CAMERA.head + 0.2 + this.lift * 45,
+      CAMERA.head + 0.2 + this.lift * 45 - above * 3.6,
       pos[1] + fz * 30 + fx * side,
     );
     const o = this.opening;

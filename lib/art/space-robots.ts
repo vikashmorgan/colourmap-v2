@@ -12,6 +12,8 @@ export const CELLAR_HREF = `${MENU_HREF}/jazz-cellar`;
 /** Where the aliens work on Sky Maps (docs/specs/drive-sky-lab.md). */
 export const SKY_LAB_HREF = `${MENU_HREF}/sky-lab`;
 export const SKY_COMPOUND_HREF = `${MENU_HREF}/sky-compound`;
+/** Its music room (docs/specs/drive-music-room.md). */
+export const MUSIC_ROOM_HREF = `${MENU_HREF}/music-room`;
 /** The rooms of the communists (docs/specs/drive-communist-insides.md). */
 export const communeHref = (room: RoomId) => `${MENU_HREF}/commune/${room}`;
 /** The bikers' bar in the wreck of the Rebel town, and back out of it (docs/specs/drive-biker-bar.md). */

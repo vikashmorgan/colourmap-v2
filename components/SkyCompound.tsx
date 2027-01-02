@@ -19,6 +19,7 @@ import AtomWait from '@/components/AtomWait';
 import { KeyMap } from '@/components/keys/GameKeys';
 import { padOf } from '@/components/Mothership';
 import { type Dials, PLAIN } from '@/components/sky-compound/dials';
+import { AtRest } from '@/components/sky-compound/music';
 import type { CompoundScene, CompoundStatus } from '@/components/sky-compound/scene';
 import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
@@ -38,7 +39,7 @@ import {
 } from '@/lib/art/sky-company';
 import { CREAM, FAMILIES, hue, INK } from '@/lib/art/sky-language';
 import { LOOKS, modelOf } from '@/lib/art/sky-models';
-import { ROAM_HREF, SKY_LAB_HREF } from '@/lib/art/space-robots';
+import { MUSIC_ROOM_HREF, ROAM_HREF, SKY_LAB_HREF } from '@/lib/art/space-robots';
 import type { BrainItem } from '@/lib/brain';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
@@ -124,15 +125,29 @@ const field: CSSProperties = {
   fontSize: 19,
   pointerEvents: 'auto',
 };
+/** A name on the plan: the scene puts it where its dome is. */
+const plan: CSSProperties = {
+  ...small,
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  padding: '4px 12px',
+  whiteSpace: 'nowrap',
+  background: 'rgba(15,11,9,0.82)',
+  borderColor: 'transparent',
+};
 /** Shorter than this is a touch, not a drag (px). */
 const TAP = 8;
+
+/** Browsers let sound begin only on one of these. */
+const WAKES = ['pointerdown', 'pointerup', 'keydown'] as const;
 
 type Mine = 'asking' | 'out' | 'in';
 
 export default function SkyCompound() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<CompoundScene | null>(null);
-  const names = useRef<(HTMLButtonElement | null)[]>([]);
+  const names = useRef<(HTMLElement | null)[]>([]);
   const [status, setStatus] = useState<CompoundStatus | null>(null);
   const [failed, setFailed] = useState(false);
   const [touch, setTouch] = useState(true);
@@ -170,6 +185,9 @@ export default function SkyCompound() {
     setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const music = new AtRest();
+    const wake = () => music.start();
+    const away = () => music.rest(document.hidden);
     let gone = false;
     const keys = new Set<string>();
     const walk = () => {
@@ -218,7 +236,14 @@ export default function SkyCompound() {
         });
         sceneRef.current = scene;
         scene.hang(latest.current);
-        scene.onStatus = setStatus;
+        scene.onStatus = (s) => {
+          setStatus(s);
+          // Softly everywhere, and a little further away where there is work to do.
+          music.hear(s.at === 'above' || s.at === 0 || s.near === 0 ? 1 : 0.5);
+        };
+        scene.moves = (dt) => music.moves(dt);
+        // The music room is a place of its own: its name is the door.
+        scene.onMusic = () => names.current[ROOMS.length]?.click();
         // The names follow the plan without React: it moves with every picture.
         scene.onPlan = (at) => {
           at.forEach(([x, y], i) => {
@@ -235,14 +260,19 @@ export default function SkyCompound() {
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', still);
+    document.addEventListener('visibilitychange', away);
+    for (const w of WAKES) window.addEventListener(w, wake);
     return () => {
       gone = true;
       window.removeEventListener('resize', fit);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', still);
+      document.removeEventListener('visibilitychange', away);
+      for (const w of WAKES) window.removeEventListener(w, wake);
       sceneRef.current?.dispose();
       sceneRef.current = null;
+      music.dispose();
     };
   }, []);
 
@@ -336,20 +366,23 @@ export default function SkyCompound() {
               names.current[i] = el;
             }}
             {...go(i)}
-            style={{
-              ...small,
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              padding: '4px 12px',
-              whiteSpace: 'nowrap',
-              background: 'rgba(15,11,9,0.82)',
-              borderColor: 'transparent',
-            }}
+            style={plan}
           >
             {r.name}
           </button>
         ))}
+      {at === 'above' && (
+        <WaitLink
+          ref={(el) => {
+            names.current[ROOMS.length] = el;
+          }}
+          href={MUSIC_ROOM_HREF}
+          line="To the music room"
+          style={{ ...plan, textDecoration: 'none' }}
+        >
+          Music
+        </WaitLink>
+      )}
 
       <header style={head}>
         {room ? (

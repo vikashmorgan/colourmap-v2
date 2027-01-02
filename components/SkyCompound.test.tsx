@@ -13,6 +13,8 @@ class FakeScene {
   garden = { dials: {} as Record<string, number> };
   onStatus: (s: CompoundStatus) => void = () => {};
   onPlan: (at: [number, number][]) => void = () => {};
+  onMusic: () => void = () => {};
+  moves: (dt: number) => unknown = () => null;
   now = () => status;
   go = vi.fn();
   show = vi.fn();
@@ -39,6 +41,23 @@ class FakeScene {
 }
 vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 vi.mock('@/components/sky-compound/scene', () => ({ CompoundScene: FakeScene }));
+
+const music = vi.hoisted(() => ({
+  start: vi.fn(),
+  hear: vi.fn(),
+  rest: vi.fn(),
+  dispose: vi.fn(),
+  moves: vi.fn(() => [1, 0, 0]),
+}));
+vi.mock('@/components/sky-compound/music', () => ({
+  AtRest: class {
+    start = music.start;
+    hear = music.hear;
+    rest = music.rest;
+    dispose = music.dispose;
+    moves = music.moves;
+  },
+}));
 
 import SkyCompound from './SkyCompound';
 
@@ -99,6 +118,37 @@ describe('the Sky Maps compound', () => {
     expect(s.go).toHaveBeenLastCalledWith(null);
     cleanup();
     expect(s.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('has the music room beside the loop: its dome and its name are the same door', async () => {
+    const s = await mount();
+    await show(s);
+    const door = screen.getByRole('link', { name: 'Music' });
+    expect(door.getAttribute('href')).toBe('/space-robots/music-room');
+    const pressed = vi.fn((e: Event) => e.preventDefault());
+    door.addEventListener('click', pressed);
+    act(() => s.onMusic());
+    expect(pressed).toHaveBeenCalledOnce();
+    await show(s, { at: 2 });
+    expect(screen.queryByRole('link', { name: 'Music' })).toBeNull();
+    expect(() => s.onMusic()).not.toThrow();
+  });
+
+  it('plays softly from your first touch, softer where there is work, and ends with the page', async () => {
+    const s = await mount();
+    await show(s);
+    expect(music.hear).toHaveBeenLastCalledWith(1);
+    fireEvent.pointerDown(window);
+    expect(music.start).toHaveBeenCalled();
+    expect(s.moves(0.1)).toEqual([1, 0, 0]);
+    await show(s, { at: 2 });
+    expect(music.hear).toHaveBeenLastCalledWith(0.5);
+    await show(s, { at: null, near: 0 });
+    expect(music.hear).toHaveBeenLastCalledWith(1);
+    fireEvent(document, new Event('visibilitychange'));
+    expect(music.rest).toHaveBeenCalledWith(false);
+    cleanup();
+    expect(music.dispose).toHaveBeenCalled();
   });
 
   it('opens in the room in its address', async () => {
