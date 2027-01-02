@@ -47,6 +47,12 @@ export const RACES: Place[] = [
     line: 'Between high walls, through the old mine',
     picture: picture('canyon-race'),
   },
+  {
+    href: '/camp-race',
+    name: 'Round the Camp',
+    line: 'Up the green river, over the magnetic sand',
+    picture: picture('camp-race'),
+  },
 ];
 
 /** Where you can roam: what you ride, then where you walk, then space. */

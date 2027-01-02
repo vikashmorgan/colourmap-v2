@@ -115,6 +115,7 @@ function joined(group: THREE.Group, made: Pieces, hours: boolean): Omit<RideWorl
   ring.position.y += MARS_GROUND;
   const eggs = marsEggs();
   eggs.name = 'eggs';
+  rocks.name = 'rocks';
   const sand = new THREE.Mesh(gullySand(ground.rocks.gullies), marsRock());
   sand.position.y = MARS_GROUND;
   stones.add(sand);

@@ -10,6 +10,7 @@ import AtomWait from '@/components/AtomWait';
 import { JukeMusic } from '@/components/biker-bar/music';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { padOf } from '@/components/Mothership';
+import type { RideWorld } from '@/components/ride/world';
 import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
 import { bikeCue, bikeTone } from '@/lib/art/bike-sound';
@@ -25,18 +26,49 @@ import type { RaceScene, RaceStatus } from './rebels/race-scene';
 const PASSING = 2600;
 const SHADE = '0 1px 2px rgba(20,12,8,0.9), 0 2px 16px rgba(20,12,8,0.9)';
 
+/** What this page needs of a race: the bikers' own, or another one on its own line. */
+export type Raced = Pick<
+  RaceScene,
+  | 'pad'
+  | 'leap'
+  | 'fire'
+  | 'skip'
+  | 'start'
+  | 'now'
+  | 'resize'
+  | 'dispose'
+  | 'onRace'
+  | 'onTale'
+  | 'onEvents'
+  | 'onRun'
+  | 'renderer'
+  | 'scene'
+  | 'camera'
+>;
+export type MakeRace = (canvas: HTMLCanvasElement, world: RideWorld, tune: Tune) => Raced;
+const bikersRace = async (): Promise<MakeRace> => {
+  const { RaceScene } = await import('./rebels/race-scene');
+  return (canvas, world, tune) => new RaceScene(canvas, { world, tune });
+};
+
 export default function StoryRace({
   tune,
   onEnd,
   onLeave,
+  race = bikersRace,
+  line = 'Their own line through the sand',
 }: {
+  /** Loads the race to ride; left out, the bikers' own. */
+  race?: () => Promise<MakeRace>;
+  /** What stands under the atom while it opens. */
+  line?: string;
   /** What the mechanic made of your bike. */
   tune: Tune;
   onEnd: (place: number) => void;
   onLeave: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sceneRef = useRef<RaceScene | null>(null);
+  const sceneRef = useRef<Raced | null>(null);
   const [status, setStatus] = useState<RaceStatus | null>(null);
   const [passed, setPassed] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -44,6 +76,7 @@ export default function StoryRace({
   const done = useRef(onEnd);
   done.current = onEnd;
   const first = useRef(tune);
+  const load = useRef(race);
 
   useEffect(() => {
     setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
@@ -86,11 +119,11 @@ export default function StoryRace({
     };
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    Promise.all([import('./rebels/race-scene'), import('@/components/ride/world'), meetRobot()])
-      .then(async ([{ RaceScene }, { rideWorld }]) => {
+    Promise.all([load.current(), import('@/components/ride/world'), meetRobot()])
+      .then(async ([make, { rideWorld }]) => {
         const scene = await openPlace(
           () => rideWorld({ hours: false }),
-          (world) => new RaceScene(canvas, { world, tune: first.current }),
+          (world) => make(canvas, world, first.current),
           () => gone,
         );
         if (!scene) return;
@@ -164,7 +197,7 @@ export default function StoryRace({
           This needs WebGL, which this browser has turned off.
         </p>
       )}
-      {!failed && <AtomWait line="Their own line through the sand" done={status !== null} />}
+      {!failed && <AtomWait line={line} done={status !== null} />}
       {status && !rides && <Bars />}
       {big && (
         <p

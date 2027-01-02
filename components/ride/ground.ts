@@ -15,7 +15,7 @@ import { MARS_GROUND } from '@/lib/art/space';
 export const TILE = 120;
 const CELLS = 30;
 /** The dunes stand full height this near, and are gone this far off. */
-const NEAR = 250;
+export const NEAR = 250;
 export const FAR = 420;
 /** This far round a lake the dunes lie down (m). */
 const SHORE = 90;
@@ -44,6 +44,12 @@ function nearSand(far: THREE.Material, you: { value: THREE.Vector2 }): THREE.Mat
 export class Ground {
   readonly group = new THREE.Group();
   private read: ReturnType<typeof readDesert>;
+  /** Changes the sand before it is laid (a river's bed, a level valley): its height over the desert's
+   * own, and where nothing grows. Set it before the first `around`. */
+  shape: {
+    high(x: number, z: number, sand: number): number;
+    bare(x: number, z: number): boolean;
+  } | null = null;
   /** Where people live, and the moss is trodden away: x, z and how wide. */
   private trodden: [number, number, number] | null = null;
   /** A round lake's bed: its middle, how wide its water is, and how high that lies. */
@@ -94,8 +100,13 @@ export class Ground {
     this.pond = { x, z, r, y: this.read(x, z).y + 0.8 };
     return MARS_GROUND + this.pond.y;
   }
+  /** The desert's own height there, without its dunes. */
+  plain = (x: number, z: number): number => this.read(x, z).y;
   private rise(x: number, z: number, y: number, level: number): number {
-    const sand = y + this.lift(x, z, level);
+    const sand = this.ponded(x, z, y + this.lift(x, z, level));
+    return this.shape ? this.shape.high(x, z, sand) : sand;
+  }
+  private ponded(x: number, z: number, sand: number): number {
     if (!this.pond) return sand;
     const { r, y: water } = this.pond;
     const out = Math.hypot(x - this.pond.x, z - this.pond.z) - r;
@@ -149,6 +160,7 @@ export class Ground {
 
   private wild(x: number, z: number): number {
     const { pond } = this;
+    if (this.shape?.bare(x, z)) return 0;
     // Round a lake bikes and beasts have trodden it away too.
     if (pond && Math.hypot(x - pond.x, z - pond.z) < pond.r + SHORE * 1.6) return 0;
     if (!this.trodden) return 1;

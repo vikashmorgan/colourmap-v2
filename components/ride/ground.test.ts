@@ -46,6 +46,15 @@ describe('the ground under the lizard', () => {
     expect(found).toBeGreaterThan(0);
   });
 
+  it('lays the sand as it is shaped, and leaves the rest', () => {
+    const own = new Ground();
+    const [x, z] = START.at;
+    own.shape = { high: (a, _, sand) => (a < x ? own.plain(a, z) - 20 : sand), bare: (a) => a < x };
+    expect(own.floor(x - 60, z)).toBeLessThan(g.floor(x - 60, z) - 15);
+    expect(own.floor(x + 60, z)).toBeCloseTo(g.floor(x + 60, z), 5);
+    own.dispose();
+  });
+
   it('gives the sand as drawn between its points, and none on rock', () => {
     const [x, z] = START.at;
     const step = TILE / 30;

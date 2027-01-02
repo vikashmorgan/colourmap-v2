@@ -17,6 +17,9 @@ export async function fakeThree(original: () => Promise<typeof import('three')>)
     dispose = vi.fn();
     compileAsync = vi.fn(async () => {});
     setPixelRatio() {}
+    getPixelRatio() {
+      return 1;
+    }
     setSize() {}
     forceContextLoss() {}
   }

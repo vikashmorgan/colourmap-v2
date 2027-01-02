@@ -58,6 +58,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the bikers’ race, on the page', () => {
+  it('rides another race when it is given one, under its own words', async () => {
+    const make = vi.fn((c: HTMLCanvasElement, world: object) => new FakeRace(c, { world }));
+    render(
+      <StoryRace tune="steady" {...calls} race={async () => make as never} line="Over the river" />,
+    );
+    expect(screen.getByText('Over the river')).toBeTruthy();
+    await screen.findByRole('button', { name: 'Skip' });
+    expect(make.mock.calls[0].slice(1)).toEqual([{}, 'steady']);
+  });
+
   it('rides the bike he built, begins with a film, and counts', async () => {
     const s = await mount();
     expect(s.opts).toMatchObject({ tune: 'fast' });
