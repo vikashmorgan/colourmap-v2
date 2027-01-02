@@ -48,6 +48,7 @@ import { standing } from '@/lib/art/stand-still';
 import { type BikeBeam, bikeBeam } from './bike-beam';
 import type { BikeView } from './bike-kit';
 import { buildHoverBike } from './hover-bike';
+import { Ruts } from './ruts';
 import { type RideWorld, rideWorld } from './world';
 
 export interface BikeStatus {
@@ -109,7 +110,8 @@ export class BikeScene {
   onRun: (b: Bike, gas: number) => void = () => {};
   protected body!: ReturnType<typeof yourBody>;
   private cape!: ReturnType<typeof yourCape>;
-  private dust: Dust;
+  protected dust: Dust;
+  protected ruts: Ruts;
   private glow: THREE.Mesh;
   private beam!: BikeBeam;
   protected fill = new THREE.HemisphereLight();
@@ -149,6 +151,9 @@ export class BikeScene {
       begin?: Begin;
       /** No columns of light over the towns. */
       plain?: boolean;
+      /** Half the square of sand round you that takes shadows on a computer (m), for a place where
+       * big things stand close by. */
+      shade?: number;
     } = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
@@ -173,9 +178,10 @@ export class BikeScene {
     this.scene.add(this.fill, this.sun, this.sun.target);
     this.sun.castShadow = true;
     const cam = this.sun.shadow.camera;
-    [cam.left, cam.right, cam.top, cam.bottom] = [-SHADE, SHADE, SHADE, -SHADE];
+    const wide = this.phone ? SHADE : (opts.shade ?? SHADE);
+    [cam.left, cam.right, cam.top, cam.bottom] = [-wide, wide, wide, -wide];
     [cam.near, cam.far] = [1, 120];
-    const size = this.phone ? 512 : 1536;
+    const size = this.phone ? 512 : wide > SHADE ? 2048 : 1536;
     this.sun.shadow.mapSize.set(size, size);
     this.sun.shadow.bias = -0.001;
     this.sun.shadow.normalBias = 0.02;
@@ -187,7 +193,8 @@ export class BikeScene {
     this.mount(opts.bike ?? 'racer', opts.coat);
     this.dust = new Dust(this.phone ? 160 : 360);
     this.glow = groundBlob('#ff8a3a', 3.4, 6, true, 0.35);
-    this.scene.add(this.world.group, this.dust.points, this.glow);
+    this.ruts = new Ruts(this.phone ? 2600 : 7000, this.world.ground.sand);
+    this.scene.add(this.world.group, this.dust.points, this.glow, this.ruts.mesh);
     for (const s of opts.plain ? [] : STOPS) {
       const b = beacon();
       b.position.set(s.at[0], this.world.land.floor(...s.at) - 2, s.at[1]);
@@ -280,6 +287,7 @@ export class BikeScene {
     this.world.update(this.t, this.camera);
     lightMars(this.scene, this.sun, this.fill);
     this.beam.update(this.burn + 0.5 * this.boost);
+    this.ruts.update(dt);
     this.dust.update(dt, this.height * RATIO_STEPS[this.budget.step]);
     if (events.length > 0) this.onEvents(events);
     this.onRun(b, this.pad.y);
@@ -360,6 +368,10 @@ export class BikeScene {
     this.glow.rotateX(-Math.PI / 2);
     (this.glow.material as THREE.MeshBasicMaterial).opacity =
       (0.16 + 0.2 * this.burn) * clamp(1.6 - (b.y - under) / 3, 0, 1);
+
+    // And they blow their furrows into it, deeper the harder they burn and the nearer they are.
+    const blow = b.speed > 1.5 ? clamp(1.5 - (b.y - under) / 1.6, 0, 1) : 0;
+    this.ruts.go('you', b.pos[0], b.pos[1], blow * (0.72 + 0.28 * Math.max(gas, this.boost)));
 
     // The jets throw the sand up behind it, more in a slide and under the boost.
     if (b.y - under < 2.6) {

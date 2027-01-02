@@ -2,14 +2,19 @@ import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
 import { rideWorld } from '@/components/ride/world';
 import { LONG, onLine, POND, START_S } from '@/lib/art/gang-race';
-import { digPond, raceLand } from './race-land';
+import { inChannel } from '@/lib/art/race-channel';
+import { digLand, raceLand } from './race-land';
 
 vi.setConfig({ testTimeout: 90_000 });
 
 it('stands along the line: a lake with its crocodiles, the camp, the station, and nothing on the way', () => {
-  const world = rideWorld({ hours: false });
-  const water = digPond(world);
-  const land = raceLand(world, water, new THREE.Texture(), false);
+  const world = rideWorld({ hours: false, open: inChannel });
+  const flat = world.ground.floor(...onLine(2300, 22).at);
+  const dug = digLand(world, false);
+  // The side of the channel stands where the desert was flat.
+  expect(world.ground.floor(...onLine(2300, 22).at)).toBeGreaterThan(flat + 4);
+  expect(world.ground.floor(...onLine(2300).at)).toBeCloseTo(dug.bed(2300), 1);
+  const land = raceLand(world, dug, new THREE.Texture(), false);
   const camera = new THREE.PerspectiveCamera();
   camera.position.set(POND.x, 20, POND.z + 60);
   land.update(1, camera);
@@ -27,8 +32,7 @@ it('stands along the line: a lake with its crocodiles, the camp, the station, an
   let pushed = 0;
   for (let s = START_S; s < LONG; s += 6) {
     const { at } = onLine(s);
-    const p: [number, number] = [...at];
-    world.land.hold(p, 1.2, world.land.floor(...at));
+    const p = world.land.hold([...at], 1.2, world.land.floor(...at));
     if (Math.hypot(p[0] - at[0], p[1] - at[1]) > 0.5) pushed++;
   }
   expect(pushed).toBe(0);

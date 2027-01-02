@@ -54,14 +54,34 @@ You see it on the bike and feel it in the race. It is kept in the save (`tune`).
 ## 4. The first race (`lap`)
 
 One loop of 4.9 km over open desert, a minute and a half or so: from the street of the Rebel town past the Red Lamp Station,
-the lizard men's fire, once round the crocodile's lake, and home. Posts with rags and lamps show the way; there
-is no road. The other four: Hammer, the leader, Bulldog and Bell, each on a bike of their own.
+the lizard men's fire, once round the crocodile's lake, and home. Posts with rags on the crests and fires in drums show
+the way. The other four: Hammer, the leader, Bulldog and Bell, each on a bike of their own.
 (Three of them on a phone.)
 
 - The ride's own handling (`drive-bike.md`), with **Leap** and **Boost**. No weapons.
-- The others wait a little for you when they are ahead, and never vanish when they are behind.
+- The others wait a little for you when they are ahead, and open up when they are behind: on the straights they stay in sight, and only the bends by the lake shake them off.
 - Far off the line it says where the line is. You cannot get lost and you cannot fail.
 - Any place goes on with the story. First home is kept in the save (`first`) and changes how the quarrel begins.
+
+Asked 2027-01-02 by Vikash: "Ok keep that race cowboy but improve a lot like we btwn dunes on this track curved I to the
+sand. Better sand better sand tracks behind. Etc..." and "More broken iron loops to pass Into also with bones from a
+giant space dinosaur that we pass in between etc...". So:
+
+- **The channel** (`lib/art/race-channel.ts`). The way lies down between the dunes: a flat bed 12 m wide, sides that
+  curve up like a half pipe to a crest 7 to 12 m over it, higher outside a bend, and dunes that run out into the desert
+  behind. You may ride up the sides and over them. It lies open at the town, toward the station, the lizard men's fire
+  and the lake. Six rolls across the bed are there to fly off on the boost. Old cactuses stand on the dunes, none on the
+  way.
+- **The sand** (`components/ride/sand-close.ts`): wind ripples, grains, slides where it is steep, and the dunes' own
+  shade. Every ride over these dunes has it.
+- **The tracks** (`components/ride/ruts.ts`): each bike blows a double furrow with sand heaped up beside it, which stays
+  75 seconds. You ride in the tracks of whoever is ahead. They end where a bike flies.
+- **The iron rings** (`lib/art/race-wrecks.ts`): twelve broken rings of a fallen ship stand over the way, twice
+  three in a row. Riding through one gives the boost back.
+- **The giant**: the bones of a space dinosaur, 250 m from skull to tail, between the station and the lizard men's fire.
+  Its horned skull with three round eyes looks at whoever comes, its claws reach out of the other side, and the way goes
+  through its ribs. Iron and bones are solid where they come down into the sand, and the middle is always free.
+
 - What is made of Mars is only what this loop sees (`drive-waiting.md`). From afar a rider is one merged piece.
 
 ## 5. The pit (`pit`)

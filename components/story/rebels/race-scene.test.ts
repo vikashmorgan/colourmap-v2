@@ -6,6 +6,8 @@ vi.setConfig({ testTimeout: 60_000 });
 
 import { rideWorld } from '@/components/ride/world';
 import { MARKS, onLine, POND, START_S, wayOn } from '@/lib/art/gang-race';
+import { inChannel } from '@/lib/art/race-channel';
+import { IRON_RINGS } from '@/lib/art/race-wrecks';
 import { RaceScene, type RaceStatus } from './race-scene';
 import { phoneCanvas } from './three.fake';
 
@@ -32,7 +34,7 @@ const jump = (to: number) => {
 describe('the bikers’ race, drawn', () => {
   beforeAll(() => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
-    const world = rideWorld({ hours: false });
+    const world = rideWorld({ hours: false, open: inChannel });
     dry = world.ground.floor(POND.x, POND.z);
     s = new RaceScene(phoneCanvas(), { world, tune: 'fast', autoplay: false });
     s.onRace = (x) => told.push(x);
@@ -74,6 +76,16 @@ describe('the bikers’ race, drawn', () => {
     expect(riders).toBe(4);
     expect(speed).toBeGreaterThan(60);
     expect(back).toBeNull();
+  });
+
+  it('gives the boost back to whoever rides through an iron ring, and leaves tracks behind', () => {
+    jump(IRON_RINGS[0].s - 30);
+    s.bike.rest = 9;
+    const ruts = s.scene.getObjectByName('ruts');
+    expect(ruts).toBeDefined();
+    run(1.6);
+    expect(events).toContain('ring');
+    expect(s.now().ready).toBe(true);
   });
 
   it('passes the places in their order, and comes home', () => {

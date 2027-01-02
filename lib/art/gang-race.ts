@@ -7,6 +7,7 @@
 import type { BikeId } from './bikes';
 import { type BikeFeel, bikeOf } from './bikes';
 import type { Vec2 } from './lizard-ride';
+import { throughRing } from './race-wrecks';
 import type { Tune } from './rebel-shop';
 
 /** The lake: its middle, how wide the water is, and how far out the line goes round it (m). */
@@ -187,6 +188,8 @@ export type RaceEvent =
   | { type: 'go' }
   | { type: 'mark'; id: string; name: string }
   | { type: 'place'; place: number }
+  /** You rode through one of the broken iron rings: your boost is back. */
+  | { type: 'ring' }
   | { type: 'home'; place: number };
 
 /** From the first number to the start (s). */
@@ -231,8 +234,8 @@ function ride(race: GangRace, r: Rider, i: number, dt: number) {
   const him = RIVALS[i];
   const gap = r.s - race.you.s;
   // Far ahead he looks round for you, far behind he opens it up; at the end each rides his own race.
-  const last = clamp((LONG - race.you.s) / 500, 0.25, 1);
-  const waits = 1 - clamp((gap - 14 * i) / 210, -0.26, 0.24) * last;
+  const last = clamp((LONG - race.you.s) / 500, 0.5, 1);
+  const waits = 1 - clamp((gap - 14 * i) / 210, -0.5, 0.24) * last;
   // A bend is seen before it is there.
   const bend = Math.max(...[10, 30, 50].map((d) => Math.abs(onLine(r.s + d).bend)));
   const want = Math.min(him.pace * waits, Math.sqrt(him.bends / Math.max(1e-4, bend)));
@@ -267,6 +270,7 @@ export function stepRace(race: GangRace, at: Vec2, dt: number): RaceEvent[] {
   you.speed = dt > 0 ? (you.s - before) / dt : 0;
   const mid = onLine(you.s);
   you.off = (at[0] - mid.at[0]) * Math.cos(mid.yaw) - (at[1] - mid.at[1]) * Math.sin(mid.yaw);
+  if (throughRing(before, you.s, you.off)) out.push({ type: 'ring' });
   race.rivals.forEach((r, i) => {
     if (r.home !== null) return;
     ride(race, r, i, dt);

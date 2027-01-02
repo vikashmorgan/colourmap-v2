@@ -136,6 +136,12 @@ more playful. Right now sometimes the slope goes up and down, but the bike still
 - Touch: left thumb steers and gives gas; Boost and Leap on the right. Keys: `drive-keys.md`.
 - Left alone for five seconds, the camera goes slowly round it.
 
+### What it leaves in the sand
+
+Its jets blow a double furrow into the sand, with sand heaped up on both sides, deeper the harder they burn. It stays 75
+seconds and ends where the bike flies or comes onto rock (`components/ride/ruts.ts`). From close by the sand has wind
+ripples and grains (`components/ride/sand-close.ts`).
+
 ## Choose your ride
 
 - `/hover-bike` opens in the garage. "Change bike" goes back there, and the ride waits where you left it.
