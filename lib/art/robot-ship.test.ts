@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { OWN_COAT } from './bikes';
 import { ALIEN_SKINS, DEFAULT_BUILD, toBuild, turnedInto } from './robot-build';
-import { goesWith, robotLikeShip, robotWithShip, shipLikeRobot, wearsPaintOf } from './robot-ship';
+import {
+  bikeLikeShip,
+  goesWith,
+  robotLikeShip,
+  robotWithShip,
+  shipLikeRobot,
+  wearsPaintOf,
+} from './robot-ship';
 import { DEFAULT_SHIP_LOOK, SHIP_COLOURS, SHIP_NEONS, type ShipLook } from './space-paint';
 
 const RED: ShipLook = { ...DEFAULT_SHIP_LOOK, colour: 'ember', wear: 'worn', neon: 'ice' };
@@ -18,6 +26,17 @@ describe('your robot in the paint of your ship', () => {
     expect(chrome).toMatchObject({ finish: 'chrome', trim: 'steel', light: 'orange' });
     const worn = robotLikeShip(DEFAULT_BUILD, { ...DEFAULT_SHIP_LOOK, wear: 'damaged' });
     expect(worn.finish).toBe('bare');
+  });
+
+  it('sits on a bike of the same paint, whose parts stay', () => {
+    const coat = { ...OWN_COAT, nose: 'borer' as const };
+    const bike = bikeLikeShip(coat, RED);
+    expect(bike).toMatchObject({ main: '#c23a22', finish: 'worn', nose: 'borer', light: 'warm' });
+    expect(bike.second).toBe(robotLikeShip(DEFAULT_BUILD, RED).second);
+    expect(bikeLikeShip(coat, DEFAULT_SHIP_LOOK)).toMatchObject({
+      finish: 'chrome',
+      light: 'amber',
+    });
   });
 
   it('wears two paints like the ship of three metals, and no light when its neon is off', () => {

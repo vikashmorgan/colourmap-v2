@@ -38,7 +38,7 @@ import { WeaponRings } from '@/components/space/WeaponRings';
 import { useHere } from '@/components/WaitFor';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { type RaceTrack, TRACKS } from '@/lib/art/race-track';
-import { bikeFor, loadRacer, type RacerId, rideOf } from '@/lib/art/racers';
+import { bikeFor, loadRacer, type RacerId, randomRacer, rideOf } from '@/lib/art/racers';
 import { robotWithShip } from '@/lib/art/robot-ship';
 import {
   type BattleEvent,
@@ -1301,10 +1301,13 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         <RideChoice
           title="Choose your ride"
           rides={RALLY_RIDES}
-          on={ride === 'ship' ? 'ship' : 'bike'}
+          on={ride === 'ship' ? 'ship' : racer === 'you' ? 'you' : 'racers'}
           onPick={(id) => {
             if (id === 'ship') return race('ship', track);
-            setRacer(loadRacer());
+            const last = loadRacer();
+            if (id === 'you') setRacer('you');
+            else if (id === 'random') setRacer(randomRacer(last));
+            else setRacer(last === 'you' ? 'comrade' : last);
             setRiding('racer');
           }}
           onBack={() => (straight ? router.push(RACES_HREF) : setRiding(null))}

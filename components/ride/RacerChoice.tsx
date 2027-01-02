@@ -8,27 +8,33 @@
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Workshop } from '@/components/robot-builder/Workshop';
-import { loadCoat } from '@/lib/art/bikes';
+import { type BikeCoat, type BikeId, keepCoat, loadCoat } from '@/lib/art/bikes';
 import {
   bikeFor,
   keepRacer,
   RACER_IDS,
   type RacerId,
   racerOf,
+  randomRacer,
   rideName,
   rideOf,
 } from '@/lib/art/racers';
-import { loadRobot, meetRobot } from '@/lib/my-robot';
+import type { RobotBuild } from '@/lib/art/robot-build';
+import { bikeLikeShip, goesWith, robotLikeShip } from '@/lib/art/robot-ship';
+import { keepRobot, loadRobot, meetRobot } from '@/lib/my-robot';
+import { loadSpaceDesign } from '@/lib/my-ship';
 import { GARAGE_CSS, Step } from './BikeGarage';
 import type { GarageScene, Parked } from './garage-scene';
 
 const CSS = `
   .garage.garage-racer:not(.garage-fitting) { width: min(560px, calc(100% - 32px)); grid-template-columns: 1fr 1fr; gap: 12px }
   .garage.garage-racer:not(.garage-fitting) .garage-name { grid-column: 1 / -1 }
+  .garage-extra { grid-column: 1 / -1 }
+  .garage-extra[aria-pressed='true'] { border-color: #f2ac3a; background: #F5ECDC; color: #5C3018 }
   @media (max-width: 760px), (max-aspect-ratio: 5/6) { .garage.garage-racer:not(.garage-fitting) { width: calc(100% - 16px) } }
   @media (max-height: 520px) {
-    .garage.garage-racer:not(.garage-fitting) { width: min(640px, calc(100% - 32px)); grid-template-columns: 1fr 1fr 1fr }
-    .garage.garage-racer:not(.garage-fitting) .garage-name { grid-column: auto }
+    .garage.garage-racer:not(.garage-fitting) { width: min(640px, calc(100% - 32px)); grid-template-columns: 1.4fr 1fr 1fr 1fr }
+    .garage.garage-racer:not(.garage-fitting) .garage-name, .garage-extra { grid-column: auto }
   }
 `;
 const AREAS = [{ id: 'racer', name: 'Racer', lamp: 'var(--paint)' }] as const;
@@ -37,6 +43,14 @@ const PARTS = [{ name: 'Racer', choices: null }];
 const parked = (rider: RacerId): Parked => {
   return { bike: rideOf(rider), coat: loadCoat(bikeFor(rider)), place: 'mars', rider };
 };
+
+const sameCoat = (a: BikeCoat, b: BikeCoat) => JSON.stringify(a) === JSON.stringify(b);
+/** Whether your robot and the bike under it wear the paint of your ship. */
+function wearsShip() {
+  const look = loadSpaceDesign();
+  const coat = loadCoat(bikeFor('you'));
+  return goesWith(loadRobot(), look) && sameCoat(bikeLikeShip(coat, look), coat);
+}
 
 export default function RacerChoice({
   racer: first,
@@ -56,17 +70,51 @@ export default function RacerChoice({
   const [racer, setRacer] = useState(first);
   const scene = useRef<GarageScene | null>(null);
   const now = useRef(first);
-  const step = useCallback((by: number) => {
-    const n = RACER_IDS.length;
-    now.current = RACER_IDS[(RACER_IDS.indexOf(now.current) + by + n) % n];
-    setRacer(now.current);
-    scene.current?.setRobot(parked(now.current));
+  const show = useCallback((id: RacerId) => {
+    now.current = id;
+    setRacer(id);
+    scene.current?.setRobot(parked(id));
   }, []);
+  const step = useCallback(
+    (by: number) => {
+      const n = RACER_IDS.length;
+      show(RACER_IDS[(RACER_IDS.indexOf(now.current) + by + n) % n]);
+    },
+    [show],
+  );
+
+  // Your robot in the colours of your ship, and back to its own as long as you are here.
+  const [matched, setMatched] = useState(false);
+  const [before, setBefore] = useState<{
+    robot: RobotBuild;
+    bike: BikeId;
+    coat: BikeCoat;
+  } | null>(null);
+  useEffect(() => setMatched(wearsShip()), []);
+  const match = () => {
+    if (matched) {
+      if (!before) return;
+      keepRobot(before.robot);
+      keepCoat(before.bike, before.coat);
+      setBefore(null);
+    } else {
+      const look = loadSpaceDesign();
+      const [robot, bike] = [loadRobot(), bikeFor('you')];
+      const coat = loadCoat(bike);
+      setBefore({ robot, bike, coat });
+      keepRobot(robotLikeShip(robot, look));
+      keepCoat(bike, bikeLikeShip(coat, look));
+    }
+    setMatched(!matched);
+    show('you');
+  };
 
   // three.js is loaded only here, in the browser.
   const open = useCallback(async () => {
     const [{ GarageScene }] = await Promise.all([import('./garage-scene'), meetRobot()]);
     return (canvas: HTMLCanvasElement) => {
+      // Your account may have brought a newer robot.
+      setMatched(wearsShip());
       scene.current = new GarageScene(canvas, parked(now.current));
       return scene.current;
     };
@@ -114,6 +162,25 @@ export default function RacerChoice({
           </div>
           <Step to="Next" what="racer" onStep={() => step(1)} />
         </div>
+        {racer === 'you' ? (
+          <button
+            type="button"
+            className="garage-extra"
+            aria-pressed={matched}
+            disabled={matched && !before}
+            onClick={match}
+          >
+            In your ship’s colours
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="garage-extra"
+            onClick={() => show(randomRacer(now.current))}
+          >
+            Random racer
+          </button>
+        )}
         <button type="button" className="garage-fit" onClick={take(onBike)}>
           Change bike
         </button>

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lengthFor, ROLL_ON } from '@/lib/art/race-finale';
 import { TRACKS } from '@/lib/art/race-track';
+import { BUILD_KEY, DEFAULT_BUILD } from '@/lib/art/robot-build';
 import { newRally, type Rally, yourRacer } from '@/lib/art/space-rally';
 import { type FinaleCue, FinaleShow } from './finale-show';
 import { PARTY_CAST } from './party-cast';
@@ -95,4 +96,15 @@ describe('the end of a race in the game', () => {
     expect([show.waiting, show.on]).toEqual([false, false]);
     expect(show.look()).toBeNull();
   });
+});
+
+it('is another party once your robot wears another paint', () => {
+  const show = new FinaleShow(track, 'you', true);
+  expect(show.is(track, 'you')).toBe(true);
+  expect(show.is(track, 'nine')).toBe(false);
+  expect(show.is(TRACKS.rally, 'you')).toBe(false);
+  window.localStorage.setItem(BUILD_KEY, JSON.stringify({ ...DEFAULT_BUILD, main: '#c23a22' }));
+  expect(show.is(track, 'you')).toBe(false);
+  window.localStorage.removeItem(BUILD_KEY);
+  show.dispose();
 });

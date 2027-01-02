@@ -20,6 +20,7 @@ import { type Casting, castingFor, comersFor, nameFor, OWN } from '@/lib/art/rac
 import type { RaceTrack } from '@/lib/art/race-track';
 import { type DroneView, droneAt } from '@/lib/art/space-race-opening';
 import { newRally, type Rally, standings } from '@/lib/art/space-rally';
+import { loadRobot } from '@/lib/my-robot';
 import { loadParty, shapeOf } from './party-shape';
 import { type FinaleView, finaleView } from './race-finale';
 
@@ -43,6 +44,9 @@ export class FinaleShow {
   private off = false;
   private casting: Casting = castingFor(['you'], '');
 
+  /** The robot you had when it was made: another one needs another party. */
+  private readonly robot = JSON.stringify(loadRobot());
+
   /** `as` is who you race as, '' in your ship. */
   constructor(
     readonly track: RaceTrack,
@@ -57,6 +61,11 @@ export class FinaleShow {
     // Your own robot is only here, not in a file.
     if (castingFor(['you'], as).you === OWN)
       this.view.add(OWN, shapeOf(racerBody('you', null, !phone), phone ? 'far' : 'near'));
+  }
+
+  /** Whether it is still the party for that race, that racer and your robot as it looks now. */
+  is(track: RaceTrack, as: string): boolean {
+    return this.track === track && this.as === as && this.robot === JSON.stringify(loadRobot());
   }
 
   /** Back to the start, for another race. */

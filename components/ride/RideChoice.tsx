@@ -21,6 +21,8 @@ const CSS = `
   .rides-top h2 { margin: 0; font-size: 24px; font-weight: 400; line-height: 1.2 }
   .rides-back { flex: none; border: 1px solid rgba(245,236,220,.35); border-radius: 999px; padding: 12px 24px; background: rgba(28,20,14,.55); color: #F5ECDC; font-family: inherit; font-size: 14px; cursor: pointer }
   .rides-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+  .rides-four { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  @media (min-width: 1000px), (max-height: 520px) { .rides-four { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
   @media (min-width: 1000px) { .rides-many { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
   .ride { position: relative; display: grid; align-content: end; gap: 4px; aspect-ratio: 10 / 7; width: 100%; padding: 12px 16px; overflow: hidden; border: 1px solid rgba(245,236,220,.35); border-radius: 16px; background: #1c140e; color: #F5ECDC; font-family: inherit; text-align: left; cursor: pointer; touch-action: pan-y }
   .ride:hover, .ride[aria-pressed='true'] { border-color: #f2ac3a }
@@ -80,7 +82,16 @@ export default function RideChoice<Id extends string>({
             {back}
           </button>
         </div>
-        <div ref={row} className={rides.length > 6 ? 'rides-row rides-many' : 'rides-row'}>
+        <div
+          ref={row}
+          className={
+            rides.length > 6
+              ? 'rides-row rides-many'
+              : rides.length === 4
+                ? 'rides-row rides-four'
+                : 'rides-row'
+          }
+        >
           {rides.map((r) => (
             <button
               key={r.id}
