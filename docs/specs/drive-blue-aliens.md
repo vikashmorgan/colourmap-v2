@@ -42,6 +42,8 @@ The numbers are those of the drawings he was shown. Number 47 is kept for the gu
 | `whisk` | 58 | deep blue, three antennas, fins for ears | behind the ring of the diner |
 | `smoke` | 59 | violet-blue, leaves combed back, long ears | keeper of the second deli |
 
+Six of them also work in the Sky Maps lab, and twelve in the Sky Maps compound, in linen coats (`drive-sky-lab.md`, `drive-sky-compound.md`).
+
 The names are ours and appear nowhere in the game.
 
 ## Glasses

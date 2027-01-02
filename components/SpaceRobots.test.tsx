@@ -90,6 +90,7 @@ describe('free roam', () => {
       '/neon-street',
       '/geometry-field/mothership',
       '/space-robots/jazz-cellar',
+      '/space-robots/sky-compound',
       '/space-robots/commune/hall',
       '/space-robots/commune/works',
       '/space-robots/commune/pit',
