@@ -6,11 +6,14 @@ import {
   COMES_IN,
   chordAt,
   closedAt,
+  DOOR,
   filmAt,
+  GETS_UP,
   HALL,
   heightOf,
-  leanTo,
   POOL,
+  SAND,
+  SHELL,
   SHOTS,
   SIZE,
   STANDS,
@@ -18,6 +21,7 @@ import {
   solids,
   TOUCH,
   underRoof,
+  whereIs,
 } from './music-room';
 
 describe('the plan of the music room', () => {
@@ -53,29 +57,33 @@ describe('the plan of the music room', () => {
     expect(heightOf(0, PARTS[0].low + SPAN * 2)).toBe(1);
   });
 
-  it('lets you walk round the pool, not into it, nor through the wall', () => {
-    expect(closedAt(COMES_IN.x, COMES_IN.z)).toBe(false);
-    expect(closedAt(0, 0)).toBe(true);
+  it('lets you walk from the sand through the door to the middle, and nowhere through the wall', () => {
+    const seen = new Set<string>();
+    for (let z = COMES_IN.z; z >= 0; z -= 0.5) {
+      expect(closedAt(0, z)).toBe(false);
+      seen.add(whereIs(0, z));
+    }
+    expect([...seen]).toEqual(['sand', 'hall', 'pool', 'middle']);
     expect(closedAt(HALL.r * SIZE, 0)).toBe(true);
-    expect(closedAt((POOL + 0.8) * SIZE, 0)).toBe(false);
+    expect(closedAt(0, -SHELL.r * SIZE)).toBe(true);
+    expect(closedAt(DOOR.half * SIZE, SHELL.r * SIZE)).toBe(true);
+    expect(closedAt(0, (SAND.to + 1) * SIZE)).toBe(true);
+    expect(closedAt((SAND.half + 1) * SIZE, 28 * SIZE)).toBe(true);
+    expect(closedAt(GETS_UP.x, GETS_UP.z)).toBe(false);
     for (const [x, z, r] of solids()) {
       expect(Math.hypot(x - COMES_IN.x, z - COMES_IN.z)).toBeGreaterThan(r + 1);
       // There is always a way past between them and the pool, or behind them.
       expect(r).toBeLessThan(2.2);
     }
     // The camera stays on this side of the ribs.
-    expect(backFrom(COMES_IN.x, COMES_IN.z, 0, 1, 6.4)).toBeLessThan(6.4);
+    expect(backFrom(GETS_UP.x, GETS_UP.z, 0, 1, 6.4)).toBeLessThan(6.4);
+    expect(backFrom(COMES_IN.x, COMES_IN.z, 0, 1, 6.4)).toBe(6.4);
+    // In the door it follows you, under the arch.
+    expect(backFrom(0, (HALL.r - 0.5) * SIZE, 0, 1, 6.4)).toBe(6.4);
+    expect(underRoof(0, HALL.r * SIZE)).toBeLessThan(DOOR.high * SIZE);
+    expect(underRoof(0, 30 * SIZE)).toBeGreaterThan(20);
     expect(backFrom(0, 9, 0, -1, 6.4)).toBe(6.4);
     expect(underRoof(0, 0)).toBeGreaterThan(underRoof(HALL.r * SIZE, 0));
-  });
-
-  it('leans the liquid towards you, the nearer the more', () => {
-    const near = leanTo((POOL + 0.4) * SIZE, 0);
-    const far = leanTo((HALL.r - 1) * SIZE, 0);
-    expect(near.k).toBeGreaterThan(0.9);
-    expect(far.k).toBe(0);
-    expect(near.at[0]).toBeLessThan(POOL);
-    expect(near.at[0]).toBeGreaterThan(POOL - 2);
   });
 
   it('looks from inside the hall, seated and in every picture of the film', () => {

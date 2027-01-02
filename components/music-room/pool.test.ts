@@ -63,6 +63,30 @@ describe('the pool', () => {
     expect(kind.x).toBeGreaterThan(0.9);
     p.dispose();
   });
+  it('feels somebody who walks on it: a crown that grows with the pace, steps behind them, a ring from a roll', () => {
+    const p = new Pool(new Shine(), true);
+    const eye: [number, number] = [0, 5];
+    const walk = (fast: number, rolls = false) => {
+      for (let i = 0; i < 40; i++)
+        p.walked({ at: [0, 4 - i * 0.1 * fast], fast, rolls, eye }, 0.03);
+    };
+    const trail = () => p.uStep.value.reduce((n, s) => n + s.z, 0);
+    walk(0);
+    expect(p.uYou.value.w).toBeGreaterThan(0.9);
+    expect(trail()).toBe(0);
+    walk(0.5);
+    const slow = p.uYou.value.z;
+    const steps = trail();
+    expect(steps).toBeGreaterThan(0.5);
+    walk(1, true);
+    expect(p.uYou.value.z).toBeGreaterThan(slow);
+    expect(p.uEye.value.z).toBeGreaterThan(5);
+    expect(p.uEye.value.w).toBeGreaterThan(0.1);
+    for (let i = 0; i < 200; i++) p.walked(null, 0.05);
+    expect(p.uYou.value.w).toBeLessThan(0.01);
+    expect(trail()).toBeLessThan(0.01);
+    p.dispose();
+  });
 });
 
 describe('the instruments and the hall', () => {

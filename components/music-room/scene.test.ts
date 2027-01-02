@@ -34,7 +34,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 import * as THREE from 'three';
 import { Jam, ORB } from '@/lib/art/alien-jam';
-import { BAND, chordAt, closedAt, POOL, SIZE, STANDS, TOUCH } from '@/lib/art/music-room';
+import { BAND, COMES_IN, chordAt, closedAt, SIZE, STANDS, TOUCH } from '@/lib/art/music-room';
 import { BAND as PLAYERS, posePlaying } from './players';
 import { MusicScene, type RoomStatus } from './scene';
 
@@ -51,7 +51,11 @@ const seen = (x: number, y: number, z: number) => {
 };
 const inner = () =>
   s as unknown as {
-    pool: { uPull: { value: THREE.Vector4[] } };
+    pool: {
+      uPull: { value: THREE.Vector4[] };
+      uYou: { value: THREE.Vector4 };
+      uStep: { value: THREE.Vector3[] };
+    };
     players: { group: THREE.Group }[];
   };
 
@@ -78,22 +82,57 @@ describe('the scene in the music room', () => {
   });
 
   it('is light enough for a phone', () => {
-    let n = 0;
-    s.scene.traverseVisible((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const g = o.geometry as THREE.BufferGeometry;
-      n += (g.index?.count ?? g.attributes.position.count) / 3;
-    });
-    // Everything is drawn twice: once in the mirror of the pool.
-    expect(n).toBeLessThan(450_000);
+    // Everything is drawn twice, once in the mirror of the pool; on foot the mirror leaves out the seven.
+    const drawn = () => {
+      let n = 0;
+      s.scene.traverseVisible((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const g = o.geometry as THREE.BufferGeometry;
+        const all = (g.index?.count ?? g.attributes.position.count) / 3;
+        n += o.layers.isEnabled(0) ? all * 2 : all;
+      });
+      return n;
+    };
+    expect(s.now().where).toBe('sand');
+    expect(drawn()).toBeLessThan(600_000);
+    s.go('seat');
+    run(0.1);
+    expect(drawn()).toBeLessThan(900_000);
+    s.go('walk');
+    run(0.1);
+    expect(drawn()).toBeLessThan(800_000);
+    Object.assign(s.walker, { pos: [COMES_IN.x, COMES_IN.z] });
+    run(0.1);
+  });
+
+  it('begins on the sand, and lets you walk through the door into the middle', () => {
+    expect(s.now()).toEqual({ mode: 'walk', played: false, where: 'sand' });
+    run(2);
+    s.pad = { x: 0, y: 1, run: false };
+    const way = new Set<string>();
+    for (let i = 0; i < 300 && s.now().where !== 'middle'; i++) {
+      run(0.06);
+      way.add(s.now().where);
+    }
+    s.pad = { x: 0, y: 0, run: false };
+    expect([...way]).toEqual(['sand', 'hall', 'pool', 'middle']);
+    const { uYou, uStep } = inner().pool;
+    expect(uYou.value.w).toBeGreaterThan(0.9);
+    expect(uStep.value.some((p) => p.z > 0.1)).toBe(true);
+    // Standing on a tile you hear its chord.
+    const r = (BAND.from + BAND.to) / 2;
+    Object.assign(s.walker, { pos: [r * SIZE, 0.4 * SIZE], speed: 0 });
+    run(0.8);
+    expect(s.jam.nr).toBe(chordAt(r, 0.4));
   });
 
   it('seats you before all seven, and plays by itself', () => {
-    expect(s.now()).toEqual({ mode: 'seat', played: false });
+    s.go('seat');
+    expect(s.now()).toMatchObject({ mode: 'seat', played: false });
     expect(inner().players).toHaveLength(ORB);
     const news: string[] = [];
     s.onPlay = (n) => news.push(...n.map((x) => x.kind));
-    run(5);
+    run(12);
     expect(news).toContain('on');
     expect(news).toContain('heart');
     s.onPlay = () => {};
@@ -150,17 +189,14 @@ describe('the scene in the music room', () => {
     expect(s.camera.position.distanceTo(from)).toBeGreaterThan(3);
   });
 
-  it('lets you walk to the edge, where the liquid leans towards you, and sit down again', () => {
+  it('gets you up inside the hall, and sits you down again', () => {
     s.go('walk');
-    expect(s.now().mode).toBe('walk');
+    expect(s.now()).toMatchObject({ mode: 'walk', where: 'hall' });
     s.pad = { x: 0, y: 1, run: false };
-    run(5);
+    run(2);
     s.pad = { x: 0, y: 0, run: false };
-    run(1);
-    const [x, z] = s.walker.pos;
-    expect(closedAt(x, z)).toBe(false);
-    expect(Math.hypot(x, z) / SIZE).toBeLessThan(POOL + 1.5);
-    expect(inner().pool.uPull.value[0].z).toBeGreaterThan(0.2);
+    expect(closedAt(...s.walker.pos)).toBe(false);
+    expect(s.now().where).toBe('pool');
     s.go('seat');
     expect(s.now().mode).toBe('seat');
     s.go('seat');

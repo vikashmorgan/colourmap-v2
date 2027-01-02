@@ -14,6 +14,7 @@ class FakeScene {
   onStatus: (s: CompoundStatus) => void = () => {};
   onPlan: (at: [number, number][]) => void = () => {};
   onMusic: () => void = () => {};
+  moves: (dt: number) => unknown = () => null;
   now = () => status;
   go = vi.fn();
   show = vi.fn();
@@ -46,6 +47,7 @@ const music = vi.hoisted(() => ({
   hear: vi.fn(),
   rest: vi.fn(),
   dispose: vi.fn(),
+  moves: vi.fn(() => [1, 0, 0]),
 }));
 vi.mock('@/components/sky-compound/music', () => ({
   AtRest: class {
@@ -53,6 +55,7 @@ vi.mock('@/components/sky-compound/music', () => ({
     hear = music.hear;
     rest = music.rest;
     dispose = music.dispose;
+    moves = music.moves;
   },
 }));
 
@@ -137,6 +140,7 @@ describe('the Sky Maps compound', () => {
     expect(music.hear).toHaveBeenLastCalledWith(1);
     fireEvent.pointerDown(window);
     expect(music.start).toHaveBeenCalled();
+    expect(s.moves(0.1)).toEqual([1, 0, 0]);
     await show(s, { at: 2 });
     expect(music.hear).toHaveBeenLastCalledWith(0.5);
     await show(s, { at: null, near: 0 });

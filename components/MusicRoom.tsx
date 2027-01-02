@@ -27,13 +27,16 @@ const KEYS: Record<string, number> = { a: 5, s: 3, d: 1, f: 0, g: 2, h: 4, j: 6,
 const MODES: Record<Mode, { to: Mode; say: string }[]> = {
   seat: [
     { to: 'film', say: 'Film' },
-    { to: 'walk', say: 'Walk around' },
+    { to: 'walk', say: 'Walk in' },
   ],
   film: [
     { to: 'seat', say: 'Play' },
-    { to: 'walk', say: 'Walk around' },
+    { to: 'walk', say: 'Walk in' },
   ],
-  walk: [{ to: 'seat', say: 'Sit down' }],
+  walk: [
+    { to: 'film', say: 'Film' },
+    { to: 'seat', say: 'Sit and play' },
+  ],
 };
 
 export default function MusicRoom() {
@@ -139,9 +142,18 @@ export default function MusicRoom() {
     if (look.current?.id === e.pointerId) look.current = null;
   };
 
-  const mode = status?.mode ?? 'seat';
+  const mode = status?.mode ?? 'walk';
+  const where = status?.where ?? 'sand';
+  // Once you have been in the middle you know the way.
+  const arrived = useRef(false);
+  if (where === 'middle') arrived.current = true;
   let hint = '';
-  if (status && !heard) hint = 'Touch anywhere for the sound';
+  if (status && mode === 'walk' && !arrived.current) {
+    const go = touch ? 'Roll your left thumb to walk' : 'Walk with the arrow keys';
+    if (where === 'sand') hint = `${go}. The door is right before you.`;
+    else if (where === 'hall') hint = 'Walk on into the liquid, to the middle of the wheel.';
+    else hint = 'It feels your steps. Go on to the middle.';
+  } else if (status && !heard) hint = 'Touch anywhere for the sound';
   else if (status && !status.played && mode === 'seat')
     hint = 'Hold an alien to play it. Hold a colour to stay in it.';
 
@@ -206,7 +218,10 @@ export default function MusicRoom() {
         <p
           style={{
             position: 'absolute',
-            bottom: below,
+            // On your feet the stick is down there.
+            ...(mode === 'walk'
+              ? { top: 'calc(84px + env(safe-area-inset-top))' }
+              : { bottom: below }),
             left: 24,
             right: 24,
             margin: 0,

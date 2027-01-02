@@ -247,6 +247,8 @@ export interface Instruments {
     t: number,
     hits: readonly { level: number; hit: number; high: number }[],
     dt: number,
+    /** Somebody walks under the ball. */
+    below?: boolean,
   ): void;
 }
 
@@ -453,12 +455,15 @@ export function instruments(shine: Shine, phone: boolean): Instruments {
   }
 
   const struck = [0, 0];
+  let up = 0;
   return {
     group,
     fill,
-    update(t, hits, dt) {
+    update(t, hits, dt, below) {
       const orb = hits[ORB];
-      ball.position.set(0, BALL.y + 0.12 * Math.sin(t * 0.6) + 0.25 * orb.level, 0);
+      // It makes room for whoever walks under it, and hangs over you like a crown.
+      up += ((below ? 4.2 : 0) - up) * (1 - Math.exp(-dt * 1.2));
+      ball.position.set(0, BALL.y + up + 0.12 * Math.sin(t * 0.6) + 0.25 * orb.level, 0);
       for (let i = 0; i < TUBES; i++) {
         const k = i / (TUBES - 1);
         // The note stands highest in its own tube, and less and less in those beside it.

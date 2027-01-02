@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { NOISE } from '@/components/space/hull-skin';
-import { HALL, POOL, STANDS } from '@/lib/art/music-room';
+import { DOOR, HALL, POOL, STANDS } from '@/lib/art/music-room';
 import { LIGHT, MERCURY, OUT, RIBS, type Shine } from './light';
 import { tube } from './liquid';
 
@@ -52,7 +52,8 @@ export function hall(shine: Shine, phone: boolean): THREE.Group {
         'varying vec3 vP; varying vec3 vN; varying vec3 vW; void main(){ vP = position; vN = normal; vec4 q = modelMatrix * vec4(position, 1.0); vW = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }',
       fragmentShader:
         `varying vec3 vP; varying vec3 vN; varying vec3 vW; ${NOISE} ${LIGHT} ${MERCURY}
-        void main(){ vec3 d = normalize(vP - vec3(0.0, 1.5, 0.0)); vec3 v = normalize(cameraPosition - vW); vec3 n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
+        void main(){ vec2 door = vec2(vP.x / ${f(DOOR.half)}, max(vP.y, 0.0) / ${f(DOOR.high)}); if (vP.z > 0.0 && length(door) < 1.0) discard;
+          vec3 d = normalize(vP - vec3(0.0, 1.5, 0.0)); vec3 v = normalize(cameraPosition - vW); vec3 n = normalize(vN); if (dot(n, v) < 0.0) n = -n;
           float u = roundOf(vP.xz); float rib = pow(abs(cos(u * ${RIBS}.0 * 3.14159)), 5.0); float a = cFbm(vP * 1.1 + vec3(0.0, uT * 0.05, 0.0));
           n = bumped(n, -vViewPositionOf(vW), (cFbm(vP * vec3(2.2, 0.6, 2.2)) - 0.5) * 0.045);
           // Behind the windows runs liquid: slow folds of light that never stand still.

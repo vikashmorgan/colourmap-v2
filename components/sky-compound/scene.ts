@@ -115,6 +115,8 @@ export class CompoundScene extends BarScene<CompoundStatus> {
   onMusic: () => void = () => {};
   /** Where each room is in the picture (0 to 1), and the music room as the last, while you are above. */
   onPlan: (at: [number, number][]) => void = () => {};
+  /** How the music moves now (music.ts), or null while there is none. */
+  moves: (dt: number) => readonly number[] | null = () => null;
   /** The sentence you try in Marketing. */
   words = '';
   private uT = { value: 0 };
@@ -255,6 +257,7 @@ export class CompoundScene extends BarScene<CompoundStatus> {
     const dt = Math.min(0.1, Math.max(0, t - this.before));
     this.before = t;
     this.uT.value = t;
+    this.out?.hear(this.moves(dt), dt);
     this.light.uT.value = t;
     if (this.drawn && this.first !== null) {
       const to = this.first;

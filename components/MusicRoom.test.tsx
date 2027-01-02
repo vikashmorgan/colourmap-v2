@@ -62,7 +62,7 @@ const mount = async () => {
 };
 const show = (s: FakeScene, o: Partial<RoomStatus> = {}) =>
   act(async () => {
-    status = { mode: 'seat', played: false, ...o };
+    status = { mode: 'seat', played: false, where: 'hall', ...o };
     s.onStatus(status);
   });
 
@@ -123,15 +123,30 @@ describe('the music room', () => {
     await show(s);
     const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
     press('Film');
-    press('Walk around');
+    press('Walk in');
     await show(s, { mode: 'film' });
     press('Play');
     await show(s, { mode: 'walk' });
-    press('Sit down');
-    expect(s.go.mock.calls.map(([m]) => m)).toEqual(['film', 'walk', 'seat', 'seat']);
+    press('Sit and play');
+    press('Film');
+    expect(s.go.mock.calls.map(([m]) => m)).toEqual(['film', 'walk', 'seat', 'seat', 'film']);
     expect(screen.getByRole('link', { name: 'The compound' }).getAttribute('href')).toBe(
       '/space-robots/sky-compound',
     );
+  });
+
+  it('shows you the way into the middle, until you have been there', async () => {
+    const s = await mount();
+    await show(s, { mode: 'walk', where: 'sand' });
+    expect(screen.getByText(/The door is right before you/)).toBeDefined();
+    await show(s, { mode: 'walk', where: 'hall' });
+    expect(screen.getByText(/into the liquid/)).toBeDefined();
+    await show(s, { mode: 'walk', where: 'pool' });
+    expect(screen.getByText(/feels your steps/)).toBeDefined();
+    fireEvent.pointerDown(window);
+    await show(s, { mode: 'walk', where: 'middle' });
+    await show(s, { mode: 'walk', where: 'pool' });
+    expect(screen.queryByText(/feels your steps/)).toBeNull();
   });
 
   it('is played by key when you sit, and walked by key when you stand', async () => {

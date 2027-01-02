@@ -15,20 +15,25 @@ import {
   chordAt,
   closedAt,
   filmAt,
+  GETS_UP,
   HALL,
   heightOf,
-  leanTo,
   POOL,
   REACH,
+  SAND,
+  SHELL,
   SIZE,
   seat,
   solids,
   TOUCH,
   underRoof,
+  type Where,
+  whereIs,
 } from '@/lib/art/music-room';
 import { hall } from './hall';
 import { Shine } from './light';
 import { type Instruments, instruments } from './liquid';
+import { Outside } from './outside';
 import { Player } from './players';
 import { Pool, PULLS } from './pool';
 
@@ -38,7 +43,13 @@ export interface RoomStatus {
   mode: Mode;
   /** You have played one of them, or moved the colours. */
   played: boolean;
+  /** How far you have walked. */
+  where: Where;
 }
+/** What the mirror does not show. */
+const APART = 1;
+/** As fast as you run (m/s). */
+const RUNS = 9;
 type Point = { x: number; y: number };
 interface Finger {
   /** Whom it plays, or null on the floor. */
@@ -57,13 +68,14 @@ const place = (shotAt: BarPlace['shotAt']): BarPlace => ({
   closedAt,
   solids,
   comesIn: COMES_IN,
-  opening: { at: seat(0).at, look: seat(0).look },
-  keep: { half: HALL.r - 1.8, from: -HALL.r + 1.8, to: HALL.r - 1.8 },
+  opening: { at: [13, 11, 41], look: [0, 5, 0] },
+  keep: { half: HALL.r - 1.8, from: -HALL.r + 1.8, to: SAND.to + 6 },
   backFrom,
   underRoof,
+  above: (x, z) => 3.1 * Math.min(1, Math.max(0, (POOL + 1 - Math.hypot(x, z) / SIZE) / 4)),
   shotAt,
   eye: [0, 3, 4],
-  far: 90,
+  far: 220,
   exposure: 1.15,
   dark: '#050306',
 });
@@ -78,9 +90,10 @@ export class MusicScene extends BarScene<RoomStatus> {
   private chamber: THREE.Group | null = null;
   private players: Player[] = [];
   private fingers = new Map<number, Finger>();
-  private mode: Mode = 'seat';
+  private mode: Mode = 'walk';
   private played = false;
-  private begun = false;
+  private outside: Outside | null = null;
+  private tile: { nr: number | null; since: number } = { nr: null, since: 0 };
   private before = 0;
 
   constructor(canvas: HTMLCanvasElement, opts: BarSceneOpts & { seed?: number } = {}) {
@@ -119,6 +132,10 @@ export class MusicScene extends BarScene<RoomStatus> {
       this.things = instruments(this.shine, this.phone);
       inside.add(this.things.group);
     });
+    later(() => {
+      this.outside = new Outside(this.shine, this.phone);
+      inside.add(this.outside.group);
+    });
     for (let i = 0; i < 7; i++)
       later(() => {
         const p = new Player(i, this.env, this.phone ? 0.25 : 0.45);
@@ -138,39 +155,79 @@ export class MusicScene extends BarScene<RoomStatus> {
   }
   protected near() {
     const [x, z] = this.walker.pos;
+    // From the sand you hear it through the dome.
+    if (whereIs(x, z) === 'sand') return 0;
     return 1 - 0.4 * Math.max(0, Math.min(1, (Math.hypot(x, z) / SIZE - POOL) / (HALL.r - POOL)));
   }
 
   protected perform(t: number) {
     const dt = Math.min(0.1, Math.max(0, t - this.before));
     this.before = t;
-    if (this.drawn && !this.begun) {
-      // You come in and sit down: the whole room is before you.
-      this.begun = true;
-      this.listen(true);
-    }
     const { jam } = this;
     this.holdWheel();
+    this.walkWheel();
     jam.step(dt);
     this.onPlay(jam.tell());
     this.shine.update(jam, dt);
     const hits = jam.playing.map((p, i) => ({ ...p, high: heightOf(i, p.midi) }));
-    this.things?.update(this.shine.uT.value, hits, dt);
+    const under = this.mode === 'walk' && Math.hypot(...this.walker.pos) < POOL * SIZE;
+    this.things?.update(this.shine.uT.value, hits, dt, under);
     for (const p of this.players) p.update(this.shine.uT.value, hits[p.nr]);
     if (this.pool) {
       this.pool.update(jam.nr, dt);
       this.pullAt(dt);
+      this.walkOn(dt);
+    }
+    const { x, z } = this.camera.position;
+    // In your seat you look through your own eyes, and nobody of you stands about.
+    if (this.mode !== 'walk') this.you.group.visible = false;
+    if (this.phone) this.spare(Math.hypot(x, z) / SIZE);
+    this.outside?.update(
+      jam,
+      [this.walker.pos[0] / SIZE, this.walker.pos[1] / SIZE],
+      Math.hypot(x, z) / SIZE,
+      dt,
+    );
+  }
+
+  /** A phone draws the seven only once you are near the door, and on foot not in the mirror of the pool. */
+  private spare(eye: number) {
+    const near = eye < SHELL.r + 5;
+    const layer = this.mode === 'walk' ? APART : 0;
+    this.camera.layers.enable(APART);
+    for (const { group } of this.players) {
+      group.visible = near;
+      if (group.layers.isEnabled(layer)) continue;
+      group.traverse((o) => o.layers.set(layer));
     }
   }
 
-  /** Fingers on the floor, and you at its edge, draw the liquid up. */
+  /** The liquid feels your steps. */
+  private walkOn(dt: number) {
+    const { pos, speed, roll } = this.walker;
+    const { x, z } = this.camera.position;
+    const you = {
+      at: [pos[0] / SIZE, pos[1] / SIZE] as [number, number],
+      fast: roll ? 1 : Math.min(1, Math.abs(speed) / RUNS),
+      rolls: Boolean(roll),
+      eye: [x / SIZE, z / SIZE] as [number, number],
+    };
+    this.pool?.walked(this.mode === 'walk' ? you : null, dt);
+  }
+  /** The tile you stand on is the chord you hear, for as long as you stay on it. */
+  private walkWheel() {
+    const [x, z] = this.walker.pos;
+    const nr = this.mode === 'walk' ? chordAt(x / SIZE, z / SIZE) : null;
+    if (nr !== this.tile.nr) {
+      if (nr === null) this.jam.press(null);
+      this.tile = { nr, since: this.before };
+    } else if (nr !== null && this.before - this.tile.since > 0.35) this.jam.press(nr);
+  }
+
+  /** Fingers on the floor draw the liquid up. */
   private pullAt(dt: number) {
     const pulls = this.pool?.uPull.value as THREE.Vector4[];
     const want: [number, number, number][] = [];
-    if (this.mode === 'walk') {
-      const { at, k } = leanTo(...this.walker.pos);
-      want.push([at[0], at[1], 0.55 * k]);
-    }
     for (const f of this.fingers.values()) {
       const p = f.who === null ? this.floorAt(f.at) : null;
       if (p) want.push([p.x, p.z, 0.75]);
@@ -187,7 +244,7 @@ export class MusicScene extends BarScene<RoomStatus> {
   }
 
   now(): RoomStatus {
-    return { mode: this.mode, played: this.played };
+    return { mode: this.mode, played: this.played, where: whereIs(...this.walker.pos) };
   }
 
   /** To your seat, to the film, or up on your feet. */
@@ -196,6 +253,9 @@ export class MusicScene extends BarScene<RoomStatus> {
     for (const id of [...this.fingers.keys()]) this.release(id);
     this.mode = mode;
     if (this.listens !== null) this.listens = 0;
+    // You get up where you sat.
+    if (mode === 'walk')
+      Object.assign(this.walker, { pos: [GETS_UP.x, GETS_UP.z], yaw: GETS_UP.yaw });
     this.listen(mode !== 'walk');
     this.say();
   }

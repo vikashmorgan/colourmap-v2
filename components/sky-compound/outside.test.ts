@@ -14,5 +14,6 @@ describe('the compound from above', () => {
     }
     expect(SIZE).toBeGreaterThan(1);
     expect(() => o.step(3)).not.toThrow();
+    expect(() => o.hear([1, 0.5, 0], 0.1)).not.toThrow();
   });
 });

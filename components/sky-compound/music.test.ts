@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const muted = vi.hoisted(() => ({ on: false }));
 vi.mock('@/components/space/sound', () => ({ loadMuted: () => muted.on }));
 
-import { AtRest, OVER, SOFT, TRACK } from './music';
+import { AtRest, Ear, OVER, SOFT, TRACK } from './music';
+
+const tone = { now: 0 };
 
 const fake = () => {
   const starts: number[] = [];
@@ -17,6 +19,12 @@ const fake = () => {
     close: vi.fn(async () => {}),
     decodeAudioData: vi.fn(async () => ({ duration: 300 })),
     createGain: () => ({ gain, connect: vi.fn() }),
+    createAnalyser: () => ({
+      fftSize: 0,
+      smoothingTimeConstant: 0,
+      frequencyBinCount: 512,
+      getByteFrequencyData: (to: Uint8Array) => to.fill(tone.now),
+    }),
     createBufferSource: () => ({
       buffer: null,
       connect: vi.fn(),
@@ -75,6 +83,39 @@ describe('the music of the compound', () => {
     m.rest(false);
     m.start();
     expect(f.ctx.resume).toHaveBeenCalledTimes(3);
+  });
+
+  it('tells how the music moves, also where it is turned off, and nothing before it plays', () => {
+    muted.on = true;
+    const f = fake();
+    const m = new AtRest(
+      () => f.ctx as unknown as AudioContext,
+      () => new Promise(() => {}),
+    );
+    expect(m.moves(0.02)).toBeNull();
+    m.start();
+    for (let i = 0; i < 50; i++) m.moves(0.02);
+    tone.now = 200;
+    for (let i = 0; i < 20; i++) m.moves(0.02);
+    expect(Math.min(...(m.moves(0.02) ?? [0]))).toBeGreaterThan(0.8);
+    f.ctx.state = 'suspended';
+    expect(m.moves(0.02)).toBeNull();
+    m.dispose();
+    expect(m.moves(0.02)).toBeNull();
+  });
+
+  it('hears a quiet piece move as much as a loud one', () => {
+    const most = (loud: number) => {
+      const ear = new Ear();
+      let top = 0;
+      for (let i = 0; i < 600; i++) {
+        const v = loud * (0.6 + 0.4 * Math.sin(i / 20));
+        top = i < 300 ? 0 : Math.max(top, ear.hear(new Uint8Array(512).fill(v), 1 / 60)[0]);
+      }
+      return top;
+    };
+    expect(most(60)).toBeCloseTo(most(220), 0);
+    expect(most(60)).toBeGreaterThan(0.7);
   });
 
   it('leaves the compound quiet when there is no sound or no recording', async () => {

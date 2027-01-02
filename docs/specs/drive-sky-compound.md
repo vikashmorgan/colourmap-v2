@@ -23,11 +23,11 @@ Five rooms in a loop, in the order of the work: People (listen), Competition (co
 
 The domes are built like the others of the game (copper plates, ribs, aerials; the big one of gold) and stand in the sand of Mars. Each has a round window on top, and in it one light for every card in the room, in the form of a sunflower: cool blue is known, violet is an idea, gold is decided, coral is next. So from above you see which room only has ideas, and which has nothing to do.
 
-Beside the loop stands a seventh dome, the music room (`drive-music-room.md`). It is not a step in the work but a place to rest from it. Its window shows a wheel of colours. Touch it, or its name, and you go there.
+Beside the loop stands a seventh dome, the music room (`drive-music-room.md`). It is not a step in the work but a place to rest from it. Its whole dome is the magnetic liquid of its pool with the wheel of colours in it, and breaks out in spikes that follow the music. Touch it, or its name, and you go there.
 
 ## The sound
 
-Vikash's own piece "Alien city at rest" plays very softly from your first touch (asked 2027-01-02: "In alien compound"). It is fullest above and in the Overview, and half as loud in the other rooms. Each time round comes in over the end of the one before. It waits while you look at something else.
+Vikash's own piece "Alien city at rest" plays very softly from your first touch (asked 2027-01-02: "In alien compound"). It is fullest above and in the Overview, and half as loud in the other rooms. The dome of the music room listens to it before it is turned down, each part of the sound measured against its last seconds, so a quiet piece moves it too; without sound it breathes. Each time round comes in over the end of the one before. It waits while you look at something else.
 
 ## The visual language
 
@@ -79,7 +79,7 @@ The code and the game are public, so only what anybody may read stands in `lib/a
 ## Build
 
 - Without three.js: `lib/art/sky-company.ts` (rooms, jobs, cards, your own cards), `lib/art/sky-compound.ts` (the plan, where you can walk, where everything hangs, where you look from), `lib/art/sky-models.ts` (what stands on the tables), `lib/art/sky-language.ts` (colours, states of light, the eight families).
-- `components/sky-compound/`: `look.ts` (how a tile or bubble shines: glow, body, mirror), `outside.ts` (the domes from above), `shell.ts` (the rooms from inside), `garden.ts` (the big dome), `plates.ts` (all plates with letters, on one sheet), `music.ts` (the sound), `scene.ts` (on `components/jazz/bar-scene.ts`). `components/SkyCompound.tsx` has the buttons and words.
+- `components/sky-compound/`: `look.ts` (how a tile or bubble shines: glow, body, mirror), `outside.ts` (the domes from above), `glass.ts` (the liquid dome of the music room), `shell.ts` (the rooms from inside), `garden.ts` (the big dome), `plates.ts` (all plates with letters, on one sheet), `music.ts` (the sound), `scene.ts` (on `components/jazz/bar-scene.ts`). `components/SkyCompound.tsx` has the buttons and words.
 - Only the two of the room you are in are drawn.
 
 ## Not yet

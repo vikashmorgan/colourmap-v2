@@ -241,6 +241,7 @@ export default function SkyCompound() {
           // Softly everywhere, and a little further away where there is work to do.
           music.hear(s.at === 'above' || s.at === 0 || s.near === 0 ? 1 : 0.5);
         };
+        scene.moves = (dt) => music.moves(dt);
         // The music room is a place of its own: its name is the door.
         scene.onMusic = () => names.current[ROOMS.length]?.click();
         // The names follow the plan without React: it moves with every picture.
