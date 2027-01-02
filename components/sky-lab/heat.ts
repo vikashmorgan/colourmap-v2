@@ -5,14 +5,14 @@
  */
 
 import * as THREE from 'three';
-import { bodies, ink, type Limb, type V3 } from '@/lib/art/sky-lab-shapes';
+import { bodies, ink, LIMBS, type Limb, type V3 } from '@/lib/art/sky-lab-shapes';
 import { HEAT, type LabLight } from './colour';
 import type { Floating } from './floating';
 
-const MOST = { ink: 20, bodies: 30 } as const;
+const MOST = { ink: 20, bodies: 3 * LIMBS } as const;
 const BOX: V3 = [1.3, 1.2, 0.75];
 /** How softly two of them melt into one (m). */
-const MELT = { ink: 0.055, bodies: 0.1 } as const;
+const MELT = { ink: 0.055, bodies: 0.032 } as const;
 
 const skin = (kind: 'ink' | 'bodies', light: LabLight, steps: number) =>
   new THREE.ShaderMaterial({
@@ -42,6 +42,8 @@ const skin = (kind: 'ink' | 'bodies', light: LabLight, steps: number) =>
         vec3 edge = (box - abs(vP)) / 0.2; air *= hit ? 1.0 : smoothstep(0.0, 1.0, least < 0.3 ? 1.0 : 0.0);
         vec3 c = air; float a = 0.0;
         if (hit) { vec3 n = normalize(way); float face = clamp(dot(n, -ray), 0.0, 1.0); float x = mix(0.16, warm, smoothstep(0.12, 0.85, face)) + 0.1 * (n.y * 0.6 + n.x * 0.35);
+          // Lumps of heat rise through it all the time.
+          vec3 p = uEye + ray * t; x += 0.15 * face * sin(p.y * 10.0 - uT * 1.5 + 1.6 * sin(p.x * 8.0 + uT * 0.3)) * sin(p.x * 9.0 + p.z * 6.0 + 1.0);
           c = heat(clamp(x, 0.0, 1.0)); c = c * (0.62 + 0.5 * face) + vec3(0.5, 0.62, 1.0) * pow(1.0 - face, 3.0) * 0.35; a = 1.0; }
         gl_FragColor = vec4(c, a);
         #include <tonemapping_fragment>

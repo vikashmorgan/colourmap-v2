@@ -20,9 +20,12 @@ export function wrap(text: string, fits: (s: string) => boolean): string[] {
 
 /** A family of letters of the page, by the name of its variable. */
 export const family = (name: string, or: string) => {
-  const own = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const body = own || getComputedStyle(document.body).getPropertyValue(name).trim();
-  return body ? `${body}, ${or}` : or;
+  // A page may bring letters of its own, on the element that says so.
+  const places = [document.documentElement, document.body, document.getElementById('letters')];
+  const own = places
+    .map((e) => e && getComputedStyle(e).getPropertyValue(name).trim())
+    .find(Boolean);
+  return own ? `${own}, ${or}` : or;
 };
 
 export function drawNotes(c: CanvasRenderingContext2D, bench: Bench) {

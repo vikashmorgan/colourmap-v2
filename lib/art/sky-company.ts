@@ -27,12 +27,13 @@ export interface Room {
   team: readonly [Job, Job];
 }
 
-/** The four parts of every wall, as a thought goes through them. */
+/** The four parts of every wall, as a thought goes through them. `u` is the colour, from warm to cool
+ * (lib/art/sky-language.ts): what could be is violet, what is decided gold. */
 export const ZONES = [
-  { id: 'know', name: 'What we know', short: 'Known', colour: '#ead6b0' },
-  { id: 'idea', name: 'Ideas', short: 'Ideas', colour: '#86a4ff' },
-  { id: 'decided', name: 'Decided', short: 'Decided', colour: '#f5c256' },
-  { id: 'next', name: 'Next', short: 'Next', colour: '#f58a62' },
+  { id: 'know', name: 'What we know', short: 'Known', u: 0.8 },
+  { id: 'idea', name: 'Ideas', short: 'Ideas', u: 0.58 },
+  { id: 'decided', name: 'Decided', short: 'Decided', u: 0 },
+  { id: 'next', name: 'Next', short: 'Next', u: 0.22 },
 ] as const;
 export type Zone = (typeof ZONES)[number]['id'];
 const ZONE_OF: Record<Kind, Zone> = {
@@ -115,7 +116,7 @@ export const ROOMS: readonly Room[] = [
     id: 'design',
     name: 'Design',
     job: 'Draws what you see and touch.',
-    ask: 'Does it feel clear and alive at the same time?',
+    ask: 'Is it clear and alive at once?',
     team: [
       {
         role: 'Explorer',

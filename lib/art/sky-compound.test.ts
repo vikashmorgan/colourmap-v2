@@ -1,18 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { ROOMS, STARTERS } from './sky-company';
 import {
+  atFamily,
   atTable,
   atWall,
+  BIG,
   backFrom,
+  besideFamily,
   COMES_IN,
   closedAt,
   DOMES,
   deepest,
   facing,
+  familyAt,
   fromAbove,
+  GARDEN,
   hungIn,
   inFrontOf,
   placeOf,
+  roofEye,
   roomAt,
   SIZE,
   seed,
@@ -95,12 +101,41 @@ describe('a room', () => {
       (x - d.x) * -Math.cos(d.out) + (z - d.z) * Math.sin(d.out);
     expect(right(r)).toBeGreaterThan(right(l));
   });
-  it('has one part of the wall before you upright, and all of it lying down', () => {
+  it('has one part of the wall before you upright, and nearly all of it lying down', () => {
     expect([0, 1, 2, 3].map((z) => facing(z, 0.46))).toEqual([0, 1, 2, 3]);
-    expect([0, 3].map((z) => facing(z, 1.78))).toEqual([1.5, 1.5]);
+    expect([0, 3].map((z) => facing(z, 1.78))).toEqual([0.5, 2.5]);
   });
   it('has room for your eyes between you and its work', () => {
     for (const nr of DOMES.keys()) expect(far(viewFrom(nr), tableAt(nr))).toBeGreaterThan(3);
+  });
+});
+
+describe('the big dome', () => {
+  const d = DOMES[BIG];
+  const inside = ([x, z]: readonly number[]) => Math.hypot(x - d.x, z - d.z);
+  it('is the largest, with eight families side by side round you', () => {
+    for (const o of DOMES) if (o !== d) expect(o.r).toBeLessThan(d.r);
+    for (let i = 0; i < 8; i++) {
+      const { at } = familyAt(i);
+      expect(inside(at) + 1.6).toBeLessThan(d.r);
+      expect(far(at, familyAt((i + 1) % 8).at)).toBeGreaterThan(3 * GARDEN.big);
+      for (const side of [0, 1]) expect(inside(besideFamily(i, side).at)).toBeLessThan(d.r - 0.5);
+    }
+  });
+  it('has the one you look at in the middle of a phone, and right of the words on a wide screen', () => {
+    for (let i = 0; i < 8; i++)
+      for (const wide of [0.46, 1.78]) {
+        const { at, look } = atFamily(i, wide);
+        const [x, z] = familyAt(i).at;
+        const a = [look[0] - at[0], look[2] - at[2]];
+        const b = [x - at[0], z - at[2]];
+        // How far to the right of the middle of the picture, in radians.
+        const right = Math.asin(
+          (a[0] * b[1] - a[1] * b[0]) / (Math.hypot(...a) * Math.hypot(...b)),
+        );
+        if (wide < 1) expect(Math.abs(right)).toBeLessThan(0.01);
+        else expect(right).toBeGreaterThan(0.15);
+      }
   });
 });
 
@@ -117,7 +152,7 @@ describe('from above', () => {
     const lights = Array.from({ length: 20 }, (_, i) => seed(4, i));
     const d = DOMES[4];
     lights.forEach((a, i) => {
-      expect(Math.hypot(a[0] - d.x, a[2] - d.z)).toBeLessThan(d.r);
+      expect(Math.hypot(a[0] - d.x, a[2] - d.z)).toBeLessThan(roofEye(4).r);
       for (const b of lights.slice(i + 1)) expect(far(a, b)).toBeGreaterThan(0.5);
     });
   });

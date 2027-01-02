@@ -18,11 +18,12 @@ import {
 import AtomWait from '@/components/AtomWait';
 import { KeyMap } from '@/components/keys/GameKeys';
 import { padOf } from '@/components/Mothership';
+import { type Dials, PLAIN } from '@/components/sky-compound/dials';
 import type { CompoundScene, CompoundStatus } from '@/components/sky-compound/scene';
 import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { painted } from '@/components/space/first-picture';
-import { CREAM, pill, Stage, serif, ThumbStick } from '@/components/story/hud';
+import { Stage, ThumbStick } from '@/components/story/hud';
 import WaitLink from '@/components/WaitLink';
 import {
   type Card,
@@ -35,38 +36,94 @@ import {
   wallOf,
   ZONES,
 } from '@/lib/art/sky-company';
+import { CREAM, FAMILIES, hue, INK } from '@/lib/art/sky-language';
 import { LOOKS, modelOf } from '@/lib/art/sky-models';
 import { ROAM_HREF, SKY_LAB_HREF } from '@/lib/art/space-robots';
 import type { BrainItem } from '@/lib/brain';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
+import styles from './SkyCompound.module.css';
 
-const small: CSSProperties = { ...pill, padding: '8px 16px' };
-const shade = '0 1px 2px rgba(12,6,10,0.95), 0 1px 12px rgba(12,6,10,0.95)';
+/** Three letterings: the name, what is asked and said, and everything else (lib/art/sky-language.ts). */
+const NAME = 'var(--font-glow), Georgia, serif';
+const ASK = 'var(--font-ask), Georgia, serif';
+const LABEL = 'var(--font-groovy), Georgia, serif';
+const shade = '0 0 2px rgba(15,11,9,0.9), 0 1px 14px rgba(15,11,9,0.95)';
 const title: CSSProperties = {
   margin: 0,
-  fontFamily: 'var(--font-glow), Georgia, serif',
+  fontFamily: NAME,
   fontWeight: 400,
-  fontStyle: 'italic',
-  fontSize: 32,
+  fontSize: 24,
   lineHeight: 1.2,
-  color: '#fbe3bb',
+  color: CREAM,
+  textShadow: '0 0 16px rgba(255,210,150,0.4), 0 1px 10px rgba(15,11,9,0.9)',
 };
-const text: CSSProperties = { margin: 0, fontSize: 16, lineHeight: 1.5, textShadow: shade };
-const row: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' };
+const ask: CSSProperties = {
+  margin: 0,
+  fontFamily: ASK,
+  fontStyle: 'italic',
+  fontWeight: 600,
+  fontSize: 32,
+  lineHeight: 1.08,
+  color: '#f3e2c2',
+  textShadow: shade,
+  textWrap: 'balance',
+};
+const text: CSSProperties = { ...ask, fontSize: 19, lineHeight: 1.28, color: '#ecd6b0' };
+const row: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 8 };
+/** A quiet button: an outline, and full of light once it is chosen. */
+const small: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  minHeight: 44,
+  padding: '8px 12px',
+  borderRadius: 22,
+  borderWidth: 1,
+  borderStyle: 'solid',
+  borderColor: 'rgba(255,226,180,0.34)',
+  background: 'rgba(15,11,9,0.66)',
+  color: CREAM,
+  fontFamily: LABEL,
+  fontSize: 15,
+  lineHeight: 1.2,
+  cursor: 'pointer',
+  pointerEvents: 'auto',
+  touchAction: 'manipulation',
+};
+const chosen = { background: CREAM, borderColor: CREAM, color: INK } as const;
+/** The one thing to do next. */
+const main: CSSProperties = {
+  ...small,
+  ...chosen,
+  width: '100%',
+  minHeight: 54,
+  borderRadius: 27,
+  fontSize: 17,
+};
+const link: CSSProperties = {
+  ...small,
+  borderColor: 'transparent',
+  background: 'none',
+  padding: '8px 10px',
+  textDecoration: 'underline',
+  textUnderlineOffset: 3,
+  textShadow: shade,
+};
 const field: CSSProperties = {
   width: '100%',
   boxSizing: 'border-box',
-  padding: '12px 16px',
-  borderRadius: 16,
-  border: '1px solid rgba(245,236,220,0.35)',
-  background: 'rgba(16,8,14,0.92)',
+  padding: '12px 18px',
+  borderRadius: 25,
+  border: '1px solid rgba(255,226,180,0.35)',
+  background: 'rgba(15,11,9,0.8)',
   color: CREAM,
-  fontFamily: serif,
-  fontSize: 16,
+  fontFamily: ASK,
+  fontStyle: 'italic',
+  fontWeight: 600,
+  fontSize: 19,
   pointerEvents: 'auto',
 };
-const chosen = { background: '#fbe3bb', color: '#5C3018' } as const;
 /** Shorter than this is a touch, not a drag (px). */
 const TAP = 8;
 
@@ -83,6 +140,13 @@ export default function SkyCompound() {
   const [mine, setMine] = useState<Mine>('asking');
   const [adding, setAdding] = useState(false);
   const [words, setWords] = useState('');
+  const [tuning, setTuning] = useState(false);
+  const [dials, setDials] = useState<Dials>(PLAIN);
+  const turn = (id: keyof Dials, to: number) => {
+    const next = { ...dials, [id]: to };
+    setDials(next);
+    if (sceneRef.current) sceneRef.current.garden.dials = next;
+  };
 
   const cards = useMemo<Card[]>(() => [...ownCards(items), ...STARTERS], [items]);
   const load = useCallback(async () => {
@@ -227,6 +291,7 @@ export default function SkyCompound() {
   const wall = room ? wallOf(room.id, cards) : [];
   const held =
     status?.view === 'wall' ? (wall.flat().find((c) => c.id === status.picked) ?? null) : null;
+  const family = room?.id === 'design' && status?.view === 'table' ? FAMILIES[status.way] : null;
   const go = (to: 'above' | number | null) => tap(() => sceneRef.current?.go(to));
 
   async function done(card: Card) {
@@ -272,69 +337,73 @@ export default function SkyCompound() {
             }}
             {...go(i)}
             style={{
-              ...pill,
+              ...small,
               position: 'absolute',
               top: 0,
               left: 0,
               padding: '4px 12px',
               whiteSpace: 'nowrap',
-              background: 'rgba(16,8,14,0.78)',
+              background: 'rgba(15,11,9,0.82)',
+              borderColor: 'transparent',
             }}
           >
             {r.name}
           </button>
         ))}
 
-      <header
-        style={{
-          position: 'absolute',
-          top: 'calc(16px + env(safe-area-inset-top))',
-          left: 16,
-          right: 16,
-          display: 'flex',
-          gap: 16,
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          pointerEvents: 'none',
-          textShadow: shade,
-        }}
-      >
+      <header style={head}>
         {room ? (
-          <div style={{ maxWidth: 440 }}>
-            <h1 style={title}>{room.name}</h1>
-            <p style={{ ...text, fontStyle: 'italic', lineHeight: 1.3 }}>{room.ask}</p>
-          </div>
+          <button type="button" {...go('above')} style={{ ...link, textDecoration: 'none' }}>
+            Back
+          </button>
         ) : (
-          <WaitLink href={ROAM_HREF} line="All places" style={small}>
+          <WaitLink href={ROAM_HREF} line="All places" style={{ ...small, textDecoration: 'none' }}>
             All places
           </WaitLink>
         )}
-        {status && (
-          <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-            {at === 'above' ? (
-              <button type="button" {...go(null)} style={small}>
-                Walk
-              </button>
-            ) : (
-              <button type="button" {...go('above')} style={small}>
-                From above
-              </button>
-            )}
-          </div>
+        {at === 'above' && status && (
+          <button type="button" {...go(null)} style={small}>
+            Walk
+          </button>
+        )}
+        {at === null && status && (
+          <button type="button" {...go('above')} style={small}>
+            From above
+          </button>
         )}
       </header>
 
       {status && at === 'above' && (
-        <footer style={{ ...sheet, textAlign: 'center' }}>
-          <h1 style={{ ...title, fontSize: 24, textShadow: shade }}>The company behind Sky Maps</h1>
+        <footer className={styles.sheet}>
+          <div className={styles.top} data-low>
+            <h1 style={title}>Sky Maps</h1>
+            <p style={ask}>Six domes that think together</p>
+          </div>
           <p style={text}>
-            Each light is a thought. Blue could happen, gold is decided, red is next.
+            Every light is a thought. Violet could happen, gold is decided, coral is next.
           </p>
         </footer>
       )}
 
       {room && status && nr !== null && (
-        <div style={sheet}>
+        <div className={styles.sheet}>
+          <div className={styles.top}>
+            <h1 style={title}>{room.name}</h1>
+            <div aria-hidden="true" style={{ display: 'flex', gap: 6, margin: '10px 0' }}>
+              {ROOMS.map((r, i) => (
+                <i
+                  key={r.id}
+                  style={{
+                    width: 26,
+                    height: 4,
+                    borderRadius: 2,
+                    background: i === nr ? hue(i / 6) : 'rgba(255,226,180,0.2)',
+                  }}
+                />
+              ))}
+            </div>
+            <p style={ask}>{family ? family.name : room.ask}</p>
+          </div>
           {status.view === 'team' ? (
             <Team nr={nr} />
           ) : adding ? (
@@ -349,9 +418,7 @@ export default function SkyCompound() {
             />
           ) : held ? (
             <section aria-label="The card you hold" style={{ display: 'grid', gap: 8 }}>
-              <h2 style={{ ...text, fontSize: 20, lineHeight: 1.3, fontWeight: 600 }}>
-                {held.title}
-              </h2>
+              <h2 style={{ ...ask, fontSize: 24 }}>{held.title}</h2>
               {held.body && <p style={text}>{held.body}</p>}
               <div style={row}>
                 {held.url && (
@@ -380,7 +447,10 @@ export default function SkyCompound() {
             </section>
           ) : status.view === 'table' ? (
             <>
-              <p aria-live="polite" style={{ ...text, textAlign: 'center' }}>
+              <p
+                aria-live="polite"
+                style={{ ...text, display: family && tuning ? 'none' : 'block' }}
+              >
                 {modelOf(room.id, status.way, status.picked, 0, words, cards).say}
               </p>
               {room.id === 'marketing' && (
@@ -393,26 +463,71 @@ export default function SkyCompound() {
                   style={field}
                 />
               )}
-              <fieldset aria-label="Ways to look at it" style={{ ...bare, ...row }}>
-                {LOOKS[room.id].map((name, i) => (
-                  <button
-                    key={name}
-                    type="button"
-                    aria-pressed={status.way === i}
-                    {...tap(() => sceneRef.current?.turnTo(i))}
-                    style={{
-                      ...pill,
-                      padding: '12px 14px',
-                      ...(status.way === i && chosen),
-                    }}
+              {family ? (
+                <>
+                  <fieldset
+                    aria-label="Families"
+                    className={styles.row}
+                    style={{ ...bare, ...row, gap: 0, flexWrap: 'nowrap' }}
                   >
-                    {name}
-                  </button>
-                ))}
-              </fieldset>
+                    {FAMILIES.map((f, i) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        aria-label={f.name}
+                        aria-pressed={status.way === i}
+                        {...tap(() => sceneRef.current?.turnTo(i))}
+                        className={styles.dot}
+                        style={{ '--hue': hue(i / 8 + 0.03) } as CSSProperties}
+                      />
+                    ))}
+                  </fieldset>
+                  {tuning && (
+                    <div style={{ display: 'grid', gap: 4 }}>
+                      {DIALS.map(([id, from, to]) => (
+                        <label key={id} className={styles.dial}>
+                          <span>{from}</span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1}
+                            step={0.01}
+                            aria-label={`${from} to ${to}`}
+                            value={dials[id]}
+                            onChange={(e) => turn(id, Number(e.target.value))}
+                          />
+                          <span>{to}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <fieldset
+                  aria-label="Ways to look at it"
+                  className={styles.row}
+                  style={{ ...bare, ...row }}
+                >
+                  {LOOKS[room.id].map((name, i) => (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={status.way === i}
+                      {...tap(() => sceneRef.current?.turnTo(i))}
+                      style={{ ...small, ...(status.way === i && chosen) }}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </fieldset>
+              )}
             </>
           ) : (
-            <fieldset aria-label="Parts of the wall" style={{ ...bare, ...row }}>
+            <fieldset
+              aria-label="Parts of the wall"
+              className={styles.row}
+              style={{ ...bare, ...row }}
+            >
               {ZONES.map((z, i) => {
                 const on = Math.round(status.zone) === i;
                 return (
@@ -422,10 +537,9 @@ export default function SkyCompound() {
                     aria-pressed={on}
                     {...tap(() => sceneRef.current?.face(i))}
                     style={{
-                      ...pill,
-                      padding: '12px 14px',
-                      borderColor: z.colour,
-                      ...(on && chosen),
+                      ...small,
+                      borderColor: hue(z.u),
+                      ...(on && { background: hue(z.u), color: INK }),
                     }}
                   >
                     {z.short} {wall[i].length}
@@ -435,38 +549,49 @@ export default function SkyCompound() {
             </fieldset>
           )}
 
-          <nav aria-label="In this room" style={row}>
+          <button type="button" {...go(nextRoom(nr))} style={main}>
+            On to {ROOMS[nextRoom(nr)].name}
+          </button>
+          <nav aria-label="In this room" className={styles.row} style={{ ...row, gap: 0 }}>
             <button
               type="button"
               {...tap(() => sceneRef.current?.show(status.view === 'table' ? 'wall' : 'table'))}
-              style={small}
+              style={link}
             >
-              {status.view === 'table' ? 'The wall' : 'The table'}
+              {status.view === 'table' ? 'Thoughts' : 'The work'}
             </button>
             {status.view !== 'team' && (
-              <button type="button" {...tap(() => sceneRef.current?.show('team'))} style={small}>
-                The team
+              <button type="button" {...tap(() => sceneRef.current?.show('team'))} style={link}>
+                Team
               </button>
             )}
-            <button
-              type="button"
-              aria-expanded={adding}
-              {...tap(() => {
-                if (status.view === 'team') sceneRef.current?.show('wall');
-                setAdding(!adding);
-              })}
-              style={{ ...small, ...(adding && chosen) }}
-            >
-              Add a thought
-            </button>
-            {room.id === 'design' && (
-              <WaitLink href={SKY_LAB_HREF} line="To the Sky Maps lab" style={small}>
-                The six benches
-              </WaitLink>
+            {family ? (
+              <>
+                <button
+                  type="button"
+                  aria-expanded={tuning}
+                  {...tap(() => setTuning(!tuning))}
+                  style={link}
+                >
+                  Change it
+                </button>
+                <WaitLink href={SKY_LAB_HREF} line="To the Sky Maps lab" style={link}>
+                  Workshop
+                </WaitLink>
+              </>
+            ) : (
+              <button
+                type="button"
+                aria-expanded={adding}
+                {...tap(() => {
+                  if (status.view === 'team') sceneRef.current?.show('wall');
+                  setAdding(!adding);
+                })}
+                style={link}
+              >
+                Add a thought
+              </button>
             )}
-            <button type="button" {...go(nextRoom(nr))} style={small}>
-              On to {ROOMS[nextRoom(nr)].name}
-            </button>
           </nav>
         </div>
       )}
@@ -483,7 +608,7 @@ export default function SkyCompound() {
             <button
               type="button"
               {...go(status.near)}
-              style={{ ...pill, position: 'absolute', right: 16, bottom: below }}
+              style={{ ...small, ...chosen, position: 'absolute', right: 16, bottom: below }}
             >
               Work in {ROOMS[status.near].name}
             </button>
@@ -495,17 +620,22 @@ export default function SkyCompound() {
 }
 
 const below = 'calc(24px + env(safe-area-inset-bottom))';
-const sheet: CSSProperties = {
+const head: CSSProperties = {
   position: 'absolute',
-  left: 16,
-  right: 16,
-  bottom: below,
-  margin: '0 auto',
-  maxWidth: 560,
-  display: 'grid',
-  gap: 16,
+  top: 'calc(10px + env(safe-area-inset-top))',
+  left: 12,
+  right: 12,
+  display: 'flex',
+  justifyContent: 'space-between',
   pointerEvents: 'none',
+  zIndex: 1,
 };
+/** What you can turn on all the shapes of the big dome at once. */
+const DIALS: readonly [keyof Dials, string, string][] = [
+  ['round', 'Tiles', 'Bubbles'],
+  ['warmth', 'Warm', 'Cool'],
+  ['glow', 'Quiet', 'Bright'],
+];
 const bare: CSSProperties = { border: 0, margin: 0, padding: 0 };
 
 /** Who works there. Each has one job, what they read and where they write: later an agent can take it. */
@@ -515,7 +645,7 @@ function Team({ nr }: { nr: number }) {
       <p style={text}>{ROOMS[nr].job}</p>
       {ROOMS[nr].team.map((j) => (
         <p key={j.role} style={text}>
-          <strong style={{ color: '#f5c256' }}>{j.role}.</strong> {j.does} Reads{' '}
+          <strong style={{ color: '#f8ca7c' }}>{j.role}.</strong> {j.does} Reads{' '}
           {ROOMS.find((r) => r.id === j.reads)?.name}, writes to “
           {ZONES.find((z) => z.id === j.writes)?.name}”.
         </p>
@@ -557,9 +687,9 @@ function Add({
   }
   if (!signedIn)
     return (
-      <p style={{ ...text, textAlign: 'center' }}>
+      <p style={text}>
         Your thoughts are kept in your Brain, where only you see them.{' '}
-        <a href="/login" style={{ color: '#f5c256', pointerEvents: 'auto' }}>
+        <a href="/login" style={{ color: '#f8ca7c', pointerEvents: 'auto' }}>
           Sign in
         </a>{' '}
         and they hang here too.

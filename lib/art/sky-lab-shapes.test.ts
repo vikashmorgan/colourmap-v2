@@ -114,23 +114,29 @@ describe('the bodies of heat', () => {
     for (const theme of THEMES.keys())
       for (let t = 0; t < 6; t += 0.37) {
         const limbs = bodyOf(gesture(theme, t), 1);
-        expect(limbs).toHaveLength(LIMBS);
+        expect(limbs).toHaveLength(10);
         for (const l of limbs) {
           expect([...l.a, ...l.b].every(Number.isFinite)).toBe(true);
           expect(Math.min(l.a[1], l.b[1])).toBeGreaterThan(-0.15);
         }
       }
   });
-  it('are oil in a lamp: drops that part and climb, no limb to recognise', () => {
-    const at = (t: number) => lava(bodyOf(gesture(7, t), 1), t);
-    for (let t = 0; t < 12; t += 0.5) {
-      const drops = at(t);
-      expect(drops).toHaveLength(LIMBS);
-      // Nothing longer than the pool it stands on.
-      for (const d of drops) expect(far(d.a, d.b)).toBeLessThan(0.45);
-    }
-    const climbs = [0, 1, 2, 3].map((t) => at(t)[8].a[1]);
-    expect([...climbs].sort((a, b) => a - b)).toEqual(climbs);
+  it('are wax with clear arms, legs, hands and feet, which never stands still', () => {
+    for (const theme of THEMES.keys())
+      for (let t = 0; t < 6; t += 0.5) {
+        const body = bodyOf(gesture(theme, t), 1);
+        const wax = lava(body, t);
+        expect(wax).toHaveLength(LIMBS);
+        // Every limb is where the move puts it, longer than it is thick.
+        body.forEach((l, i) => {
+          expect([wax[i].a, wax[i].b]).toEqual([l.a, l.b]);
+          if (i > 1) expect(far(wax[i].a, wax[i].b)).toBeGreaterThan(wax[i].r * 1.5);
+        });
+        // Two hands and two feet, at the ends of them.
+        expect(wax.slice(10).map((l) => l.a)).toEqual([3, 7, 5, 9].map((i) => body[i].b));
+      }
+    const still = bodyOf(gesture(7, 1), 1);
+    expect(lava(still, 1).map((l) => l.r)).not.toEqual(lava(still, 2).map((l) => l.r));
   });
   it('dance each theme in its own way', () => {
     const all = [...THEMES.keys()].map((i) => JSON.stringify(gesture(i, 1)));

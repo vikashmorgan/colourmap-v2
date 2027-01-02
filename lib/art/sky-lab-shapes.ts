@@ -354,7 +354,8 @@ export function constellation(theme: number): { at: V3[]; lines: [number, number
 
 /** A rounded limb: from, to, how thick, and how warm it is (0 to 1). */
 export type Limb = { a: V3; b: V3; r: number; warm: number };
-export const LIMBS = 10;
+/** How many one body of wax has: the ten of `bodyOf`, two hands and two feet. */
+export const LIMBS = 14;
 
 /** One of them doing what a theme feels like: hands and feet, hips and the lean of the back. */
 interface Gesture {
@@ -522,54 +523,26 @@ export function bodyOf(g: Gesture, warm: number): Limb[] {
 }
 
 /**
- * The same body as warm oil in a lamp: nobody in it to recognise, no head, no arm, no leg, only how they
- * move. A pool where the feet are, a belly that follows the hips, drops where the hands are, and drops that
- * part from the pool and climb. As many as `bodyOf` gives.
+ * The same body in warm wax: head, arms, hands, legs and feet are clear, so that you see what they do, and
+ * all of it swells and thins slowly as the heat goes through it. No face. As many as LIMBS.
  */
 export function lava(limbs: readonly Limb[], t: number): Limb[] {
-  const [head, back, , foreL, , shinL, , foreR, , shinR] = limbs;
-  const between = (l: V3, m: V3, k: number) => l.map((v, i) => mix(v, m[i], k)) as V3;
-  const feet = between(shinL.b, shinR.b, 0.5);
-  const wide = Math.min(0.2, Math.abs(shinL.b[0] - shinR.b[0]) / 2);
-  const low = Math.min(shinL.b[1], shinR.b[1]) + 0.17;
-  const [chest, hips] = [back.a, back.b];
-  const { warm } = back;
-  const slow = Math.sin(t * 0.7);
-  const ball = (at: V3, r: number, heat: number): Limb => ({
-    a: at,
-    b: [at[0], at[1] + 0.02, at[2]],
-    r,
-    warm: warm * heat,
+  const swell = (i: number) => 1 + 0.07 * Math.sin(t * 1.1 + i * 1.9);
+  // Head, back, then for each side: upper arm, lower arm, thigh, shin.
+  const thick = [0.96, 0.9, 0.86, 0.74, 0.88, 0.72, 0.86, 0.74, 0.88, 0.72];
+  const wax = limbs.map((l, i) => ({ ...l, r: l.r * thick[i] * swell(i) }));
+  const end = (l: Limb, r: number, out: number, warm: number, i: number): Limb => ({
+    a: l.b,
+    b: [l.b[0], l.b[1] + 0.01, l.b[2] + out],
+    r: r * swell(i),
+    warm: l.warm * warm,
   });
-  // Up from the pool to over the top, thin when it parts and when it is gone.
-  const climbs = (turn: number): Limb => {
-    const k = (((t * 0.11 + turn) % 1) + 1) % 1;
-    const way = k < 0.5 ? between(feet, hips, k * 2) : between(hips, head.a, k * 2 - 1);
-    const off = 0.2 * Math.sin(k * 7 + turn * 9);
-    return ball(
-      [way[0] + off, low + k * (head.a[1] + 0.3 - low), way[2] + 0.06],
-      0.03 + 0.075 * Math.sin(k * Math.PI),
-      1 - 0.55 * k,
-    );
-  };
-  const drop = (from: V3, hand: V3, r: number, k: number): Limb[] => [
-    { a: hand, b: hand, r, warm: warm * 0.6 },
-    ball(between(from, hand, k), 0.055 + 0.02 * slow, 0.75),
-  ];
   return [
-    {
-      a: [feet[0] - wide, low, feet[2]],
-      b: [feet[0] + wide, low + 0.03, feet[2]],
-      r: 0.17,
-      warm: warm * 0.5,
-    },
-    ball([hips[0], hips[1] - 0.16 + 0.05 * slow, hips[2]], 0.22 + 0.015 * slow, 0.95),
-    ball([chest[0], chest[1] - 0.1 - 0.04 * slow, chest[2]], 0.15 - 0.02 * slow, 1),
-    ball([head.a[0], head.a[1] + 0.1 + 0.1 * slow, head.a[2]], 0.095 + 0.02 * slow, 0.7),
-    ...drop(chest, foreL.b, 0.11, 0.55 + 0.15 * slow),
-    ...drop(chest, foreR.b, 0.085, 0.55 - 0.15 * slow),
-    climbs(0),
-    climbs(0.55),
+    ...wax,
+    end(wax[3], 0.082, 0.02, 1.7, 3),
+    end(wax[7], 0.082, 0.02, 1.7, 7),
+    end(wax[5], 0.066, 0.13, 1.25, 5),
+    end(wax[9], 0.066, 0.13, 1.25, 9),
   ];
 }
 
@@ -620,7 +593,7 @@ export function ink(way: number, theme: number, t: number, warm: number, hand: V
     if (hand)
       for (const k of [0, 1, 2])
         p[k] = mix(p[k], hand[k], 0.3 * Math.exp(-2 * Math.hypot(x - hand[0], y - hand[1])));
-    const size = r * [0.68, 0.9, 1.16][way];
+    const size = r * [0.68, 0.9, 1.34][way];
     return {
       a: p,
       b: p,

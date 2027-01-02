@@ -36,6 +36,7 @@ import * as THREE from 'three';
 import { ROOMS, STARTERS } from '@/lib/art/sky-company';
 import { closedAt, DOMES, SIZE } from '@/lib/art/sky-compound';
 import { MISSION } from '@/lib/art/sky-models';
+import { apart } from './garden';
 import { CompoundScene, type CompoundStatus, STAFF } from './scene';
 
 let s: CompoundScene;
@@ -178,6 +179,27 @@ describe('the scene in the compound', () => {
     s.show('team');
     run(1);
     expect(plates()).toEqual([]);
+  });
+
+  it('turns you round the big dome, by touch and by hand', () => {
+    s.go(3);
+    run(2);
+    const around = () => (s as unknown as { around: number }).around;
+    s.turnTo(7);
+    run(3);
+    expect(apart(around(), 7)).toBeLessThan(0.05);
+    s.turnTo(0);
+    run(4);
+    // In tests the picture is one pixel wide.
+    s.push(-1, 0);
+    s.rest();
+    expect(last()).toMatchObject({ at: 3, way: 1 });
+    run(3);
+    s.tap({ x: 0, y: 0.25 });
+    expect(s.garden.group.visible).toBe(true);
+    s.show('wall');
+    run(0.1);
+    expect(s.garden.group.visible).toBe(false);
   });
 
   it('hangs what you add', () => {

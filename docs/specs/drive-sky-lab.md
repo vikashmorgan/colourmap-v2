@@ -13,6 +13,7 @@ Vikash, 2027-01-02:
 - "we use the bodies of the robots or of the aliens, the construction of it for the video game … for like shapes of light, shapes of heat, and vocabularies of dances, so that they all then come back to the video game or to experiment with the app"
 - "how can the video game be the lab where we work with graphics and ideas for what's the future of UI, interaction design with technology, so the aliens would have like those entire platforms. That's like this research lab with all these 3D sort of screens floating in the air, with the elements of sky maps. So it's like the lab where they're working on sky maps."
 - "the heat shapes need to be much more abstract … like within a solid movement of the bodies that's already defined … more like heat, oil lamps, lava lamp kind of style … So you don't need to recognize there's an alien or a robot. It's just lava lamp beings."
+- "the lava shapes seem to not have like the features like the legs or the arms very clear, so you can clarify that. So that we understand what those heat shapes, lava shapes do" (the same day, later; and it should not be frozen)
 - "the whole exploration of the different themes and a real sense of intelligence for the lab of how we work on it"
 
 Everything else here is a proposal: the pavilion, which idea stands on which bench, the table, who works there.
@@ -45,7 +46,7 @@ It is a place under "Free roam", "Other places". Nothing you do in it is stored.
 ## How it is built
 
 - Page `/space-robots/sky-lab`, `components/SkyLab.tsx`.
-- `lib/art/sky-lab.ts`: themes, benches and their words, where everything stands, where you can walk, the picture at each bench. `lib/art/sky-lab-shapes.ts`: every idea as plain numbers (tiles, ink, constellations, the moves of the bodies; `lava` turns a moving body into a pool, a belly, loose drops and drops that climb, with no head, arm or leg to recognise). Both without three.js.
+- `lib/art/sky-lab.ts`: themes, benches and their words, where everything stands, where you can walk, the picture at each bench. `lib/art/sky-lab-shapes.ts`: every idea as plain numbers (tiles, ink, constellations, the moves of the bodies; `lava` turns a moving body into warm wax with clear arms, legs, hands and feet, no face, always swelling and flowing). Both without three.js.
 - `components/sky-lab/scene.ts` puts it together on `components/jazz/bar-scene.ts`, which has the walking and the camera. `room.ts` is the pavilion, `people.ts` the aliens, `notes.ts` the sheets, `colour.ts` the colours all shaders share.
 - What floats is one of three kinds (`floating.ts`): `tiles.ts` (cards, boxes, windows: one mesh), `heat.ts` (ink and bodies, worked out at each point of the picture) and `stars.ts`.
 - **A new idea** is one more way in `sky-lab-shapes.ts` and its name in `BENCHES`. It goes into the design book first.

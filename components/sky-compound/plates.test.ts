@@ -8,8 +8,9 @@ const plate = (o: Partial<Shown> = {}): Shown => ({
   w: 2,
   h: 1,
   text: 'A thought',
-  colour: '#f5c256',
-  lit: 0.1,
+  round: 0,
+  u: 0,
+  lit: 0.9,
   seen: 1,
   ...o,
 });
@@ -33,15 +34,11 @@ describe('the letters on a plate', () => {
     const [short, long] = [pen(), pen()];
     write(short.c, 0, 0, plate({ text: 'News' }));
     const text = 'They start with who you are and we start with what you wish for';
-    write(long.c, 0, 0, plate({ text, over: 'Yours' }));
-    expect(short.said[0].size).toBeGreaterThan(long.said[1].size);
-    expect(long.said[0].text).toBe('Yours');
-    expect(
-      long.said
-        .slice(1)
-        .map((l) => l.text)
-        .join(' '),
-    ).toBe(text);
+    write(long.c, 0, 0, plate({ text, sub: 'Yours' }));
+    expect(short.said[0].size).toBeGreaterThan(long.said[0].size);
+    // The small word stands under the others.
+    expect(long.said.pop()?.text).toBe('Yours');
+    expect(long.said.map((l) => l.text).join(' ')).toBe(text);
   });
 });
 
@@ -70,6 +67,6 @@ describe('the plates', () => {
     const p = new Plates();
     p.set(Array.from({ length: 90 }, () => plate()));
     p.update(0.1);
-    expect(p.mesh.count).toBe(MOST_PLATES);
+    expect((p.mesh.children[0] as THREE.InstancedMesh).count).toBe(MOST_PLATES);
   });
 });

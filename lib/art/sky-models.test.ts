@@ -22,7 +22,7 @@ describe('the models', () => {
     for (const [room, way] of every) {
       const m = modelOf(room, way, null, 1, '', STARTERS);
       expect(m.say, `${room} ${way}`).not.toBe('');
-      for (const p of m.plates) expect(Math.abs(p.at[0]) + p.w / 2, p.text).toBeLessThan(1.15);
+      for (const p of m.plates) expect(Math.abs(p.at[0]) + p.w / 2, p.text).toBeLessThan(1.25);
     }
   });
 });
@@ -35,16 +35,16 @@ describe('the mission', () => {
     for (const p of rest) expect(p.w * p.h).toBeLessThan(it0.w * it0.h);
     const zone = (id: string | null) => STARTERS.find((c) => c.id === id)?.zone;
     const of = (z: string) => m.plates.filter((p) => p.id && zone(p.id) === z);
-    expect(of('idea')).toHaveLength(4);
-    expect(of('decided')).toHaveLength(4);
+    expect(of('idea')).toHaveLength(3);
+    expect(of('decided')).toHaveLength(3);
     for (const p of of('idea')) expect(p.at[1]).toBeGreaterThan(it0.at[1]);
     for (const p of of('decided')) expect(p.at[1]).toBeLessThan(it0.at[1]);
   });
   it('asks an idea what it does for it', () => {
-    const idea = m.plates.find((p) => p.colour === '#86a4ff');
+    const idea = m.plates.find((p) => STARTERS.some((c) => c.id === p.id && c.zone === 'idea'));
     const held = modelOf('overview', 0, idea?.id ?? '', 0, '', STARTERS);
     expect(held.say).toMatch(/Does it help people who want the same things/);
-    const sure = STARTERS.find((c) => c.room === 'overview' && c.zone === 'decided');
+    const sure = STARTERS.find((c) => c.zone === 'decided' && m.plates.some((p) => p.id === c.id));
     expect(modelOf('overview', 0, sure?.id ?? '', 0, '', STARTERS).say).toContain(sure?.body);
   });
 });
@@ -74,7 +74,7 @@ describe('the others', () => {
   it('answer the same questions', () => {
     for (const a of APPS) expect(a.has, a.name).toHaveLength(TRAITS.length);
     const lit = (way: number, picked: string | null = null) =>
-      modelOf('competition', way, picked, 0, '').plates.filter((p) => !p.text && p.lit === 1);
+      modelOf('competition', way, picked, 0, '').plates.filter((p) => !p.text && p.lit > 0.8);
     const all = APPS.reduce((n, a) => n + a.has.reduce((m, h) => m + h, 0), 0);
     expect(lit(0)).toHaveLength(all);
     expect(lit(1).length + lit(2).length).toBeLessThan(all);

@@ -10,21 +10,24 @@ import { labLight } from '@/components/sky-lab/colour';
 import type { Floating } from '@/components/sky-lab/floating';
 import { Heat } from '@/components/sky-lab/heat';
 import { type Dress, Worker } from '@/components/sky-lab/people';
-import { dusk } from '@/components/sky-lab/room';
-import { Tiles } from '@/components/sky-lab/tiles';
 import { later } from '@/components/space/slices';
 import type { Shot } from '@/lib/art/bar-shots';
 import { type Card, ROOMS, STARTERS, ZONES } from '@/lib/art/sky-company';
 import {
+  atFamily,
   atTable,
   atWall,
+  BIG,
   backFrom,
+  besideFamily,
   CARD,
   COMES_IN,
   closedAt,
   DOMES,
   deepest,
+  FLAT,
   facing,
+  familyAt,
   fromAbove,
   type Hung,
   hungIn,
@@ -33,6 +36,7 @@ import {
   roomAt,
   SIZE,
   STEP,
+  seed,
   solids,
   TABLE,
   tableAt,
@@ -42,9 +46,13 @@ import {
   workAt,
 } from '@/lib/art/sky-compound';
 import type { V3 } from '@/lib/art/sky-lab-shapes';
+import { FAMILIES } from '@/lib/art/sky-language';
 import { lookOfPick, type Model, modelOf } from '@/lib/art/sky-models';
+import { apart, Garden, ROOF, roofLights } from './garden';
+import { type Shine, Shining } from './look';
+import { type Outside, outside, SUN } from './outside';
 import { Plates, type Shown } from './plates';
-import { type Shell, shell } from './shell';
+import { shell } from './shell';
 
 /** Two in every room, no two alike. */
 export const STAFF: readonly Dress[] = [
@@ -79,7 +87,9 @@ export interface CompoundOpts extends BarSceneOpts {
 }
 
 const COME = 1.5;
-const MOST_THREADS = 24;
+/** Where the light comes from in the rooms: before you, from above. */
+const INDOORS = new THREE.Vector3(0.35, 0.78, 0.52);
+const MOST_DOTS = 4;
 const partOf = (zone: number) => Math.max(0, Math.min(ZONES.length - 1, zone));
 
 const place = (shotAt: BarPlace['shotAt']): BarPlace => ({
@@ -96,7 +106,7 @@ const place = (shotAt: BarPlace['shotAt']): BarPlace => ({
   eye: [0, 2, 2],
   far: 420,
   exposure: 1.1,
-  dark: '#100810',
+  dark: '#0f0b09',
 });
 
 export class CompoundScene extends BarScene<CompoundStatus> {
@@ -106,11 +116,21 @@ export class CompoundScene extends BarScene<CompoundStatus> {
   words = '';
   private uT = { value: 0 };
   private light = labLight();
-  private shell: Shell | null = null;
+  readonly garden = new Garden();
+  private out: Outside | null = null;
+  private rooms: THREE.Group | null = null;
+  private seeds = new Shining(400, null, false);
+  private key = new THREE.DirectionalLight('#ffd9a8', 1.5);
+  private ray1: THREE.Ray | null = null;
+  private dragged = false;
+  /** Which family of the big dome is before you, and may be between two. */
+  private around = 0;
   private wall: Plates | null = null;
   private table: Plates | null = null;
-  private threads: THREE.Mesh | null = null;
+  /** The small lights: under the roof, and those that carry work from one to the next. */
+  private small = new Shining(ROOF + 24 * MOST_DOTS);
   private things: Partial<Record<number, Floating>> = {};
+  private heat: [number, Heat][] = [];
   private workers: Worker[] = [];
   private cards: readonly Card[] = STARTERS;
   private hung: Hung[] = [];
@@ -141,38 +161,17 @@ export class CompoundScene extends BarScene<CompoundStatus> {
 
   protected build(inside: THREE.Group) {
     later(() => {
-      this.shell = shell(this.uT);
-      inside.add(this.shell.group, dusk(190));
-      const key = new THREE.DirectionalLight('#ffe0b8', 1.5);
-      key.position.set(4, 9, 6);
+      this.out = outside(this.uT);
+      this.rooms = shell(this.uT);
+      inside.add(this.out.group, this.rooms, this.seeds.group, this.garden.group);
       const rim = new THREE.DirectionalLight('#8f8cff', 1.3);
       rim.position.set(-6, 5, -7);
-      this.scene.add(new THREE.HemisphereLight('#a58bd0', '#3a2030', 1.1), key, rim);
+      this.scene.add(new THREE.HemisphereLight('#c9a6b8', '#4a2a22', 1.0), this.key, rim);
     });
     later(() => {
       this.wall = new Plates();
       this.table = new Plates();
-      this.table.mesh.renderOrder = 2;
-      const g = new THREE.BufferGeometry();
-      for (const n of ['position', 'color'])
-        g.setAttribute(
-          n,
-          new THREE.BufferAttribute(new Float32Array(MOST_THREADS * 9), 3).setUsage(
-            THREE.DynamicDrawUsage,
-          ),
-        );
-      this.threads = new THREE.Mesh(
-        g,
-        new THREE.MeshBasicMaterial({
-          side: THREE.DoubleSide,
-          vertexColors: true,
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-        }),
-      );
-      this.threads.frustumCulled = false;
-      inside.add(this.wall.mesh, this.table.mesh, this.threads);
+      inside.add(this.wall.mesh, this.table.mesh, this.small.group);
       const put = (room: number, f: Floating, y: number, big: number) => {
         const [x, z] = tableAt(room);
         f.group.position.set(x, y, z);
@@ -181,8 +180,21 @@ export class CompoundScene extends BarScene<CompoundStatus> {
         inside.add(f.group);
         this.things[room] = f;
       };
-      put(1, new Heat('bodies', this.light, !this.phone), 1.64, 0.8);
-      put(3, new Tiles('cards', this.light), TABLE.y, 0.95);
+      put(1, new Heat('bodies', this.light, !this.phone), 1.56, 0.74);
+      // Two families of the big dome are heat: one only flows, the other dances.
+      for (const [nr, kind] of [
+        [4, 'ink'],
+        [7, 'bodies'],
+      ] as const) {
+        const f = new Heat(kind, this.light, !this.phone);
+        const { at, yaw } = familyAt(nr);
+        f.group.position.set(at[0], nr === 7 ? 1.95 : 2.25, at[1]);
+        f.group.rotation.y = yaw;
+        f.group.scale.setScalar(nr === 7 ? 1.3 : 1.25);
+        f.way = nr === 7 ? 1 : 2;
+        inside.add(f.group);
+        this.heat.push([nr, f]);
+      }
       this.hang(this.cards);
     });
     STAFF.forEach((who, i) => {
@@ -218,7 +230,21 @@ export class CompoundScene extends BarScene<CompoundStatus> {
   /** Everything that hangs in the rooms. */
   hang(cards: readonly Card[]) {
     this.cards = cards;
-    this.shell?.seeds(ROOMS.map((_, i) => hungIn(i, cards).map((h) => h.card)));
+    this.seeds.draw(
+      ROOMS.flatMap((_, nr) =>
+        hungIn(nr, cards).map(({ zone }, i) => ({
+          at: seed(nr, i),
+          yaw: 0,
+          lean: Math.PI / 2 - 0.35,
+          w: 0.86,
+          h: 0.86,
+          round: 1,
+          u: ZONES[zone].u,
+          lit: 1.05,
+          seen: 1,
+        })),
+      ),
+    );
     this.hung = hungIn(this.inRoom, cards);
   }
 
@@ -253,15 +279,28 @@ export class CompoundScene extends BarScene<CompoundStatus> {
       const here = on && Number(nr) === this.inRoom && (this.view === 'table' || this.at === null);
       f.group.visible = here;
       if (!here) continue;
-      f.way = Number(nr) === 1 ? 0 : this.way[3];
-      f.update(t, dt, Number(nr) === 1 ? 7 : 1, this.hand);
+      // Each question has a move of its own.
+      f.update(t, dt, [4, 7, 3][this.way[1]], this.hand);
     }
-    if (this.shell) this.shell.lights.visible = !on;
     const eye = this.camera.position;
+    this.drawGarden(t, dt, on && this.inRoom === BIG);
+    // Once your eyes are through the roof there is only the inside.
+    const outdoors = !on || !this.rooms || eye.y / SIZE > DOMES[this.inRoom].r * FLAT;
+    if (this.out) {
+      this.out.group.visible = outdoors;
+      this.out.step(t);
+    }
+    if (this.rooms) this.rooms.visible = !outdoors;
+    this.seeds.group.visible = outdoors;
+    this.key.position.copy(outdoors ? SUN : INDOORS).multiplyScalar(20);
+    this.key.intensity = outdoors ? 4.2 : 1.9;
     this.workers.forEach((w, i) => {
       w.group.visible = on && Math.floor(i / 2) === this.inRoom;
       if (!w.group.visible) return;
-      const own = workAt(this.inRoom, i % 2, this.at === null ? 'table' : this.view);
+      const own =
+        this.inRoom === BIG && this.view === 'table'
+          ? besideFamily(this.around, i % 2)
+          : workAt(this.inRoom, i % 2, this.at === null ? 'table' : this.view);
       const k = fresh ? 1 : 1 - Math.exp(-dt * 4);
       const p = w.group.position;
       p.set(p.x + (own.at[0] - p.x) * k, 0, p.z + (own.at[1] - p.z) * k);
@@ -274,12 +313,31 @@ export class CompoundScene extends BarScene<CompoundStatus> {
     if (this.at === 'above')
       this.onPlan(
         DOMES.map((d) => {
-          const p = new THREE.Vector3(d.x, 0, d.z + d.r * 0.5)
+          const p = new THREE.Vector3(d.x, 0, d.z + d.r * 1.02)
             .multiplyScalar(SIZE)
             .project(this.camera);
           return [p.x / 2 + 0.5, 0.5 - p.y / 2];
         }),
       );
+  }
+
+  /** The big dome: the families round you, and the two that are heat where you can see them. */
+  private drawGarden(t: number, dt: number, here: boolean) {
+    this.garden.group.visible = here;
+    if (!here) {
+      for (const [, f] of this.heat) f.group.visible = false;
+      return;
+    }
+    const to = this.way[BIG] - this.around;
+    const way = to - FAMILIES.length * Math.round(to / FAMILIES.length);
+    if (!this.dragged) this.around += way * (1 - Math.exp(-dt * 3.2));
+    const wall = this.at !== null && this.view !== 'table';
+    this.garden.group.visible = !wall;
+    if (!wall) this.garden.update(t, dt, this.ray1, this.at === null ? null : this.around);
+    for (const [nr, f] of this.heat) {
+      f.group.visible = !wall && (this.at === null || apart(nr, this.around) < 0.85);
+      if (f.group.visible) f.update(t, dt, nr === 7 ? 3 : (Math.floor(t / 14) + 1) % 8, null);
+    }
   }
 
   private drawWall(dt: number, fresh: boolean) {
@@ -290,12 +348,15 @@ export class CompoundScene extends BarScene<CompoundStatus> {
     const shown = this.hung.map(({ card, zone, row }): Shown => {
       const { at, yaw, seen } = placeOf(nr, zone, row, this.down[zone]);
       const mine = card.id === held;
-      const { colour } = ZONES[zone];
+      const { u } = ZONES[zone];
       const plain = {
         text: card.title,
-        over: card.own ? 'Yours' : undefined,
-        colour,
-        lit: mine ? 0.2 : 0.05,
+        sub: card.own ? 'Yours' : undefined,
+        // Down a part of the wall its colour runs on a little.
+        u: u + 0.03 * (row % 4),
+        round: 0,
+        lit: mine ? 1.13 : 0.9,
+        star: mine,
         ...CARD,
       };
       if (!mine) return { ...plain, at, yaw, seen: seen * dim * (held ? 0.25 : 1) };
@@ -310,24 +371,36 @@ export class CompoundScene extends BarScene<CompoundStatus> {
       };
     });
     // The nearest is drawn first, so that what is behind it does not shine through.
-    shown.sort((a, b) => Number(b.seen === 1 && b.lit > 0.1) - Number(a.seen === 1 && a.lit > 0.1));
+    shown.sort((a, b) => Number(b.star) - Number(a.star));
     this.wall.set(shown, fresh);
     this.wall.update(dt);
   }
 
   private drawTable(t: number, dt: number, fresh: boolean) {
-    if (!this.table || !this.threads) return;
+    if (!this.table) return;
     const nr = this.inRoom;
     const on = this.at !== 'above' && (this.view === 'table' || this.at === null);
-    this.threads.visible = on;
     this.table.mesh.visible = on;
-    if (!on) return;
+    this.small.group.visible = this.at !== 'above' && nr !== BIG;
+    if (!on) {
+      if (this.small.group.visible) this.small.draw(roofLights(nr, t));
+      return;
+    }
     const picked = this.view === 'table' ? this.picked : null;
     const m = modelOf(ROOMS[nr].id, this.way[nr], picked, t, this.words, this.cards);
     this.model = m;
     const [x, z] = tableAt(nr);
     const yaw = DOMES[nr].out + Math.PI;
     const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+    // On a phone the words are over and under the model: a post is gone before it gets there.
+    const clear = (y: number, h: number) => {
+      if (this.camera.aspect >= 1) return 1;
+      const edge = (up: number) =>
+        new THREE.Vector3(x, TABLE.y + up, z).multiplyScalar(SIZE).project(this.camera).y;
+      const k = Math.min(0.66 - edge(y + h / 2), edge(y - h / 2) + 0.3) * 8 + 1;
+      return Math.max(0, Math.min(1, k));
+    };
+    const feed = ROOMS[nr].id === 'marketing' && this.way[nr] === 0;
     const put = ([a, b, d]: V3): V3 => [x + a * c + d * s, TABLE.y + b, z - a * s + d * c];
     this.table.set(
       m.plates.map((p) => ({
@@ -335,27 +408,39 @@ export class CompoundScene extends BarScene<CompoundStatus> {
         at: put(p.at),
         yaw,
         // A post that runs out at the top comes in again at the bottom.
-        seen: Math.max(0, Math.min(1, (2.3 - Math.abs(p.at[1] - 0.1)) * 2)),
+        seen:
+          Math.max(0, Math.min(1, (2.3 - Math.abs(p.at[1] - 0.1)) * 2)) *
+          (feed ? clear(p.at[1], p.h) : 1),
       })),
-      fresh || (ROOMS[nr].id === 'marketing' && this.way[nr] === 0),
+      fresh || feed,
     );
     this.table.update(dt);
-    const { position, color } = this.threads.geometry.attributes;
-    m.threads.forEach(({ from, to, lit }, i) => {
-      // Broad where it comes from and a point where it goes: that is the way the work runs.
-      const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-      const long = Math.hypot(dx, dy) || 1;
-      const [ox, oy] = [(-dy / long) * 0.045, (dx / long) * 0.045];
-      position.setXYZ(i * 3, ...put([from[0], from[1], from[2] - 0.05]));
-      position.setXYZ(i * 3 + 1, ...put([from[0] + ox * 2, from[1] + oy * 2, from[2] - 0.05]));
-      position.setXYZ(i * 3 + 2, ...put([to[0] + ox, to[1] + oy, to[2] - 0.05]));
-      for (const e of [0, 1, 2]) {
-        const k = lit * (0.35 + 0.65 * Math.max(0, Math.sin(t * 2.2 - (e === 2 ? 1.6 : 0))) ** 2);
-        color.setXYZ(i * 3 + e, k, k * 0.66, k * 0.28);
-      }
-    });
-    position.needsUpdate = color.needsUpdate = true;
-    this.threads.geometry.setDrawRange(0, m.threads.length * 3);
+    // What goes from one to the next: small lights on their way, the larger the nearer they are.
+    const dots = m.threads.flatMap(({ from, to, lit }, n) =>
+      Array.from({ length: MOST_DOTS }, (_, i): Shine => {
+        const k = (((t * 0.16 + i / MOST_DOTS + n * 0.13) % 1) + 1) % 1;
+        const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+        const long = Math.hypot(dx, dy) || 1;
+        // A little to one side, so that the two ways between a pair do not meet.
+        const off = 0.06 + 0.05 * Math.sin(k * Math.PI);
+        const size = 0.07 + 0.05 * k;
+        return {
+          at: put([
+            from[0] + dx * k - (dy / long) * off,
+            from[1] + dy * k + (dx / long) * off,
+            from[2] + (to[2] - from[2]) * k - 0.04,
+          ]),
+          yaw,
+          w: size,
+          h: size,
+          round: 1,
+          u: 0.02 + 0.1 * k,
+          lit: 1.1,
+          seen: lit * Math.sin(k * Math.PI),
+        };
+      }),
+    );
+    this.small.draw([...(nr === BIG ? [] : roofLights(nr, t)), ...dots]);
   }
 
   now(): CompoundStatus {
@@ -455,6 +540,10 @@ export class CompoundScene extends BarScene<CompoundStatus> {
       }
       return;
     }
+    if (this.at === BIG) {
+      if (this.garden.tap(ray, this.before)) this.say();
+      return;
+    }
     const i = this.table?.hit(ray) ?? -1;
     const id = this.model?.plates[i]?.id ?? null;
     const way = id && lookOfPick(ROOMS[this.at].id, id);
@@ -463,6 +552,7 @@ export class CompoundScene extends BarScene<CompoundStatus> {
   }
   /** Your finger rests on what floats (-1 to 1), or lets go. */
   touch(at: { x: number; y: number } | null) {
+    this.ray1 = at && this.at === BIG && this.view === 'table' ? this.ray(at) : null;
     const f = typeof this.at === 'number' && this.view === 'table' && this.things[this.at];
     if (!at || !f) {
       this.hand = null;
@@ -478,6 +568,12 @@ export class CompoundScene extends BarScene<CompoundStatus> {
   /** You drag (px): along the wall and up and down it, or you turn what is on the table. */
   push(dx: number, dy: number) {
     if (typeof this.at !== 'number') return;
+    if (this.at === BIG && this.view === 'table') {
+      // You turn round in the middle of the dome.
+      this.dragged = true;
+      this.around -= dx / (this.renderer.domElement.clientWidth * 0.62 || 1);
+      return;
+    }
     if (this.view === 'table') {
       const f = this.things[this.at];
       if (f) f.turn -= dx / 90;
@@ -496,6 +592,12 @@ export class CompoundScene extends BarScene<CompoundStatus> {
   }
   /** You let go: the wall comes to rest with one part of it before you. */
   rest() {
+    if (this.dragged) {
+      this.dragged = false;
+      const n = FAMILIES.length;
+      this.turnTo(((Math.round(this.around) % n) + n) % n);
+      return;
+    }
     if (this.view !== 'wall') return;
     this.zone = Math.round(this.zone);
     this.say();
@@ -512,6 +614,7 @@ export class CompoundScene extends BarScene<CompoundStatus> {
   private lookFrom(): Shot {
     const wide = this.camera.aspect;
     if (typeof this.at !== 'number') return fromAbove(wide);
+    if (this.at === BIG && this.view === 'table') return atFamily(this.around, wide);
     return this.view === 'wall' ? atWall(this.at, this.turned, wide) : atTable(this.at, wide);
   }
   private shotNow(t: number): Shot {
@@ -536,6 +639,7 @@ export class CompoundScene extends BarScene<CompoundStatus> {
   dispose() {
     this.wall?.dispose();
     this.table?.dispose();
+    this.garden.dispose();
     super.dispose();
   }
 }

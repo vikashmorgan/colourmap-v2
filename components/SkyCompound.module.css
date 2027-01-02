@@ -1,0 +1,115 @@
+/* The words over the compound: upright over and under what you look at, lying down in a column beside it. */
+.sheet {
+  position: absolute;
+  inset: auto 16px calc(16px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 12px;
+  text-align: center;
+  pointer-events: none;
+  isolation: isolate;
+}
+/* The dark the words stand on: it comes up softly from the edge, never a box. */
+.sheet::before {
+  content: "";
+  position: absolute;
+  inset: -56px -16px calc(-16px - env(safe-area-inset-bottom));
+  z-index: -1;
+  background: linear-gradient(transparent, rgba(15, 11, 9, 0.72) 30%, rgba(15, 11, 9, 0.9));
+}
+.top {
+  position: fixed;
+  inset: calc(14px + env(safe-area-inset-top)) 16px auto;
+  display: grid;
+  justify-items: center;
+}
+.top[data-low] {
+  position: static;
+  gap: 4px;
+}
+.row {
+  justify-content: center;
+}
+.dot {
+  flex: 1;
+  max-width: 48px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.dot::before {
+  content: "";
+  display: block;
+  width: 26px;
+  height: 26px;
+  margin: auto;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #fff0d6, transparent 34%), var(--hue);
+  opacity: 0.55;
+  transition:
+    transform 0.4s,
+    opacity 0.4s,
+    box-shadow 0.4s;
+}
+.dot[aria-pressed="true"]::before {
+  opacity: 1;
+  transform: scale(1.35);
+  box-shadow: 0 0 22px 4px var(--hue);
+}
+.dot:focus-visible {
+  outline: 2px solid #ffe2b4;
+  border-radius: 12px;
+}
+.dial {
+  display: grid;
+  grid-template-columns: 64px 1fr 64px;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+  font:
+    15px / 1.2 var(--font-groovy),
+    Georgia,
+    serif;
+  color: #ffe2b4;
+  text-shadow: 0 1px 10px #0f0b09;
+  pointer-events: auto;
+}
+.dial input {
+  width: 100%;
+  height: 32px;
+  accent-color: #ffe2b4;
+}
+@media (min-aspect-ratio: 6 / 5) {
+  .sheet {
+    inset: 72px auto 24px 40px;
+    width: min(360px, 32vw);
+    align-content: center;
+    gap: 16px;
+    text-align: left;
+  }
+  .sheet::before {
+    inset: -72px -12vw -24px -40px;
+    background: linear-gradient(
+      to right,
+      rgba(15, 11, 9, 0.9),
+      rgba(15, 11, 9, 0.78) 58%,
+      transparent
+    );
+  }
+  .top,
+  .top[data-low] {
+    position: static;
+    justify-items: start;
+  }
+  .row {
+    justify-content: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot::before {
+    transition: none;
+  }
+}

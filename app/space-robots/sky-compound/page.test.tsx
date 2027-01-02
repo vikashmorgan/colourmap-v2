@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('next/font/google', () => ({
+  Cormorant_Garamond: () => ({ variable: 'ask-font' }),
+}));
 vi.mock('@/components/SkyCompound', () => ({ default: () => <div data-testid="compound" /> }));
 
 import SkyCompoundPage, { metadata } from './page';

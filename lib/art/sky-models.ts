@@ -6,6 +6,7 @@
 
 import { type Card, nextRoom, ROOMS, type RoomId } from './sky-company';
 import type { V3 } from './sky-lab-shapes';
+import { FAMILIES } from './sky-language';
 
 export interface Plate {
   /** What you get when you touch it, or null. */
@@ -13,11 +14,16 @@ export interface Plate {
   at: V3;
   w: number;
   h: number;
-  /** What is written on it; nothing makes it a plain square of colour. */
+  /** What is written on it; nothing makes it plain colour. */
   text: string;
-  colour: string;
-  /** 0 dark, 1 full of its colour. */
+  sub?: string;
+  /** 1 a bubble, 0 a tile. */
+  round: number;
+  /** Its colour, from warm (0) to cool (1), as in lib/art/sky-language.ts. */
+  u: number;
   lit: number;
+  /** The mark of what you chose. */
+  star?: boolean;
 }
 export interface Thread {
   from: V3;
@@ -30,17 +36,17 @@ export interface Model {
   /** What it tells you right now. */
   say: string;
 }
-const GOLD = '#f5c256';
-const BLUE = '#86a4ff';
-const EMBER = '#f58a62';
-const PALE = '#ead6b0';
+const GOLD = 0;
+/** How light says how it is: gone out, asleep, awake, chosen. */
+const LIT = { out: 0.13, asleep: 0.48, awake: 0.9, chosen: 1.13 } as const;
+const ball = (d: number) => ({ w: d, h: d, round: 1 });
 
 /** The ways to look at each model. */
 export const LOOKS: Record<RoomId, readonly string[]> = {
   overview: ['Mission', 'Loop', 'Star', 'Two groups'],
-  people: ['Last time', 'What stopped you', 'What you miss'],
+  people: ['Last time', 'What stopped you', 'Elsewhere'],
   competition: ['All', 'What many do', 'What is open'],
-  design: ['One ring', 'Two rings', 'Spiral'],
+  design: FAMILIES.map((f) => f.name),
   product: ['Feel', 'Wish', 'Card', 'Meet', 'After'],
   marketing: ['In the feed', 'In the street', 'Up close'],
 };
@@ -53,52 +59,42 @@ export const AIMS = ['An app that works', 'It pays for itself', 'A better life']
 /** Over the mission ideas open up, loose; under it what is decided holds together, in order. */
 function mission(picked: string | null, cards: readonly Card[]): Model {
   const first = [...cards].sort((a, b) => Number(b.own) - Number(a.own));
-  // One of each room before a second of any.
+  // Short enough to read in a bubble first, and one of each room before a second of any.
   const some = (zone: Card['zone']) => {
     const all = first.filter((c) => c.zone === zone);
     const rank = (c: Card) => all.filter((o) => o.room === c.room).indexOf(c);
-    return [...all].sort((a, b) => rank(a) - rank(b)).slice(0, 4);
+    const long = (c: Card) => Number(!c.own && c.title.length > 26) * 9;
+    return [...all].sort((a, b) => long(a) + rank(a) - long(b) - rank(b)).slice(0, 3);
   };
   const [ideas, decided] = [some('idea'), some('decided')];
-  const small = { w: 0.98, h: 0.42 };
   const held = [...ideas, ...decided].find((c) => c.id === picked);
+  const card = (c: Card, at: V3, size: { w: number; h: number; round: number }, u: number) => ({
+    id: c.id,
+    at,
+    ...size,
+    text: c.title,
+    u,
+    lit: c === held ? LIT.chosen : LIT.awake,
+    star: c === held,
+  });
   return {
     plates: [
-      { id: null, at: [0, 0.2, 0.35], w: 1.85, h: 0.74, text: MISSION, colour: GOLD, lit: 0.34 },
+      { id: null, at: [0, 0.2, 0.3], ...ball(1.04), text: MISSION, u: GOLD, lit: 1.08 },
       ...AIMS.map(
         (text, i): Plate => ({
           id: null,
-          at: [(i - 1) * 0.63, -0.38, 0.3],
-          w: 0.59,
-          h: 0.27,
+          at: [(i - 1) * 0.66, -0.58 + 0.12 * Math.abs(i - 1), 0.32],
+          ...ball(0.56),
           text,
-          colour: GOLD,
-          lit: 0.12,
+          u: 0.1 + i * 0.1,
+          lit: LIT.awake,
         }),
       ),
-      ...ideas.map(
-        (c, i): Plate => ({
-          id: c.id,
-          at: [
-            (i % 2 ? 0.54 : -0.54) + 0.07 * Math.sin(i * 2.4),
-            0.9 + Math.floor(i / 2) * 0.52 + 0.08 * Math.sin(i * 3.1),
-            -0.15 * i,
-          ],
-          ...small,
-          text: c.title,
-          colour: BLUE,
-          lit: c === held ? 0.4 : 0.1,
-        }),
+      ...ideas.map((c, i) =>
+        card(c, [(i - 1) * 0.76, i === 1 ? 1.12 : 0.86, 0.1], ball(0.72), 0.5 + i * 0.1),
       ),
-      ...decided.map(
-        (c, i): Plate => ({
-          id: c.id,
-          at: [i % 2 ? 0.52 : -0.52, -0.82 - Math.floor(i / 2) * 0.47, 0.1],
-          ...small,
-          text: c.title,
-          colour: GOLD,
-          lit: c === held ? 0.4 : 0.08,
-        }),
+      ...decided.map((c, i) =>
+        card(c, [(i - 1) * 0.7, -1.16, 0.1], { w: 0.66, h: 0.56, round: 0 }, 0.03 + i * 0.06),
       ),
     ],
     threads: [],
@@ -174,9 +170,9 @@ function overview(way: number, picked: string | null): Model {
   const { edges, good } = STRUCTURES[way];
   const { steps, waits } = journey(way, stuck);
   const at = ROOMS.map((_, i): V3 => {
-    if (!i) return [0, -0.1, 0.1];
+    if (!i) return [0, 0.1, 0.1];
     const a = ((i - 1) / 5) * Math.PI * 2;
-    return [Math.sin(a) * 0.68, Math.cos(a) * 1.15, 0];
+    return [Math.sin(a) * 0.74, Math.cos(a) * 0.96 + 0.1, 0];
   });
   const say =
     stuck === null
@@ -190,11 +186,10 @@ function overview(way: number, picked: string | null): Model {
     plates: ROOMS.map((r, i) => ({
       id: r.id,
       at: at[i],
-      w: 0.72,
-      h: 0.34,
+      ...ball(i ? 0.62 : 0.56),
       text: r.name,
-      colour: i === stuck ? EMBER : waits.includes(i) ? BLUE : GOLD,
-      lit: i === stuck ? 0.55 : waits.includes(i) ? 0.05 : 0.22,
+      u: i / 6,
+      lit: i === stuck ? LIT.out : waits.includes(i) ? LIT.asleep : LIT.awake,
     })),
     threads: edges.map(([a, b]) => ({
       from: at[a],
@@ -240,29 +235,31 @@ function competition(way: number, picked: string | null): Model {
   const shown = (i: number) =>
     trait !== null ? i === trait : way === 0 || (way === 1 ? shared(i) >= 4 : shared(i) <= 1);
   const plates = APPS.flatMap((a, row): Plate[] => {
-    const y = 1.14 - row * 0.38;
+    const y = 1.2 - row * 0.36 - (row === APPS.length - 1 ? 0.06 : 0);
     const ours = row === APPS.length - 1;
     const on = !app || app === a;
     return [
       {
         id: a.name,
-        at: [-0.66, y, 0],
-        w: 0.68,
-        h: 0.32,
+        at: [-0.68, y, 0],
+        w: 0.62,
+        h: 0.3,
+        round: 1,
         text: a.name,
-        colour: ours ? GOLD : PALE,
-        lit: app === a ? 0.4 : 0.1,
+        u: GOLD,
+        lit: ours || app === a ? LIT.chosen : on ? LIT.out * 1.4 : LIT.out * 0.6,
       },
       ...a.has.map((has, i): Plate => {
         const lit = on && shown(i) ? has : 0;
         return {
           id: `trait-${i}`,
-          at: [-0.16 + i * 0.27, y, 0.1 * lit],
-          w: 0.23,
-          h: 0.32,
+          at: [-0.17 + i * 0.275, y, 0.08 * lit],
+          ...ball(ours ? 0.3 : 0.26),
           text: '',
-          colour: ours ? GOLD : BLUE,
-          lit: lit ? 1 : 0.06,
+          // Each question is a colour; what only we would do shines brightest.
+          u: 0.12 + i * 0.17,
+          lit: lit ? (ours ? LIT.chosen : LIT.awake) : LIT.out,
+          star: Boolean(lit && ours && shared(i) <= 1),
         };
       }),
     ];
@@ -298,23 +295,23 @@ export const JOURNEY_STEPS = [
 ] as const;
 
 function product(way: number): Model {
-  const at = JOURNEY_STEPS.map((_, i): V3 => {
-    const k = i - way;
-    return [
-      0.42 * Math.sin(i * 1.7) * Math.min(1, Math.abs(k)),
-      0.15 + k * 0.62,
-      -Math.abs(k) * 0.5,
-    ];
-  });
+  // It grows and warms on its way up, from a feeling on your own to people round a table.
+  const at = JOURNEY_STEPS.map(
+    (_, i): V3 => [
+      (i - 2) * 0.34 + 0.1 * Math.sin(i * 2),
+      (i - 2) * 0.58 + 0.08,
+      i === way ? 0.3 : 0,
+    ],
+  );
   return {
     plates: JOURNEY_STEPS.map(([name], i) => ({
       id: `step-${i}`,
       at: at[i],
-      w: i === way ? 1.3 : 0.9,
-      h: i === way ? 0.52 : 0.36,
+      ...ball((0.46 + 0.07 * i) * (i === way ? 1.22 : 1)),
       text: name,
-      colour: i <= way ? GOLD : BLUE,
-      lit: i === way ? 0.45 : 0.14,
+      u: [0.6, 0.47, 0.33, 0.17, 0.01][i],
+      lit: i === way ? LIT.chosen : i < way ? LIT.awake : LIT.asleep,
+      star: i === way,
     })),
     threads: at.slice(1).map((to, i) => ({ from: at[i], to, lit: i < way ? 1 : 0.3 })),
     say: `${JOURNEY_STEPS[way][1]} ${JOURNEY_STEPS[way][2]}`,
@@ -336,7 +333,7 @@ const OTHERS = [
 /** How long a post is in sight when a thumb goes past it (s). */
 const PASS = 2.2;
 function marketing(way: number, t: number, words: string): Model {
-  const ours = { id: 'words', text: words || FIRST_WORDS, colour: GOLD };
+  const ours = { id: 'words', text: words || FIRST_WORDS, u: GOLD, round: 0 };
   if (way === 0) {
     const gap = 1.16;
     const all = OTHERS.length + 1;
@@ -346,11 +343,11 @@ function marketing(way: number, t: number, words: string): Model {
         const y = ((((i * gap + run) % (all * gap)) + all * gap) % (all * gap)) - 2.6;
         const mine = i === 0;
         return {
-          ...(mine ? ours : { id: null, text: OTHERS[i - 1], colour: '#8d7f86' }),
+          ...(mine ? ours : { id: null, text: OTHERS[i - 1], u: 0.25 + i * 0.1, round: 0 }),
           at: [0, y, mine ? 0.05 : 0] as V3,
           w: 1.7,
           h: 1.03,
-          lit: mine ? 0.3 : 0.08,
+          lit: mine ? LIT.chosen : 0.42,
         };
       }),
       threads: [],
@@ -365,7 +362,7 @@ function marketing(way: number, t: number, words: string): Model {
         at: near ? [0, 0.2, 0.5] : [0.5, 0.5, -1.2],
         w: near ? 1.9 : 0.72,
         h: near ? 1.15 : 0.44,
-        lit: 0.3,
+        lit: LIT.chosen,
       },
     ],
     threads: [],
@@ -391,7 +388,16 @@ export const QUESTIONS = [
 function people(way: number): Model {
   const [ask, how] = QUESTIONS[way];
   return {
-    plates: [{ id: 'ask', at: [0, 1.0, 0.2], w: 1.8, h: 0.92, text: ask, colour: PALE, lit: 0.12 }],
+    plates: [
+      {
+        id: 'ask',
+        at: [0, 0.98, 0],
+        ...ball(1.16),
+        text: ask,
+        u: [0.2, 0.34, 0.7][way],
+        lit: LIT.awake,
+      },
+    ],
     threads: [],
     say: `${how} Then keep what they said.`,
   };
@@ -418,7 +424,7 @@ export function modelOf(
     case 'people':
       return people(way);
     default:
-      return { plates: [], threads: [], say: 'Drag to turn it. What you touch warms up.' };
+      return { plates: [], threads: [], say: FAMILIES[way].says };
   }
 }
 /** Some models change their look by touch. */

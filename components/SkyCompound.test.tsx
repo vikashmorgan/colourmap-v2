@@ -10,6 +10,7 @@ class FakeScene {
   static broken = false;
   pad = { x: 0, y: 0, run: false };
   words = '';
+  garden = { dials: {} as Record<string, number> };
   onStatus: (s: CompoundStatus) => void = () => {};
   onPlan: (at: [number, number][]) => void = () => {};
   now = () => status;
@@ -110,7 +111,8 @@ describe('the Sky Maps compound', () => {
     for (const [i, r] of ROOMS.entries()) {
       await show(s, { at: i, near: i });
       expect(screen.getByRole('heading', { name: r.name })).toBeDefined();
-      expect(screen.getByText(r.ask)).toBeDefined();
+      // In the big dome the name of the family stands there.
+      expect(screen.getByText(r.id === 'design' ? 'Boxes' : r.ask)).toBeDefined();
       for (const name of LOOKS[r.id]) press(name);
       expect(s.turnTo).toHaveBeenLastCalledWith(LOOKS[r.id].length - 1);
     }
@@ -118,12 +120,23 @@ describe('the Sky Maps compound', () => {
     expect(s.go).toHaveBeenLastCalledWith(1);
   });
 
-  it('leads from Design to the six benches', async () => {
+  it('leads from Design to the six benches, its workshop', async () => {
     const s = await mount();
     await show(s, { at: 3 });
-    expect(screen.getByRole('link', { name: 'The six benches' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Workshop' }).getAttribute('href')).toBe(
       '/space-robots/sky-lab',
     );
+  });
+
+  it('lets you change the visual language by hand', async () => {
+    const s = await mount();
+    await show(s, { at: 3, way: 5 });
+    expect(screen.getByText('Turning cards')).toBeDefined();
+    press('Change it');
+    fireEvent.change(screen.getByLabelText('Tiles to Bubbles'), { target: { value: '1' } });
+    expect(s.garden.dials).toEqual({ round: 1, warmth: 0.5, glow: 0.5 });
+    press('Change it');
+    expect(screen.queryByLabelText('Tiles to Bubbles')).toBeNull();
   });
 
   it('shows the sentence you write as it would be seen', async () => {
@@ -138,7 +151,7 @@ describe('the Sky Maps compound', () => {
   it('says who works there', async () => {
     const s = await mount();
     await show(s, { at: 0 });
-    press('The team');
+    press('Team');
     expect(s.show).toHaveBeenCalledWith('team');
     await show(s, { at: 0, view: 'team' });
     expect(screen.getByLabelText('Team').textContent).toContain('Orchestrator.');
@@ -211,7 +224,7 @@ describe('your own thoughts', () => {
   it('are not lost when they cannot be kept', async () => {
     signedIn(false);
     const s = await mount();
-    await show(s, { at: 3 });
+    await show(s, { at: 3, view: 'wall' });
     press('Add a thought');
     fireEvent.change(screen.getByLabelText('Your thought'), { target: { value: 'Slower' } });
     await act(async () => press('Keep it'));
