@@ -185,6 +185,17 @@ Words of our own, spoken by a computer voice on 2026-12-30 with `scripts/narrato
 
 ---
 
+## Made by the owner
+
+### Music room: `public/sounds/music-room/` (25 files, 5 MB) and compound: `public/sounds/sky-compound/` (1 file, 3.7 MB)
+
+- **Source:** Vikash's own music. The drones, hums, choirs and air come from his instrument Liquid Slide; "Alien city at rest" is his own track.
+- **License:** his own work, used here at his request
+- **Retrieval date:** 2027-01-02
+- **Attribution required:** no
+
+---
+
 ## Licensing policy for new additions
 
 When adding new sample files to this repo, **only** the following licenses are acceptable:

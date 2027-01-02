@@ -34,7 +34,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 import * as THREE from 'three';
 import { ROOMS, STARTERS } from '@/lib/art/sky-company';
-import { closedAt, DOMES, SIZE } from '@/lib/art/sky-compound';
+import { closedAt, DOMES, MUSIC, SIZE } from '@/lib/art/sky-compound';
 import { MISSION } from '@/lib/art/sky-models';
 import { apart } from './garden';
 import { CompoundScene, type CompoundStatus, STAFF } from './scene';
@@ -109,12 +109,21 @@ describe('the scene in the compound', () => {
     s.onPlan = plan;
     run(0.1);
     const at: [number, number][] = plan.mock.lastCall?.[0];
-    expect(at).toHaveLength(ROOMS.length);
+    // The music room is the last.
+    expect(at).toHaveLength(ROOMS.length + 1);
     for (const [x, y] of at) {
       expect(Math.abs(x - 0.5)).toBeLessThan(0.5);
       expect(Math.abs(y - 0.5)).toBeLessThan(0.45);
     }
     s.onPlan = () => {};
+  });
+
+  it('tells you that you touched the music room, and stays above', () => {
+    const music = vi.fn();
+    s.onMusic = music;
+    s.tap(new THREE.Vector3(MUSIC.x * SIZE, 0, MUSIC.z * SIZE).project(s.camera));
+    expect(music).toHaveBeenCalledOnce();
+    expect(last().at).toBe('above');
   });
 
   it('goes down into the room you touch', () => {

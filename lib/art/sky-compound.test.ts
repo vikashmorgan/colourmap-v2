@@ -17,6 +17,7 @@ import {
   GARDEN,
   hungIn,
   inFrontOf,
+  MUSIC,
   placeOf,
   roofEye,
   roomAt,
@@ -139,13 +140,22 @@ describe('the big dome', () => {
   });
 });
 
+describe('the music room beside the loop', () => {
+  it('touches no other dome, and you cannot walk into it from the rooms', () => {
+    for (const d of DOMES)
+      expect(Math.hypot(d.x - MUSIC.x, d.z - MUSIC.z)).toBeGreaterThan(d.r + MUSIC.r + 1);
+    expect(roomAt(MUSIC.x * SIZE, MUSIC.z * SIZE)).toBeNull();
+    expect(closedAt(MUSIC.x * SIZE, MUSIC.z * SIZE)).toBe(true);
+  });
+});
+
 describe('from above', () => {
   it('has the whole plan in the picture, upright or not', () => {
     for (const wide of [0.46, 1, 1.78]) {
       const s = fromAbove(wide);
       const high = far(s.at, s.look);
       const half = Math.tan(((wide < 1 ? s.fov * 1.45 : s.fov) * Math.PI) / 360) * high;
-      for (const d of DOMES) expect(Math.abs(d.x) + d.r).toBeLessThan(half * wide);
+      for (const d of [...DOMES, MUSIC]) expect(Math.abs(d.x) + d.r).toBeLessThan(half * wide);
     }
   });
   it('opens like a flower, one light for each card, on its own roof', () => {

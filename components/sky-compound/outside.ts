@@ -12,12 +12,17 @@ import { goldShell } from '@/components/space/golden-city';
 import { AIR, AIR_GLSL } from '@/components/space/mars-air';
 import { SAND, SAND_GLSL } from '@/components/space/mars-dunes';
 import { later } from '@/components/space/slices';
-import { BIG, DOMES, roofEye, WAY, WAYS } from '@/lib/art/sky-compound';
+import { BIG, DOMES, type Dome, MUSIC, MUSIC_TO, roofEye, WAY, WAYS } from '@/lib/art/sky-compound';
 import { LOOK } from './look';
 
 /** The game's kit is made for domes of sixty metres: it is built that large and shown that much smaller. */
 export const KIT = 10;
 const TAU = Math.PI * 2;
+/** All that stand there: the rooms, and the music room as the last. */
+const ALL: readonly Dome[] = [...DOMES, MUSIC];
+const MUSIC_NR = DOMES.length;
+const eyeOf = (nr: number) =>
+  nr === MUSIC_NR ? { r: MUSIC.r * 0.66, y: MUSIC.r * 0.62, swell: MUSIC.r * 0.16 } : roofEye(nr);
 /** Low and golden, from the left and a little before you. */
 export const SUN = new THREE.Vector3(-0.78, 0.5, 0.38).normalize();
 const f1 = (n: number) => n.toFixed(2);
@@ -26,8 +31,8 @@ const tilt = (z: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Ve
 
 /** A room: a floor of round windows, a flat shell with a ring of them, and the great one on top. */
 function dome(f: Forge, nr: number) {
-  const r = DOMES[nr].r * KIT;
-  const eye = roofEye(nr);
+  const r = ALL[nr].r * KIT;
+  const eye = eyeOf(nr);
   const [er, ey] = [eye.r * KIT, eye.y * KIT];
   const h = r * 0.25;
   windowFloor(f, r * 0.97, h, nr === BIG ? 26 : 18);
@@ -83,7 +88,7 @@ function dome(f: Forge, nr: number) {
 
 /** Half a tube on the sand in hoops, and the pulse in its glass on top. */
 function way(f: Forge, [a, b]: readonly [number, number], loop: boolean) {
-  const [p, q] = [DOMES[a], DOMES[b]];
+  const [p, q] = [ALL[a], ALL[b]];
   const long = Math.hypot(q.x - p.x, q.z - p.z);
   const u = [(q.x - p.x) / long, (q.z - p.z) / long];
   const at = (s: number, y: number): [number, number, number] => [
@@ -114,13 +119,14 @@ function way(f: Forge, [a, b]: readonly [number, number], loop: boolean) {
 }
 
 function works(f: Forge) {
-  DOMES.forEach((d, nr) => {
+  ALL.forEach((d, nr) => {
     later(() => f.at(d.x * KIT, 0, d.z * KIT, -d.out, () => dome(f, nr)));
   });
   later(() => {
     WAYS.forEach((w, i) => {
       way(f, w, i < 5);
     });
+    for (const to of MUSIC_TO) way(f, [to, MUSIC_NR], false);
     // What listens and sends: masts, whips and pipes round the outer side of the loop.
     for (const [nr, a, h] of [
       [1, 0.75, 62],
@@ -171,7 +177,7 @@ function ground(): THREE.Mesh {
       float shade(vec2 c, float r){ vec2 q = vP.xz - c; vec2 away = -normalize(TO.xz); float along = dot(q, away); float side = abs(dot(q, vec2(-away.y, away.x)));
         float end = r * 1.9; float wide = r * sqrt(max(0.0, 1.0 - pow(max(along, 0.0) / end, 2.0))); return smoothstep(0.9, -0.5, side - wide) * step(0.0, along) * smoothstep(end, end * 0.55, along); }
       void main(){ vec2 gp = vP.xz * 19.0; float far = 60.0; vec3 c = marsSand(gp, far); vec3 n = marsDunes(gp, 0.82);
-        float near = 99.0; float dark = 0.0; ${DOMES.map((d) => `near = min(near, length(vP.xz - vec2(${f1(d.x)}, ${f1(d.z)})) - ${f1(d.r)}); dark = max(dark, shade(vec2(${f1(d.x)}, ${f1(d.z)}), ${f1(d.r)}));`).join(' ')}
+        float near = 99.0; float dark = 0.0; ${ALL.map((d) => `near = min(near, length(vP.xz - vec2(${f1(d.x)}, ${f1(d.z)})) - ${f1(d.r)}); dark = max(dark, shade(vec2(${f1(d.x)}, ${f1(d.z)}), ${f1(d.r)}));`).join(' ')}
         float sun = max(dot(n, TO), 0.0); vec3 light = vec3(1.0, 0.72, 0.44) * sun * 2.7 * (1.0 - 0.82 * dark) + vec3(0.42, 0.27, 0.3) * 0.75;
         c *= light; c += vec3(1.0, 0.42, 0.11) * 0.16 * exp(-max(near, 0.0) * 0.75);
         // The plain falls away into the dust.
@@ -189,18 +195,21 @@ function ground(): THREE.Mesh {
 /** The great windows: dark glass, warm colours moving slowly behind it, one reflection. */
 function eyes(uT: THREE.IUniform<number>): THREE.Group {
   const g = new THREE.Group();
-  DOMES.forEach((d, nr) => {
-    const eye = roofEye(nr);
+  ALL.forEach((d, nr) => {
+    const eye = eyeOf(nr);
     const mat = new THREE.ShaderMaterial({
       uniforms: { uT, uNr: { value: nr } },
       vertexShader:
         'varying vec2 vP; varying vec3 vN; varying vec3 vE; void main(){ vP = position.xz; vec4 e = modelViewMatrix * vec4(position, 1.0); vE = -e.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * e; }',
       fragmentShader: `uniform float uT; uniform float uNr; varying vec2 vP; varying vec3 vN; varying vec3 vE; ${LOOK}
-        void main(){ float r = length(vP); float a = atan(vP.x, vP.y) / 6.2832; float big = step(${BIG - 0.5}, uNr) * step(uNr, ${BIG + 0.5});
+        void main(){ float r = length(vP); float a = atan(vP.x, vP.y) / 6.2832; float big = step(${BIG - 0.5}, uNr) * step(uNr, ${BIG + 0.5}); float music = step(${MUSIC_NR - 0.5}, uNr);
           // Each room has a colour of its own; the big one has them all.
           float u = mix(uNr / 6.0 + 0.08 * sin(a * 6.2832 + uT * 0.12), a + uT * 0.006 + 0.15 * r, big);
           float breath = 0.85 + 0.15 * sin(uT * 0.5 + uNr * 1.3);
           vec3 c = vec3(0.059, 0.043, 0.035) + hueAt(u) * breath * (mix(0.16, 0.34, big) + 0.5 * pow(r, 5.0)) * smoothstep(0.0, 0.5, r + 0.25);
+          // In that of the music room you see its wheel, and the rings of what is played.
+          float ring = smoothstep(0.34, 0.42, r) * smoothstep(0.84, 0.74, r) * smoothstep(0.0, 0.05, abs(fract(a * 8.0 + 0.5) - 0.5)); float beat = 0.5 + 0.5 * sin(r * 26.0 - uT * 2.2);
+          c = mix(c, vec3(0.02, 0.014, 0.02) + hueAt(a + uT * 0.006) * (ring * (0.7 + 0.25 * beat) + 0.16 * beat * smoothstep(0.34, 0.0, r)), music);
           float rim = pow(1.0 - clamp(dot(normalize(vN), normalize(vE)), 0.0, 1.0), 2.0); c += vec3(1.0, 0.8, 0.55) * rim * 0.25;
           vec2 s = vP - vec2(-0.46, -0.52); s = mat2(0.76, 0.65, -0.65, 0.76) * s; s.y *= 2.6; c += vec3(1.0, 0.9, 0.75) * 0.3 * pow(max(0.0, 1.0 - length(s) / 0.42), 1.6);
           gl_FragColor = vec4(grained(c, 0.1), 1.0); }`,
@@ -224,7 +233,7 @@ export function outside(uT: THREE.IUniform<number>): Outside {
   kit.scale.setScalar(1 / KIT);
   group.add(ground(), eyes(uT), kit);
   const f = new Forge();
-  const shades = DOMES.map((d): Shade => [d.x * KIT, d.r * KIT * 0.1, d.z * KIT, d.r * KIT * 0.72]);
+  const shades = ALL.map((d): Shade => [d.x * KIT, d.r * KIT * 0.1, d.z * KIT, d.r * KIT * 0.72]);
   works(f);
   later(() => {
     const skin = copperSkin();

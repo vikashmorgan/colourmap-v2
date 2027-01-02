@@ -32,6 +32,16 @@ export const DOMES: readonly Dome[] = ROOMS.map((_, i) => {
   return { x: Math.sin(out) * far, z: Math.cos(out) * far, r, out };
 });
 
+/** Beside the loop, not a step in it: the music room (lib/art/music-room.ts), a place of its own that
+ * you go to from above. Two ways join it to the rooms nearest to it. */
+export const MUSIC: Dome = {
+  x: Math.sin(0.8 * Math.PI) * 31,
+  z: Math.cos(0.8 * Math.PI) * 31,
+  r: 7,
+  out: 0.8 * Math.PI,
+};
+export const MUSIC_TO = [1, 2] as const;
+
 export const WAY = { half: 1.5, high: 2.9 } as const;
 /** The ways, from room to room: round the loop in the order of the work, then from each to the centre. */
 export const WAYS: readonly [number, number][] = [
