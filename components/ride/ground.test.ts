@@ -95,6 +95,43 @@ describe('the ground under the lizard', () => {
   });
 });
 
+describe('a land of its own', () => {
+  it('is laid in finer pieces over a few frames, with its slopes, its shade and no moss', () => {
+    const own = new Ground();
+    const [x0, z0] = [-900, 2700];
+    // One long dune along z, 10 m high.
+    own.shape = {
+      high: (x, _z, sand) =>
+        Math.max(sand, own.plain(x, _z) + 10 * Math.exp(-(((x - x0) / 9) ** 2))),
+      bare: () => true,
+    };
+    own.finer(40);
+    expect(own.floor(x0, z0)).toBeGreaterThan(MARS_GROUND + own.plain(x0, z0) + 9.9);
+    own.around(x0, z0);
+    expect(own.laid).toBe(0);
+    for (let i = 0; i < 400; i++) own.around(x0, z0);
+    expect(own.laid).toBeGreaterThan(30);
+    let [lit, dark, steep] = [0, 0, 0];
+    for (const o of own.group.children as THREE.Mesh[]) {
+      const { position: p, color, aTilt } = o.geometry.attributes;
+      if (!aTilt || !o.visible) continue;
+      for (let i = 0; i < p.count; i++) {
+        expect(color.getX(i)).toBe(0);
+        if (Math.abs(p.getZ(i) - z0) > 30) continue;
+        const d = p.getX(i) - x0;
+        // The sun stands toward +x: that side is lit, the sand behind the dune is not.
+        if (d > 3 && d < 12) lit = Math.max(lit, color.getZ(i));
+        if (d < -9 && d > -14) dark = Math.max(dark, color.getZ(i));
+        if (d < -4 && d > -9) steep = Math.max(steep, aTilt.getX(i));
+      }
+    }
+    expect(lit).toBeLessThan(0.2);
+    expect(dark).toBeGreaterThan(0.9);
+    expect(steep).toBeGreaterThan(0.5);
+    own.dispose();
+  }, 60_000);
+});
+
 describe('the sand in the rocks’ clefts', () => {
   it('is drawn where it lies deep, faces up, and runs in under the rock at its rim', () => {
     const geo = gullySand(g.rocks.gullies);

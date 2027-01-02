@@ -31,6 +31,7 @@ describe('what the bikers’ mission sounds like', () => {
     const [n, go] = [raceCue({ type: 'count', n: 3 }), raceCue({ type: 'go' })];
     expect(go?.pitch).toBeGreaterThan(n?.pitch ?? 9);
     expect(raceCue({ type: 'mark', id: 'lake', name: 'x' })).not.toBeNull();
+    expect(raceCue({ type: 'ring' })).not.toBeNull();
     expect(raceCue({ type: 'home', place: 1 })).not.toBeNull();
     expect(raceCue({ type: 'place', place: 2 })).toBeNull();
   });

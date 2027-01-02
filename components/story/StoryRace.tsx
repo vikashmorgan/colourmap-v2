@@ -14,6 +14,7 @@ import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
 import { bikeCue, bikeTone } from '@/lib/art/bike-sound';
 import { PLACES } from '@/lib/art/gang-race';
+import { inChannel } from '@/lib/art/race-channel';
 import type { Tune } from '@/lib/art/rebel-shop';
 import { raceCue } from '@/lib/art/rebel-sound';
 import { tap } from '@/lib/hooks/tap';
@@ -89,7 +90,7 @@ export default function StoryRace({
     Promise.all([import('./rebels/race-scene'), import('@/components/ride/world'), meetRobot()])
       .then(async ([{ RaceScene }, { rideWorld }]) => {
         const scene = await openPlace(
-          () => rideWorld({ hours: false }),
+          () => rideWorld({ hours: false, open: inChannel }),
           (world) => new RaceScene(canvas, { world, tune: first.current }),
           () => gone,
         );

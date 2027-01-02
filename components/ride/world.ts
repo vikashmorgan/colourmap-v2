@@ -62,8 +62,15 @@ export function looseRocks(group: THREE.Group): Post[] {
 /**
  * Each big piece waits its turn (slices.ts): inside a Slices the world is only whole at the end.
  * `hours`: whether day and night pass here. The story tells its own evening, so there they do not.
+ * `open`: where a place of its own keeps the sand clear of cacti and loose rocks.
  */
-export function rideWorld({ hours = true } = {}): RideWorld {
+export function rideWorld({
+  hours = true,
+  open = () => false,
+}: {
+  hours?: boolean;
+  open?: (x: number, z: number) => boolean;
+} = {}): RideWorld {
   const group = new THREE.Group();
   const world = { group } as RideWorld;
   const made = {} as Pieces;
@@ -79,11 +86,14 @@ export function rideWorld({ hours = true } = {}): RideWorld {
   make('city', () => marsCity(MARS_GROUND));
   make('crystals', () => marsCrystals(MARS_GROUND));
   make('stones', () => formations(MARS_GROUND));
-  make('cacti', () => marsCacti(DUNE_CACTI, made.ground));
+  const cacti = DUNE_CACTI.filter(({ x, z }) => !open(x, z));
+  make('cacti', () => marsCacti(cacti, made.ground));
   make('mesas', mesas);
   make('oasis', () => marsOasis(MARS_GROUND));
   make('town', () => desertTown(MARS_GROUND));
-  later(() => Object.assign(world, joined(group, made, hours)));
+  later(() =>
+    Object.assign(world, joined(group, made, hours, open, cactusPosts(made.ground.floor, cacti))),
+  );
   return world;
 }
 
@@ -103,11 +113,17 @@ interface Pieces {
 }
 
 /** Puts them together, with everything that is quick. */
-function joined(group: THREE.Group, made: Pieces, hours: boolean): Omit<RideWorld, 'group'> {
+function joined(
+  group: THREE.Group,
+  made: Pieces,
+  hours: boolean,
+  open: (x: number, z: number) => boolean,
+  cacti: Post[],
+): Omit<RideWorld, 'group'> {
   const { ground, rocks, ring, city, crystals, stones } = made;
-  const loose = looseRocks(rocks);
+  const loose = looseRocks(rocks).filter(({ x, z }) => !open(x, z));
   // They lie in the desert's dips: here each stands on the dunes instead.
-  liftRocks(rocks, ground);
+  liftRocks(rocks, ground, open);
   const devils = dustDevils();
   const wall = stormWall();
   const walkers = dustWalkers();
@@ -146,7 +162,7 @@ function joined(group: THREE.Group, made: Pieces, hours: boolean): Omit<RideWorl
     ...posts(),
     ...loose.map((p) => ({ ...p, top: ground.floor(p.x, p.z) + p.r })),
     ...ground.rocks.walls.map((p) => ({ ...p, top: MARS_GROUND + (p.top ?? 0) })),
-    ...cactusPosts(ground.floor),
+    ...cacti,
   ];
   const tick = (o: THREE.Object3D, t: number) => (o.userData.tick as (t: number) => void)(t);
   return {

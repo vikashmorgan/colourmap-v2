@@ -69,5 +69,6 @@ export function raceCue(e: RaceEvent | { type: 'over' }): Cue | null {
   if (e.type === 'count') return cue(0.5, 0.7);
   if (e.type === 'go') return cue(0.7, 1.4);
   if (e.type === 'mark') return cue(0.3, 1);
+  if (e.type === 'ring') return cue(0.4, 1.7);
   return e.type === 'home' ? cue(0.6, 0.9) : null;
 }

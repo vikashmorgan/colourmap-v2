@@ -12,16 +12,21 @@ import type { RideWorld } from '@/components/ride/world';
 import { fromAfar } from '@/components/space/far-town';
 import { loneBuildings } from '@/components/space/lone-buildings';
 import { AIR, inAir } from '@/components/space/mars-air';
+import { marsCacti } from '@/components/space/mars-cacti';
 import { fires } from '@/components/space/mars-fire';
 import { rebelTown } from '@/components/space/rebel-town';
 import { later } from '@/components/space/slices';
 import { REBEL_TOWN } from '@/lib/art/faction-towns';
 import { LONG, onLine, POND, START_S } from '@/lib/art/gang-race';
-import { holdIn, type Post } from '@/lib/art/lizard-land';
+import { clearOf, holdIn, type Post } from '@/lib/art/lizard-land';
+import { cactusPosts } from '@/lib/art/mars-cacti';
+import { channel, TRACK_CACTI, walled } from '@/lib/art/race-channel';
 import { holdAtStation, STATION, STATION_YAW } from '@/lib/art/red-lamp';
+import { MARS_GROUND } from '@/lib/art/space';
 import { CAMP } from '@/lib/art/story';
 import { Camp, HOMES } from '../camp';
 import { painted } from '../red-lamp-road';
+import { raceWrecks, type Wrecks } from './race-wrecks';
 
 type Floor = (x: number, z: number) => number;
 const DRUM: Stuff = { colour: '#7a3018', metal: 0.4, rough: 0.7 };
@@ -32,6 +37,8 @@ const RAGS = ['#a8371d', '#c98a2a', '#b9a27a', '#3f6058'];
 const HALF = 12;
 /** A pair of fires every so far along. */
 const EACH = 122;
+/** Cells along a tile of the sand, so its channel is round. */
+const FINER = 40;
 
 /** The arch over the start, which is the end too. */
 function arch(k: Kit, fine: boolean) {
@@ -84,7 +91,8 @@ function fence(floor: Floor, fine: boolean, dress: (m: THREE.Material) => THREE.
   let n = 0;
   for (let s = START_S + 20; s < LONG - 20; s += 30.5)
     for (const side of [-1, 1]) {
-      const { at, yaw } = onLine(s, side * (HALF + 1));
+      // Where there are dunes they stand on the crest, black against the sky.
+      const { at, yaw } = onLine(s, side * (HALF + 1 + 9.5 * walled(s, side)));
       const lean = 0.09 * Math.sin(n * 5.1);
       const m = new THREE.Matrix4().compose(
         V(at[0], floor(...at), at[1]),
@@ -214,9 +222,26 @@ export interface RaceLand {
   dispose(): void;
 }
 
-/** The lake must be dug before any sand is laid: call this before the ride's scene is made. */
-export function digPond(world: RideWorld): number {
-  const water = world.ground.sink(POND.x, POND.z, POND.r);
+export interface Dug {
+  /** How high the lake's water stands in the world. */
+  water: number;
+  /** How high the channel's bed lies, `s` metres along the line. */
+  bed: (s: number) => number;
+  wrecks: Wrecks;
+}
+
+/** The lake and the channel must be dug before any sand is laid: call this before the ride's scene is
+ * made. */
+export function digLand(world: RideWorld, fine: boolean): Dug {
+  const { ground } = world;
+  const water = ground.sink(POND.x, POND.z, POND.r);
+  // The land as it was, read before the channel is cut into it.
+  const way = channel((x, z) => ground.floor(x, z) - MARS_GROUND, ground.plain);
+  ground.finer(FINER);
+  ground.shape = way;
+  const bed = (s: number) => MARS_GROUND + way.bed(s);
+  const wrecks = raceWrecks(ground.floor, bed, fine);
+  const cacti = cactusPosts(ground.floor, TRACK_CACTI);
   const { floor, hold } = world.land;
   // A bike that hovers crosses water as it does sand.
   world.land.floor = (x, z) => {
@@ -233,17 +258,20 @@ export function digPond(world: RideWorld): number {
     { x: CAMP[0], z: CAMP[1], r: 2.6 },
     { x: REBEL_TOWN.x, z: REBEL_TOWN.z, r: REBEL_TOWN.r - 24 },
   ];
-  world.land.hold = (p, r, y) => holdIn(solid, holdAtStation(hold(p, r, y), r), r);
-  return water;
+  world.land.hold = (p, r, y) =>
+    holdIn(solid, clearOf([...wrecks.posts, ...cacti], holdAtStation(hold(p, r, y), r), r), r);
+  return { water, bed, wrecks };
 }
 
 export function raceLand(
   world: RideWorld,
-  water: number,
+  { water, wrecks }: Dug,
   env: THREE.Texture,
   fine: boolean,
 ): RaceLand {
   const group = new THREE.Group();
+  group.add(wrecks.group);
+  later(() => group.add(marsCacti(TRACK_CACTI, world.ground)));
   const clock = { value: 0 };
   const { floor } = world.ground;
   const dress = (m: THREE.Material) => {

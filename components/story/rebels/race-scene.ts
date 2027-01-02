@@ -32,8 +32,9 @@ import {
   yourStart,
 } from '@/lib/art/gang-race';
 import { TUNED, type Tune } from '@/lib/art/rebel-shop';
+import { isPhone } from '@/lib/art/space-quality';
 import { fromFar } from './far-bike';
-import { digPond, type RaceLand, raceLand } from './race-land';
+import { digLand, type RaceLand, raceLand } from './race-land';
 
 export interface RaceStatus {
   /** A film before the start and after the end; between them you ride. */
@@ -59,6 +60,8 @@ const AFTER = 3.4;
 const DUSK = 0.42;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** The dust behind another is thrown up when he is this near (m). */
+const DUSTY = 90;
 /** From this far off nobody sees the small things on another's bike (m): on a computer, on a phone. */
 const PLAIN_FROM = { fine: 24, phone: 13 };
 
@@ -73,6 +76,8 @@ interface Rival {
   /** How far the hillside leans it over. */
   side: number;
   burn: number;
+  /** Puffs of dust still to throw. */
+  owed: number;
 }
 
 export class RaceScene extends BikeScene {
@@ -92,7 +97,10 @@ export class RaceScene extends BikeScene {
     opts: { world: RideWorld; tune?: Tune; autoplay?: boolean },
   ) {
     const tune = opts.tune ?? 'steady';
-    const water = digPond(opts.world);
+    const dug = digLand(
+      opts.world,
+      !isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false),
+    );
     super(canvas, {
       autoplay: false,
       bike: 'vintage',
@@ -100,12 +108,13 @@ export class RaceScene extends BikeScene {
       world: opts.world,
       begin: yourStart(),
       plain: true,
+      shade: 32,
     });
     this.bike.feel = tuned(tune);
     const eggs = this.world.group.getObjectByName('eggs');
     if (eggs) eggs.visible = false;
     this.race = newRace(this.phone);
-    this.place = raceLand(this.world, water, this.env, !this.phone);
+    this.place = raceLand(this.world, dug, this.env, !this.phone);
     this.scene.add(this.place.group);
     for (const { id } of this.race.rivals as { id: RivalId }[])
       later(() => {
@@ -118,7 +127,7 @@ export class RaceScene extends BikeScene {
         view.update(PARKED);
         const far = fromFar(view.group);
         this.scene.add(view.group, far);
-        this.rivals.push({ id, view, far, y: 0, yaw: 0, lean: 0, side: 0, burn: 0.1 });
+        this.rivals.push({ id, view, far, y: 0, yaw: 0, lean: 0, side: 0, burn: 0.1, owed: 0 });
       });
     if (opts.autoplay) this.start();
   }
@@ -150,7 +159,11 @@ export class RaceScene extends BikeScene {
         this.told = true;
         this.onTale({ type: 'over', place: race.place });
       }
-    } else for (const e of stepRace(race, this.bike.pos, dt)) this.onTale(e);
+    } else
+      for (const e of stepRace(race, this.bike.pos, dt)) {
+        if (e.type === 'ring') this.bike.rest = 0;
+        this.onTale(e);
+      }
     // `step` is called once while the ride under it is still being made.
     if (!this.place) return;
     this.others(dt);
@@ -198,6 +211,9 @@ export class RaceScene extends BikeScene {
       r.far.visible = !g.visible && away < 900;
       r.far.position.copy(g.position);
       r.far.rotation.copy(g.rotation);
+      // You ride in the furrows of whoever is ahead.
+      this.ruts.go(r.id, ...spot.at, me.speed > 1.5 && away < 420 ? 0.85 : 0);
+      if (away < DUSTY && me.speed > 8) this.dusty(r, spot, me.speed, dt);
       if (!g.visible) continue;
       r.view.update({
         ...PARKED,
@@ -209,6 +225,26 @@ export class RaceScene extends BikeScene {
         // On the grid they look at you.
         look: me.speed < 1 ? 0.5 * Math.sin(this.t * 0.9 + r.yaw * 5) : 0,
       });
+    }
+  }
+
+  /** The sand his jets throw up behind him. */
+  private dusty(
+    r: Rival,
+    { at: [x, z] }: { at: readonly [number, number] },
+    speed: number,
+    dt: number,
+  ) {
+    r.owed += dt * (this.phone ? 7 : 20) * Math.min(1, speed / 40);
+    const [s, c] = [Math.sin(r.yaw), Math.cos(r.yaw)];
+    for (; r.owed >= 1; r.owed--) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const lag = 1.4 + Math.random() * speed * dt;
+      const at = new THREE.Vector3(x - s * lag + c * side * 0.6, 0, z - c * lag - s * side * 0.6);
+      at.y = this.world.land.floor(at.x, at.z) + 0.2;
+      const out = side * (1 + 2 * Math.random());
+      const go = new THREE.Vector3(-s * 4 + c * out, 1 + 1.6 * Math.random(), -c * 4 - s * out);
+      this.dust.puff(at, go, 1.5 + Math.random(), 1 + 0.9 * Math.random());
     }
   }
 

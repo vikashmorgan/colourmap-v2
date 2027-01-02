@@ -111,6 +111,14 @@ describe('the race', () => {
     const { race } = rides(1);
     for (const r of race.rivals) expect(Math.abs(r.s - race.you.s)).toBeLessThan(420);
   });
+  it('opens them up when you leave them behind: out of reach you stay in sight', () => {
+    const race = newRace();
+    race.t = 0;
+    // You ride the line itself, faster than any of them cares to.
+    for (let s = START_S; s < 3600; s += 68 / 30) stepRace(race, onLine(s).at, 1 / 30);
+    expect(race.place).toBe(1);
+    for (const r of race.rivals) expect(race.you.s - r.s).toBeLessThan(420);
+  });
   it('with fewer riders on a phone, places count only those', () => {
     expect(newRace(true).rivals).toHaveLength(3);
   });
