@@ -5,12 +5,14 @@
  */
 
 import * as THREE from 'three';
+import { danceOn } from '@/components/aliens/dancing';
 import { type Pose, posed } from '@/components/jazz/folk';
 import { Kit, skin } from '@/components/lake/kit';
 import type { Dressed } from '@/components/mothership/cowboy';
 import { SOLE } from '@/components/mothership/lantern-suit';
 import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
 import { inFewPieces } from '@/components/space/lounge-robots';
+import { type AlienDance, alienDance, type Flow } from '@/lib/art/alien-dance';
 import { BIG, type Spot, type Walk } from '@/lib/art/space-race-stations';
 
 export type P3 = [number, number, number];
@@ -25,6 +27,8 @@ export interface Living {
 /** What a jointed robot does: his pose now, and what he holds. */
 export interface Doing {
   pose: (t: number) => Pose;
+  /** Dances instead, on and on, from the pose he has at t 0. */
+  flow?: (t: number) => Flow;
   /** Lies in the pose he has at t 0; in his own space. */
   held?: (k: Kit) => void;
   /** The same, but it goes with his right hand. */
@@ -65,20 +69,38 @@ export function alive(body: Dressed, doing: Doing, env: Env, fine: boolean): Liv
   own.updateMatrixWorld(true);
   body.arms[1].tip.attach(hand);
   const limbs = [...body.arms, ...body.legs].flatMap((l) => [l.group, l.low, l.tip]);
+  // Who dances keeps his trousers soft, or his knees would come through them.
+  const soft: [THREE.Object3D, THREE.Object3D][] = [];
+  if (doing.flow)
+    own.traverse((o) => {
+      if (o instanceof THREE.SkinnedMesh && o.parent) soft.push([o, o.parent]);
+    });
+  for (const [o] of soft) o.removeFromParent();
   inFewPieces(own, [body.head, body.chest, body.hips, ...limbs]);
+  for (const [o, on] of soft) on.add(o);
   // What hangs is part of him now.
-  const still = { ...body, sway: () => {} };
+  const still = doing.flow ? body : { ...body, sway: () => {} };
   let turned = 0;
   return {
     group: own,
     update(t, look, dt, walk = null) {
+      if (doing.flow) {
+        turned = turnedTo(turned, look, dt);
+        danceOn(still, doing.flow(t), turned);
+        return;
+      }
       const p = { ...doing.pose(t), ...(walk && steps(walk)) };
-      const want = look === null ? 0 : Math.max(-0.8, Math.min(0.8, look)) * 0.7;
-      turned += (want - turned) * Math.min(1, dt * 2.5);
+      turned = turnedTo(turned, look, dt);
       const [nod, side, tilt] = p.look ?? [0, 0, 0];
       posed(still, { ...p, look: [nod, side + turned, tilt] });
     },
   };
+}
+
+/** His head goes round to whoever he looks at, a little at a time. */
+function turnedTo(turned: number, look: number | null, dt: number) {
+  const want = look === null ? 0 : Math.max(-0.8, Math.min(0.8, look)) * 0.7;
+  return turned + (want - turned) * Math.min(1, dt * 2.5);
 }
 
 /** Metres his feet go in one whole step, left and right, and how high they lift, on a body of 2.1 m. */
@@ -117,6 +139,11 @@ export const idle = (pose: Pose, late = 0): Doing['pose'] => {
   });
 };
 export const STAND: Pose = { seat: null };
+/** A slow dance of the aliens (docs/specs/drive-blue-aliens.md). */
+export const dances = (late: number, order?: readonly AlienDance[]): Doing => ({
+  pose: () => STAND,
+  flow: (t) => alienDance(t, late, order),
+});
 /** Fists on the hips. */
 export const AKIMBO: Pose = {
   seat: null,

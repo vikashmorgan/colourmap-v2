@@ -25,12 +25,12 @@ The robots' faces, as with the rest of the gang, are plainly machines: dark ribs
 
 ## What they do
 
-`cool`, `drink`, `shades` (two fingers at the glasses), `dance`, `groove`, `talk`, `show` (arms wide open) and `lean` (forearms on a rail 1.13 m high). Nobody stands quite still, no two are in step, and they look about.
+`cool`, `drink`, `shades` (two fingers at the glasses), `dance`, `groove`, `talk`, `show` (arms wide open) and `lean` (forearms on a rail 1.13 m high). `flow` is for the aliens: their slow dances (`drive-blue-aliens.md`). Nobody stands quite still, no two are in step, and they look about.
 
 ## Where they stand
 
 - Jack's lake: all eight on the terrace. They turn their heads to you when you come near. On a phone `flamingo` and `palm`; for them the two who sip at the far rail and the woman at his desk are left out there.
-- The jazz cellar: `aqua` and `flamingo` at the end of the bar, `coral` and `palm` by the pump. They move with the tune. On a phone the first two, and one guest fewer at the bar.
+- The jazz cellar: `aqua` and `flamingo` at the end of the bar, `coral` by the pump, and `palm` dances among the tables. They move with the tune. On a phone `aqua` and `palm`, and one guest fewer at the bar.
 - You cannot walk through them.
 
 ## How it is built

@@ -87,7 +87,7 @@ export const BODYGUARDS: (Post & { who: 'crocodile' | 'agent' })[] = [
 /** The Miami crew at his party (docs/specs/drive-miami-crew.md): who, and what he does. */
 export interface CrewPost extends Post {
   who: 'flamingo' | 'aqua' | 'palm' | 'sunset' | 'coral' | 'deco' | 'lilac' | 'mint';
-  act: 'cool' | 'drink' | 'shades' | 'dance' | 'groove' | 'talk' | 'show';
+  act: 'cool' | 'drink' | 'shades' | 'dance' | 'groove' | 'talk' | 'show' | 'flow';
 }
 const crew = (who: CrewPost['who'], act: CrewPost['act'], at: Spot, to: Spot): CrewPost => ({
   who,
@@ -100,8 +100,8 @@ const crew = (who: CrewPost['who'], act: CrewPost['act'], at: Spot, to: Spot): C
  * only the first ones. */
 export const CREW: CrewPost[] = [
   crew('flamingo', 'groove', [-5.4, 8.6], [-1, 16]),
-  crew('palm', 'dance', [6.3, 8.9], [6, 16]),
-  crew('coral', 'talk', [-7.9, 7.3], [-4.4, 10.5]),
+  crew('palm', 'flow', [6.3, 8.9], [6, 16]),
+  crew('coral', 'flow', [-7.9, 7.3], [-4.4, 10.5]),
   crew('mint', 'drink', [2.3, 8.3], [1.2, 16]),
   crew('lilac', 'show', [8.7, 3.4], [6.6, 7]),
   crew('aqua', 'cool', [6.3, 5.7], [9.4, 4.4]),

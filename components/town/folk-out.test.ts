@@ -73,3 +73,49 @@ describe('the people out in the Rebel town', () => {
     expect(folk.draw(4, 1 / 30, [0, 0], far).map(({ at }) => at)).toEqual(souls.map((s) => s.a));
   });
 });
+
+describe('an alien among them', () => {
+  const k = FOLK.findIndex((f) => f.name === 'pineapple');
+  const flat = () => 0;
+  const out = (souls: Soul[]) => {
+    const [world, plan] = [new THREE.Group(), new THREE.Group()];
+    const folk = new FolkOut(
+      souls,
+      { world: (x, z) => [x, z], yaw: 0, floor: flat, plan: flat, size: 1.2 },
+      true,
+      FOLK,
+    );
+    folk.build(k, null, (v) => v, { world, plan });
+    // Nobody else is built here.
+    folk.bodies.forEach((_, i) => i !== k && delete folk.bodies[i]);
+    return folk;
+  };
+  /** How far his hands go from where they were, over a few seconds. */
+  const moves = (folk: FolkOut, from: number) => {
+    const all: THREE.Vector3[] = [];
+    for (const t of [from, from + 1.5]) {
+      folk.draw(t, 1 / 30, [0, 0], far);
+      const { group } = folk.bodies[k].v;
+      group.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(group, true);
+      all.push(box.getSize(new THREE.Vector3()));
+    }
+    return all[0].distanceTo(all[1]);
+  };
+
+  it('starts from standing when you come near, and then dances', () => {
+    const folk = out([soul(4, 0, k)]);
+    folk.draw(10, 1 / 30, [0, 0], far);
+    const { group } = folk.bodies[k].v;
+    const wide = () =>
+      new THREE.Box3().setFromObject(group, true).getSize(new THREE.Vector3()).length();
+    const stood = wide();
+    folk.draw(10.05, 1 / 30, [0, 0], far);
+    expect(Math.abs(wide() - stood)).toBeLessThan(0.02);
+    expect(moves(folk, 16)).toBeGreaterThan(0.1);
+  });
+
+  it('does not while there is something else to do', () => {
+    expect(moves(out([soul(4, 0, k, { does: 'warm' })]), 16)).toBeLessThan(0.1);
+  });
+});
