@@ -46,8 +46,8 @@ function keep({ build, at }: Kept): boolean {
 /** Your robot as this device knows it: the yellow one until you build another. */
 export const loadRobot = (): RobotBuild => here()?.build ?? DEFAULT_BUILD;
 
-/** The account, or null when nobody is signed in here. */
-async function account() {
+/** The rows of the account, or null when nobody is signed in here. */
+export async function account() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
     return null;
   const client = createClient();

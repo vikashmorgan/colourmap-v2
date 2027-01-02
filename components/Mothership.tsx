@@ -14,7 +14,7 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import type { MothershipScene, MothershipStatus } from '@/components/mothership/scene';
-import { loadSpaceDesign, STICK_REACH, saveSpaceDesign, stickOf } from '@/components/SpaceFlight';
+import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import { CapePick, loadMainCape } from '@/components/space/CapePick';
 import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
 import { NO_LAND, openPlace } from '@/components/space/first-picture';
@@ -25,6 +25,7 @@ import { crabCue } from '@/lib/art/crab-sound';
 import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { ROOM_NAMES, type Side } from '@/lib/art/mothership';
+import { robotWithShip } from '@/lib/art/robot-ship';
 import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
 import { GUNS } from '@/lib/art/space-crabs';
 import { SPACE_CATEGORIES } from '@/lib/art/space-design';
@@ -33,6 +34,7 @@ import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
 import { meetRobot } from '@/lib/my-robot';
+import { loadSpaceDesign, saveSpaceDesign } from '@/lib/my-ship';
 
 /** Where the triangle gate leads. */
 const OUT_TO_SPACE = '/geometry-field/space?from=hangar';
@@ -484,7 +486,7 @@ export default function Mothership() {
             {SHIP_TRAITS[kind].power} · {EMBER_KINDS.indexOf(kind) + 1} of {EMBER_KINDS.length}
           </span>
           <div style={{ pointerEvents: 'auto' }}>
-            <ShipPaint look={look} onChange={paint} />
+            <ShipPaint look={look} onChange={paint} robot={robotWithShip('hangar')} />
           </div>
         </section>
       )}

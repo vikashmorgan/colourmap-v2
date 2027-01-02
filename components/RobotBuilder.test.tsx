@@ -6,6 +6,8 @@ const scene = {
   setRobot: vi.fn(),
   setFocus: vi.fn(),
   setWalk: vi.fn(),
+  setShip: vi.fn(),
+  face: vi.fn(),
   resize: vi.fn(),
   hold: vi.fn(),
   drag: vi.fn(),
@@ -39,7 +41,8 @@ vi.mock('@/lib/my-robot', async (original) => {
   return { ...real, meetRobot: () => account.meet?.() ?? real.meetRobot() };
 });
 
-import { BUILD_KEY, DEFAULT_BUILD, STARTS } from '@/lib/art/robot-build';
+import { ALIEN_STARTS, BUILD_KEY, DEFAULT_BUILD, STARTS } from '@/lib/art/robot-build';
+import { SPACE_DESIGN_KEY } from '@/lib/art/space-design';
 import RobotBuilder from './RobotBuilder';
 
 /** The robot kept here, without the time it was kept. */
@@ -68,7 +71,9 @@ const open = async () => {
 describe('the robot builder', () => {
   beforeEach(() => {
     for (const f of [...Object.values(scene), opened]) f.mockReset();
+    scene.setShip.mockResolvedValue(undefined);
     window.localStorage.clear();
+    window.history.replaceState(null, '', '/robot-builder');
     account.meet = null;
   });
   afterEach(() => {
@@ -321,6 +326,57 @@ describe('the robot builder', () => {
     expect(saved().place).toBe('orbit');
   });
 
+  describe('as an alien', () => {
+    it('starts from one of them, then goes on to its clothes', async () => {
+      await open();
+      expect(parts()).toEqual(['Robots', 'Aliens', 'Then clothes']);
+      tab('Start', 'Aliens');
+      tap('Pineapple');
+      const pine = ALIEN_STARTS.find((s) => s.name === 'Pineapple')?.build;
+      expect(saved()).toEqual({ ...pine, place: 'drawing' });
+      tab('Start', 'Then clothes');
+      expect(parts()).toEqual(['Jacket', 'Legs', 'Cloth']);
+      tap('Daisy shirt');
+      expect(saved()).toMatchObject({ kind: 'pine', coat: 'groovy-daisy' });
+      tab('Clothes', 'Legs');
+      expect(screen.queryByRole('button', { name: 'Thin metal legs' })).toBeNull();
+      // Start is as you left it, not on the way to the clothes.
+      tab('Start');
+      expect(screen.getByRole('button', { name: 'Pineapple' })).toBeTruthy();
+    });
+
+    it('changes its face, glasses and skin, and keeps what it wears', async () => {
+      await open();
+      tab('Start', 'Aliens');
+      tap('Pineapple');
+      tab('Head', 'Face');
+      expect(parts()).toEqual(['Face', 'Glasses']);
+      tap('One eye');
+      expect(parts()).toContain('Glass bubble');
+      tap('Veils');
+      expect(saved()).toMatchObject({ kind: 'veil', skin: 'red', coat: 'groovy-sheepskin' });
+      tab('Head', 'Glasses');
+      tap('Welding goggles');
+      tab('Paint');
+      tap('Violet');
+      expect(saved()).toMatchObject({ kind: 'veil', skin: 'violet', shades: 'weld' });
+      tab('Body');
+      expect(parts()).toEqual(['Build']);
+    });
+
+    it('has paint only for the gear on its back', async () => {
+      await open();
+      tab('Start', 'Aliens');
+      tap('Quiff');
+      tab('Paint');
+      expect(parts()).toEqual(['Skin']);
+      tab('Back');
+      tap('Twin jetpack');
+      tab('Paint');
+      expect(parts()).toEqual(['Skin', 'Gear', 'Second']);
+    });
+  });
+
   describe('before a fight', () => {
     const chrome = { ...DEFAULT_BUILD, ...STARTS.find((s) => s.id === 'chrome')?.build };
     const mine = { ...DEFAULT_BUILD, head: 'bell' } as const;
@@ -362,8 +418,11 @@ describe('the robot builder', () => {
       expect(onDone).toHaveBeenLastCalledWith(chrome);
       tap('Surprise me');
       // Whoever it is, it can be painted.
-      tab('Paint', 'Finish');
-      tap('Bare metal');
+      tab('Paint');
+      const paints = within(screen.getByRole('tabpanel')).getAllByRole('button');
+      const fresh = paints.find((b) => b.getAttribute('aria-pressed') === 'false') as HTMLElement;
+      fireEvent.click(fresh);
+      expect(fresh.getAttribute('aria-pressed')).toBe('true');
       expect(saved()).toEqual(mine);
       tab('Start');
       tap('Your robot');
@@ -417,13 +476,105 @@ describe('the robot builder', () => {
     expect(scene.nudge).toHaveBeenCalledTimes(2);
   });
 
+  describe('with your ship', () => {
+    const painted = { ship: 'talon', colour: 'ember', wear: 'worn', neon: 'ice', lines: 'edges' };
+    const ship = () => JSON.parse(window.localStorage.getItem(SPACE_DESIGN_KEY) ?? '{}');
+    beforeEach(() => window.localStorage.setItem(SPACE_DESIGN_KEY, JSON.stringify(painted)));
+
+    it('opens on the ship when you come from it, with the way back', async () => {
+      window.history.replaceState(null, '', '/robot-builder?from=hangar');
+      await open();
+      expect(parts()[0]).toBe('Match');
+      expect(scene.setShip.mock.lastCall?.[0]).toMatchObject({ ship: 'talon', colour: 'ember' });
+      expect(screen.getByRole('link', { name: 'Hangar' }).getAttribute('href')).toBe(
+        '/geometry-field/mothership',
+      );
+      tap('With ship');
+      expect(scene.setShip.mock.lastCall?.[0]).toBeNull();
+    });
+
+    it('opens as ever from the main menu, and leads back there', async () => {
+      window.history.replaceState(null, '', '/robot-builder?from=menu');
+      await open();
+      expect(scene.setShip.mock.lastCall?.[0]).toBeNull();
+      expect(screen.getByRole('link', { name: 'Main menu' })).toBeDefined();
+    });
+
+    it('matches the robot to the ship in one tap', async () => {
+      await open();
+      tap('Match ship');
+      expect(saved()).toMatchObject({ main: '#c23a22', light: 'blue', head: DEFAULT_BUILD.head });
+      expect(scene.setShip.mock.lastCall?.[0]).toMatchObject({ colour: 'ember' });
+      tab('Ship');
+      const on = screen.getByRole('button', { name: 'Robot like ship' });
+      expect(on.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('matches the ship to the robot too', async () => {
+      await open();
+      tab('Ship');
+      tap('Ship like robot');
+      expect(ship()).toMatchObject({ ship: 'talon', neon: 'amber' });
+      expect(ship().colour).not.toBe('ember');
+    });
+
+    it('changes the ship itself, shows its reactors from behind, and lights it with a neon', async () => {
+      window.localStorage.setItem(SPACE_DESIGN_KEY, JSON.stringify({ ...painted, lines: 'none' }));
+      await open();
+      tab('Ship', 'Metal');
+      tap('Gold');
+      expect(ship()).toMatchObject({ colour: 'gold', ship: 'talon' });
+      tab('Ship', 'Reactors');
+      expect(scene.face.mock.lastCall?.[0]).toBeGreaterThan(2);
+      tab('Ship', 'Neon');
+      expect(scene.face.mock.lastCall?.[0]).toBeLessThan(1);
+      tap('Red');
+      expect(ship()).toMatchObject({ neon: 'red', lines: 'edges' });
+    });
+  });
+
+  it('shuffles the robot in the same paints', async () => {
+    await open();
+    tab('Paint', 'Main');
+    tap('Petrol');
+    const before = saved();
+    // A robot again, not one of the aliens.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    tap('Shuffle, same paints');
+    const { main, second, finish, trim, light } = before;
+    expect(saved()).toMatchObject({ main, second, finish, trim, light });
+    expect(saved()).not.toEqual(before);
+  });
+
+  it('saves a robot and a ship, brings them back, and takes them out', async () => {
+    await open();
+    tab('Saved');
+    expect(screen.getByText(/Nothing here yet/)).toBeDefined();
+    tap('Match ship');
+    tap('Save');
+    const pair = saved();
+    tap('Shuffle, same paints');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDefined();
+    tab('Ship', 'Metal');
+    tap('Gold');
+    tab('Saved', 'Together');
+    fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button'));
+    expect(saved()).toEqual(pair);
+    expect(JSON.parse(localStorage.getItem(SPACE_DESIGN_KEY) ?? '{}').colour).toBe('chrome');
+    tab('Saved', 'Ships');
+    expect(screen.getByRole('button', { name: 'Chrome garage ship' })).toBeDefined();
+    tap('Saved');
+    expect(screen.getByText(/Nothing here yet/)).toBeDefined();
+    expect(saved()).toEqual(pair);
+  });
+
   it('says so when the browser keeps nothing', async () => {
     await open();
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('full');
     });
     tap('Bulldog');
-    expect(screen.getByText(/does not keep your robot/)).toBeTruthy();
+    expect(screen.getByText(/does not keep what you make/)).toBeTruthy();
     expect(scene.setRobot).toHaveBeenCalled();
   });
 

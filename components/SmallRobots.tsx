@@ -61,7 +61,7 @@ const CSS = `
   .small-card h2 { margin: 0; font-size: 24px; line-height: 1.2 }
   .small-card p { margin: 0; font-size: 14px; line-height: 1.5 }
   .small-do { display: flex; flex-wrap: wrap; gap: 4px }
-  @media (max-width: 760px) {
+  @media (max-width: 760px), (max-aspect-ratio: 5/6) {
     .small-card { position: static }
     .small-name { position: absolute; left: 12px; right: 12px; top: calc(64px + env(safe-area-inset-top)) }
     .small-card h2 { font-size: 20px }

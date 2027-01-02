@@ -4,11 +4,59 @@
  * components/robot-builder/body.ts puts them together. A new part is a line here, under its own id.
  */
 
+import { nearest } from './nearest';
+
 interface Option {
   id: string;
   name: string;
 }
 const options = <const T extends readonly Option[]>(list: T) => list;
+
+/** Who it is: a robot, or one of the blue aliens of the game (docs/specs/drive-blue-aliens.md) in the same
+ * clothes. Asked 2026-12-31: "Show me robot creator. With aliens in it". */
+export const KINDS = options([
+  { id: 'robot', name: 'Robot' },
+  { id: 'quiff', name: 'Quiff' },
+  { id: 'finring', name: 'Fin ears' },
+  { id: 'veil', name: 'Veils' },
+  { id: 'twin', name: 'Dog ears' },
+  { id: 'pine', name: 'Pineapple' },
+  { id: 'roots', name: 'Roots' },
+  { id: 'trio', name: 'One eye' },
+  { id: 'goblin', name: 'Long ears' },
+]);
+export type AlienKind = Exclude<(typeof KINDS)[number]['id'], 'robot'>;
+export const ALIEN_KINDS = KINDS.filter(
+  (k): k is (typeof KINDS)[number] & { id: AlienKind } => k.id !== 'robot',
+);
+/** The colours of `SKINS` in components/aliens/looks.ts. */
+export const ALIEN_SKINS = options([
+  { id: 'deep', name: 'Deep blue', hex: '#2f6fc0' },
+  { id: 'sky', name: 'Sky blue', hex: '#4aa0d4' },
+  { id: 'royal', name: 'Royal blue', hex: '#4a6ad0' },
+  { id: 'sea', name: 'Sea blue', hex: '#2a94a4' },
+  { id: 'violet', name: 'Violet', hex: '#6a62cc' },
+  { id: 'red', name: 'Red', hex: '#c8443c' },
+  { id: 'brick', name: 'Brick red', hex: '#c0503a' },
+]);
+type AlienSkin = (typeof ALIEN_SKINS)[number]['id'];
+/** The skin each of them has in the game. */
+export const OWN_SKIN: Record<AlienKind, AlienSkin> = {
+  quiff: 'deep',
+  finring: 'sea',
+  veil: 'red',
+  twin: 'sky',
+  pine: 'royal',
+  roots: 'brick',
+  trio: 'violet',
+  goblin: 'deep',
+};
+export const ALIEN_SHADES = options([
+  { id: 'none', name: 'No glasses' },
+  { id: 'surf', name: 'Black sunglasses' },
+  { id: 'speed', name: 'Speed glasses' },
+  { id: 'weld', name: 'Welding goggles' },
+]);
 
 export const HEADS = options([
   { id: 'hammer', name: 'Hammer' },
@@ -352,6 +400,9 @@ export const PAINTS = [
 
 /** Every choice that is one of a list. */
 const LISTS = {
+  kind: KINDS,
+  skin: ALIEN_SKINS,
+  shades: ALIEN_SHADES,
   head: HEADS,
   size: SIZES,
   eyes: EYES,
@@ -388,6 +439,9 @@ export type RobotBuild = { [K in keyof Lists]: Lists[K][number]['id'] } & {
 
 /** The first one you see: Vikash's main robot, faded ochre with one glass eye and a round chest. */
 export const DEFAULT_BUILD: RobotBuild = {
+  kind: 'robot',
+  skin: 'deep',
+  shades: 'none',
   head: 'block',
   size: 'whole',
   eyes: 'lone',
@@ -640,6 +694,61 @@ export const STARTS: { id: string; name: string; build: Omit<RobotBuild, 'place'
   },
 ];
 
+/** An alien dressed: flesh needs trousers and boots, where a robot can go on thin metal legs. */
+const alien = (
+  kind: AlienKind,
+  name: string,
+  wears: Partial<RobotBuild>,
+): (typeof STARTS)[number] => ({
+  id: `alien-${kind}`,
+  name,
+  build: { ...PLAIN, build: 'classic', cut: 'boots', kind, skin: OWN_SKIN[kind], ...wears },
+});
+/** Ready-made aliens, dressed as the ones you meet in the game. */
+export const ALIEN_STARTS = [
+  alien('quiff', 'Quiff', { coat: 'pilot', dye: 'tan', cloth: 'jeans', shades: 'surf' }),
+  alien('twin', 'Dog ears', { coat: 'groovy-waves', cut: 'biker', cloth: 'khaki' }),
+  alien('trio', 'One eye', { coat: 'groovy-swirl', cloth: 'sand' }),
+  alien('pine', 'Pineapple', { coat: 'groovy-sheepskin', cloth: 'jeans' }),
+  alien('goblin', 'Long ears', {
+    coat: 'biker-road',
+    sign: 'riders',
+    cut: 'biker',
+    cloth: 'leather',
+  }),
+  alien('veil', 'Veils', { coat: 'captain', dye: 'brown', cloth: 'dark' }),
+  alien('finring', 'Fin ears', { coat: 'rider', dye: 'ochre', shades: 'speed' }),
+  alien('roots', 'Roots', { coat: 'poncho', dye: 'sand', cloth: 'dark' }),
+];
+
+export const isAlien = (b: Pick<RobotBuild, 'kind'>): b is { kind: AlienKind } =>
+  b.kind !== 'robot';
+/** These have hair or ears that no glass bubble is big enough for. */
+const TOO_BIG: readonly string[] = ['quiff', 'veil', 'twin', 'pine', 'goblin'];
+export const fitsGlass = (kind: RobotBuild['kind']) => !TOO_BIG.includes(kind);
+/** With these the feet show, and they are a robot's. */
+const BAREFOOT: readonly string[] = ['thin', 'straight'];
+/** The trousers there are for it. */
+export const cutsFor = (b: Pick<RobotBuild, 'kind'>) =>
+  TROUSER_CUTS.filter((c) => !isAlien(b) || !BAREFOOT.includes(c.id));
+/** An alien never has what only a robot can wear: bare metal feet, a hat, a glass its hair sticks out of. */
+export function fitting(b: RobotBuild): RobotBuild {
+  if (!isAlien(b)) return b;
+  const { cut, bubble, kind } = b as RobotBuild;
+  return {
+    ...b,
+    cut: BAREFOOT.includes(cut) ? 'boots' : cut,
+    bubble: bubble === 'glass' && fitsGlass(kind) ? bubble : 'none',
+    star: 'none',
+  };
+}
+/** The same one as another kind: an alien comes in its own skin. */
+export const turnedInto = (b: RobotBuild, kind: RobotBuild['kind']): RobotBuild =>
+  fitting({ ...b, kind, ...(kind !== 'robot' && { skin: OWN_SKIN[kind] }) });
+/** The colour you know it by: a robot's main paint, an alien's skin. */
+export const colourOf = (b: Pick<RobotBuild, 'kind' | 'skin' | 'main'>): string =>
+  isAlien(b) ? hexOf(ALIEN_SKINS, b.skin) : b.main;
+
 /** What is on top is a glass dome, in place of the top of the head. */
 export const isDome = (top: RobotBuild['top']): top is 'empty' | 'brain' | 'frog' =>
   top === 'empty' || top === 'brain' || top === 'frog';
@@ -693,16 +802,51 @@ export function toBuild(kept: unknown): RobotBuild {
     if (list.some((o) => o.id === from[key])) out[key] = from[key] as string;
   for (const key of ['main', 'second'])
     if (typeof from[key] === 'string' && HEX.test(from[key])) out[key] = from[key].toLowerCase();
-  return out as RobotBuild;
+  return fitting(out as RobotBuild);
 }
 
-/** Another robot by chance, in the same place. A red crest is for a leader, so it never comes by chance. */
+/** Another robot or alien by chance, in the same place. A red crest is for a leader, so it never comes by chance. */
 export function shuffled(now: RobotBuild, chance: () => number = Math.random): RobotBuild {
+  return other(now, chance, COATS);
+}
+
+/** The clothes that take a dye: any other has colours of its own. */
+const DYED = COATS.filter(({ id }) => !isBiker(id) && !isArmy(id) && !isGroovy(id));
+
+/** Another robot by chance in the paints of this one. Asked 2026-12-31: "randomize with same paints
+ * palette". Its two paints, finish, metal, light, dyes, cloth and star stay as they are. */
+export function shuffledInPaint(now: RobotBuild, chance: () => number = Math.random): RobotBuild {
+  const { second, finish, trim, light, dye, capeDye, cloth, star } = now;
+  const next = other(now, chance, DYED);
+  // Mostly bare: the dyes are few and warm, so it is his paint that makes him go with a ship.
+  const coat = chance() < 0.6 ? 'none' : next.coat;
+  // From skin to paint and back: the paint he had, if that is the one this skin stands for.
+  const { id: skin } = nearest(ALIEN_SKINS, now.main);
+  const main = isAlien(now) && !isAlien(next) && now.skin !== skin ? colourOf(now) : now.main;
+  return fitting({
+    ...next,
+    skin: isAlien(now) ? now.skin : skin,
+    coat,
+    main,
+    second,
+    finish,
+    trim,
+    light,
+    dye,
+    capeDye,
+    cloth,
+    star,
+  });
+}
+
+const notArmy = ({ id }: Option) => !id.startsWith('army-');
+function other(now: RobotBuild, chance: () => number, coats: readonly Option[]): RobotBuild {
   const one = <T>(list: readonly T[]): T =>
     list[Math.min(list.length - 1, Math.floor(chance() * list.length))];
   const out: Record<string, string> = { ...now };
   for (const [key, list] of Object.entries(LISTS))
-    if (key !== 'place') out[key] = one<Option>(list.filter((o) => o.id !== 'redBrush')).id;
+    if (key !== 'place')
+      out[key] = one<Option>(key === 'coat' ? coats : list.filter((o) => o.id !== 'redBrush')).id;
   // One strong idea to a head: a mouth or something on top, not both, and often neither.
   const extra = chance();
   if (extra > 0.35) out.mouth = 'none';
@@ -715,7 +859,15 @@ export function shuffled(now: RobotBuild, chance: () => number = Math.random): R
   out.size = chance() < 0.25 ? 'short' : 'whole';
   // Mostly painted: that is the look he loves.
   out.finish = chance() < 0.8 ? 'old' : chance() < 0.5 ? 'bare' : 'chrome';
-  return out as RobotBuild;
+  // Two in five are aliens, most of them in their own skin. "The Russians … are only robots."
+  if (chance() < 0.6) out.kind = 'robot';
+  else {
+    out.kind = one(ALIEN_KINDS).id;
+    if (chance() < 0.7) out.skin = OWN_SKIN[out.kind as AlienKind];
+    if (chance() < 0.5) out.shades = 'none';
+    if (isArmy(out.coat as RobotBuild['coat'])) out.coat = one(coats.filter(notArmy)).id;
+  }
+  return fitting(out as RobotBuild);
 }
 
 export const BUILD_KEY = 'robot-builder:robot';
@@ -725,6 +877,12 @@ export const hexOf = <H extends string | null>(
   list: readonly { id: string; hex: H }[],
   id: string,
 ): H => (list.find((o) => o.id === id) ?? list[0]).hex;
+
+/** The machine in his hands is in the colour he is known by. */
+export const machineOf = (b: RobotBuild) => ({
+  ...paintsOf(b),
+  ...(isAlien(b) && { plate: colourOf(b), painted: true, chrome: false }),
+});
 
 /** The paints of a robot, as every part and the menu ask for them. */
 export const paintsOf = (b: RobotBuild) => ({

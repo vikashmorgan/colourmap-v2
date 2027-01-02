@@ -1596,7 +1596,7 @@ export class SpaceScene {
             raceHandling(bikeOf(goesLike(this.rallyAs, this.rallyRide)).feel),
             this.track.id === 'canyon' ? loadTune(as) : asItCame(),
           );
-    if (this.finale?.track !== this.track || this.finale.as !== as) {
+    if (!this.finale?.is(this.track, as)) {
       this.finale?.dispose();
       this.finale = new FinaleShow(this.track, as, this.phone, (group) => {
         // Their shaders are made while you race, not as the picture cuts to them.

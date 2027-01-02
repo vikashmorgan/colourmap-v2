@@ -33,6 +33,7 @@ vi.setConfig({ testTimeout: 60_000 });
 import * as THREE from 'three';
 import { DEFAULT_BUILD } from '@/lib/art/robot-build';
 import { MARS_GROUND } from '@/lib/art/space';
+import { DEFAULT_SPACE_DESIGN } from '@/lib/art/space-design';
 import { BuilderScene, sandHeight } from './scene';
 
 /** The first robot, out on Mars. */
@@ -320,5 +321,26 @@ describe('the builder', () => {
     run(3);
     expect(s.camera.position.y).toBeLessThan(MARS_GROUND + 1.66);
     expect(s.camera.position.y).toBeGreaterThan(MARS_GROUND + 1.2);
+  });
+
+  it('hangs your ship over the robot, both of them in the picture, and takes it away again', async () => {
+    s.resize(400, 800, { bottom: 300, top: 60 });
+    s.setFocus('whole');
+    await s.setShip({ ...DEFAULT_SPACE_DESIGN, ship: 'talon' });
+    run(3);
+    const ship = s.scene.getObjectByName('your ship') as THREE.Object3D;
+    const at = ship.getWorldPosition(new THREE.Vector3());
+    expect(at.y).toBeGreaterThan(MARS_GROUND + 2.2);
+    const [x, y] = onPicture(at.x, at.y, at.z, 400, 800);
+    expect(x).toBeGreaterThan(120);
+    expect(x).toBeLessThan(280);
+    expect(y).toBeGreaterThan(60);
+    const [, foot] = onPicture(0, MARS_GROUND + 0.05, 0, 400, 800);
+    expect(foot).toBeLessThan(500);
+    expect(foot).toBeGreaterThan(y);
+    // Asked for one after the other, only the last one hangs there.
+    void s.setShip({ ...DEFAULT_SPACE_DESIGN, ship: 'dart' });
+    await s.setShip(null);
+    expect(s.scene.getObjectByName('your ship')).toBeUndefined();
   });
 });

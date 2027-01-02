@@ -8,7 +8,7 @@
  */
 
 import * as THREE from 'three';
-import type { AlienName } from '@/components/aliens/looks';
+import type { AlienName, SkinName } from '@/components/aliens/looks';
 import type { Shades } from '@/components/aliens/shades';
 import { alienFlesh, alienTone } from '@/components/aliens/worn';
 import {
@@ -630,8 +630,9 @@ export function pirateLeg(
 export interface RobotChoice extends HeadChoice {
   /** No robot at all: one of the blue aliens in these clothes, with a head, chest and arms of flesh. */
   alien?: AlienName;
-  /** What the alien has over its eyes. */
+  /** What the alien has over its eyes, and another skin than its own. */
   shades?: Shades;
+  skin?: SkinName;
   /** One of rebel-body.ts, whose arms show: the jacket's sleeves are rolled up, or it is off. */
   body?: BodyKind;
   bare?: boolean;
@@ -733,7 +734,7 @@ export function rebelRobot(
   const { alien } = choice;
   const tone: Tone | undefined =
     choice.own?.tone ??
-    (alien && alienTone(alien)) ??
+    (alien && alienTone(alien, choice.skin)) ??
     (recipe && (typeof recipe.tone === 'string' ? TONES[recipe.tone] : recipe.tone));
   const own = LOOKS[kind];
   const look: Look = {
@@ -765,7 +766,10 @@ export function rebelRobot(
   const paints = tone ?? { ...TONES.rebel, plate: look.metal, second: look.second, painted: false };
   let fist: THREE.Object3D = b.root;
   if (suit) riderSuit(b, mats, suit);
-  else if (alien) fist = alienFlesh(b, alien, env, fine, choice.shades);
+  if (alien) {
+    const { shades, skin } = choice;
+    fist = alienFlesh(b, alien, env, fine, { shades, skin, suited: !!suit, bare });
+  } else if (suit) fist = b.root;
   else if (!shut && choice.torso) b.chest.add(robotTorso(choice.torso, { p, t: paints }));
   else if (!shut && crate) b.chest.add(crateChest(mats, paint, look, !choice.noPack));
   else if (!shut && !cloak)

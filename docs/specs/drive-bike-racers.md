@@ -57,12 +57,19 @@ fur looked like hair there; the others are in the robot builder (`drive-robot-bu
 
 ## Choose your racer
 
-- Both Mars races ask in turn: your spaceship or a hover bike; on a bike, who you race as. From there "Race"
+- Asked 2027-01-02: "ability to choose from main racers with their ship. Or to combine our robot to colour of the ship
+  or to do random racer." Both Mars races ask one question first, with a picture each: your spaceship, your robot, a
+  main racer, or a random racer. The last three then show who it is on their ride. From there "Race"
   goes straight to the grid on what you see, and "Change bike" goes to the garage with that racer on the bike. So it takes no
   more presses to race than before.
 - One racer at a time, as large as the screen allows, on their own bike, as in the garage: an arrow on each
   side or the arrow keys, their name and a few words below, and a drag turns them.
-- The first is your own robot, on the bike you chose last.
+- A main racer comes back as the one you were last; the first time it is the Comrade. The arrows still bring everybody.
+- "Random racer" draws anybody but your robot and the one you look at, on the ride that is theirs; press it again for
+  another.
+- Your robot, on the bike you chose last, has "In your ship's colours" there instead: the robot and its bike take the
+  paint, the finish and the light of your ship (`drive-robot-builder.md`, "Match ship"). It is your robot everywhere,
+  not only in the race. Press again and both are as they were, as long as you are on that screen.
 - Their bike wears the paint they came with until you paint it yourself. Another bike wears your paint. A
   machine of their own is never painted: in the garage they sit on an ordinary bike.
 - They are looks: nobody is faster than another. Your cape and what you carry stay with your own robot.

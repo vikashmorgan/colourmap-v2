@@ -137,6 +137,12 @@ export const rideOf = (id: RacerId): BikeId | 'own' =>
 export const rideName = (id: RacerId): string =>
   racerOf(id).own?.machine ?? bikeOf(bikeFor(id)).name;
 
+/** Any of the others but the one you look at, each as likely. */
+export function randomRacer(not?: RacerId, chance: () => number = Math.random): RacerId {
+  const all = RACER_IDS.filter((id) => id !== 'you' && id !== not);
+  return all[Math.floor(chance() * all.length)];
+}
+
 const same = (a: BikeCoat, b: BikeCoat) =>
   (Object.keys(b) as (keyof BikeCoat)[]).every((k) => a[k] === b[k]);
 

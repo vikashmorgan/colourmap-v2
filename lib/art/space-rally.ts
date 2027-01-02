@@ -935,10 +935,22 @@ export const RALLY_RIDES = [
     picture: '/fights/space-combat.webp',
   },
   {
-    id: 'bike' as const,
-    name: 'A hover bike',
-    line: 'Nine to choose from, in the paint you like.',
+    id: 'you' as const,
+    name: 'Your robot',
+    line: 'On a hover bike, in the colours of your ship if you like.',
     picture: '/space-robots/bikes/chopper.webp',
+  },
+  {
+    id: 'racers' as const,
+    name: 'A main racer',
+    line: 'Each on the ride that is theirs.',
+    picture: '/space-robots/racers/main.webp',
+  },
+  {
+    id: 'random' as const,
+    name: 'A random racer',
+    line: 'Whoever it turns out to be.',
+    picture: '/space-robots/racers/random.webp',
   },
 ];
 

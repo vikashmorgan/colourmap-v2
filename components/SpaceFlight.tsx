@@ -36,10 +36,10 @@ import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/
 import { loadMusic, loadMuted, type MusicChoice, nextMusic } from '@/components/space/sound';
 import { WeaponRings } from '@/components/space/WeaponRings';
 import { useHere } from '@/components/WaitFor';
-import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { type RaceTrack, TRACKS } from '@/lib/art/race-track';
-import { bikeFor, loadRacer, type RacerId, rideOf } from '@/lib/art/racers';
+import { bikeFor, loadRacer, type RacerId, randomRacer, rideOf } from '@/lib/art/racers';
+import { robotWithShip } from '@/lib/art/robot-ship';
 import {
   type BattleEvent,
   type CrewId,
@@ -59,7 +59,6 @@ import {
   optionName,
   parseSpaceDesign,
   SPACE_CATEGORIES,
-  SPACE_DESIGN_KEY,
   type SpaceDesign,
 } from '@/lib/art/space-design';
 import { CREW } from '@/lib/art/space-mission';
@@ -67,9 +66,9 @@ import { type ShipLook, shipLook } from '@/lib/art/space-paint';
 import { RALLY_RIDES, type RallyRide, type RallyStatus } from '@/lib/art/space-rally';
 import { MARS_ASK, RACES_HREF, ROAM_HREF } from '@/lib/art/space-robots';
 import { standStill } from '@/lib/art/stand-still';
-import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
+import { loadShipParts, loadSpaceDesign, saveSpaceDesign } from '@/lib/my-ship';
 
 export const DRIVE_HREF = '/geometry-field/drive';
 const ink = 'rgba(245,236,220,';
@@ -230,24 +229,6 @@ export function saveMods(m: Record<WeaponId, ModId>) {
   }
 }
 
-/** The space design saved on this device. */
-export function loadSpaceDesign(): SpaceDesign {
-  try {
-    const raw = storage()?.getItem(SPACE_DESIGN_KEY);
-    return parseSpaceDesign(raw ? JSON.parse(raw) : null);
-  } catch {
-    return parseSpaceDesign(null);
-  }
-}
-
-export function saveSpaceDesign(d: SpaceDesign) {
-  try {
-    storage()?.setItem(SPACE_DESIGN_KEY, JSON.stringify(d));
-  } catch {
-    // Storage blocked: the design lasts this visit.
-  }
-}
-
 /** `fights`: opened as Space Combat (docs/specs/drive-fights.md), straight into the battle. */
 export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   const here = useHere();
@@ -335,14 +316,10 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     const asked = query.get(MARS_ASK);
     let scene: SpaceScene;
     try {
-      const garage = loadDesign(
-        storage(),
-        WEATHERS.map((w) => w.id),
-      );
       const saved = loadSpaceDesign();
       setDesign(saved);
       scene = new SpaceScene(canvas, {
-        parts: shipParts(garage),
+        parts: loadShipParts(),
         design: saved,
         mods: loadMods(),
         straight: asked !== null,
@@ -1324,10 +1301,13 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         <RideChoice
           title="Choose your ride"
           rides={RALLY_RIDES}
-          on={ride === 'ship' ? 'ship' : 'bike'}
+          on={ride === 'ship' ? 'ship' : racer === 'you' ? 'you' : 'racers'}
           onPick={(id) => {
             if (id === 'ship') return race('ship', track);
-            setRacer(loadRacer());
+            const last = loadRacer();
+            if (id === 'you') setRacer('you');
+            else if (id === 'random') setRacer(randomRacer(last));
+            else setRacer(last === 'you' ? 'comrade' : last);
             setRiding('racer');
           }}
           onBack={() => (straight ? router.push(RACES_HREF) : setRiding(null))}
@@ -1995,7 +1975,7 @@ function LaunchMenu({
         maxWidth: wide ? 360 : undefined,
       }}
     >
-      <ShipPaint look={look} onChange={onPaint} onPart={onPart} />
+      <ShipPaint look={look} onChange={onPaint} onPart={onPart} robot={robotWithShip('space')} />
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
         <button
           type="button"

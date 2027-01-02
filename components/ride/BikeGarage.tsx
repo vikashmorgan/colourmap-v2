@@ -83,7 +83,7 @@ export const GARAGE_CSS = `
   .garage-fitting h2 { font-size: 24px }
   .garage-fitting p { font-size: 16px }
   .garage-tools { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px 8px; background: #1a120d }
-  @media (max-width: 760px) {
+  @media (max-width: 760px), (max-aspect-ratio: 5/6) {
     .rb-panel { height: 58%; max-height: none }
     .garage { bottom: calc(8px + env(safe-area-inset-bottom)); width: calc(100% - 16px); padding: 12px }
     .garage dl { gap: 4px; font-size: 13px }
@@ -97,7 +97,7 @@ export const GARAGE_CSS = `
   }
   @media (max-width: 380px) { .rb-box > span { font-size: 13px } }
   @media (max-height: 700px) { .garage-tools { position: static } }
-  @media (min-width: 961px) {
+  @media (min-width: 961px) and (min-aspect-ratio: 5/6) {
     .garage:not(.garage-fitting) { width: min(1120px, calc(100% - 32px)); grid-template-columns: auto 1fr 168px 200px; gap: 24px; align-items: center }
     .garage:not(.garage-fitting) .garage-name, .garage dl { grid-column: auto }
     .garage h2 { font-size: 24px }

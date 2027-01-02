@@ -175,7 +175,7 @@ The garage opens behind the red atom ("Rolling out your bike"), and so do the du
 
 ## In the Mars Rally
 
-The race begins with a choice: your spaceship, or a hover bike, which opens the garage. The race's own rules
+The race begins with a choice: your spaceship, or who you are on a hover bike (`drive-bike-racers.md`, "Choose your racer"). The race's own rules
 drive whichever you take, so down the straights no ride is faster than another there. In the turns a bike is: it goes
 over from side to side quicker than the ship, its way follows its nose sooner, and a hard turn costs it less speed
 (`raceHandling` in `bikes.ts`, and the `handling` of a race). The camera sits lower and closer behind a

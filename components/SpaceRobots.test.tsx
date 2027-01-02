@@ -21,13 +21,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the main menu', () => {
-  it('offers three modes and nothing else: story, race, fight', () => {
+  it('offers three modes and the robot creator, and nothing else', () => {
     render(<SpaceRobots />);
     expect(screen.getByRole('heading', { name: 'Space Robots' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Story mode' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Race mode' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Fight mode' })).toBeDefined();
-    expect(hrefs()).toEqual(['/story', '/space-robots/roam?show=races', '/fights']);
+    expect(hrefs()).toEqual([
+      '/story',
+      '/space-robots/roam?show=races',
+      '/fights',
+      '/robot-builder?from=menu',
+    ]);
   });
 
   it('says where you are in the story you began', async () => {

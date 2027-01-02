@@ -20,7 +20,11 @@ vi.mock('@/lib/my-robot', async (importOriginal) => ({
   meetRobot: async () => null,
 }));
 
+import { loadCoat, OWN_COAT } from '@/lib/art/bikes';
 import { loadRacer, RACER_IDS } from '@/lib/art/racers';
+import { shipColour } from '@/lib/art/space-paint';
+import { loadRobot } from '@/lib/my-robot';
+import { loadSpaceDesign } from '@/lib/my-ship';
 import RacerChoice from './RacerChoice';
 
 const [onRace, onBike] = [vi.fn(), vi.fn()];
@@ -75,4 +79,47 @@ it('is walked with the arrow keys, which do not reach the game behind it', async
   expect(screen.getByRole('heading', { name: 'Your robot' })).toBeDefined();
   expect(behind).not.toHaveBeenCalled();
   window.removeEventListener('keydown', behind);
+});
+
+it('puts your robot and its bike in the colours of your ship, and back', async () => {
+  const s = await open();
+  const own = loadRobot();
+  const { hex } = shipColour(loadSpaceDesign().colour);
+  const button = () => screen.getByRole('button', { name: 'In your ship’s colours' });
+  expect(button().getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(button());
+  expect(button().getAttribute('aria-pressed')).toBe('true');
+  expect(loadRobot().main).toBe(hex);
+  expect(loadRobot().head).toBe(own.head);
+  expect(loadCoat('racer').main).toBe(hex);
+  expect(s.setRobot).toHaveBeenLastCalledWith(
+    expect.objectContaining({ rider: 'you', coat: expect.objectContaining({ main: hex }) }),
+  );
+  fireEvent.click(button());
+  expect(loadRobot()).toEqual(own);
+  expect(loadCoat('racer')).toEqual(OWN_COAT);
+  expect(button().getAttribute('aria-pressed')).toBe('false');
+});
+
+it('still knows later that they match, with nothing to go back to', async () => {
+  await open();
+  press('In your ship’s colours');
+  cleanup();
+  made.length = 0;
+  await open();
+  const button = screen.getByRole('button', { name: 'In your ship’s colours' });
+  await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('true'));
+  expect(button).toHaveProperty('disabled', true);
+});
+
+it('brings somebody else by chance, never the same again nor your robot', async () => {
+  await open('nine');
+  expect(screen.queryByRole('button', { name: 'In your ship’s colours' })).toBeNull();
+  for (let i = 0; i < 20; i++) {
+    const was = screen.getByRole('heading', { level: 2 }).textContent;
+    press('Random racer');
+    const is = screen.getByRole('heading', { level: 2 }).textContent;
+    expect(is).not.toBe(was);
+    expect(is).not.toBe('Your robot');
+  }
 });

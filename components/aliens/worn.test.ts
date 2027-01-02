@@ -25,7 +25,24 @@ describe('an alien in somebody else’s clothes', () => {
     expect(() => v.sway(1, 0.5)).not.toThrow();
   });
 
+  it('shows only its head out of a suit, and keeps the gloves', () => {
+    const wear = { base: '#b27d22', worn: '#d8b483', deep: '#2b1b0a' };
+    const s = rebelRobot('plain', null, { alien: 'quiff', suit: wear }, false);
+    expect(flesh(s.head)).toHaveLength(1);
+    expect([s.chest, ...s.arms.map((a) => a.low)].flatMap(flesh)).toHaveLength(0);
+    expect(s.head.children).toHaveLength(1);
+    expect(s.fist.parent).toBe(s.arms[1].tip);
+  });
+
+  it('has shoulders that run into its arms when they show', () => {
+    const points = (coat: object) =>
+      flesh(rebelRobot('plain', null, { alien: 'quiff', cut: 'boots', ...coat }, false).chest)[0]
+        .geometry.attributes.position.count;
+    expect(points({ bare: true })).toBeGreaterThan(points({ groovy: 'daisy' }));
+  });
+
   it('gives its clothes the colours of its skin', () => {
     expect(alienTone('goblin')).toMatchObject({ plate: '#2f74c4', painted: true });
+    expect(alienTone('goblin', 'red').plate).toBe('#c8443c');
   });
 });

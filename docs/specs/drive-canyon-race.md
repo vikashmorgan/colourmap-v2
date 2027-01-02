@@ -16,7 +16,7 @@ to the center". "Like Abandoned Mines vibes."
 
 ## Getting there
 
-- **The button.** Choose your ride (your ship or a hover bike), then straight to the grid (`drive-waiting.md`, "Straight to Mars").
+- **The button.** Choose your ride (your ship, your robot, a main racer or a random one), then straight to the grid (`drive-waiting.md`, "Straight to Mars").
 - **The passage** is clear of sand from wall to wall, and at its end a ramp goes up to the canyon's
   floor, so that in free roam any ride goes in there too (`drive-free-roam.md`). In the fight over Mars, fly low (under 190 m) into the passage of the capsule wall.
 - **Leaving** sets you down over the canyon's rim, with sky all round, back in the fight.

@@ -27,6 +27,7 @@ import { Walker } from '@/components/space/walker';
 import {
   DYES,
   hexOf,
+  isAlien,
   isArmy,
   isBiker,
   isCape,
@@ -35,6 +36,7 @@ import {
   isHat,
   isHelmet,
   isLamp,
+  machineOf,
   paintsOf,
   type RobotBuild,
   takesMouth,
@@ -72,6 +74,7 @@ const PONCHO_HOLES: PonchoCloth['holes'] = [
 
 /** A head with everything on it, only a lamp, or a helmet over all of it. */
 function headOf(b: RobotBuild, tone: Tone): Pick<RobotChoice, 'head' | 'lamp'> {
+  if (isAlien(b)) return {};
   const neck = 'bellows';
   if (isHelmet(b.bubble)) return { lamp: { helmet: b.bubble, neck, tone } };
   if (isLamp(b.head)) return { lamp: { lamp: b.head, neck, tone } };
@@ -118,6 +121,11 @@ export function choiceOf(b: RobotBuild): RobotChoice {
   };
   if (b.chest === 'plates' || b.chest === 'keel') look.plate = b.chest;
   return {
+    ...(isAlien(b) && {
+      alien: b.kind,
+      skin: b.skin,
+      shades: b.shades === 'none' ? undefined : b.shades,
+    }),
     ...headOf(b, tone),
     ...chestOf(b.chest),
     arms: b.arms,
@@ -264,7 +272,7 @@ export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true
     },
     take(on) {
       if (!small) {
-        const tone = toneOf(b);
+        const tone = machineOf(b);
         small = join(
           buildMachine(
             { w: 300, h: 340, head: 90, foot: 30 },

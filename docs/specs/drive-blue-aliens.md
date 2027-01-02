@@ -60,6 +60,7 @@ Three or four fingers, and a thumb. Five kinds: three fingers with round pads, f
 - `components/aliens/`: `flesh.ts` (the one skin, and `Clay`, which puts the pieces together), `face.ts`, `hair.ts`, `arm.ts`, `looks.ts` (who they are), `worn.ts` (an alien on a Rebel's bones).
 - In the Mafia's clothes: `alien` in a look of `components/mafia/miami.ts`. The Mafia's shader draws the flesh too, so an alien in a suit is still one drawing.
 - In the Rebels' or the bikers' clothes: `alien` in a `RobotChoice`.
+- In the robot creator (`drive-robot-builder.md`): eight of them, each in any of the seven colours of `SKINS`; the hair keeps its own shade beside the skin. Chance never gives one a coat of the Russian army.
 - `fine` 0.4 on a computer, 0.3 on a phone: with head, arms and hands under 46,000 and 20,000 triangles.
 
 ## Not yet
