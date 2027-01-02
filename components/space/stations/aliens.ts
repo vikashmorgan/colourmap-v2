@@ -17,7 +17,7 @@ import { cushion } from '../lounge-things';
 import { inAir } from '../mars-air';
 import { family, mushrooms } from '../mushrooms';
 import { bulbs, V } from '../town-kit';
-import { AKIMBO, cheer, idle, kneeling, type Person, robot, STAND } from './people';
+import { dances, idle, kneeling, type Person, robot, STAND } from './people';
 import { BACK, deck, FRONT, type StationLook, UP } from './plot';
 
 const alien = (who: AlienName, groovy: GroovyKind, more: RobotChoice = {}): RobotChoice => ({
@@ -27,21 +27,6 @@ const alien = (who: AlienName, groovy: GroovyKind, more: RobotChoice = {}): Robo
   cloth: 'plum',
   ...more,
 });
-/** He plays in the air: his right hand strums what is not there. */
-const strums = (t: number) => {
-  const s = Math.sin(t * 5.2);
-  const sway = Math.sin(t * 1.3);
-  return {
-    seat: null,
-    lean: -0.06 + 0.05 * sway,
-    twist: 0.14 * sway,
-    look: [0.1 + 0.08 * Math.sin(t * 2.6), 0.25 * sway, 0.12 * sway] as [number, number, number],
-    hands: [
-      [0.44, 1.36 + 0.03 * Math.sin(t * 1.7), 0.32],
-      [-0.06, 1.06 + 0.07 * s, 0.3],
-    ] as [[number, number, number], [number, number, number]],
-  };
-};
 
 /** Who is here, and what each has over his eyes. */
 export const ALIENS_HERE = {
@@ -79,16 +64,14 @@ const people: Person[] = [
     name: 'quiff',
     at: [-0.1, UP, 4.7],
     yaw: -2,
-    make: robot(ALIENS_HERE.quiff, { pose: strums }),
+    make: robot(ALIENS_HERE.quiff, dances(0)),
     curious: true,
   },
   {
     name: 'finring',
     at: [-7.6, UP, -6.2],
     yaw: -0.9,
-    make: robot(ALIENS_HERE.finring, {
-      pose: idle(AKIMBO, 5),
-    }),
+    make: robot(ALIENS_HERE.finring, dances(41)),
     curious: true,
     spare: true,
   },
@@ -96,7 +79,7 @@ const people: Person[] = [
     name: 'trio',
     at: [0.8, UP, -6.4],
     yaw: -1,
-    make: robot(ALIENS_HERE.trio, { pose: cheer(2) }),
+    make: robot(ALIENS_HERE.trio, dances(83)),
     spare: true,
   },
 ];

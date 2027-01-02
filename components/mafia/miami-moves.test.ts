@@ -61,6 +61,17 @@ describe('how the crew stands about', () => {
     expect(man.robot.bones[HIPS].position.y).toBeGreaterThan(0.9);
   });
 
+  it('dances slowly, when that is what he is there for', () => {
+    const man = new CrewGuest('palm', 'flow', null, 0.3);
+    const hand = () => man.robot.bones[LIMBS + 2].position.clone();
+    const was = hand();
+    man.update(0.1);
+    expect(hand().distanceTo(was)).toBeLessThan(0.1);
+    man.update(2);
+    expect(hand().distanceTo(was)).toBeGreaterThan(0.15);
+    man.dispose();
+  });
+
   it('lets go of what it drew', () => {
     for (const man of pair) expect(() => man.dispose()).not.toThrow();
   });

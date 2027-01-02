@@ -32,13 +32,13 @@ export const STOOLS = [-4.4, -3.3, -2.2, -1.1, 0, 1.1, 2.2, 3.3];
 /** How far a chair stands from the middle of its table. */
 export const SEAT = 0.72;
 
-/** The Miami crew on their feet (docs/specs/drive-miami-crew.md): two at the end of the bar, two by the
- * pump. On a phone only the first two. */
+/** The Miami crew on their feet (docs/specs/drive-miami-crew.md): two at the end of the bar, one by the
+ * pump, and one of the aliens who dances among the tables. On a phone only the first two. */
 export const CREW = [
   { who: 'aqua', act: 'drink', x: 2.75, z: 3.75, yaw: -2.2 },
+  { who: 'palm', act: 'flow', x: -1.7, z: 4.4, yaw: 0.8 },
   { who: 'flamingo', act: 'talk', x: 1.85, z: 4.45, yaw: 2.5 },
   { who: 'coral', act: 'groove', x: -3.95, z: 3.5, yaw: 2.6 },
-  { who: 'palm', act: 'cool', x: -3.3, z: 4.45, yaw: 2.9 },
 ] as const;
 
 /** How high the vault is over a place this far from the middle. */

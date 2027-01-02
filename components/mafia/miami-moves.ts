@@ -5,12 +5,16 @@
 
 import type * as THREE from 'three';
 import type { P3 } from '@/components/dali/solids';
+import { danceTower } from '@/components/tower/dancing';
 import type { Reach, TowerPose, TowerRobot } from '@/components/tower/robots';
 import { V } from '@/components/tower/smith';
+import { alienDance } from '@/lib/art/alien-dance';
 import { type CrewMan, crewRobot, isBroad } from './miami';
 
 export const ACTS = ['cool', 'drink', 'shades', 'dance', 'groove', 'talk', 'show', 'lean'] as const;
 export type Act = (typeof ACTS)[number];
+/** What one of them does at a party: an act, or the slow dances of the aliens. */
+export type Deed = Act | 'flow';
 /** Beats a second of the dance: a slow soul song, or whatever plays there. */
 export const BEAT = 1.6;
 
@@ -175,7 +179,7 @@ export function crewPose(who: CrewMan, act: Act, t = 0, look = 0): TowerPose {
 }
 
 /** Those who have a glass in the hand while they do it. */
-const HOLDS: ReadonlySet<Act> = new Set(['drink', 'groove']);
+const HOLDS: ReadonlySet<Deed> = new Set(['drink', 'groove']);
 
 /** One of them at a party. He looks about, and turns his head to you when you come near. */
 export class CrewGuest {
@@ -184,7 +188,7 @@ export class CrewGuest {
 
   constructor(
     readonly who: CrewMan,
-    readonly act: Act,
+    readonly act: Deed,
     env: THREE.Texture | null = null,
     fine = 1,
     /** So that no two do the same at once (s). */
@@ -204,7 +208,8 @@ export class CrewGuest {
     const about = 0.45 * Math.sin(s * 0.31) * Math.sin(s * 0.13 + 1);
     const want = you === null ? about : Math.max(-1, Math.min(1, you));
     this.look += (want - this.look) * Math.min(1, dt * 3);
-    this.robot.pose(crewPose(this.who, this.act, s, this.look));
+    if (this.act === 'flow') danceTower(this.robot, alienDance(s, this.shift * 11), this.look);
+    else this.robot.pose(crewPose(this.who, this.act, s, this.look));
   }
 
   dispose() {

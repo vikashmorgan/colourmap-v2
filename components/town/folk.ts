@@ -18,6 +18,9 @@ export interface Folk {
   choice: RobotChoice;
   /** Their own way of standing and walking. */
   manner: Partial<Manner>;
+  /** Dances slowly where they stand about (lib/art/alien-dance.ts). Nobody in a poncho: raised arms
+   * come through it. */
+  dances?: boolean;
 }
 
 /** One of the numbered heads. */
@@ -59,6 +62,7 @@ export const FOLK: readonly Folk[] = [
     kind: 'robot-plain',
     choice: { alien: 'pine', groovy: 'sheepskin', cut: 'boots', cloth: 'jeans' },
     manner: { sway: 1.3, arms: 1.2, late: 28.6 },
+    dances: true,
   },
   {
     name: 'white anvil',
@@ -87,6 +91,7 @@ export const FOLK: readonly Folk[] = [
     kind: 'robot-plain',
     choice: { alien: 'trio', groovy: 'swirl', cut: 'boots', cloth: 'sand' },
     manner: { sway: 1.2, arms: 1.3, late: 31.9 },
+    dances: true,
   },
   {
     name: 'two lines',

@@ -55,6 +55,35 @@ never wears any: his yellow eyes must be seen.
 
 Three or four fingers, and a thumb. Five kinds: three fingers with round pads, four with webs and a fin on the forearm, four long ones, three like tentacles, three broad ones. The thumb is ahead when an arm hangs. A hand hangs open or closes round a glass.
 
+## Slow dances
+
+Asked 2027-01-02: "add dances to the game for alien body gestures"; "slow creative dances. Abstract liquid
+feeling"; "alien slow dancing doing waves w their arms".
+
+Seven dances, each one wave that runs along the body: a joint does what the one before it did, a little
+later, and the hand comes last. No joint turns faster than about 2 radians a second. Each lasts 18 s and
+becomes the next one over its last 4 s. No two dancers are in step.
+
+| Name | What it is |
+| --- | --- |
+| `wave` | in at the fingers of one hand, through the shoulders, out at the other |
+| `tide` | both arms rise and sink, the hands trail behind |
+| `seaweed` | arms overhead, all of him moved by a current |
+| `orbit` | the hands go round an unseen ball |
+| `bloom` | from the heart up over the head, open, and down like snow |
+| `river` | one hand draws an eight lying down, the other follows |
+| `snake` | the hips draw an eight, one arm climbs while the other dives |
+
+Who dances: three in their tent at the Canyon Race (`quiff` also on a phone; he no longer plays a guitar that
+is not there), `palm` and `coral` at Jack's lake, `palm` in the jazz cellar, now among the tables and there on a
+phone too, `pine` and `trio` where they stand about in the Rebel town. There they begin from standing when you
+come near. Whoever works, walks, talks to you, sits or holds a glass does not dance. Nobody in a poncho does:
+raised arms come through it.
+
+- `lib/art/alien-dance.ts`: the dances, in directions instead of places, so that any body can do them.
+- `components/aliens/dancing.ts` lays them on a Rebel's bones, `components/tower/dancing.ts` on the crew's.
+- Somebody new: `dances(late)` at a station, `act: 'flow'` in the crew, `dances: true` in the town.
+
 ## How it is built
 
 - `components/aliens/`: `flesh.ts` (the one skin, and `Clay`, which puts the pieces together), `face.ts`, `hair.ts`, `arm.ts`, `looks.ts` (who they are), `worn.ts` (an alien on a Rebel's bones).
@@ -64,6 +93,8 @@ Three or four fingers, and a thumb. Five kinds: three fingers with round pads, f
 
 ## Not yet
 
+- The cooks and guests on the neon street do not dance (they are loaded as still shapes), nor do you when you
+  are an alien.
 - Their faces do not move in the game; the drawn ones do (`MOODS` are the five faces they can have).
 - The alien racer and the guitarist are made with their own groups.
 - Not measured on a real phone.

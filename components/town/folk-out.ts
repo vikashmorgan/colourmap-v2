@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { buildRebel, type RebelView } from '@/components/mothership/rebels';
 import { inAir } from '@/components/space/mars-air';
 import { Walker as Feet } from '@/components/space/walker';
+import { ALIEN_DANCES, alienDance } from '@/lib/art/alien-dance';
 import type { Deed } from '@/lib/art/faction-towns';
 import { type Soul, soulAt } from '@/lib/art/town-people';
 import type { Folk } from './folk';
@@ -25,9 +26,15 @@ const NEAR = 30;
 const BEFORE = 10;
 /** Nearer than this they look at you (m), unless their work keeps their eyes on it. */
 const SEES = 9;
+/** How long it takes to go from standing into the dance (s). */
+const INTO = 4;
 const BUSY: readonly (Deed | undefined)[] = ['stir', 'mend', 'warm'];
 /** Nobody stands between you and the camera (m). */
 const CLOSE = 3.4;
+/** The dances that reach into nobody of those they stand with. */
+const CLEAR = ALIEN_DANCES.filter((d) => d !== 'river');
+/** The moment the far ones are seen in (s). */
+const AFAR = 20;
 const NOBODY: ReadonlySet<number> = new Set();
 
 export interface Ground {
@@ -46,6 +53,8 @@ interface Body {
   feet: Feet;
   /** Whose body it is now. */
   of: number;
+  /** When they came to where they are (s). */
+  since: number;
 }
 interface Far {
   mesh: THREE.InstancedMesh;
@@ -98,7 +107,7 @@ export class FolkOut {
     v.group.userData.folk = name;
     v.group.visible = false;
     const feet = new Feet({ leg: 1.1 * size, wide: 0.15 * size }, { floor }, manner);
-    const body = { v, feet, of: -1 };
+    const body = { v, feet, of: -1, since: 0 };
     this.bodies[k] = body;
     to.world.add(v.group);
     const mine = this.souls.map((_, i) => i).filter((i) => this.kind(i) === k);
@@ -113,7 +122,11 @@ export class FolkOut {
       const s = this.souls[who[0]];
       this.arrive(body, who[0], 0);
       if (s.pace) v.update(0, 0);
-      else this.pose(body, s, 20);
+      else {
+        // From afar whoever dances just stands there; near you they begin.
+        body.since = AFAR;
+        this.pose(body, s, AFAR);
+      }
       const g = statue(v.group, this.as.cell, undefined, true);
       const move = new THREE.InstancedBufferAttribute(new Float32Array(who.length * 2), 2);
       move.setUsage(THREE.DynamicDrawUsage);
@@ -138,6 +151,7 @@ export class FolkOut {
   /** A body becomes somebody else: they have just walked up to where they are. */
   private arrive(b: Body, i: number, t: number) {
     b.of = i;
+    b.since = t;
     b.v.act(null, 0);
     const { at, yaw } = soulAt(this.souls[i], t);
     for (let k = 45; k >= -25; k--) {
@@ -146,9 +160,11 @@ export class FolkOut {
     }
   }
 
-  private pose({ v, feet }: Body, s: Soul, t: number) {
+  private pose({ v, feet, since }: Body, s: Soul, t: number) {
     v.update(t + s.lag * 9, 0, feet);
     if (s.does) v.act(s.does, t, s.lag * 30);
+    else if (!s.pace && this.cast[s.who % this.as.bodies].dances)
+      v.dance(alienDance(t, s.lag * 120, CLEAR), THREE.MathUtils.smoothstep(t - since, 0, INTO));
   }
 
   /** Puts everybody where they are at `t`, but for those `others` draws; tells where that is, for the
